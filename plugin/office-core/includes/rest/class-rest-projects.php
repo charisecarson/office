@@ -8,12 +8,13 @@
 namespace Office\Core\Rest;
 
 use Office\Core\Groups;
+use Office\Core\Nodes;
 use Office\Core\Projects as Store;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * GET /projects, POST /projects. Дерево проекта (GET /projects/{id}/tree) — шаг 3.2.
+ * GET /projects, POST /projects, GET /projects/{id}/tree.
  */
 final class Projects extends Base {
 
@@ -45,6 +46,39 @@ final class Projects extends Base {
 						'group_id' => self::id_arg(),
 					),
 				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/tree',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'tree' ),
+				'permission_callback' => array( $this, 'can_read' ),
+				'args'                => array( 'id' => self::id_arg() ),
+			)
+		);
+	}
+
+	/**
+	 * Активное дерево проекта: направления, задачи, подзадачи.
+	 * Чужой и архивный проект — 404, чтобы не выдавать, что он есть.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function tree( \WP_REST_Request $request ) {
+		$id      = (int) $request['id'];
+		$project = Store::get( $id );
+		if ( ! $project || $project['archived'] || ! office_can_read_project( get_current_user_id(), $id ) ) {
+			return self::not_found( 'Проект не найден.' );
+		}
+		unset( $project['directions'] );
+		return rest_ensure_response(
+			array(
+				'project'    => $project,
+				'directions' => Nodes::tree( $id ),
 			)
 		);
 	}

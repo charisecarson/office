@@ -900,3 +900,92 @@ a.btn { text-decoration: none; }
 }
 .toast--error { background: var(--urgent); }
 .toast.is-leaving { opacity: 0; transform: translateY(6px); }
+
+/* ---------- Шаг 3.2: дерево, правка на месте, архив, окна ---------- */
+
+/* Кружок статуса в строке дерева — кнопка, открывает меню статуса и метки */
+.st-btn {
+  display: grid; place-items: center; flex: none; width: 22px; height: 24px; margin: 0 -2px 0 -4px; padding: 0;
+  border: 0; border-radius: 6px; background: none; cursor: pointer;
+  transition: background-color var(--t-fast), transform var(--t-fast);
+}
+.st-btn:hover, .st-btn[aria-expanded="true"] { background: var(--press); }
+.st-btn:active { transform: scale(0.9); }
+.row--task .st-btn .st-dot { margin: 0; }
+
+.status-menu { position: fixed; top: 0; left: 0; z-index: 55; animation: pop var(--t-mid) var(--ease); }
+.menu__item:not([aria-current], [aria-checked="true"]) .icon--current { visibility: hidden; }
+
+/* Перетаскивание направления: кнопка, чтобы порядок менялся и с клавиатуры */
+.grip--btn { padding: 0; border: 0; border-radius: 6px; background: none; }
+.grip--btn:focus-visible { opacity: 1; }
+
+.tree [hidden] { display: none; }
+/* Подзадачи в панели задачи: плоский список без раскрытия, счётчики по содержимому */
+.tree--flat .row--task { padding-left: 2px; }
+.tree--flat .twist, .tree--flat .progress--mini { display: none; }
+.tree--flat .row__sub--check, .tree--flat .row__sub--tree { width: auto; min-width: 0; }
+.tree--flat + .add-row { padding-left: 26px; }
+
+/* Правка названия на месте */
+.section-title__text { border-radius: 6px; transition: background-color var(--t-fast), box-shadow var(--t-fast); }
+.section-title__text[contenteditable] { margin: 0 -6px; padding: 1px 6px; outline: 0; background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.is-saving { opacity: 0.6; transition: opacity var(--t-fast); }
+
+.group.is-leaving { opacity: 0; transform: translateY(-6px); transition: opacity var(--t-mid), transform var(--t-mid) var(--ease); }
+
+/* Кнопки */
+.btn--sm { height: 28px; padding: 0 12px; font-size: var(--fz-sm); }
+.btn--danger { background: var(--urgent); color: #FFFFFF; }
+.btn--danger:hover { background: color-mix(in srgb, var(--urgent) 86%, var(--ink)); }
+.btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+/* Плашка с действием «Вернуть» */
+.toast { display: inline-flex; align-items: center; gap: 14px; }
+.toast__action {
+  margin: -4px -8px -4px 0; padding: 4px 10px; border: 0; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--sheet) 16%, transparent); color: inherit;
+  font: inherit; font-weight: 500; cursor: pointer;
+  transition: background-color var(--t-fast);
+}
+.toast__action:hover { background: color-mix(in srgb, var(--sheet) 28%, transparent); }
+
+/* Окно поверх страницы */
+.dialog {
+  width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 48px); padding: 0;
+  border: 0; border-radius: var(--r-sheet); background: var(--sheet); color: var(--ink);
+  box-shadow: var(--shadow-lift);
+}
+.dialog[open] { animation: pop var(--t-mid) var(--ease); }
+.dialog::backdrop { background: color-mix(in srgb, var(--ink) 30%, transparent); }
+.dialog__form { display: flex; flex-direction: column; max-height: inherit; }
+.dialog__body { display: grid; gap: 14px; padding: 20px 22px 6px; overflow-y: auto; }
+.dialog__title { font-size: var(--fz-h); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.dialog__text { color: var(--ink-2); overflow-wrap: anywhere; }
+.dialog__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 16px 16px; }
+select.input { appearance: auto; padding-right: 8px; }
+
+/* Список мест в окне переноса */
+.dest {
+  display: grid; gap: 1px; max-height: min(48vh, 420px); overflow-y: auto; padding: 4px;
+  border-radius: var(--r-block); background: var(--well);
+}
+.dest__item {
+  display: flex; align-items: center; gap: 10px; min-height: var(--row); padding: 4px 10px;
+  border-radius: 9px; cursor: pointer; transition: background-color var(--t-fast);
+}
+.dest__item:hover { background: var(--soft); }
+.dest__item:has(:checked) { background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.dest__item:has(:disabled) { color: var(--ink-3); cursor: default; }
+.dest__item input { flex: none; margin: 0; accent-color: var(--ink); }
+.dest__item--dir { font-weight: 500; }
+.dest__empty { padding: 8px 10px; color: var(--ink-2); }
+
+/* Архив */
+.arow { gap: 12px; padding: 6px 8px 6px 14px; }
+.arow__body { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
+.arow__title { font-weight: 500; overflow-wrap: anywhere; }
+.arow__meta { color: var(--ink-2); font-size: var(--fz-sm); }
+.arow__note { color: var(--ink-3); }
+.arow__delete { color: var(--ink-3); }
+.arow__delete:hover { color: var(--urgent); }

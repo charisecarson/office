@@ -126,10 +126,8 @@ function office_app_screen(): array {
 	}
 
 	$stubs = array(
-		'archive'       => array( 'Архив', 'archive', '3.2' ),
 		'reference'     => array( 'Справочник', 'reference', '4.3' ),
 		'search'        => array( 'Поиск', 'search', '4.4' ),
-		'task'          => array( 'Задача', 'projects', '3.2' ),
 		'project-board' => array( 'Канбан', 'projects', '4.2' ),
 		'project-wall'  => array( 'Сводная', 'projects', '4.3' ),
 	);
@@ -143,13 +141,16 @@ function office_app_screen(): array {
 			$screen = office_app_make_screen( 'settings', 'Настройки', 200, 'settings' );
 			break;
 
+		case 'archive':
+			$screen = office_app_make_screen( 'archive', 'Архив', 200, 'archive', array( 'items' => Office\Core\Nodes::archived( get_current_user_id() ) ) );
+			break;
+
 		case 'project':
-			$project = Office\Core\Projects::get( $id );
-			if ( ! $project || $project['archived'] || ! office_can_read_project( get_current_user_id(), $id ) ) {
-				$screen = office_app_make_screen( '404', 'Страница не найдена', 404 );
-				break;
-			}
-			$screen = office_app_make_screen( 'project', $project['title'], 200, 'projects', array( 'project' => $project ) );
+			$screen = office_app_project_screen( $id );
+			break;
+
+		case 'task':
+			$screen = office_app_task_screen( $id );
 			break;
 
 		default:
@@ -162,6 +163,69 @@ function office_app_screen(): array {
 	}
 
 	return $screen;
+}
+
+/**
+ * Экран проекта. Архивный проект — экран «в архиве».
+ *
+ * @param int $id Проект.
+ * @return array<string,mixed>
+ */
+function office_app_project_screen( int $id ): array {
+	$project = Office\Core\Projects::get( $id );
+	if ( ! $project || ! office_can_read_project( get_current_user_id(), $id ) ) {
+		return office_app_make_screen( '404', 'Страница не найдена', 404 );
+	}
+	if ( $project['archived'] ) {
+		return office_app_make_screen( 'gone', $project['title'], 404, 'projects', array( 'kind' => 'Проект' ) );
+	}
+	unset( $project['directions'] );
+	return office_app_make_screen(
+		'project',
+		$project['title'],
+		200,
+		'projects',
+		array(
+			'project'    => $project,
+			'directions' => Office\Core\Nodes::tree( $id ),
+		)
+	);
+}
+
+/**
+ * Экран задачи. Проект и направление уводят на экран проекта, архивное — экран «в архиве».
+ *
+ * @param int $id Узел.
+ * @return array<string,mixed>
+ */
+function office_app_task_screen( int $id ): array {
+	$row = Office\Core\Nodes::row( $id );
+	if ( ! $row || ! office_can_read_project( get_current_user_id(), $row['project_id'] ) ) {
+		return office_app_make_screen( '404', 'Страница не найдена', 404 );
+	}
+	if ( $row['depth'] < 2 ) {
+		wp_safe_redirect( Office\Core\Nodes::url( $row ) );
+		exit;
+	}
+
+	$map       = Office\Core\Nodes::project_rows( $row['project_id'] );
+	$ancestors = Office\Core\Nodes::ancestors( $id, $map );
+	if ( Office\Core\Nodes::is_hidden( $row, $map ) ) {
+		return office_app_make_screen( 'gone', $row['title'], 404, 'projects', array( 'kind' => 'Задача' ) );
+	}
+
+	return office_app_make_screen(
+		'task',
+		$row['title'],
+		200,
+		'projects',
+		array(
+			'project'  => Office\Core\Projects::get( $row['project_id'] ),
+			'task'     => Office\Core\Nodes::shape( $row ),
+			'path'     => array_map( array( Office\Core\Nodes::class, 'shape' ), $ancestors ),
+			'children' => Office\Core\Nodes::branch( $id ),
+		)
+	);
 }
 
 /**

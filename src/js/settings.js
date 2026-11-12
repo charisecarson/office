@@ -1,18 +1,11 @@
 import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
 import { toast } from './toast.js';
+import { plural } from './text.js';
 
 export function initSettings() {
   initGroups();
   initLimit();
-}
-
-function plural(n, one, few, many) {
-  const n10 = n % 10;
-  const n100 = n % 100;
-  if (n10 === 1 && n100 !== 11) return one;
-  if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return few;
-  return many;
 }
 
 function initGroups() {

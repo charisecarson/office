@@ -31,6 +31,7 @@ final class Plugin {
 	public static function register_routes(): void {
 		( new Rest\Groups() )->register();
 		( new Rest\Projects() )->register();
+		( new Rest\Nodes() )->register();
 		( new Rest\Settings() )->register();
 	}
 }
