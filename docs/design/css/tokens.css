@@ -1,65 +1,46 @@
-/* Переменные стиля. Варианты переключаются атрибутами на <html>;
-   селекторы :has(#pv-…) нужны только макету с примеркой и уходят после выбора.
-   Анимации не отключаются, блока prefers-reduced-motion нет (DECISIONS № 6). */
+/* Переменные стиля. Анимации не отключаются, блока prefers-reduced-motion нет (DECISIONS № 6). */
 
 :root {
-  /* Настроение: тёплое */
+  /* Поверхности и текст */
   --paper: #F4EFE6;
   --sheet: #FDFBF7;
   --well: #EFE9DD;
-  --line: #E0D8C8;
+  --line: #E6DFD1;
   --line-strong: #C6BAA3;
   --ink: #1E1B16;
   --ink-2: #514A3E;
   --ink-3: #6F6758;
   --mark: #F2E79A;
 
-  /* Акцент: кобальт */
+  /* Цвет: синий для ссылок и главных кнопок, красный только для срочного */
   --accent: #2B44D6;
   --accent-ink: #FFFFFF;
+  --urgent: #C5301B;
 
-  /* Статусы */
-  --st-planned-bg: var(--well);
-  --st-planned-fg: var(--ink-2);
-  --st-progress-bg: #D9E0FA;
-  --st-progress-fg: #1F3399;
-  --st-paused-bg: #EFE6AE;
-  --st-paused-fg: #5A4D08;
-  --st-review-bg: #E5DBF5;
-  --st-review-fg: #54378F;
-  --st-info-bg: #F7D9CC;
-  --st-info-fg: #8A3113;
-  --st-done-bg: #D3E4D1;
-  --st-done-fg: #27563A;
+  /* Статусы: монохромная растяжка */
+  --st-plan: #A39A86;
+  --st-pause: #615A4D;
+  --st-done: var(--ink);
 
-  /* Шрифт: Jost. У него низкие строчные, поэтому кегль чуть крупнее */
+  --soft: color-mix(in srgb, var(--ink) 6%, transparent);
+  --press: color-mix(in srgb, var(--ink) 11%, transparent);
+
+  /* Шрифт. У Jost низкие строчные, поэтому кегли на ступень крупнее обычных */
   --font-ui: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --k: 1.07;
+  --fz-xs: 13px;
+  --fz-sm: 14px;
+  --fz-base: 15px;
+  --fz-note: 16px;
+  --fz-h: 17px;
+  --fz-title: 34px;
+  --fz-mono: 13px;
 
   /* Плотность: компактно */
-  --s-xs: 12px;
-  --s-sm: 13px;
-  --s-base: 14px;
-  --s-note: 15px;
-  --s-h: 16px;
-  --s-title: 32px;
   --row: 32px;
   --ctl: 32px;
   --pad: 20px;
-  --gap: 12px;
-
-  --fz-xs: calc(var(--s-xs) * var(--k));
-  --fz-sm: calc(var(--s-sm) * var(--k));
-  --fz-base: calc(var(--s-base) * var(--k));
-  --fz-note: calc(var(--s-note) * var(--k));
-  --fz-h: calc(var(--s-h) * var(--k));
-  --fz-title: calc(var(--s-title) * var(--k));
-  --fz-mono: calc(var(--s-sm) * 0.98);
-
-  --hover: color-mix(in srgb, var(--ink) 6%, transparent);
-  --press: color-mix(in srgb, var(--ink) 11%, transparent);
-  --accent-soft: color-mix(in srgb, var(--accent) 11%, var(--sheet));
+  --gap: 10px;
 
   --r-ctl: 10px;
   --r-block: 12px;
@@ -67,9 +48,9 @@
   --r-panel: 24px;
   --r-pill: 999px;
 
-  --shadow-sheet: 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
-  --shadow-pop: 0 18px 40px -12px color-mix(in srgb, var(--ink) 26%, transparent),
-                0 2px 8px color-mix(in srgb, var(--ink) 8%, transparent);
+  --shadow-sheet: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  --shadow-pop: 0 18px 40px -12px color-mix(in srgb, var(--ink) 28%, transparent),
+                0 2px 8px color-mix(in srgb, var(--ink) 9%, transparent);
 
   --t-fast: 120ms;
   --t-mid: 200ms;
@@ -79,50 +60,4 @@
 
   --rail-w: 60px;
   --side-w: 424px;
-  --gutter-w: 104px;
-}
-
-html[data-mood="neutral"],
-html:has(#pv-mood-neutral:checked) {
-  --paper: #ECEDF0;
-  --sheet: #FFFFFF;
-  --well: #EEF0F3;
-  --line: #DFE1E6;
-  --line-strong: #BFC3CC;
-  --ink: #17181C;
-  --ink-2: #484C56;
-  --ink-3: #666A75;
-  --mark: #F4EA9C;
-}
-
-html[data-accent="calm"],
-html:has(#pv-accent-calm:checked) { --accent: #3B5BA5; }
-
-html[data-accent="sage"],
-html:has(#pv-accent-sage:checked) { --accent: #3D6952; }
-
-html[data-accent="ink"],
-html:has(#pv-accent-ink:checked) { --accent: var(--ink); --accent-ink: var(--sheet); }
-
-html[data-font="onest"],
-html:has(#pv-font-onest:checked) { --font-ui: "Onest", system-ui, sans-serif; --k: 1; }
-
-html[data-font="manrope"],
-html:has(#pv-font-manrope:checked) { --font-ui: "Manrope", system-ui, sans-serif; --k: 1; }
-
-html[data-font="golos"],
-html:has(#pv-font-golos:checked) { --font-ui: "Golos Text", system-ui, sans-serif; --k: 1; }
-
-html[data-density="medium"],
-html:has(#pv-density-medium:checked) {
-  --s-xs: 13px;
-  --s-sm: 14px;
-  --s-base: 15px;
-  --s-note: 16px;
-  --s-h: 17px;
-  --s-title: 34px;
-  --row: 36px;
-  --ctl: 36px;
-  --pad: 24px;
-  --gap: 16px;
 }
