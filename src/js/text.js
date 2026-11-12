@@ -42,3 +42,49 @@ export function flagIcon(flag, labelled = false) {
   }
   return svg;
 }
+
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+export function clock(date) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+export function when(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return `сегодня в ${clock(d)}`;
+  if (diff === 1) return `вчера в ${clock(d)}`;
+  const date = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === now.getFullYear() ? `${date} в ${clock(d)}` : `${date} ${d.getFullYear()}`;
+}
+
+export function size(bytes) {
+  const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+  let n = Number(bytes) || 0;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i += 1;
+  }
+  const text = i === 0 || n >= 10 ? String(Math.round(n)) : n.toFixed(1).replace('.', ',');
+  return `${text} ${units[i]}`;
+}
+
+export function el(tag, className = '', text = '') {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+export function day(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = new Date();
+  const text = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === now.getFullYear() ? text : `${text} ${d.getFullYear()}`;
+}

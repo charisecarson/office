@@ -46,6 +46,23 @@ final class Settings extends Base {
 				),
 			)
 		);
+
+		register_rest_route(
+			self::NS,
+			'/settings/files-check',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'files_check' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+			)
+		);
+	}
+
+	/**
+	 * Закрыт ли каталог файлов от прямых запросов.
+	 */
+	public function files_check(): \WP_REST_Response {
+		return rest_ensure_response( \Office\Core\Files::check_protection() );
 	}
 
 	/**

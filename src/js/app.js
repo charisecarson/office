@@ -1,8 +1,10 @@
 import { initShell } from './shell.js';
 import { showFlash } from './toast.js';
+import { initPromptCopy } from './prompt.js';
 
 initShell();
 showFlash();
+initPromptCopy();
 
 const screen = document.querySelector('.shell')?.dataset.screen;
 

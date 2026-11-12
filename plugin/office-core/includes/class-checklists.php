@@ -1,0 +1,556 @@
+<?php
+/**
+ * Чек-листы задач и их пункты (ТЗ, 3.4), выборки для правых колонок.
+ *
+ * @package Office\Core
+ */
+
+namespace Office\Core;
+
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- свои таблицы, имена из Schema::table(), списки id приведены к int.
+
+/**
+ * Чек-лист принадлежит задаче или подзадаче (глубина 2 и больше). Вложенных пунктов нет.
+ */
+final class Checklists {
+
+	public const TITLE_MAX   = 255;
+	public const TEXT_MAX    = 1000;
+	public const DEFAULT     = 'Чек-лист';
+
+	/**
+	 * Чек-лист: строка из базы.
+	 *
+	 * @param int $id Чек-лист.
+	 * @return array<string,mixed>|null
+	 */
+	public static function row( int $id ): ?array {
+		global $wpdb;
+		$table = Schema::table( 'checklists' );
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT id, node_id, title, position FROM $table WHERE id = %d", $id ), ARRAY_A );
+		return $row ? self::cast_list( $row ) : null;
+	}
+
+	/**
+	 * Пункт: строка из базы.
+	 *
+	 * @param int $id Пункт.
+	 * @return array<string,mixed>|null
+	 */
+	public static function item_row( int $id ): ?array {
+		global $wpdb;
+		$table = Schema::table( 'checklist_items' );
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT id, checklist_id, text, is_done, done_at, note_id, position FROM $table WHERE id = %d", $id ), ARRAY_A );
+		return $row ? self::cast_item( $row ) : null;
+	}
+
+	/**
+	 * Узел, которому можно вести чек-лист: задача или подзадача не в архиве.
+	 *
+	 * @param int $node_id Узел.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function target( int $node_id ) {
+		$node = Nodes::row( $node_id );
+		if ( ! $node ) {
+			return Rest\Base::not_found( 'Задача не найдена. Обнови страницу.' );
+		}
+		if ( $node['depth'] < 2 ) {
+			return Db::bad( 'office_bad_target', 'Чек-листы есть у задач и подзадач.' );
+		}
+		if ( Nodes::is_hidden( $node ) ) {
+			return Db::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
+		}
+		return $node;
+	}
+
+	/**
+	 * Чек-листы узла с пунктами.
+	 *
+	 * @param int $node_id Узел.
+	 * @return list<array<string,mixed>>
+	 */
+	public static function for_node( int $node_id ): array {
+		return self::load( 'c.node_id = %d', array( $node_id ) )[ $node_id ] ?? array();
+	}
+
+	/**
+	 * Новый чек-лист в конце.
+	 *
+	 * @param int    $node_id Узел.
+	 * @param string $title   Название.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function create( int $node_id, string $title ) {
+		$node = self::target( $node_id );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		global $wpdb;
+		$table = Schema::table( 'checklists' );
+		$now   = Schema::now();
+		$pos   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $table WHERE node_id = %d", $node_id ) ) + 1;
+		if ( ! $wpdb->insert(
+			$table,
+			array(
+				'node_id'    => $node_id,
+				'title'      => $title,
+				'position'   => $pos,
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		) ) {
+			return Rest\Base::db_error();
+		}
+		Nodes::touch( $node['project_id'] );
+		return self::for_list( (int) $wpdb->insert_id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Переименование.
+	 *
+	 * @param int    $id    Чек-лист.
+	 * @param string $title Название.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function rename( int $id, string $title ) {
+		$list = self::row( $id );
+		if ( ! $list ) {
+			return Rest\Base::not_found( 'Чек-лист не найден. Обнови страницу.' );
+		}
+		$node = self::target( $list['node_id'] );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		global $wpdb;
+		$ok = $wpdb->update( Schema::table( 'checklists' ), array( 'title' => $title, 'updated_at' => Schema::now() ), array( 'id' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		if ( false === $ok ) {
+			return Rest\Base::db_error();
+		}
+		return self::for_list( $id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Удаление чек-листа вместе с пунктами.
+	 *
+	 * @param int $id Чек-лист.
+	 * @return array{deleted:bool,id:int}|\WP_Error
+	 */
+	public static function delete( int $id ) {
+		$list = self::row( $id );
+		if ( ! $list ) {
+			return Rest\Base::not_found( 'Чек-лист не найден. Обнови страницу.' );
+		}
+		$node = self::target( $list['node_id'] );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		global $wpdb;
+		$t = array(
+			'lists' => Schema::table( 'checklists' ),
+			'items' => Schema::table( 'checklist_items' ),
+		);
+		return Db::transaction(
+			static function () use ( $wpdb, $t, $id, $node ) {
+				Db::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['items']} WHERE checklist_id = %d", $id ) ) );
+				Db::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['lists']} WHERE id = %d", $id ) ) );
+				Nodes::touch( $node['project_id'] );
+				return array(
+					'deleted' => true,
+					'id'      => $id,
+				);
+			}
+		);
+	}
+
+	/**
+	 * Новый пункт в конце.
+	 *
+	 * @param int    $list_id Чек-лист.
+	 * @param string $text    Текст.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function add_item( int $list_id, string $text ) {
+		$list = self::row( $list_id );
+		if ( ! $list ) {
+			return Rest\Base::not_found( 'Чек-лист не найден. Обнови страницу.' );
+		}
+		$node = self::target( $list['node_id'] );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		global $wpdb;
+		$table = Schema::table( 'checklist_items' );
+		$now   = Schema::now();
+		$pos   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $table WHERE checklist_id = %d", $list_id ) ) + 1;
+		if ( ! $wpdb->insert(
+			$table,
+			array(
+				'checklist_id' => $list_id,
+				'text'         => $text,
+				'is_done'      => 0,
+				'position'     => $pos,
+				'created_at'   => $now,
+				'updated_at'   => $now,
+			)
+		) ) {
+			return Rest\Base::db_error();
+		}
+		Nodes::touch( $node['project_id'] );
+		return self::item( (int) $wpdb->insert_id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Правка пункта: текст, отметка, ссылка на заметку (0 — снять). Заметка должна быть той же задачи.
+	 *
+	 * @param int                 $id     Пункт.
+	 * @param array<string,mixed> $fields text, done, note_id.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function update_item( int $id, array $fields ) {
+		$item = self::item_row( $id );
+		$list = $item ? self::row( $item['checklist_id'] ) : null;
+		if ( ! $item || ! $list ) {
+			return Rest\Base::not_found( 'Пункт не найден. Обнови страницу.' );
+		}
+		$node = self::target( $list['node_id'] );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+
+		$data = array();
+		if ( isset( $fields['text'] ) ) {
+			$data['text'] = $fields['text'];
+		}
+		if ( isset( $fields['done'] ) ) {
+			$done            = (bool) $fields['done'];
+			$data['is_done'] = $done ? 1 : 0;
+			if ( $done !== $item['done'] ) {
+				$data['done_at'] = $done ? Schema::now() : null;
+			}
+		}
+		if ( array_key_exists( 'note_id', $fields ) ) {
+			$note_id = (int) $fields['note_id'];
+			if ( $note_id > 0 ) {
+				$note = Notes::row( $note_id );
+				if ( ! $note || $note['node_id'] !== $node['id'] ) {
+					return Db::bad( 'office_bad_note', 'Связать можно только с заметкой этой же задачи.' );
+				}
+			}
+			$data['note_id'] = $note_id > 0 ? $note_id : null;
+		}
+		if ( ! $data ) {
+			return Db::bad( 'office_nothing', 'Нечего сохранять.' );
+		}
+
+		global $wpdb;
+		$data['updated_at'] = Schema::now();
+		if ( false === $wpdb->update( Schema::table( 'checklist_items' ), $data, array( 'id' => $id ) ) ) {
+			return Rest\Base::db_error();
+		}
+		Nodes::touch( $node['project_id'] );
+		return self::item( $id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Удаление пункта.
+	 *
+	 * @param int $id Пункт.
+	 * @return array{deleted:bool,id:int}|\WP_Error
+	 */
+	public static function delete_item( int $id ) {
+		$item = self::item_row( $id );
+		$list = $item ? self::row( $item['checklist_id'] ) : null;
+		if ( ! $item || ! $list ) {
+			return Rest\Base::not_found( 'Пункт не найден. Обнови страницу.' );
+		}
+		$node = self::target( $list['node_id'] );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		global $wpdb;
+		if ( false === $wpdb->delete( Schema::table( 'checklist_items' ), array( 'id' => $id ), array( '%d' ) ) ) {
+			return Rest\Base::db_error();
+		}
+		Nodes::touch( $node['project_id'] );
+		return array(
+			'deleted' => true,
+			'id'      => $id,
+		);
+	}
+
+	/**
+	 * Порядок пунктов: полный список id чек-листа в новом порядке.
+	 *
+	 * @param int   $list_id Чек-лист.
+	 * @param int[] $ids     Id пунктов.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function reorder_items( int $list_id, array $ids ) {
+		$list = self::row( $list_id );
+		if ( ! $list ) {
+			return Rest\Base::not_found( 'Чек-лист не найден. Обнови страницу.' );
+		}
+		$node = self::target( $list['node_id'] );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		global $wpdb;
+		$table = Schema::table( 'checklist_items' );
+		$have  = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT id FROM $table WHERE checklist_id = %d", $list_id ) ) );
+		$ids   = array_map( 'intval', $ids );
+		$a     = $have;
+		$b     = $ids;
+		sort( $a );
+		sort( $b );
+		if ( $a !== $b ) {
+			return Db::conflict( 'office_stale', 'Список пунктов изменился. Обнови страницу.' );
+		}
+		return Db::transaction(
+			static function () use ( $wpdb, $table, $ids, $list_id ) {
+				foreach ( $ids as $i => $item_id ) {
+					Db::ok( $wpdb->update( $table, array( 'position' => $i + 1 ), array( 'id' => $item_id ), array( '%d' ), array( '%d' ) ) );
+				}
+				return self::for_list( $list_id );
+			}
+		);
+	}
+
+	/**
+	 * Незавершённые чек-листы задач проекта в порядке дерева. Задача попадает в список, пока в ней есть невыполненный пункт.
+	 *
+	 * @param int $project_id Проект.
+	 * @return list<array<string,mixed>>
+	 */
+	public static function open_in_project( int $project_id ): array {
+		return self::project_tasks( $project_id, false );
+	}
+
+	/**
+	 * Чек-листы задач «В работе» по всем доступным проектам, сгруппированные по проектам.
+	 *
+	 * @param int $user_id Пользователь.
+	 * @return list<array<string,mixed>>
+	 */
+	public static function active( int $user_id ): array {
+		$out = array();
+		foreach ( Projects::visible( $user_id ) as $project ) {
+			$tasks = self::project_tasks( $project['id'], true );
+			if ( $tasks ) {
+				$out[] = array(
+					'project' => array(
+						'id'    => $project['id'],
+						'title' => $project['title'],
+						'url'   => $project['url'],
+					),
+					'tasks'   => $tasks,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Задачи проекта с чек-листами в порядке дерева.
+	 *
+	 * @param int  $project_id  Проект.
+	 * @param bool $in_progress true — задачи «В работе» с любым чек-листом; false — задачи с невыполненными пунктами.
+	 * @return list<array<string,mixed>>
+	 */
+	private static function project_tasks( int $project_id, bool $in_progress ): array {
+		$map = Nodes::project_rows( $project_id );
+		if ( ! isset( $map[ $project_id ] ) || $map[ $project_id ]['is_archived'] ) {
+			return array();
+		}
+
+		$children = array();
+		foreach ( $map as $row ) {
+			if ( null !== $row['parent_id'] && ! $row['is_archived'] ) {
+				$children[ $row['parent_id'] ][] = $row;
+			}
+		}
+		foreach ( $children as &$list ) {
+			usort( $list, static fn( $a, $b ) => array( $a['position'], $a['id'] ) <=> array( $b['position'], $b['id'] ) );
+		}
+		unset( $list );
+
+		$order = array();
+		$walk  = static function ( int $id, array $path ) use ( &$walk, &$order, $children, $map ): void {
+			foreach ( $children[ $id ] ?? array() as $row ) {
+				if ( $row['depth'] >= 2 ) {
+					$order[] = array( $row, $path );
+				}
+				$walk( $row['id'], $row['depth'] >= 1 ? array_merge( $path, array( $row['title'] ) ) : $path );
+			}
+		};
+		$walk( $project_id, array() );
+
+		$lists = self::load( 'n.project_id = %d', array( $project_id ) );
+		$out   = array();
+		foreach ( $order as [ $row, $path ] ) {
+			$node_lists = $lists[ $row['id'] ] ?? array();
+			if ( ! $node_lists ) {
+				continue;
+			}
+			$total = 0;
+			$done  = 0;
+			foreach ( $node_lists as $l ) {
+				$total += count( $l['items'] );
+				$done  += count( array_filter( $l['items'], static fn( $i ) => $i['done'] ) );
+			}
+			if ( 0 === $total ) {
+				continue;
+			}
+			if ( $in_progress ? 'in_progress' !== $row['status'] : $done >= $total ) {
+				continue;
+			}
+			$out[] = array(
+				'id'     => $row['id'],
+				'title'  => $row['title'],
+				'url'    => Nodes::url( $row ),
+				'status' => in_array( $row['status'], Projects::STATUSES, true ) ? $row['status'] : 'none',
+				'path'   => $path,
+				'done'   => $done,
+				'total'  => $total,
+				'lists'  => $node_lists,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Чек-лист по id в виде ответа API.
+	 *
+	 * @param int $id Чек-лист.
+	 * @return array<string,mixed>|null
+	 */
+	private static function for_list( int $id ): ?array {
+		$list = self::row( $id );
+		if ( ! $list ) {
+			return null;
+		}
+		foreach ( self::load( 'c.id = %d', array( $id ) )[ $list['node_id'] ] ?? array() as $l ) {
+			if ( $l['id'] === $id ) {
+				return $l;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Пункт для ответа API, с названием связанной заметки.
+	 *
+	 * @param int $id Пункт.
+	 * @return array<string,mixed>|null
+	 */
+	private static function item( int $id ): ?array {
+		$item = self::item_row( $id );
+		$list = $item ? self::row( $item['checklist_id'] ) : null;
+		if ( ! $list ) {
+			return null;
+		}
+		foreach ( self::for_list( $list['id'] )['items'] ?? array() as $i ) {
+			if ( $i['id'] === $id ) {
+				return $i;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Чек-листы с пунктами по условию, сгруппированные по узлам.
+	 *
+	 * @param string           $where Условие над таблицами c (чек-листы) и n (узлы), с плейсхолдерами.
+	 * @param array<int,mixed> $args  Значения.
+	 * @return array<int,list<array<string,mixed>>>
+	 */
+	private static function load( string $where, array $args ): array {
+		global $wpdb;
+		$lists = Schema::table( 'checklists' );
+		$items = Schema::table( 'checklist_items' );
+		$nodes = Schema::table( 'nodes' );
+		$notes = Schema::table( 'notes' );
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT c.id AS list_id, c.node_id, c.title AS list_title, c.position AS list_pos,
+					i.id AS item_id, i.text, i.is_done, i.done_at, i.note_id, i.position AS item_pos,
+					nt.title AS note_title, LEFT(nt.content_text, 120) AS note_text
+				FROM $lists c
+				JOIN $nodes n ON n.id = c.node_id
+				LEFT JOIN $items i ON i.checklist_id = c.id
+				LEFT JOIN $notes nt ON nt.id = i.note_id
+				WHERE $where
+				ORDER BY c.position, c.id, i.position, i.id",
+				$args
+			),
+			ARRAY_A
+		);
+
+		$out = array();
+		foreach ( $rows ? $rows : array() as $row ) {
+			$node_id = (int) $row['node_id'];
+			$list_id = (int) $row['list_id'];
+			if ( ! isset( $out[ $node_id ][ $list_id ] ) ) {
+				$out[ $node_id ][ $list_id ] = array(
+					'id'       => $list_id,
+					'node_id'  => $node_id,
+					'title'    => (string) $row['list_title'],
+					'position' => (int) $row['list_pos'],
+					'items'    => array(),
+				);
+			}
+			if ( null !== $row['item_id'] ) {
+				$note_label = null;
+				if ( null !== $row['note_id'] ) {
+					$note_label = '' !== (string) $row['note_title'] ? (string) $row['note_title'] : Sanitizer::excerpt( (string) $row['note_text'], 60 );
+				}
+				$out[ $node_id ][ $list_id ]['items'][] = array(
+					'id'         => (int) $row['item_id'],
+					'checklist'  => $list_id,
+					'text'       => (string) $row['text'],
+					'done'       => (bool) (int) $row['is_done'],
+					'done_at'    => Db::iso( $row['done_at'] ),
+					'note_id'    => null === $row['note_id'] ? null : (int) $row['note_id'],
+					'note_title' => $note_label,
+					'position'   => (int) $row['item_pos'],
+				);
+			}
+		}
+		return array_map( 'array_values', $out );
+	}
+
+	/**
+	 * Типы полей чек-листа.
+	 *
+	 * @param array<string,mixed> $row Строка из базы.
+	 * @return array<string,mixed>
+	 */
+	private static function cast_list( array $row ): array {
+		return array(
+			'id'       => (int) $row['id'],
+			'node_id'  => (int) $row['node_id'],
+			'title'    => (string) $row['title'],
+			'position' => (int) $row['position'],
+		);
+	}
+
+	/**
+	 * Типы полей пункта.
+	 *
+	 * @param array<string,mixed> $row Строка из базы.
+	 * @return array<string,mixed>
+	 */
+	private static function cast_item( array $row ): array {
+		return array(
+			'id'           => (int) $row['id'],
+			'checklist_id' => (int) $row['checklist_id'],
+			'text'         => (string) $row['text'],
+			'done'         => (bool) (int) $row['is_done'],
+			'note_id'      => null === $row['note_id'] ? null : (int) $row['note_id'],
+			'position'     => (int) $row['position'],
+		);
+	}
+}

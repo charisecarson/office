@@ -1,7 +1,7 @@
 <?php
 /**
- * Задача, каркас шага 3.2: путь, название, статус, метка, перенос, архив и подзадачи.
- * Заметки, закрепы, чек-лист и файлы — шаг 3.3, «Скопировать как Markdown» и импорт — шаг 4.1.
+ * Задача: путь, название, статус, метка, перенос, архив, закрепы, заметки, чек-листы, подзадачи и файлы.
+ * «Скопировать как Markdown» и импорт — шаг 4.1.
  *
  * @package Office\App
  *
@@ -20,6 +20,10 @@ $office_status   = (string) $office_task['status'];
 $office_flag     = (string) $office_task['flag'];
 $office_done     = count( array_filter( $office_children, static fn( $c ) => 'done' === $c['status'] ) );
 $office_kind     = $office_task['depth'] > 2 ? 'подзадачей' : 'задачей';
+$office_notes    = $args['data']['notes'];
+$office_lists    = $args['data']['checklists'];
+$office_files    = $args['data']['files'];
+$office_pins     = array_values( array_filter( $office_notes, static fn( $n ) => $n['pinned'] ) );
 ?>
 <main class="main main--side" id="main" data-task="<?php echo (int) $office_id; ?>" data-project="<?php echo (int) $office_project['id']; ?>" data-parent="<?php echo (int) $office_parent['id']; ?>" data-back="<?php echo esc_url( $office_parent['url'] ); ?>">
 	<div class="page">
@@ -70,24 +74,64 @@ $office_kind     = $office_task['depth'] > 2 ? 'подзадачей' : 'зад�
 				<p class="page-head__meta">
 					<?php echo esc_html( 'Создана ' . office_when( $office_task['created_at'] ) . ', изменена ' . office_when( $office_task['updated_at'] ) ); ?>
 				</p>
+
+			<section class="pins" aria-label="Закреплённые заметки" data-pins<?php echo $office_pins ? '' : ' hidden'; ?>>
+				<?php
+				foreach ( $office_pins as $office_n ) {
+					office_pin_item( $office_n );
+				}
+				?>
+			</section>
 			</header>
 
-			<section class="feed" aria-labelledby="feed-title">
+			<div class="tabs view-switch" role="radiogroup" aria-label="Блоки задачи" data-view-switch>
+				<label class="tabs__item"><input class="sr" type="radio" name="view" value="notes" checked>Заметки</label>
+				<label class="tabs__item"><input class="sr" type="radio" name="view" value="checklist">Чек-лист</label>
+				<label class="tabs__item"><input class="sr" type="radio" name="view" value="subtasks">Подзадачи</label>
+				<label class="tabs__item"><input class="sr" type="radio" name="view" value="files">Файлы</label>
+			</div>
+
+			<section class="feed" data-block="notes" data-notes-feed aria-labelledby="feed-title">
 				<div class="feed__head">
-					<h2 class="section-title" id="feed-title">Заметки</h2>
+					<h2 class="section-title" id="feed-title">Заметки <span class="count" data-notes-count><?php echo count( $office_notes ); ?></span></h2>
+					<a class="text-link" href="#" data-notes-last<?php echo $office_notes ? '' : ' hidden'; ?>><?php echo office_icon( 'arrow-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>К последней заметке</a>
 				</div>
-				<div class="panel empty">
-					<p>Заметки, закрепы, чек-лист и файлы появятся на шаге 3.3.</p>
+				<div class="panel empty feed__empty" data-notes-empty<?php echo $office_notes ? ' hidden' : ''; ?>>
+					<p>Заметок пока нет. Первая добавляется кнопкой внизу.</p>
 				</div>
+				<?php
+				foreach ( $office_notes as $office_n ) {
+					office_note_article( $office_n );
+				}
+				?>
+				<button class="new-note" type="button" data-note-new><?php echo office_icon( 'plus' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Новая заметка</button>
 			</section>
 
 		</div>
 	</div>
 </main>
 
-<aside class="side" aria-label="Подзадачи">
+<aside class="side" aria-label="Чек-лист, подзадачи и файлы">
 	<div class="side__scroll">
-		<section class="block" aria-labelledby="sub-title">
+
+		<div data-checklists>
+			<?php
+			foreach ( $office_lists as $office_list ) {
+				office_checklist_block( $office_list );
+			}
+			?>
+		</div>
+		<section class="block block--empty" data-block="checklist" data-checklist-empty<?php echo $office_lists ? ' hidden' : ''; ?> aria-labelledby="cl-empty-title">
+			<div class="block__head">
+				<h2 class="section-title" id="cl-empty-title">Чек-лист</h2>
+			</div>
+			<div class="block-empty">
+				<p>Чек-листа пока нет.</p>
+				<button class="btn btn--raised" type="button" data-list-create><?php echo office_icon( 'plus' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Создать чек-лист</button>
+			</div>
+		</section>
+
+		<section class="block" data-block="subtasks" aria-labelledby="sub-title">
 			<div class="block__head">
 				<h2 class="section-title" id="sub-title">Подзадачи <span class="count" data-subs-count><?php echo count( $office_children ); ?></span></h2>
 				<span class="block__meta" data-subs-meta><?php echo $office_done ? esc_html( office_count( $office_done, 'готова', 'готовы', 'готовы' ) ) : ''; ?></span>
@@ -105,6 +149,26 @@ $office_kind     = $office_task['depth'] > 2 ? 'подзадачей' : 'зад�
 				<span class="add-row__hint">Enter</span>
 			</form>
 		</section>
+
+		<section class="block" data-block="files" data-files aria-labelledby="files-title">
+			<div class="block__head">
+				<h2 class="section-title" id="files-title">Файлы <span class="count" data-files-count><?php echo count( $office_files ); ?></span></h2>
+			</div>
+			<ul data-files-list>
+				<?php
+				foreach ( $office_files as $office_f ) {
+					office_file_row( $office_f );
+				}
+				?>
+			</ul>
+			<div class="drop" data-drop>
+				<?php echo office_icon( 'upload' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<span class="drop__text">Перетащи файлы сюда<small>до 20 МБ каждый</small></span>
+				<button class="btn btn--raised" type="button" data-file-pick>Выбрать файлы</button>
+				<input type="file" multiple hidden data-file-input>
+			</div>
+		</section>
+
 	</div>
 </aside>
 
@@ -133,6 +197,11 @@ $office_kind     = $office_task['depth'] > 2 ? 'подзадачей' : 'зад�
 	</form>
 </dialog>
 
+<template data-note-template><?php office_note_article( office_blank_note() ); ?></template>
+<template data-pin-template><?php office_pin_item( office_blank_note() ); ?></template>
+<template data-block-template><?php office_checklist_block( array( 'id' => 0, 'title' => '', 'items' => array() ) ); ?></template>
+<template data-item-template><?php office_checklist_item( array( 'id' => 0, 'text' => '', 'done' => false, 'note_id' => null, 'note_title' => '' ) ); ?></template>
+<template data-file-template><?php office_file_row( array( 'id' => 0, 'note_id' => 0, 'name' => '', 'mime' => '', 'size' => 0, 'is_image' => false, 'url' => '/', 'created_at' => null ) ); ?></template>
 <template data-row-template><?php office_tree_row( office_blank_node( $office_task['depth'] + 1 ), false ); ?></template>
 <?php
 office_status_menu();

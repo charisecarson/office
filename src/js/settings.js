@@ -6,6 +6,7 @@ import { plural } from './text.js';
 export function initSettings() {
   initGroups();
   initLimit();
+  initFilesCheck();
 }
 
 function initGroups() {
@@ -151,6 +152,35 @@ function initLimit() {
       toast('Сохранено.');
     } catch (err) {
       show(err.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function initFilesCheck() {
+  const box = document.querySelector('[data-files-check]');
+  if (!box) return;
+  const button = box.querySelector('[data-files-check-run]');
+  const msg = box.querySelector('[data-files-check-msg]');
+  const show = (text, bad) => {
+    msg.textContent = text;
+    msg.hidden = false;
+    msg.classList.toggle('form-msg--ok', !bad);
+  };
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const res = await api('/settings/files-check', { method: 'POST' });
+      if (res.state === 'closed') {
+        show(`Каталог закрыт: прямая ссылка отвечает кодом ${res.status}. Файлы отдаются только после входа.`, false);
+      } else if (res.state === 'open') {
+        show('Каталог открыт: пробный файл доступен по прямой ссылке без входа. Любой, кто знает адрес файла, сможет его скачать. Что делать — в docs/INSTALL.md, раздел про защиту каталога.', true);
+      } else {
+        show('Проверить не удалось: сервер не смог обратиться к собственному адресу. Открой в новой вкладке без входа ссылку на пробный файл из docs/INSTALL.md: должна быть ошибка 403 или 404.', true);
+      }
+    } catch (err) {
+      toast(err.message, 'error');
     } finally {
       button.disabled = false;
     }

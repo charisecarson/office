@@ -1,8 +1,11 @@
 import { api } from './api.js';
+import { initColumnChecklists } from './column.js';
 
 export function initHome() {
   const form = initCreate();
   initFilter(form);
+  const column = document.querySelector('[data-column-checklists]');
+  if (column) initColumnChecklists(column);
 }
 
 function initFilter(form) {

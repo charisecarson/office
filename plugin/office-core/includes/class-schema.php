@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 1;
+	public const VERSION = 2;
 
 	private const OPTION = 'office_db_version';
 	private const LOCK   = 'office_db_lock';
@@ -96,6 +96,7 @@ final class Schema {
 		$items      = self::table( 'checklist_items' );
 		$files      = self::table( 'files' );
 		$members    = self::table( 'project_members' );
+		$revisions  = self::table( 'note_revisions' );
 
 		$sql = array(
 			"CREATE TABLE $nodes (
@@ -193,6 +194,17 @@ final class Schema {
   created_at datetime NOT NULL,
   PRIMARY KEY  (project_id,user_id),
   KEY user_id (user_id)
+) $c;",
+			"CREATE TABLE $revisions (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  note_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  title varchar(255) DEFAULT NULL,
+  content_html longtext NOT NULL,
+  content_md longtext NOT NULL,
+  created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY note_id (note_id)
 ) $c;",
 		);
 

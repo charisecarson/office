@@ -92,6 +92,34 @@ abstract class Base {
 	}
 
 	/**
+	 * Узел, который текущий пользователь может читать (проект и задача); иначе 404.
+	 *
+	 * @param int $id Узел.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	protected static function readable_node( int $id ) {
+		$node = \Office\Core\Nodes::row( $id );
+		if ( ! $node || ! office_can_read_project( get_current_user_id(), $node['project_id'] ) ) {
+			return self::not_found( 'Не найдено. Обнови страницу.' );
+		}
+		return $node;
+	}
+
+	/**
+	 * Заметка, которую текущий пользователь может читать; иначе 404.
+	 *
+	 * @param int $id Заметка.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	protected static function readable_note( int $id ) {
+		$note = \Office\Core\Notes::row( $id );
+		if ( ! $note || ! office_can_read_project( get_current_user_id(), $note['project_id'] ) ) {
+			return self::not_found( 'Заметка не найдена. Обнови страницу.' );
+		}
+		return $note;
+	}
+
+	/**
 	 * Нет прав.
 	 */
 	public static function forbidden(): \WP_Error {
