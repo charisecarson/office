@@ -37,6 +37,7 @@
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
   <symbol id="i-list-ol" viewBox="0 0 24 24"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></symbol>
+  <symbol id="i-list-tree" viewBox="0 0 24 24"><path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/></symbol>
   <symbol id="i-mark" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
   <symbol id="i-move" viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/></symbol>
@@ -64,10 +65,10 @@
   <input class="sr" type="checkbox" id="nav-open" aria-label="Показать список проектов">
 
   <nav class="rail" aria-label="Разделы">
-    <a class="rail__logo" href="#" aria-label="Онлайн-офис, на главную">
+    <a class="rail__logo" href="home.html" aria-label="Онлайн-офис, на главную">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="6.4" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.7" fill="currentColor"/></svg>
     </a>
-    <a class="rail__item" href="#" aria-label="Главная" data-tip="Главная" data-tip-side="right"><svg class="icon"><use href="#i-home"/></svg></a>
+    <a class="rail__item" href="home.html" aria-label="Главная" data-tip="Главная" data-tip-side="right"><svg class="icon"><use href="#i-home"/></svg></a>
     <label class="rail__item rail__item--projects" for="nav-open" aria-current="true" data-tip="Проекты" data-tip-side="right"><svg class="icon"><use href="#i-projects"/></svg></label>
     <a class="rail__item" href="#" aria-label="Справочник" data-tip="Справочник" data-tip-side="right"><svg class="icon"><use href="#i-reference"/></svg></a>
     <a class="rail__item" href="#" aria-label="Поиск" data-tip="Поиск" data-tip-side="right"><svg class="icon"><use href="#i-search"/></svg></a>
@@ -84,7 +85,7 @@
     </div>
     <div class="nav-group">
       <h2 class="nav-group__name">Клиентские</h2>
-      <a class="nav-link" href="#" aria-current="true">Сайт стоматологии <span class="count">14</span></a>
+      <a class="nav-link" href="project.html" aria-current="true">Сайт стоматологии <span class="count">14</span></a>
       <a class="nav-link" href="#">Интернет-магазин чая <span class="count">31</span></a>
       <a class="nav-link" href="#">Лендинг автошколы <span class="count">6</span></a>
     </div>
@@ -100,20 +101,20 @@
     <button class="btn btn--soft" type="button"><svg class="icon"><use href="#i-plus"/></svg>Создать проект</button>
   </aside>
 
-  <main class="main">
+  <main class="main main--side">
     <div class="page">
 
       <div class="page__main">
 
-        <header class="task-head">
-          <div class="task-head__top">
+        <header class="page-head">
+          <div class="page-head__top">
             <nav aria-label="Путь">
               <ol class="crumbs">
-                <li><a href="#">Сайт стоматологии</a></li>
+                <li><a href="project.html">Сайт стоматологии</a></li>
                 <li><a href="#">Вёрстка</a></li>
               </ol>
             </nav>
-            <div class="task-head__actions">
+            <div class="page-head__actions">
               <details class="menu menu--end" name="head-menu">
                 <summary class="btn btn--soft"><svg class="icon"><use href="#i-copy"/></svg>Скопировать как Markdown</summary>
                 <div class="menu__list">
@@ -132,8 +133,8 @@
             </div>
           </div>
 
-          <div class="task-head__title-row">
-            <h1 class="task-title" contenteditable="true" spellcheck="false" title="Нажми, чтобы переименовать">Главная страница</h1>
+          <div class="page-head__title-row">
+            <h1 class="page-title" contenteditable="true" spellcheck="false" title="Нажми, чтобы переименовать">Главная страница</h1>
 
             <details class="menu" name="head-chips">
               <summary class="chip" aria-label="Статус: В работе. Изменить"><span class="st-dot" data-status="in_progress"></span>В работе<svg class="icon icon--sm icon--chev"><use href="#i-chev-down"/></svg></summary>
@@ -154,7 +155,7 @@
               </div>
             </details>
           </div>
-          <p class="task-head__meta">Создана 3 ноября, изменена сегодня в 10:42</p>
+          <p class="page-head__meta">Создана 3 ноября, изменена сегодня в 10:42</p>
 
           <section class="pins" aria-label="Закреплённые заметки">
             <details class="pin">

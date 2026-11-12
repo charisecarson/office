@@ -40,10 +40,12 @@
 
   /* Плотность: компактно */
   --row: 32px;
+  --row-lg: 40px;
   --ctl: 32px;
   --pad: 20px;
   --gap: 10px;
   --gap-notes: 18px;
+  --gap-section: 28px;
 
   --r-ctl: 10px;
   --r-block: 12px;

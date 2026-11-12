@@ -1,0 +1,13 @@
+/* Только для макетов: фильтры работают без скриптов. В тему не переезжает. */
+
+/* Главная: фильтр по группе */
+.shell:has(#g-1:checked) .group:not([data-group="1"]),
+.shell:has(#g-2:checked) .group:not([data-group="2"]),
+.shell:has(#g-3:checked) .group:not([data-group="3"]) { display: none; }
+
+/* Проект: фильтр по статусу задачи и «Скрыть сделанные» */
+.shell:has(#st-none:checked) .tree > li:not([data-status="none"]),
+.shell:has(#st-in_progress:checked) .tree > li:not([data-status="in_progress"]),
+.shell:has(#st-paused:checked) .tree > li:not([data-status="paused"]),
+.shell:has(#st-done:checked) .tree > li:not([data-status="done"]),
+.shell:has(#hide-done:checked) .tree li[data-status="done"] { display: none; }
