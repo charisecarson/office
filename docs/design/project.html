@@ -16,6 +16,7 @@
 <svg class="sr" aria-hidden="true" focusable="false">
   <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
   <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
   <symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 010 8H7a1 1 0 01-1-1V5a1 1 0 011-1h7a4 4 0 010 8"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -99,10 +100,14 @@
       <h2 class="nav-group__name">Обучение</h2>
       <a class="nav-link" href="#">Курс по доступности <span class="count">9</span></a>
     </div>
+    <div class="nav-group">
+      <h2 class="nav-group__name">Другое</h2>
+      <a class="nav-link" href="#">Ремонт кухни <span class="count">5</span></a>
+    </div>
     <button class="btn btn--soft" type="button"><svg class="icon"><use href="#i-plus"/></svg>Создать проект</button>
   </aside>
 
-  <main class="main">
+  <main class="main main--side">
     <div class="page">
 
       <header class="page-head">
@@ -139,6 +144,7 @@
               <button class="menu__item" type="button" aria-current="true">Клиентские<svg class="icon icon--current"><use href="#i-check"/></svg></button>
               <button class="menu__item" type="button">Свои</button>
               <button class="menu__item" type="button">Обучение</button>
+              <button class="menu__item" type="button">Другое</button>
             </div>
           </details>
         </div>
@@ -162,9 +168,8 @@
         </div>
       </header>
 
-      <section class="group group--tree" aria-labelledby="d1-title">
+      <section class="group" aria-labelledby="d1-title">
         <div class="block__head">
-          <span class="grip" title="Перетащи, чтобы изменить порядок направлений"><svg class="icon"><use href="#i-grip"/></svg></span>
           <h2 class="section-title" id="d1-title">Вёрстка <span class="count">6</span></h2>
           <span class="block__meta">2 готовы</span>
           <details class="menu menu--end" name="dir-menu">
@@ -176,6 +181,7 @@
               <button class="menu__item menu__item--gap" type="button"><svg class="icon"><use href="#i-archive"/></svg>Отправить в архив</button>
             </div>
           </details>
+          <span class="grip" title="Перетащи, чтобы изменить порядок направлений"><svg class="icon"><use href="#i-grip"/></svg></span>
         </div>
         <div class="panel">
           <ul class="tree">
@@ -217,9 +223,8 @@
         </div>
       </section>
 
-      <section class="group group--tree" aria-labelledby="d2-title">
+      <section class="group" aria-labelledby="d2-title">
         <div class="block__head">
-          <span class="grip" title="Перетащи, чтобы изменить порядок направлений"><svg class="icon"><use href="#i-grip"/></svg></span>
           <h2 class="section-title" id="d2-title">Контент <span class="count">4</span></h2>
           <span class="block__meta">1 готова</span>
           <details class="menu menu--end" name="dir-menu">
@@ -231,6 +236,7 @@
               <button class="menu__item menu__item--gap" type="button"><svg class="icon"><use href="#i-archive"/></svg>Отправить в архив</button>
             </div>
           </details>
+          <span class="grip" title="Перетащи, чтобы изменить порядок направлений"><svg class="icon"><use href="#i-grip"/></svg></span>
         </div>
         <div class="panel">
           <ul class="tree">
@@ -243,9 +249,8 @@
         </div>
       </section>
 
-      <section class="group group--tree" aria-labelledby="d3-title">
+      <section class="group" aria-labelledby="d3-title">
         <div class="block__head">
-          <span class="grip" title="Перетащи, чтобы изменить порядок направлений"><svg class="icon"><use href="#i-grip"/></svg></span>
           <h2 class="section-title" id="d3-title">Запуск <span class="count">4</span></h2>
           <span class="block__meta">3 готовы</span>
           <details class="menu menu--end" name="dir-menu">
@@ -257,6 +262,7 @@
               <button class="menu__item menu__item--gap" type="button"><svg class="icon"><use href="#i-archive"/></svg>Отправить в архив</button>
             </div>
           </details>
+          <span class="grip" title="Перетащи, чтобы изменить порядок направлений"><svg class="icon"><use href="#i-grip"/></svg></span>
         </div>
         <div class="panel">
           <ul class="tree">
@@ -273,6 +279,114 @@
 
     </div>
   </main>
+
+  <aside class="side" aria-label="Заметки проекта и чек-листы задач">
+  <div class="side__scroll">
+
+    <section class="block" aria-labelledby="pn-title">
+      <div class="block__head">
+        <h2 class="section-title" id="pn-title">Заметки проекта <span class="count">3</span></h2>
+      </div>
+      <article class="snote">
+        <div class="snote__actions">
+          <button class="icon-btn icon-btn--sm" type="button" aria-label="Править" title="Править"><svg class="icon icon--sm"><use href="#i-pencil"/></svg></button>
+          <button class="icon-btn icon-btn--sm" type="button" aria-label="Удалить" title="Удалить"><svg class="icon icon--sm"><use href="#i-trash"/></svg></button>
+        </div>
+        <h3 class="snote__title">Тестовый стенд</h3><div class="prose"><p><a href="#">dent.example.com/stage</a>, вход по ссылке из письма от 3 ноября.</p></div>
+      </article>
+      <article class="snote">
+        <div class="snote__actions">
+          <button class="icon-btn icon-btn--sm" type="button" aria-label="Править" title="Править"><svg class="icon icon--sm"><use href="#i-pencil"/></svg></button>
+          <button class="icon-btn icon-btn--sm" type="button" aria-label="Удалить" title="Удалить"><svg class="icon icon--sm"><use href="#i-trash"/></svg></button>
+        </div>
+        <div class="prose"><p>Клиент отвечает по вторникам и четвергам. Срочное — звонить администратору Ольге.</p></div>
+      </article>
+      <article class="snote">
+        <div class="snote__actions">
+          <button class="icon-btn icon-btn--sm" type="button" aria-label="Править" title="Править"><svg class="icon icon--sm"><use href="#i-pencil"/></svg></button>
+          <button class="icon-btn icon-btn--sm" type="button" aria-label="Удалить" title="Удалить"><svg class="icon icon--sm"><use href="#i-trash"/></svg></button>
+        </div>
+        <h3 class="snote__title">Перед запуском</h3><div class="prose"><p>Форму записи клиент проверяет сам, без его «да» на хостинг не переносим.</p></div>
+      </article>
+      <label class="add-row"><svg class="icon icon--sm"><use href="#i-plus"/></svg><input type="text" placeholder="Новая заметка" aria-label="Новая заметка проекта"><span class="add-row__hint">Enter</span></label>
+    </section>
+
+    <section class="block" aria-labelledby="pcl-title">
+      <div class="block__head">
+        <h2 class="section-title" id="pcl-title">Чек-листы <span class="count">5</span></h2>
+        <span class="block__meta">9 из 30</span>
+      </div>
+      <ul>
+        <li>
+          <details class="tnode" open>
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Главная страница</span><span class="row__sub row__sub--check" title="Чек-лист: 4 из 7"><span class="progress progress--mini"><span class="progress__bar" style="width:57.14%"></span></span>4/7</span><a class="row__link" href="task.html" aria-label="Открыть задачу «Главная страница»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="home-0" checked><label class="row__text" for="home-0">Шапка и меню</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-1" checked><label class="row__text" for="home-1">Первый экран с кнопкой записи</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-2" checked><label class="row__text" for="home-2">Услуги: шесть карточек</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-3" checked><label class="row__text" for="home-3">Врачи: карусель с карточками</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-4"><label class="row__text" for="home-4">Форма записи</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-5"><label class="row__text" for="home-5">Отзывы без автопрокрутки</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-6"><label class="row__text" for="home-6">Подвал с картой и контактами</label></li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details class="tnode">
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="paused" role="img" aria-label="Пауза" title="Пауза"></span><span class="row__text" title="Вёрстка / Главная страница">Адаптив шапки</span><span class="row__sub row__sub--check" title="Чек-лист: 2 из 5"><span class="progress progress--mini"><span class="progress__bar" style="width:40.00%"></span></span>2/5</span><a class="row__link" href="#" aria-label="Открыть задачу «Адаптив шапки»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="adapt-0" checked><label class="row__text" for="adapt-0">1440 px</label></li>
+            <li class="row"><input class="check" type="checkbox" id="adapt-1" checked><label class="row__text" for="adapt-1">1024 px</label></li>
+            <li class="row"><input class="check" type="checkbox" id="adapt-2"><label class="row__text" for="adapt-2">768 px</label></li>
+            <li class="row"><input class="check" type="checkbox" id="adapt-3"><label class="row__text" for="adapt-3">390 px</label></li>
+            <li class="row"><input class="check" type="checkbox" id="adapt-4"><label class="row__text" for="adapt-4">Меню на телефоне</label></li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details class="tnode" open>
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Страница услуг</span><span class="row__sub row__sub--check" title="Чек-лист: 2 из 6"><span class="progress progress--mini"><span class="progress__bar" style="width:33.33%"></span></span>2/6</span><a class="row__link" href="#" aria-label="Открыть задачу «Страница услуг»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="serv-0" checked><label class="row__text" for="serv-0">Список услуг</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-1" checked><label class="row__text" for="serv-1">Карточка услуги</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-2"><label class="row__text" for="serv-2">Цены</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-3"><label class="row__text" for="serv-3">Блок «Как проходит приём»</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-4"><label class="row__text" for="serv-4">Форма записи</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-5"><label class="row__text" for="serv-5">Хлебные крошки</label></li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details class="tnode">
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="paused" role="img" aria-label="Пауза" title="Пауза"></span><span class="row__text">Тексты услуг от клиента</span><span class="row__sub row__sub--check" title="Чек-лист: 1 из 4"><span class="progress progress--mini"><span class="progress__bar" style="width:25.00%"></span></span>1/4</span><a class="row__link" href="#" aria-label="Открыть задачу «Тексты услуг от клиента»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="texts-0" checked><label class="row__text" for="texts-0">Терапия</label></li>
+            <li class="row"><input class="check" type="checkbox" id="texts-1"><label class="row__text" for="texts-1">Хирургия</label></li>
+            <li class="row"><input class="check" type="checkbox" id="texts-2"><label class="row__text" for="texts-2">Ортодонтия</label></li>
+            <li class="row"><input class="check" type="checkbox" id="texts-3"><label class="row__text" for="texts-3">Детский приём</label></li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details class="tnode">
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="none" role="img" aria-label="Без статуса" title="Без статуса"></span><span class="row__text">Перенос на хостинг клиента</span><span class="row__sub row__sub--check" title="Чек-лист: 0 из 8"><span class="progress progress--mini"><span class="progress__bar" style="width:0.00%"></span></span>0/8</span><a class="row__link" href="#" aria-label="Открыть задачу «Перенос на хостинг клиента»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="move-0"><label class="row__text" for="move-0">Доступы к хостингу</label></li>
+            <li class="row"><input class="check" type="checkbox" id="move-1"><label class="row__text" for="move-1">База данных</label></li>
+            <li class="row"><input class="check" type="checkbox" id="move-2"><label class="row__text" for="move-2">Файлы сайта</label></li>
+            <li class="row"><input class="check" type="checkbox" id="move-3"><label class="row__text" for="move-3">Домен</label></li>
+            <li class="row"><input class="check" type="checkbox" id="move-4"><label class="row__text" for="move-4">SSL-сертификат</label></li>
+            <li class="row"><input class="check" type="checkbox" id="move-5"><label class="row__text" for="move-5">Почта</label></li>
+            <li class="row"><input class="check" type="checkbox" id="move-6"><label class="row__text" for="move-6">Редиректы</label></li>
+            <li class="row"><input class="check" type="checkbox" id="move-7"><label class="row__text" for="move-7">Проверка форм</label></li>
+            </ul>
+          </details>
+        </li>
+      </ul>
+    </section>
+
+  </div>
+  </aside>
 
 </div>
 

@@ -16,6 +16,7 @@
 <svg class="sr" aria-hidden="true" focusable="false">
   <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
   <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
   <symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 010 8H7a1 1 0 01-1-1V5a1 1 0 011-1h7a4 4 0 010 8"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -99,10 +100,14 @@
       <h2 class="nav-group__name">Обучение</h2>
       <a class="nav-link" href="#">Курс по доступности <span class="count">9</span></a>
     </div>
+    <div class="nav-group">
+      <h2 class="nav-group__name">Другое</h2>
+      <a class="nav-link" href="#">Ремонт кухни <span class="count">5</span></a>
+    </div>
     <button class="btn btn--soft" type="button"><svg class="icon"><use href="#i-plus"/></svg>Создать проект</button>
   </aside>
 
-  <main class="main">
+  <main class="main main--side">
     <div class="page">
 
       <header class="page-head">
@@ -114,7 +119,7 @@
                 <label class="field"><span class="field__label">Название</span><input class="input" type="text" placeholder="Например, сайт клиники"></label>
                 <fieldset class="field">
                   <legend class="field__label">Группа</legend>
-                  <div class="picks"><label class="chip chip--pick"><input class="sr" type="radio" name="new-group" checked>Клиентские</label><label class="chip chip--pick"><input class="sr" type="radio" name="new-group">Свои</label><label class="chip chip--pick"><input class="sr" type="radio" name="new-group">Обучение</label></div>
+                  <div class="picks"><label class="chip chip--pick"><input class="sr" type="radio" name="new-group" checked>Клиентские</label><label class="chip chip--pick"><input class="sr" type="radio" name="new-group">Свои</label><label class="chip chip--pick"><input class="sr" type="radio" name="new-group">Обучение</label><label class="chip chip--pick"><input class="sr" type="radio" name="new-group">Другое</label></div>
                 </fieldset>
                 <button class="btn btn--primary" type="button">Создать проект</button>
               </div>
@@ -124,13 +129,14 @@
         <div class="page-head__title-row">
           <h1 class="page-title">Проекты</h1>
         </div>
-        <p class="page-head__meta">6 проектов, 86 задач</p>
+        <p class="page-head__meta">7 проектов, 91 задача</p>
         <div class="filters">
           <div class="picks" role="radiogroup" aria-label="Группа">
-            <label class="chip chip--pick"><input class="sr" type="radio" name="group" id="g-all" checked>Все <span class="count">6</span></label>
+            <label class="chip chip--pick"><input class="sr" type="radio" name="group" id="g-all" checked>Все <span class="count">7</span></label>
             <label class="chip chip--pick"><input class="sr" type="radio" name="group" id="g-1">Клиентские <span class="count">3</span></label>
             <label class="chip chip--pick"><input class="sr" type="radio" name="group" id="g-2">Свои <span class="count">2</span></label>
             <label class="chip chip--pick"><input class="sr" type="radio" name="group" id="g-3">Обучение <span class="count">1</span></label>
+            <label class="chip chip--pick"><input class="sr" type="radio" name="group" id="g-4">Другое <span class="count">1</span></label>
           </div>
         </div>
       </header>
@@ -165,8 +171,125 @@
         </ul>
       </section>
 
+      <section class="group" data-group="4" aria-labelledby="g4-title">
+        <div class="block__head">
+          <h2 class="section-title" id="g4-title">Другое <span class="count">1</span></h2>
+        </div>
+        <ul class="panel">
+          <li><a class="row row--lg" href="#"><span class="row__text">Ремонт кухни</span><span class="stats"><span class="stat" data-tip="Без статуса: 2"><span class="st-dot" data-status="none"></span><span class="sr">Без статуса:</span>2</span><span class="stat" data-tip="В работе: 1"><span class="st-dot" data-status="in_progress"></span><span class="sr">В работе:</span>1</span><span class="stat" data-zero data-tip="Пауза: 0"><span class="st-dot" data-status="paused"></span><span class="sr">Пауза:</span>0</span><span class="stat" data-tip="Готово: 2"><span class="st-dot" data-status="done"></span><span class="sr">Готово:</span>2</span></span><span class="row__time"><span class="sr">Изменён</span> 3 ноября</span></a></li>
+        </ul>
+      </section>
+
     </div>
   </main>
+
+  <aside class="side" aria-label="Чек-листы задач в работе">
+  <div class="side__scroll">
+
+    <section class="block" aria-labelledby="work-title">
+      <div class="block__head">
+        <h2 class="section-title" id="work-title">Чек-листы в работе <span class="count">6</span></h2>
+        <span class="block__meta">4 проекта</span>
+      </div>
+      <div class="nav-group">
+        <h3 class="nav-group__name">Сайт стоматологии</h3>
+        <ul>
+        <li>
+          <details class="tnode" open>
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Главная страница</span><span class="row__sub row__sub--check" title="Чек-лист: 4 из 7"><span class="progress progress--mini"><span class="progress__bar" style="width:57.14%"></span></span>4/7</span><a class="row__link" href="task.html" aria-label="Открыть задачу «Главная страница»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="home-0" checked><label class="row__text" for="home-0">Шапка и меню</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-1" checked><label class="row__text" for="home-1">Первый экран с кнопкой записи</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-2" checked><label class="row__text" for="home-2">Услуги: шесть карточек</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-3" checked><label class="row__text" for="home-3">Врачи: карусель с карточками</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-4"><label class="row__text" for="home-4">Форма записи</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-5"><label class="row__text" for="home-5">Отзывы без автопрокрутки</label></li>
+            <li class="row"><input class="check" type="checkbox" id="home-6"><label class="row__text" for="home-6">Подвал с картой и контактами</label></li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details class="tnode">
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Страница услуг</span><span class="row__sub row__sub--check" title="Чек-лист: 2 из 6"><span class="progress progress--mini"><span class="progress__bar" style="width:33.33%"></span></span>2/6</span><a class="row__link" href="#" aria-label="Открыть задачу «Страница услуг»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="serv-0" checked><label class="row__text" for="serv-0">Список услуг</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-1" checked><label class="row__text" for="serv-1">Карточка услуги</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-2"><label class="row__text" for="serv-2">Цены</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-3"><label class="row__text" for="serv-3">Блок «Как проходит приём»</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-4"><label class="row__text" for="serv-4">Форма записи</label></li>
+            <li class="row"><input class="check" type="checkbox" id="serv-5"><label class="row__text" for="serv-5">Хлебные крошки</label></li>
+            </ul>
+          </details>
+        </li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <h3 class="nav-group__name">Интернет-магазин чая</h3>
+        <ul>
+        <li>
+          <details class="tnode">
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Карточка товара</span><span class="row__sub row__sub--check" title="Чек-лист: 3 из 5"><span class="progress progress--mini"><span class="progress__bar" style="width:60.00%"></span></span>3/5</span><a class="row__link" href="#" aria-label="Открыть задачу «Карточка товара»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="card-0" checked><label class="row__text" for="card-0">Галерея</label></li>
+            <li class="row"><input class="check" type="checkbox" id="card-1" checked><label class="row__text" for="card-1">Цена и вес</label></li>
+            <li class="row"><input class="check" type="checkbox" id="card-2" checked><label class="row__text" for="card-2">Кнопка «В корзину»</label></li>
+            <li class="row"><input class="check" type="checkbox" id="card-3"><label class="row__text" for="card-3">Отзывы</label></li>
+            <li class="row"><input class="check" type="checkbox" id="card-4"><label class="row__text" for="card-4">Похожие чаи</label></li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details class="tnode">
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Корзина и оформление</span><span class="row__sub row__sub--check" title="Чек-лист: 1 из 6"><span class="progress progress--mini"><span class="progress__bar" style="width:16.67%"></span></span>1/6</span><a class="row__link" href="#" aria-label="Открыть задачу «Корзина и оформление»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="cart-0" checked><label class="row__text" for="cart-0">Корзина</label></li>
+            <li class="row"><input class="check" type="checkbox" id="cart-1"><label class="row__text" for="cart-1">Адрес доставки</label></li>
+            <li class="row"><input class="check" type="checkbox" id="cart-2"><label class="row__text" for="cart-2">Способ оплаты</label></li>
+            <li class="row"><input class="check" type="checkbox" id="cart-3"><label class="row__text" for="cart-3">Промокод</label></li>
+            <li class="row"><input class="check" type="checkbox" id="cart-4"><label class="row__text" for="cart-4">Письмо о заказе</label></li>
+            <li class="row"><input class="check" type="checkbox" id="cart-5"><label class="row__text" for="cart-5">Страница «Спасибо»</label></li>
+            </ul>
+          </details>
+        </li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <h3 class="nav-group__name">Онлайн-офис</h3>
+        <ul>
+        <li>
+          <details class="tnode" open>
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Макеты экранов</span><span class="row__sub row__sub--check" title="Чек-лист: 2 из 5"><span class="progress progress--mini"><span class="progress__bar" style="width:40.00%"></span></span>2/5</span><a class="row__link" href="#" aria-label="Открыть задачу «Макеты экранов»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="mock-0" checked><label class="row__text" for="mock-0">Экран задачи</label></li>
+            <li class="row"><input class="check" type="checkbox" id="mock-1" checked><label class="row__text" for="mock-1">Палитра и шрифт</label></li>
+            <li class="row"><input class="check" type="checkbox" id="mock-2"><label class="row__text" for="mock-2">Главная и проект</label></li>
+            <li class="row"><input class="check" type="checkbox" id="mock-3"><label class="row__text" for="mock-3">Канбан</label></li>
+            <li class="row"><input class="check" type="checkbox" id="mock-4"><label class="row__text" for="mock-4">Телефонный вид задачи</label></li>
+            </ul>
+          </details>
+        </li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <h3 class="nav-group__name">Курс по доступности</h3>
+        <ul>
+        <li>
+          <details class="tnode">
+            <summary class="row row--task trow"><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span><span class="st-dot" data-status="in_progress" role="img" aria-label="В работе" title="В работе"></span><span class="row__text">Модуль 3: формы</span><span class="row__sub row__sub--check" title="Чек-лист: 2 из 4"><span class="progress progress--mini"><span class="progress__bar" style="width:50.00%"></span></span>2/4</span><a class="row__link" href="#" aria-label="Открыть задачу «Модуль 3: формы»" title="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+            <li class="row"><input class="check" type="checkbox" id="forms-0" checked><label class="row__text" for="forms-0">Подписи полей</label></li>
+            <li class="row"><input class="check" type="checkbox" id="forms-1" checked><label class="row__text" for="forms-1">Сообщения об ошибках</label></li>
+            <li class="row"><input class="check" type="checkbox" id="forms-2"><label class="row__text" for="forms-2">Порядок фокуса</label></li>
+            <li class="row"><input class="check" type="checkbox" id="forms-3"><label class="row__text" for="forms-3">Домашнее задание</label></li>
+            </ul>
+          </details>
+        </li>
+        </ul>
+      </div>
+    </section>
+
+  </div>
+  </aside>
 
 </div>
 

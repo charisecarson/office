@@ -632,8 +632,9 @@ legend.field__label { margin-bottom: 6px; }
   color: var(--ink-3); cursor: grab; opacity: 0;
   transition: opacity var(--t-fast);
 }
-.row:hover .grip, .row:focus-within .grip,
-.block__head:hover .grip, .block__head:focus-within .grip { opacity: 1; }
+.row:hover .grip, .row:focus-within .grip, .block__head .grip { opacity: 1; }
+.block__head .grip { transition: color var(--t-fast); }
+.block__head .grip:hover { color: var(--ink); }
 .grip .icon { width: 14px; height: 14px; }
 
 .check {
@@ -711,7 +712,6 @@ a.row__text:hover { text-decoration: underline; text-underline-offset: 3px; text
 
 .group { margin-top: var(--gap-section); }
 .group > .block__head { padding-left: 20px; }
-.group--tree > .block__head { gap: 6px; padding-left: 8px; }
 
 .panel {
   padding: 6px;
@@ -751,6 +751,21 @@ summary .twist:hover { background: var(--press); color: var(--ink); }
 .row__sub--check { width: 88px; }
 .row__sub--tree { width: 50px; }
 .progress--mini { flex: none; width: 40px; margin: 0; }
+
+/* Боковая колонка: чек-листы задач и заметки проекта */
+.side .tnode > summary .row__text { font-weight: 500; }
+.snote {
+  position: relative; margin-bottom: 6px; padding: 10px 12px;
+  border-radius: var(--r-block); background: var(--well);
+}
+.snote__title { margin-bottom: 2px; font-size: inherit; font-weight: 600; }
+.snote .prose { font-size: var(--fz-base); line-height: 1.45; }
+.snote__actions {
+  position: absolute; top: 5px; right: 5px; display: flex; gap: 2px;
+  border-radius: 8px; background: var(--well);
+  opacity: 0; transition: opacity var(--t-fast);
+}
+.snote:hover .snote__actions, .snote:focus-within .snote__actions { opacity: 1; }
 
 /* Плюс стоит под кружком статуса, текст под названиями задач */
 .tree + .add-row { padding-left: 48px; }
