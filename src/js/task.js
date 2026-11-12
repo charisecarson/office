@@ -4,6 +4,9 @@ import { editTitle } from './edit.js';
 import { initStatusMenu } from './status-menu.js';
 import { initTree } from './tree.js';
 import { STATUSES, FLAGS, count, flagIcon } from './text.js';
+import { initNotes } from './notes.js';
+import { initChecklists } from './checklists.js';
+import { initFiles } from './files.js';
 
 export function initTask() {
   const main = document.querySelector('[data-task]');
@@ -23,6 +26,10 @@ export function initTask() {
 
   initChips(main, id);
   initMove(main, id, title);
+  initNotes(id);
+  initChecklists(id);
+  initFiles(id);
+  initViews();
 
   main.querySelector('[data-task-archive]')?.addEventListener('click', async (e) => {
     e.target.closest('details').open = false;
@@ -155,6 +162,37 @@ function initMove(main, id, title) {
     } catch (err) {
       show(err.message);
       submit.disabled = false;
+    }
+  });
+}
+
+// Телефон: одна колонка и переключатель блоков; на компьютере переключатель скрыт, data-view не влияет.
+function initViews() {
+  const shell = document.querySelector('.shell');
+  const switcher = document.querySelector('[data-view-switch]');
+  if (!shell || !switcher) return;
+  const KEY = 'office-task-view';
+  const valid = ['notes', 'checklist', 'subtasks', 'files'];
+  let view = 'notes';
+  try {
+    const saved = sessionStorage.getItem(KEY);
+    if (valid.includes(saved)) view = saved;
+  } catch {
+    // Хранилище недоступно: открываем заметки.
+  }
+  const apply = (value) => {
+    shell.dataset.view = value;
+    switcher.querySelectorAll('input').forEach((i) => {
+      i.checked = i.value === value;
+    });
+  };
+  apply(view);
+  switcher.addEventListener('change', (e) => {
+    apply(e.target.value);
+    try {
+      sessionStorage.setItem(KEY, e.target.value);
+    } catch {
+      // Не страшно: при перезагрузке откроются заметки.
     }
   });
 }

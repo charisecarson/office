@@ -5,6 +5,8 @@ import { editTitle } from './edit.js';
 import { initStatusMenu } from './status-menu.js';
 import { initTree, rowOf } from './tree.js';
 import { count, icon } from './text.js';
+import { initColumnChecklists, totalProgress } from './column.js';
+import { initProjectNotes } from './project-notes.js';
 
 export function initProject() {
   const main = document.querySelector('[data-project]');
@@ -19,6 +21,16 @@ export function initProject() {
   initHead(main, projectId);
   initFilters(main);
   initDirections(main, dirs, projectId, tree, recount);
+  initProjectNotes(projectId);
+  const column = document.querySelector('[data-column-checklists]');
+  if (column) {
+    initColumnChecklists(column, {
+      onChange: () => {
+        const { done, total } = totalProgress(column);
+        document.querySelector('[data-cl-meta]').textContent = total ? `${done} из ${total}` : '';
+      },
+    });
+  }
 }
 
 function initHead(main, projectId) {

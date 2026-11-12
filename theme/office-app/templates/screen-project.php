@@ -1,7 +1,7 @@
 <?php
 /**
  * Проект: шапка с правкой на месте, фильтры, направления с деревом задач.
- * Правая колонка (заметки проекта, чек-листы) — шаг 3.3, «Скопировать как Markdown» и импорт — шаг 4.1.
+ * Правая колонка: заметки проекта и незавершённые чек-листы задач. «Скопировать как Markdown» и импорт — шаг 4.1.
  *
  * @package Office\App
  *
@@ -21,6 +21,11 @@ foreach ( $office_groups as $office_g ) {
 	}
 }
 $office_base  = home_url( '/project/' . $office_pid . '/' );
+
+$office_pnotes = Office\Core\Notes::for_node( $office_pid );
+$office_open   = Office\Core\Checklists::open_in_project( $office_pid );
+$office_cl_all = array_sum( array_column( $office_open, 'total' ) );
+$office_cl_ok  = array_sum( array_column( $office_open, 'done' ) );
 $office_tasks = office_count_tasks( $office_dirs );
 
 $office_by_status = array_fill_keys( array_keys( OFFICE_APP_STATUSES ), 0 );
@@ -30,7 +35,7 @@ foreach ( $office_dirs as $office_d ) {
 	}
 }
 ?>
-<main class="main" id="main" data-project="<?php echo (int) $office_pid; ?>">
+<main class="main main--side" id="main" data-project="<?php echo (int) $office_pid; ?>">
 	<div class="page">
 
 		<header class="page-head">
@@ -107,6 +112,45 @@ foreach ( $office_dirs as $office_d ) {
 	</div>
 </main>
 
+<aside class="side" aria-label="Заметки проекта и чек-листы задач">
+	<div class="side__scroll">
+
+		<section class="block" data-project-notes aria-labelledby="pn-title">
+			<div class="block__head">
+				<h2 class="section-title" id="pn-title">Заметки проекта <span class="count" data-snotes-count><?php echo count( $office_pnotes ); ?></span></h2>
+				<button class="icon-btn icon-btn--sm" type="button" data-snote-full aria-label="Новая заметка в редакторе" title="Новая заметка в редакторе"><?php echo office_icon( 'pencil', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+			</div>
+			<div data-snotes>
+				<?php
+				foreach ( $office_pnotes as $office_n ) {
+					office_snote( $office_n );
+				}
+				?>
+			</div>
+			<label class="add-row" data-snote-add><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><input type="text" maxlength="500" autocomplete="off" placeholder="Новая заметка" aria-label="Новая заметка проекта"><span class="add-row__hint">Enter</span></label>
+		</section>
+
+		<section class="block" aria-labelledby="pcl-title">
+			<div class="block__head">
+				<h2 class="section-title" id="pcl-title">Чек-листы <span class="count" data-cl-count><?php echo count( $office_open ); ?></span></h2>
+				<span class="block__meta" data-cl-meta><?php echo $office_cl_all ? esc_html( $office_cl_ok . ' из ' . $office_cl_all ) : ''; ?></span>
+			</div>
+			<?php if ( ! $office_open ) : ?>
+				<p class="block-empty">Незавершённых чек-листов нет.</p>
+			<?php endif; ?>
+			<ul data-column-checklists>
+				<?php
+				foreach ( $office_open as $office_t ) {
+					office_column_task( $office_t );
+				}
+				?>
+			</ul>
+		</section>
+
+	</div>
+</aside>
+
+<template data-snote-template><?php office_snote( office_blank_note() ); ?></template>
 <template data-row-template><?php office_tree_row( office_blank_node( 2 ), false ); ?></template>
 <template data-dir-template>
 	<?php

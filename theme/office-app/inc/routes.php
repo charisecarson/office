@@ -220,10 +220,13 @@ function office_app_task_screen( int $id ): array {
 		200,
 		'projects',
 		array(
-			'project'  => Office\Core\Projects::get( $row['project_id'] ),
-			'task'     => Office\Core\Nodes::shape( $row ),
-			'path'     => array_map( array( Office\Core\Nodes::class, 'shape' ), $ancestors ),
-			'children' => Office\Core\Nodes::branch( $id ),
+			'project'    => Office\Core\Projects::get( $row['project_id'] ),
+			'task'       => Office\Core\Nodes::shape( $row ),
+			'path'       => array_map( array( Office\Core\Nodes::class, 'shape' ), $ancestors ),
+			'children'   => Office\Core\Nodes::branch( $id ),
+			'notes'      => Office\Core\Notes::for_node( $id ),
+			'checklists' => Office\Core\Checklists::for_node( $id ),
+			'files'      => Office\Core\Files::for_node( $id ),
 		)
 	);
 }

@@ -82,6 +82,12 @@ $office_group_row = static function ( array $g ): void {
 				<p class="form-msg" role="alert" hidden data-form-msg></p>
 				<button class="btn btn--primary" type="submit">Сохранить</button>
 			</form>
+			<div class="panel settings-form" data-files-check>
+				<p class="field__label">Защита каталога файлов</p>
+				<p class="field__hint">Файлы лежат в <code>uploads/office-private</code>, прямой доступ к ним закрыт файлом <code>.htaccess</code>. На некоторых хостингах правила из него не действуют: проверка пробует открыть пробный файл по прямой ссылке.</p>
+				<p class="form-msg" role="status" hidden data-files-check-msg></p>
+				<button class="btn btn--soft" type="button" data-files-check-run>Проверить каталог</button>
+			</div>
 		</section>
 
 		<section class="group" aria-labelledby="set-server-title">

@@ -416,12 +416,19 @@ final class Nodes {
 			'items'   => Schema::table( 'checklist_items' ),
 			'files'   => Schema::table( 'files' ),
 			'members' => Schema::table( 'project_members' ),
+			'revs'    => Schema::table( 'note_revisions' ),
 		);
 
-		return self::transaction(
+		$result = self::transaction(
 			static function () use ( $wpdb, $t, $node, $id, $subtree, $ids_sql ) {
-				$note_ids = array_map( 'intval', $wpdb->get_col( "SELECT id FROM {$t['notes']} WHERE node_id IN ($ids_sql)" ) );
+				$is_project = 0 === $node['depth'];
+				$note_sql   = "SELECT id FROM {$t['notes']} WHERE node_id IN ($ids_sql)" . ( $is_project ? $wpdb->prepare( ' OR project_id = %d', $id ) : '' );
+				$file_sql   = "SELECT id, token FROM {$t['files']} WHERE node_id IN ($ids_sql) OR note_id IN ($note_sql)" . ( $is_project ? $wpdb->prepare( ' OR project_id = %d', $id ) : '' );
+
+				$note_ids = array_map( 'intval', $wpdb->get_col( $note_sql ) );
 				$list_ids = array_map( 'intval', $wpdb->get_col( "SELECT id FROM {$t['lists']} WHERE node_id IN ($ids_sql)" ) );
+				$files    = $wpdb->get_results( $file_sql, ARRAY_A );
+				$tokens   = array_column( $files ? $files : array(), 'token' );
 
 				if ( $list_ids ) {
 					$lists_sql = self::ids_sql( $list_ids );
@@ -430,30 +437,39 @@ final class Nodes {
 				if ( $note_ids ) {
 					$notes_sql = self::ids_sql( $note_ids );
 					self::ok( $wpdb->query( "UPDATE {$t['items']} SET note_id = NULL WHERE note_id IN ($notes_sql)" ) );
-					self::ok( $wpdb->query( "DELETE FROM {$t['files']} WHERE note_id IN ($notes_sql)" ) );
+					self::ok( $wpdb->query( "DELETE FROM {$t['revs']} WHERE note_id IN ($notes_sql)" ) );
+					self::ok( $wpdb->query( "DELETE FROM {$t['notes']} WHERE id IN ($notes_sql)" ) );
+				}
+				if ( $files ) {
+					self::ok( $wpdb->query( 'DELETE FROM ' . $t['files'] . ' WHERE id IN (' . self::ids_sql( array_column( $files, 'id' ) ) . ')' ) );
 				}
 				self::ok( $wpdb->query( "DELETE FROM {$t['lists']} WHERE node_id IN ($ids_sql)" ) );
-				self::ok( $wpdb->query( "DELETE FROM {$t['notes']} WHERE node_id IN ($ids_sql)" ) );
-				self::ok( $wpdb->query( "DELETE FROM {$t['files']} WHERE node_id IN ($ids_sql)" ) );
 
-				if ( 0 === $node['depth'] ) {
-					self::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['notes']} WHERE project_id = %d", $id ) ) );
-					self::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['files']} WHERE project_id = %d", $id ) ) );
+				if ( $is_project ) {
 					self::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['members']} WHERE project_id = %d", $id ) ) );
 				}
 
 				self::ok( $wpdb->query( "DELETE FROM {$t['nodes']} WHERE id IN ($ids_sql)" ) );
 
-				if ( 0 !== $node['depth'] ) {
+				if ( ! $is_project ) {
 					self::touch( $node['project_id'] );
 				}
 				return array(
 					'deleted' => true,
 					'id'      => $id,
 					'nodes'   => count( $subtree ),
+					'tokens'  => $tokens,
 				);
 			}
 		);
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		// Файлы с диска удаляются после фиксации транзакции (DECISIONS № 133).
+		Files::unlink_tokens( $result['tokens'] );
+		unset( $result['tokens'] );
+		return $result;
 	}
 
 	/**
@@ -741,16 +757,7 @@ final class Nodes {
 	 * @return mixed|\WP_Error
 	 */
 	private static function transaction( callable $work ) {
-		global $wpdb;
-		$wpdb->query( 'START TRANSACTION' );
-		try {
-			$result = $work();
-		} catch ( Db_Failure $e ) {
-			$wpdb->query( 'ROLLBACK' );
-			return Rest\Base::db_error();
-		}
-		$wpdb->query( 'COMMIT' );
-		return $result ?? Rest\Base::db_error();
+		return Db::transaction( $work );
 	}
 
 	/**

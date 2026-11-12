@@ -1,7 +1,7 @@
 <?php
 /**
  * Главная: проекты по группам, фильтр по группе, создание проекта.
- * Правая колонка (чек-листы задач в работе) — шаг 3.3.
+ * Правая колонка: чек-листы задач «В работе».
  *
  * @package Office\App
  */
@@ -12,12 +12,17 @@ $office_entries = office_grouped_projects();
 $office_groups  = Office\Core\Groups::all();
 $office_total   = 0;
 $office_tasks   = 0;
+$office_active  = Office\Core\Checklists::active( get_current_user_id() );
+$office_a_count = 0;
+foreach ( $office_active as $office_a ) {
+	$office_a_count += count( $office_a['tasks'] );
+}
 foreach ( $office_entries as $office_entry ) {
 	$office_total += count( $office_entry['projects'] );
 	$office_tasks += array_sum( array_column( $office_entry['projects'], 'tasks' ) );
 }
 ?>
-<main class="main" id="main">
+<main class="main main--side" id="main">
 	<div class="page">
 
 		<header class="page-head">
@@ -97,3 +102,31 @@ foreach ( $office_entries as $office_entry ) {
 
 	</div>
 </main>
+
+<aside class="side" aria-label="Чек-листы задач в работе">
+	<div class="side__scroll">
+		<section class="block" aria-labelledby="work-title">
+			<div class="block__head">
+				<h2 class="section-title" id="work-title">Чек-листы в работе <span class="count"><?php echo (int) $office_a_count; ?></span></h2>
+				<span class="block__meta"><?php echo $office_active ? esc_html( office_count( count( $office_active ), 'проект', 'проекта', 'проектов' ) ) : ''; ?></span>
+			</div>
+			<?php if ( ! $office_active ) : ?>
+				<p class="block-empty">Здесь появятся чек-листы задач со статусом «В работе».</p>
+			<?php endif; ?>
+			<div data-column-checklists>
+				<?php foreach ( $office_active as $office_a ) : ?>
+					<div class="nav-group">
+						<h3 class="nav-group__name"><a href="<?php echo esc_url( $office_a['project']['url'] ); ?>"><?php echo esc_html( $office_a['project']['title'] ); ?></a></h3>
+						<ul>
+							<?php
+							foreach ( $office_a['tasks'] as $office_t ) {
+								office_column_task( $office_t );
+							}
+							?>
+						</ul>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		</section>
+	</div>
+</aside>

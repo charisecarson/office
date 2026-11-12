@@ -68,6 +68,7 @@ function office_app_config(): string {
 		'rest'  => untrailingslashit( rest_url( 'office/v1' ) ),
 		'nonce' => wp_create_nonce( 'wp_rest' ),
 		'home'  => home_url( '/' ),
+		'user'  => get_current_user_id(),
 	);
 	return (string) wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 }
