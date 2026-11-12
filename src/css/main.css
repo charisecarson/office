@@ -1,0 +1,4 @@
+/* Точка сборки assets/dist/app.css */
+@import "./tokens.css";
+@import "./fonts.css";
+@import "./app.css";

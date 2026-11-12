@@ -1,0 +1,36 @@
+<?php
+/**
+ * Подключение модулей плагина.
+ *
+ * @package Office\Core
+ */
+
+namespace Office\Core;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Точка входа.
+ */
+final class Plugin {
+
+	/**
+	 * Подключает хуки модулей.
+	 */
+	public static function boot(): void {
+		Hardening::register();
+		Login_Limiter::register();
+
+		add_action( 'plugins_loaded', array( Schema::class, 'maybe_upgrade' ), 5 );
+		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
+	}
+
+	/**
+	 * Регистрирует маршруты REST.
+	 */
+	public static function register_routes(): void {
+		( new Rest\Groups() )->register();
+		( new Rest\Projects() )->register();
+		( new Rest\Settings() )->register();
+	}
+}
