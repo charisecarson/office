@@ -10,6 +10,7 @@
   --ink: #1E1B16;
   --ink-2: #514A3E;
   --ink-3: #6F6758;
+  --grey: #A39A86;
   --mark: #F2E79A;
 
   /* Цвет: синий для ссылок и главных кнопок, красный только для срочного */
@@ -17,9 +18,10 @@
   --accent-ink: #FFFFFF;
   --urgent: #C5301B;
 
-  /* Статусы: монохромная растяжка */
-  --st-plan: #A39A86;
-  --st-pause: #615A4D;
+  /* Статусы: «В работе» синий, остальные в монохроме */
+  --st-none: var(--grey);
+  --st-progress: var(--accent);
+  --st-pause: #8A8170;
   --st-done: var(--ink);
 
   --soft: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -41,6 +43,7 @@
   --ctl: 32px;
   --pad: 20px;
   --gap: 10px;
+  --gap-notes: 18px;
 
   --r-ctl: 10px;
   --r-block: 12px;
@@ -51,6 +54,8 @@
   --shadow-sheet: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
   --shadow-pop: 0 18px 40px -12px color-mix(in srgb, var(--ink) 28%, transparent),
                 0 2px 8px color-mix(in srgb, var(--ink) 9%, transparent);
+  --shadow-lift: 0 28px 56px -12px color-mix(in srgb, var(--ink) 40%, transparent),
+                 0 4px 12px color-mix(in srgb, var(--ink) 11%, transparent);
 
   --t-fast: 120ms;
   --t-mid: 200ms;
