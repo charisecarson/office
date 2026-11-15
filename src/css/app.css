@@ -1231,7 +1231,6 @@ textarea.input { height: auto; min-height: 120px; padding: 10px 12px; resize: ve
 .dcard[data-collapsed] .dcard__count { display: inline; }
 .dcard[data-collapsed] > .tree, .dcard[data-collapsed] > .add-row { display: none; }
 .dcard[data-collapsed] > .dcard__head { border-bottom: 0; }
-@media (prefers-reduced-motion: reduce) { .dcard__toggle .icon { transition: none; } }
 .dcard > .add-row { margin: 0 6px 6px; }
 .dcard__head .grip { opacity: 1; }
 

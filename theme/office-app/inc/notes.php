@@ -106,7 +106,7 @@ function office_pin_item( array $note ): void {
 }
 
 /**
- * Пункт чек-листа. В чек-листе проекта вместо связи с постом ссылка на задачу, а ручка порядка — кнопка (Alt + ↑ / ↓).
+ * Пункт чек-листа. Ручка порядка — кнопка (Alt + ↑ / ↓). В чек-листе проекта вместо связи с постом ссылка на задачу.
  *
  * @param array<string,mixed> $item    Пункт.
  * @param bool                $project Пункт чек-листа проекта.
@@ -116,11 +116,7 @@ function office_checklist_item( array $item, bool $project = false ): void {
 	$note = ! $project && $item['note_id'] ? (int) $item['note_id'] : 0;
 	$task = $project && ! empty( $item['task_id'] ) ? (int) $item['task_id'] : 0;
 	printf( '<li class="row" data-item="%d" data-note="%d"%s>', (int) $id, (int) $note, $project ? ' data-task="' . (int) $task . '"' : '' );
-	if ( $project ) {
-		office_item_grip( (string) $item['text'] );
-	} else {
-		printf( '<span class="grip" title="Перетащи, чтобы изменить порядок">%s</span>', office_icon( 'grip' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	}
+	office_item_grip( (string) $item['text'] );
 	printf( '<input class="check" type="checkbox" id="ci-%d"%s>', (int) $id, ! empty( $item['done'] ) ? ' checked' : '' );
 	printf( '<label class="row__text" for="ci-%d" data-item-text>%s</label>', (int) $id, esc_html( (string) $item['text'] ) );
 	printf(

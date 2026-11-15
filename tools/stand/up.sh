@@ -53,11 +53,13 @@ mkdir -p "$WP/wp-content/plugins" "$WP/wp-content/themes" "$WP/wp-content/upload
 ln -sfn "$REPO/plugin/office-core" "$WP/wp-content/plugins/office-core"
 ln -sfn "$REPO/theme/office-app" "$WP/wp-content/themes/office-app"
 
-# Только стенд: письма не отправляются, а пишутся строками JSON в <каталог>/mail.log; окно писем о комментариях берётся из
+# Только стенд: автообновления выключены; письма не отправляются, а пишутся строками JSON в <каталог>/mail.log; окно писем о комментариях берётся из
 # файла <каталог>/mail-window (секунды), если он есть.
 mkdir -p "$WP/wp-content/mu-plugins"
 cat >"$WP/wp-content/mu-plugins/office-stand.php" <<PHP
 <?php
+// Ядро стенда не обновляется само: иначе посреди прогона cron ставит новую версию и сайт отвечает 503 (режим обслуживания).
+add_filter( 'automatic_updater_disabled', '__return_true' );
 add_filter( 'pre_wp_mail', static function ( \$null, \$atts ) {
 	file_put_contents( '$STAND/mail.log', wp_json_encode( array( 'to' => \$atts['to'], 'subject' => \$atts['subject'], 'message' => \$atts['message'], 'at' => time() ), JSON_UNESCAPED_UNICODE ) . "\n", FILE_APPEND );
 	return true;
