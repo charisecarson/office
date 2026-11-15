@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Office Core
  * Description: Логика онлайн-офиса: таблицы, права, REST API.
- * Version: 0.28.0
+ * Version: 0.29.0
  * Requires at least: 6.9
  * Requires PHP: 8.1
  * Author: Charise Carson
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_CORE_VERSION', '0.28.0' );
+define( 'OFFICE_CORE_VERSION', '0.29.0' );
 define( 'OFFICE_CORE_DIR', __DIR__ );
 
 require_once __DIR__ . '/includes/access.php';
