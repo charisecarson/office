@@ -220,7 +220,7 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
     } else if (word === 'чек-лист') {
       const owner = ownerOf(level, true);
       const list = { title: unescape(line(rest)) || DEFAULT_LIST, items: [], lines: [], line: ln };
-      if (owner.depth < 2) fail(ln, 'Чек-листы есть у задач и подзадач. Выбери задачу в списке «Куда».');
+      if (owner.depth === 1) fail(ln, 'У направления чек-листов нет. Они бывают у проекта, задачи и подзадачи: выбери проект или задачу в списке «Куда».');
       owner.checklists.push(list);
       target = { kind: 'list', lines: list.lines };
     } else {
@@ -423,7 +423,8 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
 
   // Ссылка пункта на заметку ищется по заголовку в пределах той же задачи; не найдена — остаётся текстом.
   function checkLinks(owner, existing) {
-    const titles = new Set([...owner.notes.map((n) => n.title).filter(Boolean), ...(owner === root ? existing : [])]);
+    // У чек-листа проекта ссылок на посты нет: пункт остаётся текстом со стрелкой.
+    const titles = owner.depth === 0 ? new Set() : new Set([...owner.notes.map((n) => n.title).filter(Boolean), ...(owner === root ? existing : [])]);
     owner.checklists.forEach((list) => {
       list.items.forEach((item) => {
         if (!item.noteTitle) return;

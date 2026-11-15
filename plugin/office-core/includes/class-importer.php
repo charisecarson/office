@@ -224,8 +224,8 @@ final class Importer {
 		if ( ! is_array( $lists ) ) {
 			return self::bad( 'Чек-листы: ожидается список.' );
 		}
-		if ( $lists && $depth < 2 ) {
-			return self::bad( 'Чек-листы есть у задач и подзадач.' );
+		if ( $lists && 1 === $depth ) {
+			return self::bad( 'Чек-листы есть у проектов, задач и подзадач.' );
 		}
 		foreach ( $lists as $list ) {
 			if ( ! is_array( $list ) || ! is_array( $list['items'] ?? array() ) ) {
@@ -341,7 +341,8 @@ final class Importer {
 		$nodes_t = Schema::table( 'nodes' );
 
 		$titles = array();
-		if ( $dest && $part['checklists'] ) {
+		// У чек-листа проекта ссылок на посты нет: такой пункт остаётся текстом со стрелкой.
+		if ( $dest && $part['checklists'] && 0 !== $owner['depth'] ) {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare( "SELECT id, title FROM $notes_t WHERE scope = 'task' AND node_id = %d AND title IS NOT NULL ORDER BY created_at, id", $owner['id'] ),
 				ARRAY_A
@@ -358,7 +359,7 @@ final class Importer {
 				$fresh[ $note['title'] ] ??= $id;
 			}
 		}
-		$titles = $fresh + $titles;
+		$titles = 0 === $owner['depth'] ? array() : $fresh + $titles;
 
 		if ( $dest && $part['cards'] ) {
 			$pos = Wall::tail( 'wall', $owner['id'] );

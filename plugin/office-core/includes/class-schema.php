@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 13;
+	public const VERSION = 14;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
@@ -246,12 +246,14 @@ final class Schema {
   is_done tinyint(1) NOT NULL DEFAULT 0,
   done_at datetime DEFAULT NULL,
   note_id bigint(20) unsigned DEFAULT NULL,
+  task_id bigint(20) unsigned DEFAULT NULL,
   position int(11) NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY checklist_id (checklist_id),
-  KEY note_id (note_id)
+  KEY note_id (note_id),
+  KEY task_id (task_id)
 ) $c;",
 			"CREATE TABLE $files (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

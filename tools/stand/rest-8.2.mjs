@@ -20,11 +20,11 @@ const reorder = (group_id, ids, who = s) => who.api('/projects/reorder', { metho
 const create = async (title, gid = GA.id) => (await s.api('/projects', { method: 'POST', body: { title, group_id: gid } })).data;
 
 console.log('Схема 13 и начальные позиции');
-check('версия схемы 13', sql("select option_value from wp_options where option_name = 'office_db_version'") === '13');
+check('версия схемы не ниже 13', Number(sql("select option_value from wp_options where option_name = 'office_db_version'")) >= 13);
 // Откат версии и позиций, как было до шага: следующий запрос догоняет схему и раскладывает проекты по активности.
 sql("update wp_office_nodes set position = 1 where depth = 0; update wp_options set option_value = '12' where option_name = 'office_db_version'");
 await s.raw('/');
-check('схема догнана до 13 сама', sql("select option_value from wp_options where option_name = 'office_db_version'") === '13');
+check('схема догнана сама (не ниже 13)', Number(sql("select option_value from wp_options where option_name = 'office_db_version'")) >= 13);
 const expected = sql('select group_concat(id order by activity_at desc, id desc) from wp_office_nodes where depth = 0 group by group_id order by group_id').split('\n');
 const actual = sql('select group_concat(id order by position, id desc) from wp_office_nodes where depth = 0 group by group_id order by group_id').split('\n');
 check('внутри группы позиции идут по прежней активности', JSON.stringify(expected) === JSON.stringify(actual), { expected, actual });

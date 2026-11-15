@@ -188,7 +188,7 @@ const bad = async (name, body, code = 400) => {
   check(`${name}: ничего не создано`, (await counts(project.id)) === before);
 };
 await bad('заметка у направления', pay({ notes: [{ title: 'X', html: '<p>x</p>' }] }, impDir));
-await bad('чек-лист у проекта', pay({ checklists: [{ title: 'X', items: [] }] }, project.id));
+await bad('чек-лист у направления', pay({ checklists: [{ title: 'X', items: [] }] }, impDir));
 await bad('неверный статус', pay({ children: [task('A'), task('Б', { status: 'бред' })] }, impDir));
 await bad('пустое название', pay({ children: [task('A'), task('   ')] }, impDir));
 await bad('слишком длинное название', pay({ children: [task('x'.repeat(300))] }, impDir));
