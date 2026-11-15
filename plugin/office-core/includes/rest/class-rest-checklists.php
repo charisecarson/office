@@ -14,7 +14,7 @@ use Office\Core\Text;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * POST /checklists, PATCH/DELETE /checklists/{id}, POST /checklist-items, PATCH/DELETE /checklist-items/{id},
+ * POST /checklists, PATCH/DELETE /checklists/{id}, POST /checklist-items (в чек-лист или в проект), PATCH/DELETE /checklist-items/{id},
  * POST /checklist-items/reorder, GET /nodes/{id}/checklists, GET /projects/{id}/checklists, GET /checklists/active.
  */
 final class Checklists extends Base {
@@ -74,7 +74,14 @@ final class Checklists extends Base {
 				'callback'            => array( $this, 'add_item' ),
 				'permission_callback' => array( $this, 'can_manage' ),
 				'args'                => array(
-					'checklist_id' => self::id_arg(),
+					'checklist_id' => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+					),
+					'node_id'      => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+					),
 					'text'         => self::line_arg( Store::TEXT_MAX, false ),
 					'task_id'      => array(
 						'type'    => 'integer',
@@ -242,7 +249,8 @@ final class Checklists extends Base {
 	}
 
 	/**
-	 * Новый пункт.
+	 * Новый пункт: в чек-лист `checklist_id` или, для чек-листа проекта, в проект `node_id` (первый чек-лист проекта,
+	 * при его отсутствии новый; см. Store::add_project_item()). Нужен ровно один из двух параметров.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
@@ -256,7 +264,12 @@ final class Checklists extends Base {
 				return $check;
 			}
 		}
-		$item = Store::add_item( (int) $request['checklist_id'], $text, $task_id );
+		$list_id = (int) $request->get_param( 'checklist_id' );
+		$node_id = (int) $request->get_param( 'node_id' );
+		if ( ( $list_id > 0 ) === ( $node_id > 0 ) ) {
+			return Db::bad( 'office_bad_target', 'Укажи чек-лист или проект.' );
+		}
+		$item = $list_id ? Store::add_item( $list_id, $text, $task_id ) : Store::add_project_item( $node_id, $text, $task_id );
 		if ( is_wp_error( $item ) ) {
 			return $item;
 		}

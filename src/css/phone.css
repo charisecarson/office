@@ -64,6 +64,8 @@
 .shell[data-view="subtasks"] [data-block="subtasks"],
 .shell[data-view="files"] [data-block="files"] { display: block; }
 .shell[data-view="talk"] [data-block="talk"] { display: grid; }
+/* Скрытый блок (пустой чек-лист задачи при существующих) не показывается и в своём режиме */
+.shell [data-block][hidden] { display: none; }
 .shell[data-view="notes"] .side, .shell[data-view="talk"] .side { display: none; }
 /* Чек-лист проекта лежит в колонке проекта, где переключателя блоков нет: блок виден всегда */
 [data-project-checklist] [data-block] { display: block; }

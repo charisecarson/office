@@ -213,6 +213,7 @@ final class Checklists {
 		);
 		return Db::transaction(
 			static function () use ( $wpdb, $t, $id, $node ) {
+				self::lock_node( $node['id'] );
 				Db::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['items']} WHERE checklist_id = %d", $id ) ) );
 				Db::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['lists']} WHERE id = %d", $id ) ) );
 				Nodes::touch( $node['project_id'] );
@@ -271,6 +272,81 @@ final class Checklists {
 		if ( is_wp_error( $node ) ) {
 			return $node;
 		}
+		$text = self::item_text( $node, $text, $task_id );
+		if ( is_wp_error( $text ) ) {
+			return $text;
+		}
+		$id = Db::transaction( static fn() => self::insert_item( $list_id, $text, $task_id ) );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		Nodes::touch( $node['project_id'] );
+		return self::item( $id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Новый пункт чек-листа проекта без номера чек-листа: в первый чек-лист проекта, а если чек-листа нет — в новый
+	 * «Чек-лист проекта». Строка проекта заблокирована до конца транзакции: из двух одновременных запросов второй ждёт
+	 * первый и добавляет пункт в уже созданный чек-лист, второго чек-листа не появляется.
+	 *
+	 * @param int      $node_id Проект.
+	 * @param string   $text    Текст; пустой допустим только вместе с задачей.
+	 * @param int|null $task_id Задача или подзадача проекта.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function add_project_item( int $node_id, string $text, ?int $task_id = null ) {
+		$node = self::target( $node_id );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		if ( 0 !== $node['depth'] ) {
+			return Db::bad( 'office_bad_target', 'Без чек-листа пункт добавляется только в чек-лист проекта.' );
+		}
+		$text = self::item_text( $node, $text, $task_id );
+		if ( is_wp_error( $text ) ) {
+			return $text;
+		}
+		global $wpdb;
+		$lists = Schema::table( 'checklists' );
+		$id    = Db::transaction(
+			static function () use ( $wpdb, $lists, $node_id, $text, $task_id ) {
+				self::lock_node( $node_id );
+				$list_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $lists WHERE node_id = %d ORDER BY position, id LIMIT 1 FOR UPDATE", $node_id ) );
+				if ( ! $list_id ) {
+					$now = Schema::now();
+					Db::ok(
+						$wpdb->insert(
+							$lists,
+							array(
+								'node_id'    => $node_id,
+								'title'      => self::PROJECT_TITLE,
+								'position'   => 1,
+								'created_at' => $now,
+								'updated_at' => $now,
+							)
+						)
+					);
+					$list_id = (int) $wpdb->insert_id;
+				}
+				return self::insert_item( $list_id, $text, $task_id );
+			}
+		);
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		Nodes::touch( $node['project_id'] );
+		return self::item( $id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Текст нового пункта: у пункта-ссылки на задачу без текста — название задачи.
+	 *
+	 * @param array<string,mixed> $node    Узел чек-листа.
+	 * @param string              $text    Текст.
+	 * @param int|null            $task_id Задача.
+	 * @return string|\WP_Error
+	 */
+	private static function item_text( array $node, string $text, ?int $task_id ) {
 		if ( $task_id ) {
 			$task = self::link_target( $task_id, $node );
 			if ( is_wp_error( $task ) ) {
@@ -283,26 +359,52 @@ final class Checklists {
 		if ( '' === $text ) {
 			return Db::bad( 'office_bad_text', 'Напиши текст пункта.' );
 		}
+		return $text;
+	}
+
+	/**
+	 * Вставка пункта в конец чек-листа. Вызывается внутри транзакции.
+	 *
+	 * @param int      $list_id Чек-лист.
+	 * @param string   $text    Текст.
+	 * @param int|null $task_id Задача.
+	 * @return int Id пункта.
+	 * @throws Db_Failure Если запрос не выполнился.
+	 */
+	private static function insert_item( int $list_id, string $text, ?int $task_id ): int {
 		global $wpdb;
 		$table = Schema::table( 'checklist_items' );
 		$now   = Schema::now();
-		$pos   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $table WHERE checklist_id = %d", $list_id ) ) + 1;
-		if ( ! $wpdb->insert(
-			$table,
-			array(
-				'checklist_id' => $list_id,
-				'text'         => $text,
-				'is_done'      => 0,
-				'task_id'      => $task_id ? $task_id : null,
-				'position'     => $pos,
-				'created_at'   => $now,
-				'updated_at'   => $now,
+		$pos   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $table WHERE checklist_id = %d FOR UPDATE", $list_id ) ) + 1;
+		Db::ok(
+			$wpdb->insert(
+				$table,
+				array(
+					'checklist_id' => $list_id,
+					'text'         => $text,
+					'is_done'      => 0,
+					'task_id'      => $task_id ? $task_id : null,
+					'position'     => $pos,
+					'created_at'   => $now,
+					'updated_at'   => $now,
+				)
 			)
-		) ) {
-			return Rest\Base::db_error();
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Блокирует строку узла до конца транзакции. Порядок блокировок везде один: узел, чек-лист, пункты.
+	 *
+	 * @param int $node_id Узел.
+	 * @throws Db_Failure Если строки нет или запрос не выполнился.
+	 */
+	private static function lock_node( int $node_id ): void {
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		if ( null === $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $nodes WHERE id = %d FOR UPDATE", $node_id ) ) ) {
+			throw new Db_Failure();
 		}
-		Nodes::touch( $node['project_id'] );
-		return self::item( (int) $wpdb->insert_id ) ?? Rest\Base::db_error();
 	}
 
 	/**

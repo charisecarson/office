@@ -1,4 +1,3 @@
-import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
 import { toast } from './toast.js';
 import { confirmDialog, inputDialog, infoDialog } from './dialog.js';
@@ -28,7 +27,8 @@ export function updateProgress(block) {
 }
 
 // Чек-листы задачи в правой колонке: пункты, порядок, связь с заметками, сами списки.
-// project: чек-лист проекта (DECISIONS № 394–397). Пункт связан с задачей, а не с постом; ручка порядка — кнопка с Alt + ↑ / ↓;
+// Ручка порядка — кнопка с Alt + ↑ / ↓ (item-sort.js), и у задачи, и у проекта (DECISIONS № 396, 404).
+// project: чек-лист проекта (DECISIONS № 394–397). Пункт связан с задачей, а не с постом;
 // у проекта без чек-листа стоит «пустой» блок (номер 0), сам чек-лист создаётся при первом пункте.
 export function initChecklists(nodeId, { project = false } = {}) {
   const root = document.querySelector('[data-checklists]');
@@ -54,24 +54,27 @@ export function initChecklists(nodeId, { project = false } = {}) {
     return run;
   };
 
-  // Живой блок для записи (вызывается только из очереди): у проекта без чек-листа сначала создаётся чек-лист. Если он уже есть
-  // (создан в другой вкладке), подхватывается он, а не создаётся второй.
-  const ensureBlock = async (block) => {
-    if (block.isConnected && block.dataset.checklist !== '0') return block;
-    const first = root.firstElementChild;
-    if (first && first.dataset.checklist !== '0') return first;
-    let lists = await api(`/nodes/${nodeId}/checklists`);
-    if (!lists.length) lists = [await api('/checklists', { method: 'POST', body: { node_id: nodeId, title: projectTitle } })];
-    root.replaceChildren(...lists.map((list) => makeBlock(list)));
-    return root.firstElementChild;
-  };
-
+  // Пункт в живой чек-лист. У проекта без чек-листа на экране пункт уходит в проект: сервер кладёт его в первый чек-лист
+  // проекта или создаёт его, второго чек-листа при гонке вкладок не бывает (DECISIONS № 403). Затем чек-листы берутся
+  // с сервера: так подхватывается и чек-лист, созданный в другой вкладке.
   const addItem = (block, body) => enqueue(async () => {
-    const live = await ensureBlock(block);
-    const item = await api('/checklist-items', { method: 'POST', body: { checklist_id: Number(live.dataset.checklist), ...body } });
-    live.querySelector('[data-items]').append(makeItem(item));
-    updateProgress(live);
-    return live;
+    const first = root.firstElementChild;
+    const live = block.isConnected && block.dataset.checklist !== '0' ? block : first?.dataset.checklist !== '0' ? first : null;
+    if (live) {
+      const item = await api('/checklist-items', { method: 'POST', body: { checklist_id: Number(live.dataset.checklist), ...body } });
+      live.querySelector('[data-items]').append(makeItem(item));
+      updateProgress(live);
+      return live;
+    }
+    const item = await api('/checklist-items', { method: 'POST', body: { node_id: nodeId, ...body } });
+    let lists;
+    try {
+      lists = await api(`/nodes/${nodeId}/checklists`);
+    } catch {
+      lists = [{ id: item.checklist, title: projectTitle, items: [item] }];
+    }
+    root.replaceChildren(...lists.map((list) => makeBlock(list)));
+    return root.querySelector(`[data-checklist="${item.checklist}"]`) ?? root.firstElementChild;
   });
 
   const makeItem = (item) => {
@@ -110,6 +113,7 @@ export function initChecklists(nodeId, { project = false } = {}) {
     const slot = li.querySelector('[data-item-link], [data-item-note]');
     const next = item.note_id ? linkEl(item) : linkButton();
     slot.replaceWith(next);
+    labelGrip(li);
   };
 
   const labelGrip = (li) => {
@@ -136,31 +140,7 @@ export function initChecklists(nodeId, { project = false } = {}) {
     return b;
   };
 
-  const bindSort = (block) => {
-    const list = block.querySelector('[data-items]');
-    if (project) {
-      bindItemSort(list);
-      return;
-    }
-    Sortable.create(list, {
-      handle: '.grip',
-      draggable: '> li',
-      animation: 180,
-      ghostClass: 'is-ghost',
-      dragClass: 'is-drag',
-      fallbackOnBody: true,
-      onEnd: async (e) => {
-        if (e.oldIndex === e.newIndex) return;
-        const ids = [...list.children].map((li) => Number(li.dataset.item));
-        try {
-          await api('/checklist-items/reorder', { method: 'POST', body: { checklist_id: Number(block.dataset.checklist), ids } });
-        } catch (err) {
-          list.insertBefore(e.item, list.children[e.oldIndex] ?? null);
-          toast(err.message, 'error');
-        }
-      },
-    });
-  };
+  const bindSort = (block) => bindItemSort(block.querySelector('[data-items]'));
 
   const makeBlock = (list) => {
     const block = blockTemplate.content.firstElementChild.cloneNode(true);
