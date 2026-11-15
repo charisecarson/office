@@ -31,6 +31,8 @@ if (screen === 'home') {
   import('./archive.js').then((m) => m.initArchive());
 } else if (screen === 'plan') {
   import('./plan.js').then((m) => m.initPlan());
+} else if (screen === 'client-home') {
+  import('./home-tree.js').then((m) => m.initHomeTree());
 } else if (screen === 'search') {
   import('./search.js').then((m) => m.initSearch());
 }

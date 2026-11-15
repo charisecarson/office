@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_APP_VERSION', '0.28.0' );
+define( 'OFFICE_APP_VERSION', '0.29.0' );
 define( 'OFFICE_APP_DIR', __DIR__ );
 
 require_once __DIR__ . '/inc/view.php';

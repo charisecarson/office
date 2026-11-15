@@ -402,6 +402,11 @@ final class Nodes {
 			}
 			$data['group_id'] = (int) $fields['group_id'];
 			$formats[]        = '%d';
+			// В другой группе проект встаёт первым (DECISIONS № 385).
+			if ( $data['group_id'] !== $node['group_id'] ) {
+				$data['position'] = Projects::top_position( $data['group_id'], $id );
+				$formats[]        = '%d';
+			}
 		}
 		if ( ! $data && ! isset( $fields['pinned'] ) ) {
 			return self::bad( 'office_nothing', 'Нечего сохранять.' );
@@ -1142,18 +1147,19 @@ final class Nodes {
 	 */
 	private static function set_archived( array $node, bool $archived ) {
 		global $wpdb;
-		$now = Schema::now();
-		$ok  = $wpdb->update(
-			Schema::table( 'nodes' ),
-			array(
-				'is_archived' => $archived ? 1 : 0,
-				'archived_at' => $archived ? $now : null,
-				'updated_at'  => $now,
-			),
-			array( 'id' => $node['id'] ),
-			array( '%d', '%s', '%s' ),
-			array( '%d' )
+		$now     = Schema::now();
+		$data    = array(
+			'is_archived' => $archived ? 1 : 0,
+			'archived_at' => $archived ? $now : null,
+			'updated_at'  => $now,
 		);
+		$formats = array( '%d', '%s', '%s' );
+		// Проект из архива возвращается первым в своей группе (DECISIONS № 385).
+		if ( ! $archived && 0 === $node['depth'] ) {
+			$data['position'] = Projects::top_position( (int) $node['group_id'], $node['id'] );
+			$formats[]        = '%d';
+		}
+		$ok = $wpdb->update( Schema::table( 'nodes' ), $data, array( 'id' => $node['id'] ), $formats, array( '%d' ) );
 		if ( false === $ok ) {
 			return Rest\Base::db_error();
 		}

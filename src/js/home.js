@@ -1,13 +1,17 @@
+import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
 import { initColumnChecklists } from './column.js';
 import { initStatusMenu, openStatusMenu } from './status-menu.js';
 import { toast } from './toast.js';
 import { STATUSES, FLAGS, flagIcon } from './text.js';
+import { initHomeTree } from './home-tree.js';
 
 export function initHome() {
   const form = initCreate();
   initFilter(form);
   initProjectRows();
+  initProjectOrder();
+  initHomeTree();
   const column = document.querySelector('[data-column-checklists]');
   if (column) initColumnChecklists(column);
 }
@@ -124,5 +128,73 @@ function initProjectRows() {
       const li = flagBtn.closest('li[data-id]');
       openStatusMenu(flagBtn, { flag: li.dataset.flag }, (pick) => save(li, { flag: pick.flag }), { statuses: false });
     }
+  });
+}
+
+// Ручной порядок проектов внутри группы (DECISIONS № 385): ручка, касание с задержкой, Alt + ↑ / ↓ в строке.
+// На сервер уходит весь список группы; при отказе строка возвращается на место.
+function initProjectOrder() {
+  const main = document.getElementById('main');
+  if (!main) return;
+  let queue = Promise.resolve();
+
+  const syncPanel = (group, ids) => {
+    const box = document.querySelector(`[data-nav-group="${group}"]`);
+    if (!box) return;
+    for (const id of ids) {
+      const a = box.querySelector(`[data-nav-project="${id}"]`);
+      if (a) box.append(a);
+    }
+  };
+
+  const send = (list, revert) => {
+    const group = Number(list.closest('section[data-group]').dataset.group);
+    const ids = [...list.children].map((li) => Number(li.dataset.id));
+    queue = queue.then(async () => {
+      try {
+        await api('/projects/reorder', { method: 'POST', body: { group_id: group, ids } });
+        syncPanel(group, ids);
+      } catch (err) {
+        revert();
+        toast(err.message, 'error');
+      }
+    });
+  };
+
+  main.querySelectorAll('section[data-group] > .dcard__list').forEach((list) => {
+    let next = null;
+    Sortable.create(list, {
+      handle: '[data-project-grip]',
+      draggable: '> li',
+      animation: 180,
+      ghostClass: 'is-ghost',
+      dragClass: 'is-drag',
+      delay: 200,
+      delayOnTouchOnly: true,
+      onStart: (e) => {
+        next = e.item.nextElementSibling;
+      },
+      onEnd: (e) => {
+        if (e.oldIndex === e.newIndex) return;
+        const back = next;
+        send(list, () => list.insertBefore(e.item, back));
+      },
+    });
+  });
+
+  main.addEventListener('keydown', (e) => {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const row = e.target.closest?.('.row--project');
+    const li = row?.parentElement;
+    const list = li?.parentElement;
+    if (!list?.matches('section[data-group] > .dcard__list')) return;
+    e.preventDefault();
+    const up = e.key === 'ArrowUp';
+    const sibling = up ? li.previousElementSibling : li.nextElementSibling;
+    if (!sibling) return;
+    const back = li.nextElementSibling;
+    if (up) sibling.before(li); else sibling.after(li);
+    e.target.focus();
+    send(list, () => list.insertBefore(li, back));
   });
 }

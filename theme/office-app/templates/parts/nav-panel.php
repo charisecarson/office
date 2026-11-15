@@ -30,7 +30,7 @@ $office_flat    = $office_manage ? array() : Office\Core\Projects::visible( get_
 		<div class="nav-group" data-nav-group="<?php echo (int) $office_entry['group']['id']; ?>" data-open>
 			<h2 class="nav-group__head"><button class="nav-group__name" type="button" aria-expanded="true" data-nav-group-toggle><?php echo esc_html( $office_entry['group']['name'] ); ?><?php echo office_icon( 'chev-right', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="count"><?php echo count( $office_entry['projects'] ); ?></span></button></h2>
 			<?php foreach ( $office_entry['projects'] as $office_p ) : ?>
-				<a class="nav-link" href="<?php echo esc_url( $office_p['url'] ); ?>"<?php echo $office_p['id'] === $office_open_id ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $office_p['title'] ); ?> <?php echo ! empty( $office_p['unread'] ) ? '<span class="nav-new" role="img" aria-label="Есть непрочитанное" title="Есть непрочитанные комментарии"></span>' : '<span class="count">' . (int) $office_p['tasks'] . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+				<a class="nav-link" data-nav-project="<?php echo (int) $office_p['id']; ?>" href="<?php echo esc_url( $office_p['url'] ); ?>"<?php echo $office_p['id'] === $office_open_id ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $office_p['title'] ); ?> <?php echo ! empty( $office_p['unread'] ) ? '<span class="nav-new" role="img" aria-label="Есть непрочитанное" title="Есть непрочитанные комментарии"></span>' : '<span class="count">' . (int) $office_p['tasks'] . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 			<?php endforeach; ?>
 		</div>
 	<?php endforeach; ?>

@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 12;
+	public const VERSION = 13;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
@@ -81,6 +81,9 @@ final class Schema {
 
 			if ( $from < 1 ) {
 				self::seed_groups();
+			}
+			if ( $from >= 1 && $from < 13 ) {
+				Projects::seed_positions();
 			}
 
 			Roles::install();

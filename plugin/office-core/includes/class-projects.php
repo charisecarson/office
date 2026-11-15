@@ -21,7 +21,7 @@ final class Projects {
 	public const STATUSES          = array( 'none', 'in_progress', 'paused', 'done' );
 
 	/**
-	 * Активные проекты, доступные пользователю: по порядку групп, внутри — по последнему изменению.
+	 * Активные проекты, доступные пользователю: по порядку групп, внутри — ручной порядок (DECISIONS № 385).
 	 *
 	 * @param int      $user_id  Пользователь.
 	 * @param int|null $group_id Только эта группа.
@@ -49,7 +49,7 @@ final class Projects {
 			FROM $nodes p
 			LEFT JOIN $groups g ON g.id = p.group_id
 			WHERE " . implode( ' AND ', $where ) . '
-			ORDER BY g.position IS NULL, g.position, g.id, p.activity_at DESC, p.id DESC';
+			ORDER BY g.position IS NULL, g.position, g.id, p.position, p.id DESC';
 
 		$rows = $args
 			? $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -134,7 +134,7 @@ final class Projects {
 
 		$ok = $wpdb->insert(
 			$nodes,
-			$base + array(
+			array_replace( $base, array( 'position' => self::top_position( $group_id ) ) ) + array(
 				'project_id'  => 0,
 				'parent_id'   => null,
 				'depth'       => 0,
@@ -166,6 +166,72 @@ final class Projects {
 		$wpdb->query( 'COMMIT' );
 
 		return self::get( $id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Позиция «первым в группе»: на единицу меньше наименьшей среди проектов группы. Для нового проекта, переноса
+	 * в другую группу и возврата из архива.
+	 *
+	 * @param int $group_id Группа.
+	 * @param int $except   Проект, который встаёт на место (его позиция не учитывается).
+	 */
+	public static function top_position( int $group_id, int $except = 0 ): int {
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		$min   = $wpdb->get_var(
+			$wpdb->prepare( "SELECT MIN(position) FROM $nodes WHERE depth = 0 AND group_id = %d AND id <> %d", $group_id, $except )
+		);
+		return null === $min ? 1 : (int) $min - 1;
+	}
+
+	/**
+	 * Ручной порядок проектов группы: полный список активных проектов группы в новом порядке.
+	 * Порядок правкой не считается: время проекта и активность не меняются.
+	 *
+	 * @param int   $group_id Группа.
+	 * @param int[] $ids      Активные проекты группы в новом порядке.
+	 * @return true|\WP_Error
+	 */
+	public static function reorder( int $group_id, array $ids ) {
+		global $wpdb;
+		$nodes   = Schema::table( 'nodes' );
+		$current = array_map(
+			'intval',
+			$wpdb->get_col( $wpdb->prepare( "SELECT id FROM $nodes WHERE depth = 0 AND is_archived = 0 AND group_id = %d", $group_id ) )
+		);
+
+		$given  = array_map( 'intval', $ids );
+		$sorted = $given;
+		sort( $sorted );
+		sort( $current );
+		if ( $sorted !== $current || count( array_unique( $given ) ) !== count( $given ) ) {
+			return new \WP_Error( 'office_reorder_mismatch', 'Список проектов устарел. Обнови страницу.', array( 'status' => 409 ) );
+		}
+
+		return Db::transaction(
+			static function () use ( $wpdb, $nodes, $given ) {
+				foreach ( $given as $i => $id ) {
+					Db::ok( $wpdb->update( $nodes, array( 'position' => $i + 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) );
+				}
+				return true;
+			}
+		);
+	}
+
+	/**
+	 * Начальные позиции проектов (схема 13): внутри группы по прежнему порядку, сверху последний изменённый.
+	 * Архивные тоже получают место, чтобы порядок был полным.
+	 */
+	public static function seed_positions(): void {
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		$rows  = $wpdb->get_results( "SELECT id, group_id FROM $nodes WHERE depth = 0 ORDER BY group_id, activity_at DESC, id DESC", ARRAY_A );
+		$next  = array();
+		foreach ( $rows ? $rows : array() as $row ) {
+			$group          = (int) $row['group_id'];
+			$next[ $group ] = ( $next[ $group ] ?? 0 ) + 1;
+			$wpdb->update( $nodes, array( 'position' => $next[ $group ] ), array( 'id' => (int) $row['id'] ), array( '%d' ), array( '%d' ) );
+		}
 	}
 
 	/**

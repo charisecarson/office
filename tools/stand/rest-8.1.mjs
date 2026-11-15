@@ -21,7 +21,7 @@ const patch = (id, body, who = s) => who.api(`/nodes/${id}`, { method: 'PATCH', 
 const code = (r) => r.data?.code;
 
 console.log('Схема');
-check('версия схемы 12', sql("select option_value from wp_options where option_name = 'office_db_version'") === '12');
+check('версия схемы не ниже 12', Number(sql("select option_value from wp_options where option_name = 'office_db_version'")) >= 12);
 check('у nodes есть колонка color', sql("show columns from wp_office_nodes like 'color'") !== '');
 
 console.log('\nНачальное состояние проекта (владелица)');
@@ -94,6 +94,7 @@ check('PATCH /nodes/{id} с меткой у клиента: 403', r.status === 4
 check('клиент ничего не изменил', (await mine()).color === 'done' && (await mine()).flag === 'none');
 const rawClient = await (await c.raw('/')).text();
 check('в HTML главной клиента нет ни color, ни flag проекта', !/data-color|data-flag|data-title/.test(rawClient));
+check('в HTML главной клиента нет ручки порядка', !/data-project-grip/.test(rawClient));
 
 console.log('\nРазметка главной владелицы');
 await patch(P.id, { color: 'in_progress', flag: 'urgent' });
@@ -110,8 +111,8 @@ check('общее меню статуса и метки одно на стран
 
 console.log('\nРазметка главной клиента');
 const chtml = await (await c.raw('/')).text();
-const cli = chtml.match(/<li><div class="row row--lg row--project">.*?<\/li>/s)?.[0] ?? '';
-check('у клиента строка проекта — ссылка и метка, без кнопок', cli.includes(`/project/${P.id}/`) && !/<button/.test(cli), cli.slice(0, 300));
+const cli = chtml.match(new RegExp(`<li data-id="${P.id}"><div class="row row--lg row--project">.*?</li>`, 's'))?.[0] ?? '';
+check('у клиента строка проекта — стрелка дерева, ссылка и метка, без кнопок цвета, метки и порядка', cli.includes(`/project/${P.id}/`) && (cli.match(/<button/g) ?? []).length === 1 && /data-tree-toggle/.test(cli), cli.slice(0, 300));
 check('у клиента нет счётчиков статусов и времени изменения', !/class="stats?"|row__time|class="stat[ "]/.test(chtml));
 check('у клиента нет меню статуса и метки', !/data-status-menu/.test(chtml));
 

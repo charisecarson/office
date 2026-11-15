@@ -247,7 +247,7 @@ check('удаление клиента: его отметки и записи п
 
 console.log('\nНастройки');
 p = await page(s, '/settings/');
-check('настройки: схема 12, выключатель писем владелице, выключатель у клиента', /версия 12/.test(p.html) && p.html.includes('data-comment-mail') && p.html.includes('data-client-mail'), p.status);
+check('настройки: схема 13, выключатель писем владелице, выключатель у клиента', /версия 13/.test(p.html) && p.html.includes('data-comment-mail') && p.html.includes('data-client-mail'), p.status);
 
 appendFileSync(MAIL, '');
 summary();

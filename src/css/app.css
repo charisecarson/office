@@ -1376,6 +1376,32 @@ button.nav-group__name:hover { background: var(--soft); color: var(--ink); }
 /* Строка проекта: название-ссылка, справа метка непрочитанного и кнопка метки; слева кнопка цвета */
 .row--project { gap: 8px; }
 .row--project .st-btn { height: 28px; margin: 0; }
+/* Раскрытие проекта деревом и ручной порядок (шаг 8.2): стрелка слева, ручка справа, видна при наведении */
+.row__toggle {
+  display: grid; place-items: center; flex: none; width: 24px; height: 28px; margin-left: -6px; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer;
+  transition: color var(--t-fast), background-color var(--t-fast);
+}
+.row__toggle:hover { color: var(--ink); background: var(--soft); }
+.row__toggle .icon { transition: transform var(--t-mid) var(--ease); }
+li[data-open] > .row .row__toggle .icon { transform: rotate(90deg); }
+.row--project > .grip { margin-left: 2px; }
+.row--project .row__text { min-width: 0; overflow-wrap: anywhere; }
+/* Дерево начинается под названием проекта: у владелицы перед ним стрелка и кнопка цвета, у клиента только стрелка */
+.ptree { padding: 0 14px 10px 40px; }
+li:has(> .row > .st-btn) > .ptree { padding-left: 70px; }
+.ptree__dir + .ptree__dir { margin-top: 6px; }
+.ptree__head { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.ptree__dir-title { color: var(--ink-2); font-size: var(--fz-sm); font-weight: 500; text-decoration: none; }
+.ptree__dir-title:hover { color: var(--ink); text-decoration: underline; }
+.ptree__list .ptree__list { padding-left: 20px; }
+.ptree__row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.ptree__link { min-width: 0; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.ptree__link:hover { text-decoration: underline; }
+.ptree__row .flag { flex: none; }
+.ptree__note { margin: 0; padding: 4px 0; color: var(--ink-2); font-size: var(--fz-sm); }
+.ptree__note--error { color: var(--urgent); }
+.ptree__note .text-link { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
 
 /* Правая колонка задачи: сортировка пунктов справа, чтобы флажки и названия стояли на вертикали заголовков */
 .block--col .row > .grip { order: 10; margin-left: 2px; }

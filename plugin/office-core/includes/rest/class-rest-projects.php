@@ -14,7 +14,7 @@ use Office\Core\Projects as Store;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * GET /projects, POST /projects, GET /projects/{id}/tree.
+ * GET /projects, POST /projects, POST /projects/reorder, GET /projects/{id}/tree.
  */
 final class Projects extends Base {
 
@@ -44,6 +44,31 @@ final class Projects extends Base {
 					'args'                => array(
 						'title'    => self::line_arg( Store::TITLE_MAX ),
 						'group_id' => self::id_arg(),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/projects/reorder',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'reorder' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'group_id' => self::id_arg(),
+					'ids'      => array(
+						'type'              => 'array',
+						'required'          => true,
+						'minItems'          => 1,
+						'maxItems'          => 500,
+						'items'             => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => 'rest_sanitize_request_arg',
 					),
 				),
 			)
@@ -91,6 +116,21 @@ final class Projects extends Base {
 	public function index( \WP_REST_Request $request ): \WP_REST_Response {
 		$group = isset( $request['group'] ) ? (int) $request['group'] : null;
 		return rest_ensure_response( Store::visible( get_current_user_id(), $group ) );
+	}
+
+	/**
+	 * Ручной порядок проектов внутри группы (DECISIONS № 385). Отвечает проектами группы в новом порядке.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function reorder( \WP_REST_Request $request ) {
+		$group_id = (int) $request['group_id'];
+		if ( ! Groups::exists( $group_id ) ) {
+			return new \WP_Error( 'office_bad_group', 'Такой группы нет. Обнови страницу.', array( 'status' => 400 ) );
+		}
+		$result = Store::reorder( $group_id, array_map( 'intval', (array) $request['ids'] ) );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( Store::visible( get_current_user_id(), $group_id ) );
 	}
 
 	/**
