@@ -137,6 +137,14 @@ function office_checklist_item( array $item, bool $project = false ): void {
 			$task ? '' : ' hidden',
 			office_icon( 'arrow-up-right', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		);
+		$unlink = 'Снять привязку к задаче «' . (string) ( $item['task_title'] ?? '' ) . '»';
+		printf(
+			'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-unlink aria-label="%s" title="%s"%s>%s</button>',
+			esc_attr( $unlink ),
+			esc_attr( $unlink ),
+			$task ? '' : ' hidden',
+			office_icon( 'unlink', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		);
 	} elseif ( $note ) {
 		$label = 'Открыть пост «' . (string) $item['note_title'] . '»';
 		printf(

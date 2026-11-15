@@ -98,6 +98,12 @@ export function initChecklists(nodeId, { project = false } = {}) {
         link.setAttribute('aria-label', `Открыть задачу «${item.task_title}»`);
         link.title = `Открыть задачу «${item.task_title}»`;
       }
+      const unlink = li.querySelector('[data-item-unlink]');
+      unlink.hidden = !item.task_id;
+      if (item.task_id) {
+        unlink.setAttribute('aria-label', `Снять привязку к задаче «${item.task_title}»`);
+        unlink.title = `Снять привязку к задаче «${item.task_title}»`;
+      }
       labelGrip(li);
       return;
     }
@@ -271,6 +277,8 @@ export function initChecklists(nodeId, { project = false } = {}) {
       } catch (err) {
         toast(err.message, 'error');
       }
+    } else if (li && e.target.closest('[data-item-unlink]')) {
+      unlinkTask(li);
     } else if (li && e.target.closest('[data-item-edit]')) {
       editItem(li, block);
     } else if (li && e.target.closest('[data-item-link]')) {
@@ -323,6 +331,24 @@ export function initChecklists(nodeId, { project = false } = {}) {
       }
     });
     input.addEventListener('blur', () => finish(true));
+  };
+
+  // Снять привязку пункта проекта к задаче: пункт остаётся с тем же текстом, задача не трогается.
+  const unlinkTask = async (li) => {
+    const button = li.querySelector('[data-item-unlink]');
+    if (button.disabled) return;
+    const title = li.querySelector('[data-item-task]').title.replace(/^Открыть задачу /, '');
+    button.disabled = true;
+    try {
+      const item = await api(`/checklist-items/${li.dataset.item}`, { method: 'PATCH', body: { task_id: null } });
+      paintItem(li, item);
+      li.querySelector('[data-item-edit]').focus();
+      toast(`Пункт больше не привязан к задаче ${title}.`, 'info');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
   };
 
   const linkNote = (li) => {

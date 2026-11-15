@@ -989,7 +989,7 @@ a.btn { text-decoration: none; }
 /* Перетаскивание направления: кнопка, чтобы порядок менялся и с клавиатуры */
 .grip--btn { padding: 0; border: 0; border-radius: 6px; background: none; }
 .grip--btn:focus-visible { opacity: 1; }
-.row__link[hidden], .menu[hidden] { display: none; }
+.row__link[hidden], .row__ghost[hidden], .menu[hidden] { display: none; }
 
 .tree [hidden] { display: none; }
 /* Подзадачи в панели задачи: плоский список без раскрытия, счётчики по содержимому */
