@@ -101,7 +101,7 @@ check('группа переименована на экране и на сер�
 await s.api(`/nodes/${dir.id}`, { method: 'PATCH', body: { title: dir.title } });
 
 console.log('\nПравая колонка проекта');
-check('заголовки «Заметки» и «Чек-листы» без счётчиков', (await page.locator('.side .section-title').allInnerTexts()).map((t) => t.trim()).join('|') === 'Заметки|Чек-листы');
+check('заголовки «Чек-лист проекта», «Заметки» и «Чек-листы» без счётчиков', (await page.locator('.side .section-title').allInnerTexts()).map((t) => t.trim()).join('|') === 'Чек-лист проекта|Заметки|Чек-листы');
 const sx = await page.evaluate(() => {
   const left = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().left);
   return [left('#pn-title'), left('.side [data-column-checklists] .st-dot')];

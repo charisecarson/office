@@ -17,9 +17,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Checklists {
 
-	public const TITLE_MAX = 255;
-	public const TEXT_MAX  = 1000;
-	public const DEFAULT   = 'Чек-лист';
+	public const TITLE_MAX     = 255;
+	public const TEXT_MAX      = 1000;
+	public const DEFAULT       = 'Чек-лист';
+	public const PROJECT_TITLE = 'Чек-лист проекта';
 
 	/**
 	 * Чек-лист: строка из базы.

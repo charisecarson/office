@@ -106,22 +106,38 @@ function office_pin_item( array $note ): void {
 }
 
 /**
- * Пункт чек-листа.
+ * Пункт чек-листа. В чек-листе проекта вместо связи с постом ссылка на задачу, а ручка порядка — кнопка (Alt + ↑ / ↓).
  *
- * @param array<string,mixed> $item Пункт.
+ * @param array<string,mixed> $item    Пункт.
+ * @param bool                $project Пункт чек-листа проекта.
  */
-function office_checklist_item( array $item ): void {
+function office_checklist_item( array $item, bool $project = false ): void {
 	$id   = (int) $item['id'];
-	$note = $item['note_id'] ? (int) $item['note_id'] : 0;
-	printf( '<li class="row" data-item="%d" data-note="%d">', (int) $id, (int) $note );
-	printf( '<span class="grip" title="Перетащи, чтобы изменить порядок">%s</span>', office_icon( 'grip' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	$note = ! $project && $item['note_id'] ? (int) $item['note_id'] : 0;
+	$task = $project && ! empty( $item['task_id'] ) ? (int) $item['task_id'] : 0;
+	printf( '<li class="row" data-item="%d" data-note="%d"%s>', (int) $id, (int) $note, $project ? ' data-task="' . (int) $task . '"' : '' );
+	if ( $project ) {
+		office_item_grip( (string) $item['text'] );
+	} else {
+		printf( '<span class="grip" title="Перетащи, чтобы изменить порядок">%s</span>', office_icon( 'grip' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
 	printf( '<input class="check" type="checkbox" id="ci-%d"%s>', (int) $id, ! empty( $item['done'] ) ? ' checked' : '' );
 	printf( '<label class="row__text" for="ci-%d" data-item-text>%s</label>', (int) $id, esc_html( (string) $item['text'] ) );
 	printf(
 		'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-edit aria-label="Изменить текст" title="Изменить текст">%s</button>',
 		office_icon( 'pencil', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	if ( $note ) {
+	if ( $project ) {
+		$label = 'Открыть задачу «' . (string) ( $item['task_title'] ?? '' ) . '»';
+		printf(
+			'<a class="row__link" href="%s" data-item-task aria-label="%s" title="%s"%s>%s</a>',
+			esc_url( (string) ( $item['task_url'] ?? '#' ) ),
+			esc_attr( $label ),
+			esc_attr( $label ),
+			$task ? '' : ' hidden',
+			office_icon( 'arrow-up-right', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		);
+	} elseif ( $note ) {
 		$label = 'Открыть пост «' . (string) $item['note_title'] . '»';
 		printf(
 			'<a class="row__link" href="#note-%d" data-item-note aria-label="%s" title="%s">%s</a>',
@@ -144,11 +160,25 @@ function office_checklist_item( array $item ): void {
 }
 
 /**
- * Чек-лист задачи в правой колонке.
+ * Ручка порядка пункта чек-листа в правой колонке: кнопка, чтобы Alt + ↑ / ↓ работали с клавиатуры.
+ *
+ * @param string $text Текст пункта.
+ */
+function office_item_grip( string $text ): void {
+	printf(
+		'<button class="grip grip--btn" type="button" data-item-grip aria-label="%s" title="Перетащи, чтобы изменить порядок. С клавиатуры: Alt + ↑ / ↓">%s</button>',
+		esc_attr( '' !== $text ? 'Порядок пункта «' . $text . '»: Alt + ↑ / ↓' : 'Порядок пункта: Alt + ↑ / ↓' ),
+		office_icon( 'grip' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+}
+
+/**
+ * Чек-лист задачи или проекта в правой колонке. Чек-лист проекта с номером 0 ещё не создан: он появится при первом пункте.
  *
  * @param array<string,mixed> $checklist Чек-лист с пунктами.
+ * @param bool                $project   Чек-лист проекта.
  */
-function office_checklist_block( array $checklist ): void {
+function office_checklist_block( array $checklist, bool $project = false ): void {
 	$id    = (int) $checklist['id'];
 	$total = count( $checklist['items'] );
 	$done  = count( array_filter( $checklist['items'], static fn( $i ) => $i['done'] ) );
@@ -156,7 +186,8 @@ function office_checklist_block( array $checklist ): void {
 	echo '<div class="block__head">';
 	printf( '<h2 class="section-title" id="cl-title-%d" data-list-title>%s</h2>', (int) $id, esc_html( (string) $checklist['title'] ) );
 	printf( '<span class="block__meta" data-list-meta>%s</span>', $total ? esc_html( $done . ' из ' . $total ) : '' );
-	echo '<details class="menu menu--end"><summary class="icon-btn icon-btn--sm" aria-label="Действия с чек-листом" title="Переименовать, добавить чек-лист, удалить">' . office_icon( 'more' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<details class="menu menu--end"%s>', $project && 0 === $id ? ' hidden' : '' );
+	echo '<summary class="icon-btn icon-btn--sm" aria-label="Действия с чек-листом" title="Переименовать, добавить чек-лист, удалить">' . office_icon( 'more' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '<div class="menu__list">';
 	echo '<button class="menu__item" type="button" data-list-rename>Переименовать</button>';
 	echo '<button class="menu__item" type="button" data-list-add>Добавить чек-лист</button>';
@@ -170,7 +201,7 @@ function office_checklist_block( array $checklist ): void {
 	);
 	echo '<ul data-items>';
 	foreach ( $checklist['items'] as $item ) {
-		office_checklist_item( $item );
+		office_checklist_item( $item, $project );
 	}
 	echo '</ul>';
 	echo '<label class="add-row">' . office_icon( 'plus', 'icon--sm' ) . '<input type="text" maxlength="500" autocomplete="off" placeholder="Новый пункт" aria-label="Новый пункт чек-листа" data-item-add><span class="add-row__hint">Enter</span></label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -264,22 +295,27 @@ function office_column_task( array $task ): void {
 		esc_attr( 'Открыть задачу «' . $task['title'] . '»' ),
 		office_icon( 'arrow-up-right', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	echo '</summary><ul>';
+	echo '</summary>';
+	// Пункты каждого чек-листа лежат в своём списке: порядок меняется только внутри чек-листа.
 	$many = count( $task['lists'] ) > 1;
 	foreach ( $task['lists'] as $list ) {
 		if ( $many ) {
-			printf( '<li class="tnode__list">%s</li>', esc_html( (string) $list['title'] ) );
+			printf( '<p class="tnode__list">%s</p>', esc_html( (string) $list['title'] ) );
 		}
+		printf( '<ul data-col-items data-checklist="%d">', (int) $list['id'] );
 		foreach ( $list['items'] as $item ) {
 			printf(
-				'<li class="row" data-item="%1$d"><input class="check" type="checkbox" id="col-%1$d"%2$s><label class="row__text" for="col-%1$d">%3$s</label></li>',
+				'<li class="row" data-item="%1$d"><input class="check" type="checkbox" id="col-%1$d"%2$s><label class="row__text" for="col-%1$d">%3$s</label>',
 				(int) $item['id'],
 				! empty( $item['done'] ) ? ' checked' : '',
 				esc_html( (string) $item['text'] )
 			);
+			office_item_grip( (string) $item['text'] );
+			echo '</li>';
 		}
+		echo '</ul>';
 	}
-	echo '</ul></details></li>';
+	echo '</details></li>';
 }
 
 /**

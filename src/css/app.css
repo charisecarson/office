@@ -628,7 +628,7 @@ legend.field__label { margin-bottom: 6px; }
 }
 
 .block { padding: 16px 12px 12px; }
-.block + .block { border-top: 1px solid var(--line); }
+.block + .block, [data-project-checklist] + .block { border-top: 1px solid var(--line); }
 .block__head {
   display: flex; align-items: center; gap: 8px;
   min-height: 28px; margin-bottom: 6px; padding: 0 4px 0 10px;
@@ -989,6 +989,7 @@ a.btn { text-decoration: none; }
 /* Перетаскивание направления: кнопка, чтобы порядок менялся и с клавиатуры */
 .grip--btn { padding: 0; border: 0; border-radius: 6px; background: none; }
 .grip--btn:focus-visible { opacity: 1; }
+.row__link[hidden], .menu[hidden] { display: none; }
 
 .tree [hidden] { display: none; }
 /* Подзадачи в панели задачи: плоский список без раскрытия, счётчики по содержимому */
@@ -1253,6 +1254,9 @@ textarea.input { height: auto; min-height: 120px; padding: 10px 12px; resize: ve
 .row:hover .row__archive, .row:focus-within .row__archive, .row__archive:focus-visible { opacity: 1; }
 .tree--flat .row__archive { order: 11; }
 .tree--flat .row__pin { order: 11; }
+.row__tolist { flex: none; color: var(--ink-3); opacity: 0; transition: opacity var(--t-fast), background-color var(--t-fast), color var(--t-fast); }
+.row__tolist:hover { color: var(--ink); }
+.row:hover .row__tolist, .row:focus-within .row__tolist, .row__tolist:focus-visible { opacity: 1; }
 .row__pin { flex: none; color: var(--ink-3); opacity: 0; transition: opacity var(--t-fast), background-color var(--t-fast), color var(--t-fast); }
 .row__pin:hover { color: var(--ink); }
 .row__pin[aria-pressed="true"] { opacity: 1; color: var(--accent); }
@@ -1272,7 +1276,7 @@ textarea.input { height: auto; min-height: 120px; padding: 10px 12px; resize: ve
 .peek img { max-width: 100%; height: auto; }
 .peek .table-wrap { overflow: hidden; }
 li.is-leaving { opacity: 0; transition: opacity var(--t-mid); }
-@media (hover: none) { .row__archive, .row__pin { opacity: 1; } .row__peek { display: none; } }
+@media (hover: none) { .row__archive, .row__pin, .row__tolist { opacity: 1; } .row__peek { display: none; } }
 
 /* Правая колонка проекта: заголовки, строки и тексты на одной левой вертикали */
 .block--col { padding-inline: 18px; }

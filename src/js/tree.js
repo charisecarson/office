@@ -74,6 +74,7 @@ export function initTree(root, { onChange = () => {} } = {}) {
     link.href = node.url;
     link.textContent = node.title;
     rowOf(li).querySelector('[data-row-archive]').setAttribute('aria-label', `В архив: ${node.title}`);
+    rowOf(li).querySelector('[data-row-list]')?.setAttribute('aria-label', `В чек-лист проекта: ${node.title}`);
     applyRow(li, node);
     return li;
   };

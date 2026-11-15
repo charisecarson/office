@@ -1,9 +1,11 @@
 import { api } from './api.js';
 import { toast } from './toast.js';
+import { bindItemSort } from './item-sort.js';
 
-// Правая колонка главной и проекта: отметки пунктов чек-листов задач.
+// Правая колонка главной и проекта: отметки пунктов чек-листов задач и порядок пунктов внутри чек-листа.
 export function initColumnChecklists(root, { onChange } = {}) {
   rememberOpen(root);
+  root.querySelectorAll('ul[data-col-items]').forEach(bindItemSort);
   root.addEventListener('change', async (e) => {
     const check = e.target.closest('.check');
     const li = check?.closest('li[data-item]');

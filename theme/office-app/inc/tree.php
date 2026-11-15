@@ -59,10 +59,11 @@ function office_hide_mark(): string {
 /**
  * Строка задачи или подзадачи. Если $nest и есть дети — раскрывающийся узел со вложенным списком.
  *
- * @param array<string,mixed> $node Узел из Nodes::tree() или Nodes::branch().
- * @param bool                $nest Выводить подзадачи.
+ * @param array<string,mixed> $node    Узел из Nodes::tree() или Nodes::branch().
+ * @param bool                $nest    Выводить подзадачи.
+ * @param bool                $to_list Кнопка «В чек-лист проекта» (экран проекта, только команде).
  */
-function office_tree_row( array $node, bool $nest = true ): void {
+function office_tree_row( array $node, bool $nest = true, bool $to_list = false ): void {
 	$id       = (int) $node['id'];
 	$status   = (string) $node['status'];
 	$flag     = (string) $node['flag'];
@@ -135,6 +136,14 @@ function office_tree_row( array $node, bool $nest = true ): void {
 		esc_attr( isset( OFFICE_APP_FLAGS[ $flag ] ) ? $flag : 'none' )
 	);
 
+	if ( $to_list && office_can_manage() ) {
+		printf(
+			'<button class="icon-btn icon-btn--sm row__tolist" type="button" data-row-list aria-label="%s" title="В чек-лист проекта">%s</button>',
+			esc_attr( '' !== (string) $node['title'] ? 'В чек-лист проекта: ' . $node['title'] : 'В чек-лист проекта' ),
+			office_icon( 'list' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		);
+	}
+
 	printf(
 		'<button class="icon-btn icon-btn--sm row__pin" type="button" data-row-pin aria-pressed="%s" aria-label="%s" title="%s">%s</button>',
 		$pinned ? 'true' : 'false',
@@ -158,7 +167,7 @@ function office_tree_row( array $node, bool $nest = true ): void {
 	if ( $children ) {
 		printf( '<ul data-list data-parent="%d">', (int) $id );
 		foreach ( $children as $child ) {
-			office_tree_row( $child, true );
+			office_tree_row( $child, true, $to_list );
 		}
 		echo '</ul></details>';
 	}
@@ -202,7 +211,7 @@ function office_direction( array $dir ): void {
 		<ul class="tree" id="d<?php echo (int) $id; ?>-list" data-list data-parent="<?php echo (int) $id; ?>" data-sort-group="tasks">
 			<?php
 			foreach ( $tasks as $task ) {
-				office_tree_row( $task );
+				office_tree_row( $task, true, true );
 			}
 			?>
 		</ul>

@@ -8,6 +8,7 @@ import { initTree } from './tree.js';
 import { count } from './text.js';
 import { initColumnChecklists } from './column.js';
 import { initProjectNotes } from './project-notes.js';
+import { initChecklists } from './checklists.js';
 import { initExchange } from './markdown/exchange.js';
 
 export function initProject() {
@@ -25,6 +26,7 @@ export function initProject() {
   initDirections(main, dirs, projectId, tree, recount);
   initNewTask(main);
   initProjectNotes(projectId);
+  initChecklists(projectId, { project: true });
   initExchange();
   const column = document.querySelector('[data-column-checklists]');
   if (column) {
