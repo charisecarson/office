@@ -1,9 +1,13 @@
 import { api } from './api.js';
 import { initColumnChecklists } from './column.js';
+import { initStatusMenu, openStatusMenu } from './status-menu.js';
+import { toast } from './toast.js';
+import { STATUSES, FLAGS, flagIcon } from './text.js';
 
 export function initHome() {
   const form = initCreate();
   initFilter(form);
+  initProjectRows();
   const column = document.querySelector('[data-column-checklists]');
   if (column) initColumnChecklists(column);
 }
@@ -72,4 +76,53 @@ function initCreate() {
   });
 
   return form;
+}
+
+// Строка проекта: <li data-id data-color data-flag data-title>. Кнопка цвета и кнопка метки открывают общее меню страницы.
+function initProjectRows() {
+  initStatusMenu();
+  const main = document.getElementById('main');
+  if (!main) return;
+
+  const apply = (li, { color, flag }) => {
+    if (color) {
+      li.dataset.color = color;
+      const btn = li.querySelector('[data-color-btn]');
+      btn.querySelector('.st-dot').dataset.status = color;
+      btn.setAttribute('aria-label', `Цвет проекта «${li.dataset.title}»: ${STATUSES[color]}. Изменить`);
+      btn.title = `Цвет: ${STATUSES[color]}`;
+    }
+    if (flag) {
+      li.dataset.flag = flag;
+      const slot = li.querySelector('[data-flag-slot]');
+      slot.replaceChildren(flagIcon(flag));
+      slot.setAttribute('aria-label', `Метка проекта «${li.dataset.title}»: ${FLAGS[flag]}. Изменить`);
+      slot.title = FLAGS[flag];
+    }
+  };
+
+  const save = async (li, pick) => {
+    const prev = { color: li.dataset.color, flag: li.dataset.flag };
+    apply(li, pick);
+    try {
+      apply(li, await api(`/nodes/${li.dataset.id}`, { method: 'PATCH', body: pick }));
+    } catch (err) {
+      apply(li, prev);
+      toast(err.message, 'error');
+    }
+  };
+
+  main.addEventListener('click', (e) => {
+    const colorBtn = e.target.closest('[data-color-btn]');
+    if (colorBtn) {
+      const li = colorBtn.closest('li[data-id]');
+      openStatusMenu(colorBtn, { status: li.dataset.color }, (pick) => save(li, { color: pick.status }), { flags: false, label: 'Цвет проекта' });
+      return;
+    }
+    const flagBtn = e.target.closest('[data-flag-btn]');
+    if (flagBtn) {
+      const li = flagBtn.closest('li[data-id]');
+      openStatusMenu(flagBtn, { flag: li.dataset.flag }, (pick) => save(li, { flag: pick.flag }), { statuses: false });
+    }
+  });
 }

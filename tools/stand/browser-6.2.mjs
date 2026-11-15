@@ -51,7 +51,7 @@ const unread = async (id, session = s) => (await session.api(`/nodes/${id}/comme
 
 console.log('Метки непрочитанного: главная, меню, проект');
 await page.goto(`${BASE}/`);
-check('главная: у проекта чёрная метка «N новых» (3: задача 2 и подзадача 1)', (await page.locator('a.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').textContent()).includes('3 новых'));
+check('главная: у проекта чёрная метка «N новых» (3: задача 2 и подзадача 1)', (await page.locator('.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').textContent()).includes('3 новых'));
 check('меню «Проекты»: у проекта точка вместо числа', await page.locator('.nav-link', { hasText: `Чат ${uw}` }).locator('.nav-new').count() === 1);
 await page.goto(`${BASE}/project/${P.id}/`);
 const row = (id) => page.locator(`li[data-id="${id}"] > .row, li[data-id="${id}"] > details > summary`).first();
@@ -119,7 +119,7 @@ const cp = await cctx.newPage();
 watch(cp);
 await login(cp, clogin, cpass);
 await cp.goto(`${BASE}/`);
-check('главная клиента: метка «1 новый» у проекта (ответ владелицы)', (await cp.locator('a.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').textContent()).includes('1 новый'));
+check('главная клиента: метка «1 новый» у проекта (ответ владелицы)', (await cp.locator('.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').textContent()).includes('1 новый'));
 await cp.goto(`${BASE}/project/${P.id}/`);
 check('проект клиента: у задачи «таблетка» 1, у других только серый значок', (await cp.locator(`.row:has(a[href$="/task/${task.id}/"]) .talk--new`).textContent()).trim() === '1');
 await cp.goto(`${BASE}/task/${task.id}/`);
@@ -147,7 +147,7 @@ await page.waitForTimeout(1800);
 await page.goto(`${BASE}/project/${P.id}/`);
 check('все прочитаны: «таблеток» и «N новых» нет, остались серые значки', await page.locator('.talk--new, .talk--agg').count() === 0 && await page.locator('.dcard__head .pill--new').count() === 0);
 await page.goto(`${BASE}/`);
-check('главная и меню: у этого проекта меток нет', await page.locator('a.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').count() === 0 && await page.locator('.nav-link', { hasText: `Чат ${uw}` }).locator('.nav-new').count() === 0);
+check('главная и меню: у этого проекта меток нет', await page.locator('.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').count() === 0 && await page.locator('.nav-link', { hasText: `Чат ${uw}` }).locator('.nav-new').count() === 0);
 
 console.log('\nНастройки и письма');
 await page.goto(`${BASE}/settings/`);

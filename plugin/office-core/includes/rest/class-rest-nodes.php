@@ -48,6 +48,7 @@ final class Nodes extends Base {
 						'title'         => self::line_arg( Store::TITLE_MAX, false ),
 						'status'        => self::enum_arg( Projects::STATUSES ),
 						'flag'          => self::enum_arg( array_merge( array( 'none' ), Store::FLAGS ) ),
+						'color'         => self::enum_arg( Projects::STATUSES ),
 						'group_id'      => array(
 							'type'    => 'integer',
 							'minimum' => 1,
@@ -154,14 +155,14 @@ final class Nodes extends Base {
 	}
 
 	/**
-	 * Правка названия, статуса, метки, группы, признака доски промтов или скрытия от клиентов.
+	 * Правка названия, статуса, метки, цвета проекта, группы, признака доски промтов или скрытия от клиентов.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
 		$fields = array();
-		foreach ( array( 'title', 'status', 'flag', 'group_id', 'has_board', 'client_hidden', 'pinned' ) as $key ) {
+		foreach ( array( 'title', 'status', 'flag', 'color', 'group_id', 'has_board', 'client_hidden', 'pinned' ) as $key ) {
 			if ( null !== $request->get_param( $key ) ) {
 				$fields[ $key ] = $request->get_param( $key );
 			}

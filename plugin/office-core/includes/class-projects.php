@@ -45,7 +45,7 @@ final class Projects {
 			$args[]  = $user_id;
 		}
 
-		$sql = "SELECT p.id, p.title, p.group_id, p.activity_at, p.created_at
+		$sql = "SELECT p.id, p.title, p.group_id, p.flag, p.color, p.activity_at, p.created_at
 			FROM $nodes p
 			LEFT JOIN $groups g ON g.id = p.group_id
 			WHERE " . implode( ' AND ', $where ) . '
@@ -80,7 +80,7 @@ final class Projects {
 		$nodes = Schema::table( 'nodes' );
 		$row   = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, title, group_id, activity_at, created_at, is_archived FROM $nodes WHERE id = %d AND depth = 0",
+				"SELECT id, title, group_id, flag, color, activity_at, created_at, is_archived FROM $nodes WHERE id = %d AND depth = 0",
 				$id
 			),
 			ARRAY_A
@@ -254,8 +254,8 @@ final class Projects {
 		foreach ( self::STATUSES as $status ) {
 			$full[ $status ] = (int) ( $counts[ $status ] ?? 0 );
 		}
-		$id = (int) $row['id'];
-		return array(
+		$id  = (int) $row['id'];
+		$out = array(
 			'id'          => $id,
 			'title'       => (string) $row['title'],
 			'group_id'    => null === $row['group_id'] ? null : (int) $row['group_id'],
@@ -265,6 +265,12 @@ final class Projects {
 			'created_at'  => self::iso( $row['created_at'] ?? null ),
 			'url'         => self::url( $id ),
 		);
+		// Цвет и метка проекта нужны только команде: клиенту этих полей в ответе нет (решение заказчицы, DECISIONS № 381).
+		if ( office_can_manage() ) {
+			$out['color'] = in_array( $row['color'] ?? null, self::STATUSES, true ) ? $row['color'] : 'none';
+			$out['flag']  = in_array( $row['flag'] ?? null, Nodes::FLAGS, true ) ? $row['flag'] : 'none';
+		}
+		return $out;
 	}
 
 	/**

@@ -15,7 +15,7 @@ const find = async (id) => (await ref()).cards.find((c) => c.id === id);
 
 console.log('Схема и пустое состояние');
 await put([]);
-check('версия схемы 11, у заметок есть section_id', sql("select option_value from wp_options where option_name = 'office_db_version'") === '11' && sql("show columns from wp_office_notes like 'section_id'") !== '');
+check('версия схемы не ниже 11, у заметок есть section_id', sql("select option_value from wp_options where option_name = 'office_db_version'") >= 11 && sql("show columns from wp_office_notes like 'section_id'") !== '');
 const r0 = await ref();
 check('справочник без разделов: sections пуст, unsectioned равен числу карточек', Array.isArray(r0.sections) && r0.sections.length === 0 && r0.unsectioned === r0.total, r0.unsectioned);
 

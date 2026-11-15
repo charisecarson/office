@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 11;
+	public const VERSION = 12;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
@@ -181,6 +181,7 @@ final class Schema {
   title varchar(255) NOT NULL DEFAULT '',
   status varchar(20) DEFAULT NULL,
   flag varchar(10) DEFAULT NULL,
+  color varchar(20) DEFAULT NULL,
   group_id bigint(20) unsigned DEFAULT NULL,
   position int(11) NOT NULL DEFAULT 0,
   board_position int(11) NOT NULL DEFAULT 0,

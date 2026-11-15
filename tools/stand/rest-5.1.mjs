@@ -199,7 +199,7 @@ check('поиск: 200, нет флажка архива и карточек', p
 p = await page(c, '/wp-admin/profile.php');
 check('консоль WordPress клиенту закрыта: переход на главную', p.status === 302 && !String(p.location).includes('wp-admin'), p.location);
 p = await page(s, '/settings/');
-check('настройки у владелицы: блок «Клиенты» и схема 11', p.status === 200 && p.html.includes('data-clients') && p.html.includes(login) && /версия 11/.test(p.html));
+check('настройки у владелицы: блок «Клиенты» и схема 12', p.status === 200 && p.html.includes('data-clients') && p.html.includes(login) && /версия 12/.test(p.html));
 check('в форме клиентов у проекта указано число открытых заметок', new RegExp(`name="projects" value="${P.id}" data-notes="3"`).test(p.html), [P.id, Q.id, p.html.match(/name="projects" value="\d+" data-notes="\d+"/g)]);
 p = await page(s, `/task/${task.id}/`);
 check('у владелицы переключатель виден, у открытой заметки data-client-visible', p.html.includes('data-note-client') && /data-client-visible/.test(p.html));

@@ -36,16 +36,11 @@ $office_tasks    = array_sum( array_column( $office_projects, 'tasks' ) );
 		<?php else : ?>
 			<section class="group" aria-label="Проекты">
 				<ul class="panel">
-					<?php foreach ( $office_projects as $office_p ) : ?>
-						<li><a class="row row--lg" href="<?php echo esc_url( $office_p['url'] ); ?>"><span class="row__text"><?php echo esc_html( $office_p['title'] ); ?></span><?php echo office_new_pill( (int) $office_p['unread'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="stats">
-							<?php
-							foreach ( OFFICE_APP_STATUSES as $office_status => $office_label ) :
-								$office_n = (int) $office_p['counts'][ $office_status ];
-								?>
-								<span class="stat"<?php echo 0 === $office_n ? ' data-zero' : ''; ?> data-tip="<?php echo esc_attr( $office_label . ': ' . $office_n ); ?>"><span class="st-dot" data-status="<?php echo esc_attr( $office_status ); ?>"></span><span class="sr"><?php echo esc_html( $office_label ); ?>:</span><?php echo (int) $office_n; ?></span>
-							<?php endforeach; ?>
-						</span><span class="row__time"><span class="sr">Изменён</span> <?php echo esc_html( office_when( $office_p['activity_at'] ) ); ?></span></a></li>
-					<?php endforeach; ?>
+					<?php
+					foreach ( $office_projects as $office_p ) {
+						office_project_row( $office_p, false );
+					}
+					?>
 				</ul>
 			</section>
 		<?php endif; ?>

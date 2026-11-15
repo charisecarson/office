@@ -23,7 +23,7 @@ final class Nodes {
 
 	public const PURGE_WORD = 'удалить';
 
-	private const COLS = 'id, project_id, parent_id, depth, title, status, flag, group_id, position, board_position, has_board, client_hidden, is_pinned, is_archived, archived_at, created_at, updated_at';
+	private const COLS = 'id, project_id, parent_id, depth, title, status, flag, color, group_id, position, board_position, has_board, client_hidden, is_pinned, is_archived, archived_at, created_at, updated_at';
 
 	/**
 	 * Строка узла из базы.
@@ -313,10 +313,11 @@ final class Nodes {
 	}
 
 	/**
-	 * Правка полей. Статус и метка — только у задач и подзадач, группа — только у проекта, скрытие от клиентов — не у проекта.
+	 * Правка полей. Статус — только у задач и подзадач, метка — у проекта, задач и подзадач, цвет и группа — только у проекта,
+	 * скрытие от клиентов — не у проекта.
 	 *
 	 * @param int                 $id     Узел.
-	 * @param array<string,mixed> $fields title, status, flag ('none' — без метки), group_id, has_board, client_hidden; уже проверены схемой.
+	 * @param array<string,mixed> $fields title, status, flag ('none' — без метки), color, group_id, has_board, client_hidden; уже проверены схемой.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function update( int $id, array $fields ) {
@@ -335,10 +336,16 @@ final class Nodes {
 			$data['title'] = $fields['title'];
 			$formats[]     = '%s';
 		}
-		if ( isset( $fields['status'] ) || isset( $fields['flag'] ) ) {
-			if ( $node['depth'] < 2 ) {
-				return self::bad( 'office_no_status', 'Статус и метка есть только у задач и подзадач.' );
-			}
+		if ( isset( $fields['status'] ) && $node['depth'] < 2 ) {
+			return self::bad( 'office_no_status', 'Статус есть только у задач и подзадач.' );
+		}
+		if ( isset( $fields['flag'] ) && 1 === $node['depth'] ) {
+			return self::bad( 'office_no_status', 'Метка есть у проекта, задач и подзадач.' );
+		}
+		if ( isset( $fields['color'] ) && 0 !== $node['depth'] ) {
+			return self::bad( 'office_no_color', 'Цвет есть только у проекта.' );
+		}
+		if ( isset( $fields['status'] ) || isset( $fields['flag'] ) || isset( $fields['color'] ) ) {
 			if ( isset( $fields['status'] ) ) {
 				$data['status'] = $fields['status'];
 				$formats[]      = '%s';
@@ -356,6 +363,10 @@ final class Nodes {
 			if ( isset( $fields['flag'] ) ) {
 				$data['flag'] = 'none' === $fields['flag'] ? null : $fields['flag'];
 				$formats[]    = '%s';
+			}
+			if ( isset( $fields['color'] ) ) {
+				$data['color'] = 'none' === $fields['color'] ? null : $fields['color'];
+				$formats[]     = '%s';
 			}
 		}
 		$pin = null;
@@ -395,8 +406,9 @@ final class Nodes {
 		if ( ! $data && ! isset( $fields['pinned'] ) ) {
 			return self::bad( 'office_nothing', 'Нечего сохранять.' );
 		}
-		// Видимость и закрепление правкой не считаются: время узла и активность проекта не меняются.
-		$flag_only = ! array_diff( array_keys( $data ), array( 'client_hidden' ) );
+		// Видимость, закрепление, цвет и метка проекта правкой не считаются: время узла и активность проекта не меняются.
+		$quiet     = 0 === $node['depth'] ? array( 'client_hidden', 'color', 'flag' ) : array( 'client_hidden' );
+		$flag_only = ! array_diff( array_keys( $data ), $quiet );
 
 		global $wpdb;
 		if ( ! $flag_only ) {
@@ -965,15 +977,16 @@ final class Nodes {
 	 * @return array<string,mixed>
 	 */
 	public static function shape( array $row, ?bool $closed = null ): array {
-		$task = $row['depth'] >= 2;
-		$out  = array(
+		$task     = $row['depth'] >= 2;
+		$has_flag = $task || ( 0 === $row['depth'] && office_can_manage() );
+		$out      = array(
 			'id'          => $row['id'],
 			'project_id'  => $row['project_id'],
 			'parent_id'   => $row['parent_id'],
 			'depth'       => $row['depth'],
 			'title'       => $row['title'],
 			'status'      => $task ? ( in_array( $row['status'], Projects::STATUSES, true ) ? $row['status'] : 'none' ) : null,
-			'flag'        => $task ? ( in_array( $row['flag'], self::FLAGS, true ) ? $row['flag'] : 'none' ) : null,
+			'flag'        => $has_flag ? ( in_array( $row['flag'], self::FLAGS, true ) ? $row['flag'] : 'none' ) : null,
 			'position'    => $row['position'],
 			'archived'    => $row['is_archived'],
 			'archived_at' => self::iso( $row['archived_at'] ),
@@ -983,6 +996,9 @@ final class Nodes {
 		);
 		if ( 0 === $row['depth'] ) {
 			$out['group_id'] = $row['group_id'];
+			if ( office_can_manage() ) {
+				$out['color'] = in_array( $row['color'] ?? null, Projects::STATUSES, true ) ? $row['color'] : 'none';
+			}
 		}
 		if ( $task && office_can_manage() ) {
 			$out['has_board'] = $row['has_board'];

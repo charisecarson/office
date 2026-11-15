@@ -109,7 +109,9 @@
 .row__ghost:disabled { opacity: 0.35; }
 .row--lg { flex-wrap: wrap; gap: 2px 12px; padding: 8px 12px; }
 .row--lg .row__text { flex-basis: 100%; }
-.row--lg .row__time { min-width: 0; margin-left: auto; }
+.row--project { flex-wrap: nowrap; gap: 4px 8px; }
+.row--project .row__text { flex-basis: auto; }
+.row--project .row__flag { width: 32px; height: 32px; }
 .menu__list--form { width: min(340px, calc(100vw - 24px)); }
 .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .facts dd + dt { margin-top: 10px; }

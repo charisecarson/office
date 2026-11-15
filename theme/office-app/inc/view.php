@@ -149,6 +149,40 @@ function office_grouped_projects(): array {
 }
 
 /**
+ * Строка проекта на главной: ссылка на проект и метка непрочитанного. У команды слева кнопка цвета, справа кнопка метки
+ * (меню `data-status-menu`, скрипт `home.js`); клиенту цвет и метка не показываются (DECISIONS № 381).
+ *
+ * @param array<string,mixed> $project Проект из Projects::visible().
+ * @param bool                $manage  Показывать кнопки цвета и метки.
+ */
+function office_project_row( array $project, bool $manage ): void {
+	$title = (string) $project['title'];
+	$link  = sprintf( '<a class="row__text" href="%s">%s</a>', esc_url( $project['url'] ), esc_html( $title ) );
+	$pill  = office_new_pill( (int) $project['unread'] );
+	if ( ! $manage ) {
+		echo '<li><div class="row row--lg row--project">' . $link . $pill . '</div></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		return;
+	}
+	$color       = in_array( $project['color'] ?? '', Office\Core\Projects::STATUSES, true ) ? $project['color'] : 'none';
+	$flag        = isset( OFFICE_APP_FLAGS[ $project['flag'] ?? '' ] ) ? $project['flag'] : 'none';
+	$color_label = OFFICE_APP_STATUSES[ $color ];
+	$flag_label  = OFFICE_APP_FLAGS[ $flag ];
+	printf(
+		'<li data-id="%1$d" data-color="%2$s" data-flag="%3$s" data-title="%4$s"><div class="row row--lg row--project"><button class="st-btn" type="button" data-color-btn aria-haspopup="menu" aria-expanded="false" aria-label="%5$s" title="%6$s"><span class="st-dot" data-status="%2$s"></span></button>%7$s%8$s<button class="row__flag" type="button" data-flag-btn data-flag-slot aria-haspopup="menu" aria-label="%9$s" title="%10$s"><svg class="icon icon--sm flag" data-flag="%3$s" aria-hidden="true"><use href="#i-flag"/></svg></button></div></li>',
+		(int) $project['id'],
+		esc_attr( $color ),
+		esc_attr( $flag ),
+		esc_attr( $title ),
+		esc_attr( 'Цвет проекта «' . $title . '»: ' . $color_label . '. Изменить' ),
+		esc_attr( 'Цвет: ' . $color_label ),
+		$link, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$pill, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		esc_attr( 'Метка проекта «' . $title . '»: ' . $flag_label . '. Изменить' ),
+		esc_attr( $flag_label )
+	);
+}
+
+/**
  * Кнопка меню для телефона: открывает разделы и список проектов.
  */
 function office_nav_toggle(): string {

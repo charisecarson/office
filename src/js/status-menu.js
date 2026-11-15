@@ -44,8 +44,9 @@ export function initStatusMenu() {
   window.addEventListener('scroll', () => close(false), { capture: true, passive: true });
 }
 
-// flags: false — только статусы (список, меню карточки канбана); statuses: false — только метки (отдельное меню метки).
-export function openStatusMenu(button, { status, flag }, cb, { flags = true, statuses = true } = {}) {
+// flags: false — только статусы (список, меню карточки канбана); statuses: false — только метки (отдельное меню метки);
+// label — своя подпись меню (цвет проекта на главной: те же четыре кружка, но это не статус).
+export function openStatusMenu(button, { status, flag }, cb, { flags = true, statuses = true, label = '' } = {}) {
   if (!menu) return;
   if (opener === button) {
     close(true);
@@ -56,7 +57,7 @@ export function openStatusMenu(button, { status, flag }, cb, { flags = true, sta
   onPick = cb;
 
   menu.classList.toggle('status-menu--flags', !statuses);
-  menu.setAttribute('aria-label', statuses ? (flags ? 'Статус и метка' : 'Статус') : 'Метка');
+  menu.setAttribute('aria-label', label || (statuses ? (flags ? 'Статус и метка' : 'Статус') : 'Метка'));
   menu.querySelectorAll('[data-set-status]').forEach((b) => {
     b.hidden = !statuses;
     b.setAttribute('aria-checked', String(b.dataset.setStatus === status));

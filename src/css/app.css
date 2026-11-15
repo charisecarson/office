@@ -752,17 +752,6 @@ a.row__text:hover { text-decoration: underline; text-underline-offset: 3px; text
 a.row { text-decoration: none; }
 .row--lg { gap: 16px; min-height: var(--row-lg); padding: 4px 14px; }
 .row--lg .row__text { font-size: var(--fz-note); font-weight: 500; }
-.row__time {
-  flex: none; min-width: 124px; text-align: right;
-  color: var(--ink-2); font-size: var(--fz-sm);
-}
-
-.stats { display: flex; flex: none; gap: 6px; }
-.stat {
-  display: inline-flex; align-items: center; gap: 7px; min-width: 44px;
-  color: var(--ink-2); font-size: var(--fz-sm); font-variant-numeric: tabular-nums;
-}
-.stat[data-zero] { color: var(--grey); }
 
 /* Дерево задач: строка та же, что у подзадач в боковой колонке */
 .trow { gap: 6px; padding-left: 2px; }
@@ -1268,10 +1257,11 @@ textarea.input { height: auto; min-height: 120px; padding: 10px 12px; resize: ve
 .row__pin:hover { color: var(--ink); }
 .row__pin[aria-pressed="true"] { opacity: 1; color: var(--accent); }
 .row:hover .row__pin, .row:focus-within .row__pin, .row__pin:focus-visible { opacity: 1; }
-.trow .row__flag { padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; height: 28px; width: 24px; }
-.trow .row__flag:hover { background: var(--soft); }
-.trow .row__flag .flag[data-flag="none"] { opacity: 0.4; transition: opacity var(--t-fast); }
-.trow .row__flag:hover .flag[data-flag="none"], .trow .row__flag:focus-visible .flag[data-flag="none"] { opacity: 1; }
+.trow .row__flag, .row--project .row__flag { padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; height: 28px; width: 24px; }
+.trow .row__flag:hover, .row--project .row__flag:hover { background: var(--soft); }
+.trow .row__flag .flag[data-flag="none"], .row--project .row__flag .flag[data-flag="none"] { opacity: 0.4; transition: opacity var(--t-fast); }
+.trow .row__flag:hover .flag[data-flag="none"], .trow .row__flag:focus-visible .flag[data-flag="none"],
+.row--project .row__flag:hover .flag[data-flag="none"], .row--project .row__flag:focus-visible .flag[data-flag="none"] { opacity: 1; }
 .row__peek { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); cursor: help; transition: color var(--t-fast); }
 .row__peek:hover, .row__peek:focus-visible { color: var(--ink); }
 .peek {
@@ -1383,6 +1373,9 @@ button.nav-group__name:hover { background: var(--soft); color: var(--ink); }
 .dcard__list { padding: 6px; }
 .dcard .row--lg:hover, .dcard .row--lg:focus-within { background: none; }
 .dcard .row--lg .row__text { font-weight: 500; }
+/* Строка проекта: название-ссылка, справа метка непрочитанного и кнопка метки; слева кнопка цвета */
+.row--project { gap: 8px; }
+.row--project .st-btn { height: 28px; margin: 0; }
 
 /* Правая колонка задачи: сортировка пунктов справа, чтобы флажки и названия стояли на вертикали заголовков */
 .block--col .row > .grip { order: 10; margin-left: 2px; }
