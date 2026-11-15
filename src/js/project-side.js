@@ -1,10 +1,12 @@
 import { initColumnChecklists } from './column.js';
 import { initProjectNotes } from './project-notes.js';
+import { initChecklists } from './checklists.js';
 
-// Правая колонка проекта на канбане и сводной: заметки проекта, чек-листы, кнопка открытия.
+// Правая колонка проекта на канбане и сводной: чек-лист проекта, заметки проекта, чек-листы задач, кнопка открытия.
 // onChecklist вызывается после отметки пункта; сумму «N из M» в заголовке колонка обновляет сама.
 export function initProjectSide(main, projectId, { onChecklist } = {}) {
   initProjectNotes(projectId);
+  initChecklists(projectId, { project: true });
   initToggle(main);
 
   const column = document.querySelector('[data-column-checklists]');

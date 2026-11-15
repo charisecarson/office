@@ -65,6 +65,8 @@
 .shell[data-view="files"] [data-block="files"] { display: block; }
 .shell[data-view="talk"] [data-block="talk"] { display: grid; }
 .shell[data-view="notes"] .side, .shell[data-view="talk"] .side { display: none; }
+/* Чек-лист проекта лежит в колонке проекта, где переключателя блоков нет: блок виден всегда */
+[data-project-checklist] [data-block] { display: block; }
 
 .side {
   position: static; width: auto; max-height: none; margin: 20px 12px 0;
@@ -124,7 +126,7 @@
 .trow .progress--mini { display: none; }
 .trow .row__sub:empty { display: none; }
 .row__peek { display: none; }
-.row__pin { opacity: 1; }
+.row__pin, .row__tolist { opacity: 1; }
 .row__sub--check { width: auto; min-width: 30px; }
 .row__sub--tree { width: auto; min-width: 40px; }
 .st-btn { width: 32px; height: 32px; }

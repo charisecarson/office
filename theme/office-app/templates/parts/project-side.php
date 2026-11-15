@@ -1,7 +1,7 @@
 <?php
 /**
- * Правая колонка проекта: заметки проекта и незавершённые чек-листы задач. Общая для задач и канбана;
- * на канбане колонка свёрнута и открывается кнопкой ($args['toggle']).
+ * Правая колонка проекта: чек-лист проекта (только команде), заметки проекта и незавершённые чек-листы задач. Общая для задач,
+ * канбана и информации; на канбане колонка свёрнута и открывается кнопкой ($args['toggle']).
  *
  * @package Office\App
  *
@@ -12,9 +12,31 @@ defined( 'ABSPATH' ) || exit;
 
 $office_pnotes = Office\Core\Notes::for_node( (int) $args['project_id'] );
 $office_open   = Office\Core\Checklists::open_in_project( (int) $args['project_id'] );
+// Чек-лист проекта видит только команда: у клиента нет ни разметки, ни данных (DECISIONS № 394).
+$office_team   = office_can_manage();
+$office_plists = $office_team ? Office\Core\Checklists::for_reader( (int) $args['project_id'], get_current_user_id() ) : array();
 ?>
-<aside class="side<?php echo $args['toggle'] ? ' side--toggle' : ''; ?>" id="side" aria-label="Заметки проекта и чек-листы задач">
+<aside class="side<?php echo $args['toggle'] ? ' side--toggle' : ''; ?>" id="side" aria-label="Чек-лист проекта, заметки проекта и чек-листы задач">
 	<div class="side__scroll">
+
+		<?php if ( $office_team ) : ?>
+			<div data-checklists data-project-checklist="<?php echo esc_attr( Office\Core\Checklists::PROJECT_TITLE ); ?>">
+				<?php
+				if ( ! $office_plists ) {
+					$office_plists = array(
+						array(
+							'id'    => 0,
+							'title' => Office\Core\Checklists::PROJECT_TITLE,
+							'items' => array(),
+						),
+					);
+				}
+				foreach ( $office_plists as $office_plist ) {
+					office_checklist_block( $office_plist, true );
+				}
+				?>
+			</div>
+		<?php endif; ?>
 
 		<section class="block block--col" data-project-notes aria-labelledby="pn-title">
 			<div class="block__head">
@@ -50,3 +72,32 @@ $office_open   = Office\Core\Checklists::open_in_project( (int) $args['project_i
 </aside>
 
 <template data-snote-template><?php office_snote( office_blank_note() ); ?></template>
+<?php if ( $office_team ) : ?>
+	<template data-block-template>
+		<?php
+		office_checklist_block(
+			array(
+				'id'    => 0,
+				'title' => '',
+				'items' => array(),
+			),
+			true
+		);
+		?>
+	</template>
+	<template data-item-template>
+		<?php
+		office_checklist_item(
+			array(
+				'id'         => 0,
+				'text'       => '',
+				'done'       => false,
+				'task_id'    => null,
+				'task_title' => '',
+				'task_url'   => '#',
+			),
+			true
+		);
+		?>
+	</template>
+<?php endif; ?>
