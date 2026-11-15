@@ -10,7 +10,9 @@ namespace Office\Core;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Счётчик на transients. IP берётся из REMOTE_ADDR; за прокси — из заголовка,
+ * Счётчик на transients. Успешный вход счётчик не обнуляет (№ 306): иначе тот, у кого есть свой пароль (клиент), входил бы
+ * между четвёртой и пятой попытками и без предела подбирал чужой. Счётчик гаснет сам через 15 минут после последней ошибки.
+ * IP берётся из REMOTE_ADDR; за прокси — из заголовка,
  * указанного константой OFFICE_TRUSTED_PROXY_HEADER в wp-config.php.
  */
 final class Login_Limiter {
@@ -27,7 +29,6 @@ final class Login_Limiter {
 		add_filter( 'authenticate', array( self::class, 'check' ), 99 );
 		add_filter( 'authenticate', array( self::class, 'generic_error' ), 100 );
 		add_action( 'wp_login_failed', array( self::class, 'failed' ) );
-		add_action( 'wp_login', array( self::class, 'succeeded' ) );
 	}
 
 	/**
@@ -109,13 +110,6 @@ final class Login_Limiter {
 			);
 		}
 		set_transient( self::key(), $state, self::LOCK_SECONDS );
-	}
-
-	/**
-	 * Успешный вход обнуляет счётчик.
-	 */
-	public static function succeeded(): void {
-		delete_transient( self::key() );
 	}
 
 	/**

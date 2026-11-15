@@ -27,6 +27,8 @@ function initNavPanel() {
     opener?.focus();
   });
 
+  initNavGroups(panel);
+
   panel.querySelector('[data-new-project-link]')?.addEventListener('click', () => set(false));
 
   document.addEventListener('keydown', (e) => {
@@ -44,16 +46,49 @@ function initNavPanel() {
 
 function initMenus() {
   document.addEventListener('click', (e) => {
-    document.querySelectorAll('details.menu[open]').forEach((menu) => {
+    document.querySelectorAll('details.menu[open], details.when[open]').forEach((menu) => {
       if (!menu.contains(e.target)) menu.open = false;
     });
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    const menu = e.target.closest?.('details.menu[open]') ?? document.querySelector('details.menu[open]');
+    const menu = e.target.closest?.('details.menu[open], details.when[open]') ?? document.querySelector('details.menu[open], details.when[open]');
     if (!menu) return;
     menu.open = false;
     menu.querySelector('summary')?.focus();
+  });
+}
+
+// Категории проектов сворачиваются; свёрнутые помнит браузер. Группа с текущим проектом всегда раскрыта.
+function initNavGroups(panel) {
+  const KEY = 'office-nav-closed';
+  let closed = [];
+  try {
+    closed = JSON.parse(localStorage.getItem(KEY) || '[]');
+  } catch {
+    closed = [];
+  }
+  const paint = (group, open) => {
+    group.toggleAttribute('data-open', open);
+    group.querySelector('[data-nav-group-toggle]').setAttribute('aria-expanded', String(open));
+  };
+  panel.querySelectorAll('[data-nav-group]').forEach((group) => {
+    if (closed.includes(group.dataset.navGroup) && !group.querySelector('[aria-current]')) paint(group, false);
+  });
+  panel.addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-nav-group-toggle]');
+    if (!toggle) return;
+    const group = toggle.closest('[data-nav-group]');
+    const open = !group.hasAttribute('data-open');
+    paint(group, open);
+    const set = new Set(closed);
+    if (open) set.delete(group.dataset.navGroup); else set.add(group.dataset.navGroup);
+    closed = [...set];
+    try {
+      localStorage.setItem(KEY, JSON.stringify(closed));
+    } catch {
+      /* память браузера недоступна: состояние не сохраняется */
+    }
   });
 }

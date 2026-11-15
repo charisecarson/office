@@ -71,6 +71,26 @@ function office_count( int $n, string $one, string $few, string $many ): string 
 }
 
 /**
+ * Иконка часов: по клику показывает, когда создан и изменён проект или задача.
+ *
+ * @param string|null $created Создан (UTC).
+ * @param string|null $changed Изменён (UTC).
+ * @param bool        $fem     Женский род («создана»).
+ */
+function office_when_menu( ?string $created, ?string $changed, bool $fem = false ): void {
+	$label = $fem ? 'Даты задачи' : 'Даты проекта';
+	printf(
+		'<details class="when" data-when-menu><summary class="icon-btn" aria-label="%1$s" title="%1$s">%2$s</summary><div class="when__pop">%3$s <b>%4$s</b><br>%5$s <b data-when-changed>%6$s</b></div></details>',
+		esc_attr( $label ),
+		office_icon( 'clock' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		esc_html( $fem ? 'Создана' : 'Создан' ),
+		esc_html( office_when( $created ) ),
+		esc_html( $fem ? 'Изменена' : 'Изменён' ),
+		esc_html( office_when( $changed ) )
+	);
+}
+
+/**
  * Время изменения в часовом поясе сайта: «сегодня в 10:42», «вчера в 18:20», «28 октября», «3 марта 2025».
  *
  * @param string|null $iso Время в UTC (ISO 8601).
@@ -134,4 +154,21 @@ function office_grouped_projects(): array {
 function office_nav_toggle(): string {
 	return '<button class="icon-btn nav-toggle" type="button" aria-label="Меню" aria-expanded="false" aria-controls="nav-panel" data-nav-toggle>'
 		. office_icon( 'menu' ) . '</button>';
+}
+
+/**
+ * Кнопка «Скопировать как Markdown» с выбором режима (ТЗ, 8.1). Скрипт берёт узел из data-export-node.
+ *
+ * @param int $id Узел: проект или задача.
+ */
+function office_export_menu( int $id ): void {
+	?>
+	<details class="menu menu--end" data-export-menu data-export-node="<?php echo (int) $id; ?>">
+		<summary class="btn btn--soft btn--sm" aria-label="Скопировать как Markdown" title="Скопировать как Markdown"><?php echo office_icon( 'copy', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="btn__label">Скопировать как Markdown</span><?php echo office_icon( 'chev-down', 'icon--sm icon--chev' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+		<div class="menu__list">
+			<button class="menu__item" type="button" data-export-mode="structure"><span class="menu__item-text">Структура<small>Дерево, статусы, метки, чек-листы</small></span></button>
+			<button class="menu__item" type="button" data-export-mode="full"><span class="menu__item-text">Полностью<small>Плюс посты</small></span></button>
+		</div>
+	</details>
+	<?php
 }

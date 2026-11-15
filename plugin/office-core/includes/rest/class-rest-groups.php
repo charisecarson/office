@@ -27,7 +27,7 @@ final class Groups extends Base {
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'index' ),
-					'permission_callback' => array( $this, 'can_read' ),
+					'permission_callback' => array( $this, 'can_manage' ),
 				),
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,

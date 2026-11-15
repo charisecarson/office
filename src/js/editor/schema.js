@@ -206,7 +206,7 @@ export function createExtensions({ nodeViews = false } = {}) {
     }),
     Highlight.configure({ multicolor: false }),
     Image.configure({ inline: false, allowBase64: false }),
-    Table.configure({ resizable: false }),
+    Table.configure({ resizable: true, cellMinWidth: 60 }),
     TableRow,
     HeaderCell,
     Cell,

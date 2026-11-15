@@ -2,14 +2,15 @@ import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
 import { toast } from './toast.js';
 import { openStatusMenu } from './status-menu.js';
-import { STATUSES, flagIcon } from './text.js';
+import { STATUSES, FLAGS, flagIcon } from './text.js';
+import { initPeek } from './peek.js';
 
 // Строка задачи или подзадачи: <li data-id data-status data-flag>, внутри .row или details > summary.
 export function rowOf(li) {
   return li.querySelector(':scope > .row, :scope > details > summary');
 }
 
-export function applyRow(li, { status, flag }) {
+export function applyRow(li, { status, flag, pinned }) {
   const row = rowOf(li);
   if (status) {
     li.dataset.status = status;
@@ -22,7 +23,38 @@ export function applyRow(li, { status, flag }) {
   if (flag) {
     li.dataset.flag = flag;
     const slot = row.querySelector('[data-flag-slot]');
-    slot.replaceChildren(...(flag === 'none' ? [] : [flagIcon(flag, true)]));
+    slot.replaceChildren(flagIcon(flag));
+    slot.setAttribute('aria-label', `Метка: ${FLAGS[flag]}. Изменить`);
+    slot.title = FLAGS[flag];
+  }
+  if (typeof pinned === 'boolean') {
+    li.toggleAttribute('data-pinned', pinned);
+    const pin = row.querySelector('[data-row-pin]');
+    const title = row.querySelector('[data-title]').textContent;
+    const verb = pinned ? 'Открепить' : 'Закрепить';
+    pin.setAttribute('aria-pressed', String(pinned));
+    pin.setAttribute('aria-label', title ? `${verb}: ${title}` : verb);
+    pin.title = verb;
+  }
+}
+
+const isPinned = (li) => li.hasAttribute('data-pinned');
+
+// Порядок на экране повторяет сервер: закреплённые первыми; «Готово» — в конец, «В работе» — в начало своей части.
+function placeAfterPinned(li) {
+  const others = [...li.parentElement.children].filter((x) => x !== li && isPinned(x));
+  if (others.length) others.at(-1).after(li);
+  else li.parentElement.prepend(li);
+}
+
+function placeByStatus(li, status) {
+  const list = li.parentElement;
+  if (status === 'done') {
+    if (isPinned(li)) placeAfterPinned(li);
+    else list.append(li);
+  } else if (status === 'in_progress') {
+    if (isPinned(li)) list.prepend(li);
+    else placeAfterPinned(li);
   }
 }
 
@@ -41,6 +73,7 @@ export function initTree(root, { onChange = () => {} } = {}) {
     const link = rowOf(li).querySelector('[data-title]');
     link.href = node.url;
     link.textContent = node.title;
+    rowOf(li).querySelector('[data-row-archive]').setAttribute('aria-label', `В архив: ${node.title}`);
     applyRow(li, node);
     return li;
   };
@@ -66,6 +99,9 @@ export function initTree(root, { onChange = () => {} } = {}) {
     }
   };
 
+  // Сосед запоминается в начале переноса: после сдвига индекс из события указывает не туда.
+  let origin = null;
+
   const bindList = (list) => {
     const parent = list.dataset.parent;
     Sortable.create(list, {
@@ -77,9 +113,15 @@ export function initTree(root, { onChange = () => {} } = {}) {
       dragClass: 'is-drag',
       fallbackOnBody: true,
       swapThreshold: 0.65,
+      // Закреплённые остаются выше: через границу перетащить нельзя, для этого есть булавка.
+      onMove: (e) => e.related.matches('li[data-id]') && isPinned(e.related) !== isPinned(e.dragged) ? false : undefined,
+      onStart: (e) => {
+        origin = { parent: e.from, next: e.item.nextElementSibling };
+      },
       onEnd: (e) => {
+        const { parent, next } = origin;
         if (e.from === e.to && e.oldIndex === e.newIndex) return;
-        send(e.item, () => e.from.insertBefore(e.item, e.from.children[e.oldIndex] ?? null));
+        send(e.item, () => parent.insertBefore(e.item, next));
       },
       onAdd: (e) => {
         // Ручка помнит родителя: в новом списке захват идёт по его id.
@@ -90,23 +132,93 @@ export function initTree(root, { onChange = () => {} } = {}) {
 
   root.querySelectorAll('[data-list]').forEach(bindList);
 
+  // В архив прямо из списка: сервер уносит задачу вместе с подзадачами, возврат — кнопка в сообщении.
+  const archiveRow = async (btn) => {
+    const li = btn.closest('li[data-id]');
+    const title = rowOf(li).querySelector('[data-title]').textContent;
+    const subs = li.querySelectorAll('li[data-id]').length;
+    btn.disabled = true;
+    try {
+      await api(`/nodes/${li.dataset.id}/archive`, { method: 'POST' });
+    } catch (err) {
+      btn.disabled = false;
+      toast(err.message, 'error');
+      return;
+    }
+    const list = li.parentElement;
+    const near = li.nextElementSibling ?? li.previousElementSibling;
+    li.classList.add('is-leaving');
+    setTimeout(() => {
+      li.remove();
+      const owner = list.closest('li[data-id]');
+      if (owner && !list.querySelector(':scope > li')) {
+        const details = list.closest('details');
+        if (details) details.open = false;
+        rowOf(owner).querySelector('.twist')?.replaceChildren();
+      }
+      near?.isConnected && rowOf(near)?.querySelector('[data-title]')?.focus();
+      onChange();
+    }, 200);
+    const tail = subs ? ` с подзадачами (${subs})` : '';
+    toast(`«${title}»${tail} в архиве.`, 'info', {
+      label: 'Вернуть',
+      run: async () => {
+        try {
+          await api(`/nodes/${li.dataset.id}/restore`, { method: 'POST' });
+          location.reload();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      },
+    });
+  };
+
   root.addEventListener('click', (e) => {
+    const archive = e.target.closest('[data-row-archive]');
+    if (archive && root.contains(archive)) {
+      e.preventDefault();
+      archiveRow(archive);
+      return;
+    }
+    const pin = e.target.closest('[data-row-pin]');
+    if (pin && root.contains(pin)) {
+      e.preventDefault();
+      setNode(pin.closest('li[data-id]'), { pinned: !isPinned(pin.closest('li[data-id]')) });
+      return;
+    }
+    const flag = e.target.closest('[data-flag-btn]');
+    if (flag && root.contains(flag)) {
+      e.preventDefault();
+      const li = flag.closest('li[data-id]');
+      openStatusMenu(flag, { flag: li.dataset.flag }, (pick) => setNode(li, pick), { statuses: false });
+      return;
+    }
+    const peek = e.target.closest('[data-peek-btn]');
+    if (peek && root.contains(peek)) {
+      e.preventDefault();
+      return;
+    }
     const btn = e.target.closest('[data-status-btn]');
     if (!btn || !root.contains(btn)) return;
     e.preventDefault();
     const li = btn.closest('li[data-id]');
-    openStatusMenu(btn, { status: li.dataset.status, flag: li.dataset.flag }, (pick) => setNode(li, pick));
+    openStatusMenu(btn, { status: li.dataset.status }, (pick) => setNode(li, pick), { flags: false });
   });
 
   const setNode = async (li, pick) => {
-    const prev = { status: li.dataset.status, flag: li.dataset.flag };
+    const prev = { status: li.dataset.status, flag: li.dataset.flag, pinned: isPinned(li) };
+    const list = li.parentElement;
+    const next = li.nextElementSibling;
     li.dataset.fresh = '';
     applyRow(li, pick);
+    if (typeof pick.pinned === 'boolean') placeAfterPinned(li);
+    else if (pick.status && pick.status !== prev.status) placeByStatus(li, pick.status);
     onChange();
     try {
       applyRow(li, await api(`/nodes/${li.dataset.id}`, { method: 'PATCH', body: pick }));
     } catch (err) {
       applyRow(li, prev);
+      list.insertBefore(li, next);
       toast(err.message, 'error');
     }
     onChange();
@@ -144,13 +256,15 @@ export function initTree(root, { onChange = () => {} } = {}) {
     const up = e.key === 'ArrowUp';
     let sibling = up ? li.previousElementSibling : li.nextElementSibling;
     while (sibling?.hidden) sibling = up ? sibling.previousElementSibling : sibling.nextElementSibling;
-    if (!sibling) return;
+    if (!sibling || isPinned(sibling) !== isPinned(li)) return;
     const list = li.parentElement;
     const before = li.nextElementSibling;
     if (up) sibling.before(li); else sibling.after(li);
     e.target.focus();
     send(li, () => list.insertBefore(li, before));
   });
+
+  initPeek(root);
 
   return { bindList };
 }

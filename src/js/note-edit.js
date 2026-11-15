@@ -4,6 +4,7 @@ import { el, icon, clock, when } from './text.js';
 import { choose, infoDialog } from './dialog.js';
 import { diffView } from './diff.js';
 import { draftKey, loadDraft, saveDraft, clearDraft } from './drafts.js';
+import { CARD_TYPES } from './cards.js';
 
 const open = new Set();
 
@@ -25,13 +26,17 @@ function loadEditorChunk() {
 /**
  * Редактор заметки внутри host.
  * note: свежая заметка или null (новая). Возвращает управление: isDirty, destroy.
- * opts: nodeId, onSaved(note), onCancel(), title (false — без поля заголовка не бывает, всегда есть)
+ * opts: nodeId, onSaved(note), onCancel(); card: { scope: 'wall' | 'reference', type, section? } — карточка стены:
+ * заголовок обязателен, тело может быть пустым, у карточки есть тип; у справочника (nodeId нет) нет и изображений.
  */
 export async function startEdit(host, note, opts) {
-  const key = draftKey(note, opts.nodeId);
+  const card = opts.card ?? null;
+  const noun = card ? 'карточки' : 'поста';
+  const key = draftKey(note, card ? `${card.scope}${opts.nodeId ?? ''}` : opts.nodeId);
   let base = note ? note.updated_at : null;
   let baseline = '';
   let baselineTitle = note?.title ?? '';
+  let baselineType = note?.card_type ?? card?.type ?? 'data';
   let saving = false;
   let timer = 0;
   let ed = null;
@@ -41,9 +46,31 @@ export async function startEdit(host, note, opts) {
   const title = el('input', 'editor__title');
   title.type = 'text';
   title.maxLength = 255;
-  title.placeholder = 'Заголовок, если нужен';
-  title.setAttribute('aria-label', 'Заголовок заметки');
+  title.placeholder = card ? 'Заголовок карточки' : 'Заголовок, если нужен';
+  title.setAttribute('aria-label', `Заголовок ${noun}`);
+  if (card) title.required = true;
   title.value = baselineTitle;
+
+  let typeRow = null;
+  let typeInputs = [];
+  if (card) {
+    typeRow = el('div', 'editor__type picks');
+    typeRow.setAttribute('role', 'radiogroup');
+    typeRow.setAttribute('aria-label', 'Тип карточки');
+    typeInputs = Object.entries(CARD_TYPES).map(([value, meta]) => {
+      const label = el('label', 'chip chip--pick');
+      const input = el('input', 'sr');
+      input.type = 'radio';
+      input.name = 'card-type';
+      input.value = value;
+      input.checked = value === baselineType;
+      label.append(input, icon(meta.icon, 'icon--sm'), document.createTextNode(meta.label));
+      typeRow.append(label);
+      return input;
+    });
+  }
+  const currentType = () => typeInputs.find((i) => i.checked)?.value ?? baselineType;
+  const setType = (value) => typeInputs.forEach((i) => { i.checked = i.value === value; });
   const surface = el('div');
   const foot = el('div', 'editor__foot');
   const info = el('p', 'editor__info');
@@ -54,22 +81,24 @@ export async function startEdit(host, note, opts) {
   versions.type = 'button';
   const cancel = el('button', 'btn btn--ghost', 'Отменить');
   cancel.type = 'button';
+  cancel.dataset.editorCancel = '';
   const submit = el('button', 'btn btn--primary');
   submit.type = 'button';
-  submit.append(document.createTextNode(note ? 'Сохранить заметку ' : 'Добавить заметку '), el('kbd', '', 'Ctrl+Enter'));
+  const what = card ? 'карточку' : 'пост';
+  submit.append(document.createTextNode(note ? `Сохранить ${what} ` : `Добавить ${what} `), el('kbd', '', 'Ctrl+Enter'));
   foot.append(info, ...(note ? [versions] : []), cancel, submit);
-  root.append(title, surface, foot);
+  root.append(...(typeRow ? [typeRow] : []), title, surface, foot);
   host.replaceChildren(root);
 
   const setMeta = () => {
-    infoMeta.textContent = note ? `Создана ${when(note.created_at)}, изменена ${when(note.updated_at)}` : 'Новая заметка';
+    infoMeta.textContent = note ? `Создана ${when(note.created_at)}, изменена ${when(note.updated_at)}` : (card ? 'Новая карточка' : 'Новый пост');
   };
   setMeta();
 
   const chunk = await loadEditorChunk();
   if (destroyed) return null;
 
-  const isDirty = () => !saving && ed && (title.value.trim() !== baselineTitle.trim() || ed.html() !== baseline);
+  const isDirty = () => !saving && ed && (title.value.trim() !== baselineTitle.trim() || ed.html() !== baseline || currentType() !== baselineType);
 
   const remember = () => {
     window.clearTimeout(timer);
@@ -80,13 +109,15 @@ export async function startEdit(host, note, opts) {
         infoDraft.replaceChildren();
         return;
       }
-      const ok = saveDraft(key, { title: title.value, html: ed.html(), md: ed.markdown(), base, at: new Date().toISOString() });
+      const ok = saveDraft(key, { title: title.value, html: ed.html(), md: ed.markdown(), type: currentType(), base, at: new Date().toISOString() });
       infoDraft.replaceChildren(icon('check', 'icon--sm'), document.createTextNode(ok ? `Черновик сохранён в ${clock(new Date())}` : 'Черновик не сохранён: нет места в браузере'));
     }, 500);
   };
 
   ed = chunk.mountEditor(surface, {
     nodeId: opts.nodeId,
+    images: card?.scope !== 'reference',
+    where: card ? ['проекта', 'проекте'] : undefined,
     html: note?.html ?? '',
     onChange: remember,
     onSubmit: () => doSave(),
@@ -105,6 +136,7 @@ export async function startEdit(host, note, opts) {
   open.add(controller);
 
   title.addEventListener('input', remember);
+  typeInputs.forEach((input) => input.addEventListener('change', remember));
   title.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -114,11 +146,11 @@ export async function startEdit(host, note, opts) {
   });
 
   const draft = loadDraft(key);
-  if (draft && (draft.html !== baseline || (draft.title ?? '') !== baselineTitle)) {
+  if (draft && (draft.html !== baseline || (draft.title ?? '') !== baselineTitle || (card && (draft.type ?? baselineType) !== baselineType))) {
     const stale = note && draft.base && draft.base !== note.updated_at;
     const choice = await choose({
       title: 'Найден черновик',
-      text: `Черновик от ${when(draft.at)} не был сохранён.${stale ? ' С тех пор заметку изменили: при сохранении покажу, чем версии отличаются.' : ''}`,
+      text: `Черновик от ${when(draft.at)} не был сохранён.${stale ? ` С тех пор ${card ? 'карточку' : 'пост'} изменили: при сохранении покажу, чем версии отличаются.` : ''}`,
       choices: [
         { label: 'Взять сохранённую версию', value: 'server' },
         { label: 'Восстановить черновик', value: 'draft', kind: 'primary' },
@@ -126,6 +158,7 @@ export async function startEdit(host, note, opts) {
     });
     if (choice === 'draft') {
       title.value = draft.title ?? '';
+      if (card && draft.type in CARD_TYPES) setType(draft.type);
       ed.setHtml(draft.html);
     } else if (choice === 'server') {
       clearDraft(key);
@@ -143,19 +176,26 @@ export async function startEdit(host, note, opts) {
   async function doSave(force = null) {
     if (saving) return;
     const html = ed.html();
-    if (ed.isEmpty()) {
-      toast('Заметка пустая: напиши текст.', 'error');
+    if (card && !title.value.trim()) {
+      toast('У карточки должен быть заголовок.', 'error');
+      title.focus();
+      return;
+    }
+    if (!card && ed.isEmpty()) {
+      toast('Пост пустой: напиши текст.', 'error');
       return;
     }
     saving = true;
     submit.disabled = true;
-    const body = { title: title.value.trim(), content_html: html, content_md: ed.markdown() };
+    const body = { title: title.value.trim(), content_html: ed.isEmpty() ? '' : html, content_md: ed.markdown() };
+    if (card) body.card_type = currentType();
     try {
       let saved;
       if (note) {
         saved = await api(`/notes/${note.id}`, { method: 'PATCH', body: { ...body, updated_at: force ?? base } });
       } else {
-        saved = await api('/notes', { method: 'POST', body: { ...body, node_id: opts.nodeId } });
+        const extra = card ? { scope: card.scope, ...(opts.nodeId ? { node_id: opts.nodeId } : {}), ...(card.section ? { section_id: card.section } : {}) } : { node_id: opts.nodeId };
+        saved = await api('/notes', { method: 'POST', body: { ...body, ...extra } });
       }
       saving = false;
       finish(saved);
@@ -174,8 +214,8 @@ export async function startEdit(host, note, opts) {
     const diff = diffView('Версия на сервере', current.md, 'Моя версия', ed.markdown());
     diff.classList.add('diff--dialog');
     const choice = await choose({
-      title: 'Заметку уже изменили',
-      text: `Пока ты правил, заметка сохранена в ${when(current.updated_at)}. Сравни версии и выбери, какая останется. Затёртая версия сохранится в «Версиях».`,
+      title: card ? 'Карточку уже изменили' : 'Пост уже изменили',
+      text: `Пока ты правил, ${card ? 'карточка сохранена' : 'пост сохранён'} в ${when(current.updated_at)}. Сравни версии и выбери, какая останется. Затёртая версия сохранится в «Версиях».`,
       content: diff,
       wide: true,
       choices: [
@@ -191,7 +231,9 @@ export async function startEdit(host, note, opts) {
       note = current;
       base = current.updated_at;
       baselineTitle = current.title ?? '';
+      baselineType = current.card_type ?? baselineType;
       title.value = baselineTitle;
+      if (card) setType(baselineType);
       ed.setHtml(current.html);
       baseline = ed.html();
       clearDraft(key);
@@ -228,7 +270,7 @@ export async function startEdit(host, note, opts) {
 
 function showVersions(note, restore) {
   infoDialog({
-    title: 'Версии заметки',
+    title: 'Версии поста',
     wide: true,
     build: (box, close) => {
       const status = el('p', 'dialog__text', 'Загружаю…');

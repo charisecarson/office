@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { toast } from './toast.js';
 import { confirmDialog, editorDialog } from './dialog.js';
 import { startEdit, hasOpenEditor } from './note-edit.js';
-import { plural } from './text.js';
+import { setClientFlag } from './client-flag.js';
 
 const esc = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -12,11 +12,7 @@ export function initProjectNotes(projectId) {
   if (!block) return;
   const list = block.querySelector('[data-snotes]');
   const template = document.querySelector('[data-snote-template]');
-  const counter = block.querySelector('[data-snotes-count]');
-
-  const count = () => {
-    counter.textContent = String(list.children.length);
-  };
+  const count = () => {};
 
   const paint = (article, note) => {
     article.dataset.note = String(note.id);
@@ -24,6 +20,7 @@ export function initProjectNotes(projectId) {
     title.textContent = note.title ?? '';
     title.hidden = !note.title;
     article.querySelector('[data-note-body]').innerHTML = note.view;
+    setClientFlag(article, note.client_visible);
   };
 
   const make = (note) => {
@@ -34,10 +31,10 @@ export function initProjectNotes(projectId) {
 
   const editInDialog = async (note, done) => {
     if (hasOpenEditor()) {
-      toast('Сначала сохрани или отмени открытую заметку.', 'error');
+      toast('Сначала сохрани или отмени открытый пост.', 'error');
       return;
     }
-    const { dialog, host } = editorDialog(note ? 'Заметка проекта' : 'Новая заметка проекта');
+    const { dialog, host } = editorDialog(note ? 'Пост проекта' : 'Новый пост проекта');
     const controller = await startEdit(host, note, {
       nodeId: projectId,
       onSaved: (saved) => {
@@ -66,8 +63,8 @@ export function initProjectNotes(projectId) {
       }
     } else if (e.target.closest('[data-note-delete]')) {
       const ok = await confirmDialog({
-        title: 'Удалить заметку проекта?',
-        text: 'Заметка удалится вместе с историей версий. Вернуть будет нельзя.',
+        title: 'Удалить пост проекта?',
+        text: 'Пост удалится вместе с историей версий. Вернуть будет нельзя.',
         ok: 'Удалить',
         danger: true,
       });
@@ -82,9 +79,8 @@ export function initProjectNotes(projectId) {
     }
   });
 
-  const form = block.querySelector('[data-snote-add]');
-  const input = form.querySelector('input');
-  input.addEventListener('keydown', async (e) => {
+  const input = block.querySelector('[data-snote-add] input');
+  input?.addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter' || e.isComposing) return;
     e.preventDefault();
     const text = input.value.replace(/\s+/g, ' ').trim();

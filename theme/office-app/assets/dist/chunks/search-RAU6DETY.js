@@ -1,0 +1,1 @@
+function t(){let e=document.querySelector("[data-search-form]"),r=e?.querySelector("[data-search-archive]");!e||!r||r.addEventListener("change",()=>{e.elements.q.value.trim()&&e.requestSubmit()})}export{t as initSearch};

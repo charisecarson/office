@@ -69,6 +69,28 @@ $office_group_row = static function ( array $g ): void {
 			</div>
 		</section>
 
+		<section class="group" aria-labelledby="set-tags-title">
+			<div class="block__head">
+				<h2 class="section-title" id="set-tags-title">Теги карточек</h2>
+			</div>
+			<div class="panel" data-tags></div>
+			<p class="field__hint tags-hint">Одни теги на «Информацию» проектов и «Справочник». Встроенные можно переименовать и сменить значок, удалить нельзя. Карточки удалённого тега становятся «Данными». В Markdown тег пишется в квадратных скобках: <code>[доступы]</code>.</p>
+		</section>
+
+		<?php office_view( 'parts/settings-clients' ); ?>
+
+		<section class="group" aria-labelledby="set-mail-title">
+			<div class="block__head">
+				<h2 class="section-title" id="set-mail-title">Письма о комментариях</h2>
+			</div>
+			<div class="panel">
+				<div class="row row--lg">
+					<span class="row__text">Присылать мне письма о комментариях клиентов<span class="client__sub"><?php echo esc_html( implode( ', ', array_map( static fn( $u ) => $u->user_email, get_users( array( 'capability' => 'office_manage' ) ) ) ) ); ?> · не чаще раза в 30 минут по задаче</span></span>
+					<label class="switch"><input type="checkbox" data-comment-mail<?php checked( $office_settings['comment_mail'] ); ?> aria-label="Присылать письма о комментариях клиентов"><span class="sr">Присылать</span></label>
+				</div>
+			</div>
+		</section>
+
 		<section class="group" aria-labelledby="set-files-title">
 			<div class="block__head">
 				<h2 class="section-title" id="set-files-title">Файлы</h2>
@@ -104,6 +126,15 @@ $office_group_row = static function ( array $g ): void {
 				</dd>
 				<dt>Схема базы</dt>
 				<dd>версия <?php echo (int) Office\Core\Schema::installed_version(); ?></dd>
+				<dt>Поиск</dt>
+				<dd>
+					<?php $office_ft = Office\Core\Schema::fulltext_status(); ?>
+					<?php if ( $office_ft['ready'] ) : ?>
+						полнотекстовый индекс создан<span class="facts__note"><?php echo esc_html( 'слова короче ' . max( 3, $office_ft['min_token'] ) . ' знаков ищутся без индекса' ); ?></span>
+					<?php else : ?>
+						<strong class="warn">индекса нет</strong> — поиск работает без него и медленнее. Деактивируй и снова активируй плагин «Office Core», индекс создастся заново (docs/INSTALL.md)
+					<?php endif; ?>
+				</dd>
 				<dt>Версии</dt>
 				<dd>WordPress <?php echo esc_html( get_bloginfo( 'version' ) ); ?>, PHP <?php echo esc_html( PHP_VERSION ); ?>, плагин <?php echo esc_html( OFFICE_CORE_VERSION ); ?>, тема <?php echo esc_html( OFFICE_APP_VERSION ); ?></dd>
 			</dl>

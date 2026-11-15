@@ -7,6 +7,8 @@ import { STATUSES, FLAGS, count, flagIcon } from './text.js';
 import { initNotes } from './notes.js';
 import { initChecklists } from './checklists.js';
 import { initFiles } from './files.js';
+import { initExchange } from './markdown/exchange.js';
+import { confirmDialog } from './dialog.js';
 
 export function initTask() {
   const main = document.querySelector('[data-task]');
@@ -29,7 +31,48 @@ export function initTask() {
   initNotes(id);
   initChecklists(id);
   initFiles(id);
+  initExchange();
   initViews();
+
+  // Доска промтов: признак задачи. Промты при снятии признака остаются в базе и возвращаются вместе с доской.
+  main.querySelector('[data-board-add]')?.addEventListener('click', async (e) => {
+    e.target.closest('details').open = false;
+    try {
+      const node = await api(`/nodes/${id}`, { method: 'PATCH', body: { has_board: true } });
+      location.assign(`${node.url}prompts/`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  main.querySelector('[data-board-remove]')?.addEventListener('click', async (e) => {
+    e.target.closest('details').open = false;
+    const ok = await confirmDialog({
+      title: 'Убрать доску промтов?',
+      text: 'Вкладка скроется. Промты не удаляются: они вернутся, если добавить доску снова.',
+      ok: 'Убрать',
+    });
+    if (!ok) return;
+    try {
+      await api(`/nodes/${id}`, { method: 'PATCH', body: { has_board: false } });
+      flash('Доска промтов убрана.');
+      location.reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
+  // Скрытие от клиентов: флаг у самой задачи, подзадачи скрываются вместе с ней. Страница перечитывается: значки и подписи на ней серверные.
+  main.querySelector('[data-task-hide]')?.addEventListener('click', async (e) => {
+    const hide = e.currentTarget.dataset.taskHide === '1';
+    e.currentTarget.closest('details').open = false;
+    try {
+      await api(`/nodes/${id}`, { method: 'PATCH', body: { client_hidden: hide } });
+      flash(hide ? 'Задача скрыта от клиентов вместе с подзадачами.' : 'Задача снова видна клиентам.');
+      location.reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 
   main.querySelector('[data-task-archive]')?.addEventListener('click', async (e) => {
     e.target.closest('details').open = false;
@@ -46,7 +89,6 @@ export function initTask() {
 function countSubs(side) {
   const items = [...side.querySelectorAll('[data-list] > li')];
   const done = items.filter((li) => li.dataset.status === 'done').length;
-  side.querySelector('[data-subs-count]').textContent = String(items.length);
   side.querySelector('[data-subs-meta]').textContent = done ? count(done, 'готова', 'готовы', 'готовы') : '';
 }
 
@@ -127,7 +169,7 @@ function initMove(main, id, title) {
       if (!items.length) {
         const empty = document.createElement('p');
         empty.className = 'dest__empty';
-        empty.textContent = 'В проекте нет направлений.';
+        empty.textContent = 'В проекте нет групп.';
         items.push(empty);
       }
       list.replaceChildren(...items);
@@ -172,7 +214,7 @@ function initViews() {
   const switcher = document.querySelector('[data-view-switch]');
   if (!shell || !switcher) return;
   const KEY = 'office-task-view';
-  const valid = ['notes', 'checklist', 'subtasks', 'files'];
+  const valid = ['notes', 'checklist', 'subtasks', 'files', 'talk'];
   let view = 'notes';
   try {
     const saved = sessionStorage.getItem(KEY);

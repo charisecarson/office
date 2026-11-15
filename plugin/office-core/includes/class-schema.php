@@ -14,7 +14,16 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 2;
+	public const VERSION = 11;
+
+	/**
+	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
+	 */
+	private const FULLTEXT = array(
+		'notes'        => array( 'ft_text', 'title, content_text' ),
+		'nodes'        => array( 'ft_title', 'title' ),
+		'prompt_items' => array( 'ft_prompt', 'title, text' ),
+	);
 
 	private const OPTION = 'office_db_version';
 	private const LOCK   = 'office_db_lock';
@@ -68,6 +77,7 @@ final class Schema {
 		try {
 			$from = self::installed_version();
 			self::create_tables();
+			self::ensure_fulltext();
 
 			if ( $from < 1 ) {
 				self::seed_groups();
@@ -78,6 +88,64 @@ final class Schema {
 		} finally {
 			delete_option( self::LOCK );
 		}
+	}
+
+	/**
+	 * Полнотекстовые индексы поиска: их определения в dbDelta не входят, потому что dbDelta не умеет менять индекс
+	 * (DECISIONS № 117, 209). Создаются явно и только если их ещё нет, поэтому вызов безопасно повторять.
+	 */
+	public static function ensure_fulltext(): void {
+		global $wpdb;
+		foreach ( self::FULLTEXT as $table => $index ) {
+			$name = self::table( $table );
+			if ( self::has_index( $name, $index[0] ) ) {
+				continue;
+			}
+			$sql = "ALTER TABLE $name ADD FULLTEXT KEY {$index[0]} ({$index[1]})";
+			// ALGORITHM=COPY перестраивает таблицу целиком. Обычный ALTER на месте после удаления прежнего индекса оставляет новый
+			// пустым: строки не токенизируются, а запрос отвечает без ошибки и без результатов (проверено на стенде, DECISIONS № 211).
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+			$wpdb->query( $sql . ', ALGORITHM=COPY' );
+			if ( '' !== $wpdb->last_error ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+				$wpdb->query( $sql );
+			}
+			if ( '' !== $wpdb->last_error ) {
+				// Без индекса поиск работает через LIKE, поэтому схема от этого не останавливается.
+				error_log( 'office-core: не создан полнотекстовый индекс ' . $index[0] . ': ' . $wpdb->last_error ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			}
+		}
+	}
+
+	/**
+	 * Есть ли индекс у таблицы.
+	 *
+	 * @param string $table Полное имя таблицы.
+	 * @param string $index Имя индекса.
+	 */
+	private static function has_index( string $table, string $index ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SHOW INDEX FROM $table WHERE Key_name = %s", $index ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Состояние поиска для настроек: есть ли индексы и какой минимальный размер слова в них.
+	 *
+	 * @return array{ready:bool,missing:list<string>,min_token:int}
+	 */
+	public static function fulltext_status(): array {
+		$missing = array();
+		foreach ( self::FULLTEXT as $table => $index ) {
+			if ( ! self::has_index( self::table( $table ), $index[0] ) ) {
+				$missing[] = $index[0];
+			}
+		}
+		return array(
+			'ready'     => ! $missing,
+			'missing'   => $missing,
+			'min_token' => Search::min_token(),
+		);
 	}
 
 	/**
@@ -97,6 +165,12 @@ final class Schema {
 		$files      = self::table( 'files' );
 		$members    = self::table( 'project_members' );
 		$revisions  = self::table( 'note_revisions' );
+		$prompts    = self::table( 'prompt_items' );
+		$comments   = self::table( 'comments' );
+		$reads      = self::table( 'comment_reads' );
+		$notices    = self::table( 'comment_notices' );
+		$plan       = self::table( 'plan_items' );
+		$plan_steps = self::table( 'plan_steps' );
 
 		$sql = array(
 			"CREATE TABLE $nodes (
@@ -110,6 +184,9 @@ final class Schema {
   group_id bigint(20) unsigned DEFAULT NULL,
   position int(11) NOT NULL DEFAULT 0,
   board_position int(11) NOT NULL DEFAULT 0,
+  has_board tinyint(1) NOT NULL DEFAULT 0,
+  client_hidden tinyint(1) NOT NULL DEFAULT 0,
+  is_pinned tinyint(1) NOT NULL DEFAULT 0,
   is_archived tinyint(1) NOT NULL DEFAULT 0,
   archived_at datetime DEFAULT NULL,
   activity_at datetime DEFAULT NULL,
@@ -138,7 +215,9 @@ final class Schema {
   content_md longtext NOT NULL,
   content_text longtext NOT NULL,
   is_pinned tinyint(1) NOT NULL DEFAULT 0,
+  client_visible tinyint(1) NOT NULL DEFAULT 0,
   position int(11) NOT NULL DEFAULT 0,
+  section_id bigint(20) unsigned NOT NULL DEFAULT 0,
   created_by bigint(20) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
@@ -205,6 +284,70 @@ final class Schema {
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY note_id (note_id)
+) $c;",
+			"CREATE TABLE $comments (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  project_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  node_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  author_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  content_html longtext NOT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY node_id (node_id),
+  KEY project_id (project_id)
+) $c;",
+			"CREATE TABLE $reads (
+  user_id bigint(20) unsigned NOT NULL,
+  node_id bigint(20) unsigned NOT NULL,
+  last_read_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (user_id,node_id),
+  KEY node_id (node_id)
+) $c;",
+			"CREATE TABLE $notices (
+  node_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  last_sent_at datetime NOT NULL,
+  last_sent_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (node_id,user_id)
+) $c;",
+			"CREATE TABLE $prompts (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  node_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  kind varchar(10) NOT NULL DEFAULT 'private',
+  title varchar(255) NOT NULL DEFAULT '',
+  text longtext NOT NULL,
+  is_used tinyint(1) NOT NULL DEFAULT 0,
+  used_at datetime DEFAULT NULL,
+  is_improved tinyint(1) NOT NULL DEFAULT 0,
+  improved_at datetime DEFAULT NULL,
+  chat_url varchar(2000) NOT NULL DEFAULT '',
+  note text NOT NULL,
+  position int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY node_id (node_id)
+) $c;",
+			"CREATE TABLE $plan (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  title varchar(255) NOT NULL DEFAULT '',
+  sector varchar(5) NOT NULL DEFAULT 'plan',
+  is_done tinyint(1) NOT NULL DEFAULT 0,
+  position int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY user_id (user_id)
+) $c;",
+			"CREATE TABLE $plan_steps (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  text varchar(1000) NOT NULL DEFAULT '',
+  is_done tinyint(1) NOT NULL DEFAULT 0,
+  position int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  KEY item_id (item_id)
 ) $c;",
 		);
 

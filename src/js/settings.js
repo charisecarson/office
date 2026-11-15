@@ -2,11 +2,27 @@ import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
 import { toast } from './toast.js';
 import { plural } from './text.js';
+import { initClients } from './clients.js';
+import { initTags } from './tags.js';
 
 export function initSettings() {
+  document.querySelector('[data-comment-mail]')?.addEventListener('change', async (e) => {
+    const box = e.target;
+    try {
+      const saved = await api('/settings', { method: 'PATCH', body: { comment_mail: box.checked } });
+      box.checked = saved.comment_mail;
+      toast(saved.comment_mail ? 'Письма о комментариях включены.' : 'Письма о комментариях выключены.');
+    } catch (err) {
+      box.checked = !box.checked;
+      toast(err.message, 'error');
+    }
+  });
+
   initGroups();
+  initTags();
   initLimit();
   initFilesCheck();
+  initClients();
 }
 
 function initGroups() {

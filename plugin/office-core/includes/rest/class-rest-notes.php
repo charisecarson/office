@@ -11,11 +11,13 @@ use Office\Core\Db;
 use Office\Core\Notes as Store;
 use Office\Core\Sanitizer;
 use Office\Core\Text;
+use Office\Core\Wall;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * GET /nodes/{id}/notes, GET/PATCH/DELETE /notes/{id}, POST /notes, GET /notes/{id}/revisions.
+ * Карточки сводной и справочника создаются тем же маршрутом (scope), список и порядок — в Rest\Wall.
  */
 final class Notes extends Base {
 
@@ -26,6 +28,10 @@ final class Notes extends Base {
 		$body = array(
 			'type'      => 'string',
 			'maxLength' => Sanitizer::MAX,
+		);
+		$type = array(
+			'type'              => 'string',
+			'validate_callback' => static fn( $value ) => in_array( $value, \Office\Core\Card_Tags::slugs(), true ),
 		);
 		$head = array(
 			'type'              => array( 'string', 'null' ),
@@ -53,9 +59,22 @@ final class Notes extends Base {
 				'callback'            => array( $this, 'create' ),
 				'permission_callback' => array( $this, 'can_manage' ),
 				'args'                => array(
-					'node_id'      => self::id_arg(),
+					'scope'        => array(
+						'type'    => 'string',
+						'enum'    => Store::SCOPES,
+						'default' => 'task',
+					),
+					'node_id'      => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+					),
 					'title'        => $head,
-					'content_html' => $body + array( 'required' => true ),
+					'card_type'    => $type,
+					'section_id'   => array(
+						'type'    => 'integer',
+						'minimum' => 0,
+					),
+					'content_html' => $body + array( 'default' => '' ),
 					'content_md'   => $body + array( 'default' => '' ),
 				),
 			)
@@ -76,14 +95,16 @@ final class Notes extends Base {
 					'callback'            => array( $this, 'update' ),
 					'permission_callback' => array( $this, 'can_manage' ),
 					'args'                => array(
-						'updated_at'   => array(
+						'updated_at'     => array(
 							'type'   => 'string',
 							'format' => 'date-time',
 						),
-						'title'        => $head,
-						'content_html' => $body,
-						'content_md'   => $body,
-						'is_pinned'    => array( 'type' => 'boolean' ),
+						'title'          => $head,
+						'card_type'      => $type,
+						'content_html'   => $body,
+						'content_md'     => $body,
+						'is_pinned'      => array( 'type' => 'boolean' ),
+						'client_visible' => array( 'type' => 'boolean' ),
 					),
 				),
 				array(
@@ -100,7 +121,7 @@ final class Notes extends Base {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'revisions' ),
-				'permission_callback' => array( $this, 'can_read' ),
+				'permission_callback' => array( $this, 'can_manage' ),
 				'args'                => array( 'id' => self::id_arg() ),
 			)
 		);
@@ -117,7 +138,7 @@ final class Notes extends Base {
 		if ( is_wp_error( $node ) ) {
 			return $node;
 		}
-		return rest_ensure_response( Store::for_node( $node['id'] ) );
+		return rest_ensure_response( Store::visible_to( Store::for_node( $node['id'] ), get_current_user_id() ) );
 	}
 
 	/**
@@ -143,7 +164,7 @@ final class Notes extends Base {
 	}
 
 	/**
-	 * Новая заметка.
+	 * Новая заметка задачи или проекта, карточка сводной или справочника.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
@@ -153,7 +174,27 @@ final class Notes extends Base {
 		if ( is_wp_error( $title ) ) {
 			return $title;
 		}
-		$note = Store::create( (int) $request['node_id'], $title, (string) $request['content_html'], (string) $request['content_md'], get_current_user_id() );
+		$scope   = (string) $request['scope'];
+		$node_id = (int) $request['node_id'];
+		$user    = get_current_user_id();
+		$html    = (string) $request['content_html'];
+		$md      = (string) $request['content_md'];
+
+		if ( 'reference' !== $scope && $node_id < 1 ) {
+			return Db::bad( 'office_bad_target', 'Не указано место поста (node_id).' );
+		}
+		if ( 'task' === $scope ) {
+			if ( null !== $request->get_param( 'card_type' ) ) {
+				return Db::bad( 'office_not_card', 'Тип есть только у карточек информации и справочника.' );
+			}
+			$note = Store::create( $node_id, $title, $html, $md, $user );
+		} else {
+			if ( null === $title ) {
+				return Db::bad( 'office_title_required', 'У карточки должен быть заголовок.' );
+			}
+			$type = null === $request->get_param( 'card_type' ) ? 'data' : (string) $request['card_type'];
+			$note = Wall::create( $scope, 'wall' === $scope ? $node_id : null, $title, $type, $html, $md, $user, (int) $request['section_id'] );
+		}
 		if ( is_wp_error( $note ) ) {
 			return $note;
 		}
@@ -177,13 +218,16 @@ final class Notes extends Base {
 			}
 			$fields['title'] = $title;
 		}
-		foreach ( array( 'content_html', 'content_md' ) as $key ) {
+		foreach ( array( 'content_html', 'content_md', 'card_type' ) as $key ) {
 			if ( null !== $request->get_param( $key ) ) {
 				$fields[ $key ] = (string) $request->get_param( $key );
 			}
 		}
 		if ( null !== $request->get_param( 'is_pinned' ) ) {
 			$fields['is_pinned'] = (bool) $request->get_param( 'is_pinned' );
+		}
+		if ( null !== $request->get_param( 'client_visible' ) ) {
+			$fields['client_visible'] = (bool) $request->get_param( 'client_visible' );
 		}
 		if ( ! $fields ) {
 			return Db::bad( 'office_nothing', 'Нечего сохранять.' );

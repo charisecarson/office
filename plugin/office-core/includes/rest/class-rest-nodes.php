@@ -13,7 +13,7 @@ use Office\Core\Projects;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * POST /nodes, PATCH /nodes/{id}, POST /nodes/{id}/move, /archive, /restore, DELETE /nodes/{id}.
+ * POST /nodes, PATCH /nodes/{id}, POST /nodes/{id}/move, /archive, /restore, DELETE /nodes/{id}, POST /archive/purge.
  */
 final class Nodes extends Base {
 
@@ -45,13 +45,16 @@ final class Nodes extends Base {
 					'callback'            => array( $this, 'update' ),
 					'permission_callback' => array( $this, 'can_manage' ),
 					'args'                => array(
-						'title'    => self::line_arg( Store::TITLE_MAX, false ),
-						'status'   => self::enum_arg( Projects::STATUSES ),
-						'flag'     => self::enum_arg( array_merge( array( 'none' ), Store::FLAGS ) ),
-						'group_id' => array(
+						'title'         => self::line_arg( Store::TITLE_MAX, false ),
+						'status'        => self::enum_arg( Projects::STATUSES ),
+						'flag'          => self::enum_arg( array_merge( array( 'none' ), Store::FLAGS ) ),
+						'group_id'      => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
+						'has_board'     => array( 'type' => 'boolean' ),
+						'client_hidden' => array( 'type' => 'boolean' ),
+						'pinned'        => array( 'type' => 'boolean' ),
 					),
 				),
 				array(
@@ -89,6 +92,22 @@ final class Nodes extends Base {
 			)
 		);
 
+		register_rest_route(
+			self::NS,
+			'/archive/purge',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'purge' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'confirm' => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+				),
+			)
+		);
+
 		foreach ( array( 'archive', 'restore' ) as $action ) {
 			register_rest_route(
 				self::NS,
@@ -101,6 +120,16 @@ final class Nodes extends Base {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Очистка архива: удаляет архивное порциями; ответ содержит остаток, клиент повторяет вызов до нуля.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function purge( \WP_REST_Request $request ) {
+		return self::respond( Store::purge_archive( (string) $request['confirm'] ) );
 	}
 
 	/**
@@ -125,14 +154,14 @@ final class Nodes extends Base {
 	}
 
 	/**
-	 * Правка названия, статуса, метки или группы.
+	 * Правка названия, статуса, метки, группы, признака доски промтов или скрытия от клиентов.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
 		$fields = array();
-		foreach ( array( 'title', 'status', 'flag', 'group_id' ) as $key ) {
+		foreach ( array( 'title', 'status', 'flag', 'group_id', 'has_board', 'client_hidden', 'pinned' ) as $key ) {
 			if ( null !== $request->get_param( $key ) ) {
 				$fields[ $key ] = $request->get_param( $key );
 			}

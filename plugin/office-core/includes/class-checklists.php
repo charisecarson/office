@@ -16,9 +16,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Checklists {
 
-	public const TITLE_MAX   = 255;
-	public const TEXT_MAX    = 1000;
-	public const DEFAULT     = 'Чек-лист';
+	public const TITLE_MAX = 255;
+	public const TEXT_MAX  = 1000;
+	public const DEFAULT   = 'Чек-лист';
 
 	/**
 	 * Чек-лист: строка из базы.
@@ -74,6 +74,58 @@ final class Checklists {
 	 */
 	public static function for_node( int $node_id ): array {
 		return self::load( 'c.node_id = %d', array( $node_id ) )[ $node_id ] ?? array();
+	}
+
+	/**
+	 * Чек-листы узла для читающего пользователя. Клиент видит чек-листы целиком, но ссылка пункта на заметку и её название
+	 * остаются только у заметок, отмеченных «виден клиенту».
+	 *
+	 * @param int $node_id Узел.
+	 * @param int $user_id Пользователь.
+	 * @return list<array<string,mixed>>
+	 */
+	public static function for_reader( int $node_id, int $user_id ): array {
+		$lists = self::for_node( $node_id );
+		if ( office_can_manage( $user_id ) ) {
+			return $lists;
+		}
+
+		$linked = array();
+		foreach ( $lists as $list ) {
+			foreach ( $list['items'] as $item ) {
+				if ( null !== $item['note_id'] ) {
+					$linked[] = $item['note_id'];
+				}
+			}
+		}
+		$shown = array();
+		if ( $linked ) {
+			global $wpdb;
+			$notes = Schema::table( 'notes' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- список id приведён к int.
+			$shown = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM $notes WHERE scope = 'task' AND client_visible = 1 AND id IN (" . Db::ids( $linked ) . ')' ) );
+		}
+		foreach ( $lists as &$list ) {
+			foreach ( $list['items'] as &$item ) {
+				if ( null !== $item['note_id'] && ! in_array( $item['note_id'], $shown, true ) ) {
+					$item['note_id']    = null;
+					$item['note_title'] = null;
+				}
+			}
+			unset( $item );
+		}
+		unset( $list );
+		return $lists;
+	}
+
+	/**
+	 * Все чек-листы проекта с пунктами по узлам. Для экспорта.
+	 *
+	 * @param int $project_id Проект.
+	 * @return array<int,list<array<string,mixed>>>
+	 */
+	public static function for_project( int $project_id ): array {
+		return self::load( 'n.project_id = %d', array( $project_id ) );
 	}
 
 	/**
@@ -236,7 +288,7 @@ final class Checklists {
 			if ( $note_id > 0 ) {
 				$note = Notes::row( $note_id );
 				if ( ! $note || $note['node_id'] !== $node['id'] ) {
-					return Db::bad( 'office_bad_note', 'Связать можно только с заметкой этой же задачи.' );
+					return Db::bad( 'office_bad_note', 'Связать можно только с постом этой же задачи.' );
 				}
 			}
 			$data['note_id'] = $note_id > 0 ? $note_id : null;
@@ -473,6 +525,8 @@ final class Checklists {
 		$nodes = Schema::table( 'nodes' );
 		$notes = Schema::table( 'notes' );
 
+		// Плейсхолдеры стоят в $where, который собирают вызывающие методы этого класса.
+		// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT c.id AS list_id, c.node_id, c.title AS list_title, c.position AS list_pos,
@@ -488,6 +542,7 @@ final class Checklists {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
 		$out = array();
 		foreach ( $rows ? $rows : array() as $row ) {

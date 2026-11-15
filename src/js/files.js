@@ -15,7 +15,7 @@ export function initFiles(nodeId) {
   const counter = block.querySelector('[data-files-count]');
 
   const count = () => {
-    counter.textContent = String(list.children.length);
+    if (counter) counter.textContent = String(list.children.length);
   };
 
   const paint = (li, file) => {
@@ -47,7 +47,7 @@ export function initFiles(nodeId) {
     if (file.note_id) {
       const a = document.createElement('a');
       a.href = `#note-${file.note_id}`;
-      a.textContent = 'в заметке';
+      a.textContent = 'в посте';
       meta.append(', ', a);
     }
     const dl = li.querySelector('a[download]');
@@ -115,7 +115,7 @@ export function initFiles(nodeId) {
     const inNote = Number(li.dataset.note) > 0;
     const ok = await confirmDialog({
       title: `Удалить файл «${name}»?`,
-      text: inNote ? 'Файл вставлен в заметку: после удаления там останется пустое место вместо изображения. Вернуть файл будет нельзя.' : 'Вернуть файл будет нельзя.',
+      text: inNote ? 'Файл вставлен в пост: после удаления там останется пустое место вместо изображения. Вернуть файл будет нельзя.' : 'Вернуть файл будет нельзя.',
       ok: 'Удалить',
       danger: true,
     });

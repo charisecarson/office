@@ -7,15 +7,22 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_APP_VERSION', '0.3.0' );
+define( 'OFFICE_APP_VERSION', '0.27.0' );
 define( 'OFFICE_APP_DIR', __DIR__ );
 
 require_once __DIR__ . '/inc/view.php';
 require_once __DIR__ . '/inc/tree.php';
+require_once __DIR__ . '/inc/comments.php';
 require_once __DIR__ . '/inc/notes.php';
+require_once __DIR__ . '/inc/board.php';
+require_once __DIR__ . '/inc/wall.php';
+require_once __DIR__ . '/inc/prompts.php';
+require_once __DIR__ . '/inc/search.php';
+require_once __DIR__ . '/inc/client.php';
 require_once __DIR__ . '/inc/routes.php';
 require_once __DIR__ . '/inc/assets.php';
 require_once __DIR__ . '/inc/login.php';
+require_once __DIR__ . '/inc/pwa.php';
 
 add_action(
 	'after_setup_theme',

@@ -1,0 +1,186 @@
+// Сценарий в headless Chrome: шаг 6.2. Обсуждение у владелицы и клиента: лента, облегчённый редактор, отправка, черновик, правка и
+// удаление, «прочитано», метки непрочитанного на проекте, главной и в меню, переключатели писем, телефон.
+// Запуск: node tools/stand/browser-6.2.mjs
+import { mkdirSync } from 'node:fs';
+import { Session, BASE, check, summary } from './client.mjs';
+import { loadPlaywright } from './pw.mjs';
+
+const { chromium } = loadPlaywright();
+const SHOTS = process.env.SHOTS ?? '/tmp/shots';
+mkdirSync(SHOTS, { recursive: true });
+
+const s = await new Session().login();
+const stamp = String(Date.now());
+const uw = [...stamp].map((d) => 'бвгджзклмн'[Number(d)]).join('');
+const groups = (await s.api('/groups')).data;
+const P = (await s.api('/projects', { method: 'POST', body: { title: `Чат ${uw}`, group_id: groups[0].id } })).data;
+const dir = (await s.api(`/projects/${P.id}/tree`)).data.directions[0];
+const mk = async (parent_id, title) => (await s.api('/nodes', { method: 'POST', body: { parent_id, title } })).data;
+const task = await mk(dir.id, `Главная ${uw}`);
+const sub = await mk(task.id, `Подзадача ${uw}`);
+const other = await mk(dir.id, `Контакты ${uw}`);
+const clogin = `kc${stamp.slice(-7)}`;
+const cpass = `Pw-${stamp}-ok`;
+await s.api('/clients', { method: 'POST', body: { login: clogin, email: `${clogin}@example.com`, name: 'Анна Петрова', password: cpass, projects: [P.id] } });
+const c = await new Session().login(clogin, cpass);
+const say = (session, id, html) => session.api(`/nodes/${id}/comments`, { method: 'POST', body: { content_html: html } });
+await say(c, task.id, '<p>Добрый день! Кнопка «Записаться» на телефоне слишком близко к краю.</p>');
+await say(c, task.id, '<p>И ещё: логотип можно крупнее?</p>');
+await say(c, sub.id, '<p>Вопрос по подзадаче</p>');
+await say(c, other.id, '<p>Старый вопрос</p>');
+await s.api(`/nodes/${other.id}/comments/read`, { method: 'POST', body: { last_id: 999999999 } });
+
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const errors = [];
+const watch = (pg) => {
+  pg.on('pageerror', (e) => errors.push(String(e)));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+};
+const login = async (pg, user, pass) => {
+  await pg.goto(BASE + '/wp-login.php');
+  await pg.fill('#user_login', user);
+  await pg.fill('#user_pass', pass);
+  await Promise.all([pg.waitForURL((u) => !u.pathname.includes('wp-login')), pg.click('#wp-submit')]);
+  await pg.waitForLoadState('networkidle');
+};
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await ctx.newPage();
+watch(page);
+await login(page, 'admin', 'admin-pass-1');
+const unread = async (id, session = s) => (await session.api(`/nodes/${id}/comments`)).data.unread;
+
+console.log('Метки непрочитанного: главная, меню, проект');
+await page.goto(`${BASE}/`);
+check('главная: у проекта чёрная метка «N новых» (3: задача 2 и подзадача 1)', (await page.locator('a.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').textContent()).includes('3 новых'));
+check('меню «Проекты»: у проекта точка вместо числа', await page.locator('.nav-link', { hasText: `Чат ${uw}` }).locator('.nav-new').count() === 1);
+await page.goto(`${BASE}/project/${P.id}/`);
+const row = (id) => page.locator(`li[data-id="${id}"] > .row, li[data-id="${id}"] > details > summary`).first();
+check('задача: «таблетка» с 2, название полужирным', (await row(task.id).locator('.talk--new').textContent()).trim() === '2' && await row(task.id).evaluate((e) => e.classList.contains('is-new')));
+check('у задачи с прочитанным вопросом серый значок', (await row(other.id).locator('.row__sub--talk').textContent()).trim() === '1' && await row(other.id).locator('.talk--new').count() === 0);
+check('у группы метка «3 новых»', (await page.locator('.dcard__head .pill--new').textContent()).includes('3 новых'));
+await page.screenshot({ path: `${SHOTS}/6.2-project.png` });
+
+console.log('\nЗадача у владелицы');
+await page.goto(`${BASE}/task/${task.id}/`);
+check('блок «Обсуждение», 2 комментария клиента, у них метка «клиент», линия «Новые»', await page.locator('.cmt').count() === 2 && await page.locator('.cmt .cmt__role').count() === 2 && await page.locator('[data-talk-sep]').count() === 1);
+check('новые с чертой, метка «2 новых» в шапке', await page.locator('.cmt.is-new').count() === 2 && (await page.locator('[data-talk-pill]').textContent()).includes('2 новых'));
+check('у чужих комментариев есть только «Удалить» (владелица), без «Править»', await page.locator('.cmt [data-cmt-edit]').count() === 0 && await page.locator('.cmt [data-cmt-delete]').count() === 2);
+await page.locator('.talk').scrollIntoViewIfNeeded();
+for (let i = 0; i < 30 && (await unread(task.id)) > 0; i += 1) await page.waitForTimeout(250);
+check('блок побыл на экране: комментарии отмечены прочитанными, метка в шапке пропала', (await unread(task.id)) === 0 && (await page.locator('[data-talk-pill]').textContent()).trim() === '');
+await page.screenshot({ path: `${SHOTS}/6.2-task-owner.png` });
+
+console.log('\nОблегчённый редактор');
+const compose = page.locator('.talk__compose');
+await compose.scrollIntoViewIfNeeded();
+check('панель без картинки, таблицы, сворачиваемого блока, промта, выделения и линии', await compose.locator('[data-tool="image"], [data-tool="table"], [data-tool="details"], [data-tool="prompt"], [data-tool="mark"], [data-tool="hr"]').count() === 0 && await compose.locator('[data-tool="bold"]').count() === 1 && await compose.locator('[data-tool="link"]').count() === 1);
+check('подпись: кто видит', (await compose.locator('.editor__info').textContent()).includes('Видят клиенты проекта'));
+const ed = compose.locator('.ProseMirror');
+await ed.click();
+await page.keyboard.type('Исправила кнопку, ');
+await page.keyboard.press('Control+b');
+await page.keyboard.type('цвет темнее');
+await page.keyboard.press('Control+b');
+await page.waitForTimeout(800);
+check('черновик сохранён в подписи', (await compose.locator('.editor__info').textContent()).includes('Черновик сохранён'));
+await page.reload();
+await page.waitForLoadState('networkidle');
+await page.locator('.talk__compose .ProseMirror').waitFor();
+check('после перезагрузки черновик на месте', (await page.locator('.talk__compose .ProseMirror').textContent()).includes('Исправила кнопку'));
+await Promise.all([page.waitForResponse((r) => r.url().includes('/comments') && r.request().method() === 'POST'), page.locator('.talk__compose .ProseMirror').press('Control+Enter')]);
+await page.waitForSelector('.cmt--own');
+check('Ctrl+Enter отправил: комментарий снизу, «Не прочитано», «Править», «Удалить»', await page.locator('.cmt--own').count() === 1 && (await page.locator('.cmt--own .cmt__state').textContent()).includes('Не прочитано') && await page.locator('.cmt--own [data-cmt-edit]').count() === 1);
+check('жирный сохранился, поле очищено, черновика нет', await page.locator('.cmt--own strong').count() === 1 && (await page.locator('.talk__compose .ProseMirror').textContent()).trim() === '');
+await page.locator('.talk__compose .ProseMirror').click();
+await page.keyboard.type('Второй комментарий кнопкой');
+await Promise.all([page.waitForResponse((r) => r.url().includes('/comments') && r.request().method() === 'POST'), page.locator('.talk__compose .btn--primary').click()]);
+await page.waitForFunction(() => document.querySelectorAll('.cmt--own').length === 2);
+check('кнопка «Отправить» тоже работает', await page.locator('.cmt--own').count() === 2);
+await page.locator('.talk__compose .btn--primary').click();
+check('пустой не отправляется: сообщение, комментариев по-прежнему 2', await page.locator('.cmt--own').count() === 2 && (await page.locator('[data-toasts] > *').allInnerTexts()).join(' ').includes('пустой'));
+
+console.log('\nПравка и удаление своего');
+await page.locator('.cmt--own').nth(1).locator('[data-cmt-edit]').click();
+await page.locator('.cmt--own').nth(1).locator('.ProseMirror').waitFor();
+await page.locator('.cmt--own').nth(1).locator('.ProseMirror').click();
+await page.keyboard.press('End');
+await page.keyboard.type(' (поправила)');
+await Promise.all([page.waitForResponse((r) => r.url().includes('/comments/') && r.request().method() === 'PATCH'), page.locator('.cmt--own').nth(1).locator('.btn--primary').click()]);
+await page.waitForFunction(() => document.querySelectorAll('.cmt--own')[1].textContent.includes('поправила'));
+check('правка сохранена и показана', (await page.locator('.cmt--own').nth(1).locator('[data-cmt-body]').textContent()).includes('кнопкой (поправила)'));
+await page.locator('.cmt--own').nth(1).locator('[data-cmt-delete]').click();
+await page.locator('dialog[open] .btn--danger, dialog[open] [data-danger], dialog[open] .btn--primary').first().click();
+await page.waitForFunction(() => document.querySelectorAll('.cmt--own').length === 1);
+check('удаление с подтверждением: остался один свой', await page.locator('.cmt--own').count() === 1 && (await s.api(`/nodes/${task.id}/comments`)).data.items.filter((i) => i.mine).length === 1);
+
+console.log('\nКлиент');
+const cctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const cp = await cctx.newPage();
+watch(cp);
+await login(cp, clogin, cpass);
+await cp.goto(`${BASE}/`);
+check('главная клиента: метка «1 новый» у проекта (ответ владелицы)', (await cp.locator('a.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').textContent()).includes('1 новый'));
+await cp.goto(`${BASE}/project/${P.id}/`);
+check('проект клиента: у задачи «таблетка» 1, у других только серый значок', (await cp.locator(`.row:has(a[href$="/task/${task.id}/"]) .talk--new`).textContent()).trim() === '1');
+await cp.goto(`${BASE}/task/${task.id}/`);
+check('задача клиента: «Вы» у своих, имя у ответа, нет «клиент», линия «Новые»', (await cp.locator('.cmt--own .cmt__author').first().textContent()).startsWith('Вы') && await cp.locator('.cmt .cmt__role').count() === 0 && await cp.locator('[data-talk-sep]').count() === 1);
+check('своё прочитанное владелицей: «Прочитано», без кнопок', (await cp.locator('.cmt--own').first().locator('.cmt__state').textContent()).includes('Прочитано') && await cp.locator('.cmt--own').first().locator('[data-cmt-edit], [data-cmt-delete]').count() === 0);
+check('в панели нет инструментов картинок и таблиц, подпись «Видит владелица»', await cp.locator('.talk__compose [data-tool="image"], .talk__compose [data-tool="table"]').count() === 0 && (await cp.locator('.talk__compose .editor__info').textContent()).includes('Видит владелица'));
+await cp.waitForTimeout(1500);
+check('клиент побыл на блоке: ответ отмечен прочитанным', (await unread(task.id, c)) === 0);
+await cp.locator('.talk__compose .ProseMirror').click();
+await cp.keyboard.type('Спасибо, жду!');
+await Promise.all([cp.waitForResponse((r) => r.url().includes('/comments') && r.request().method() === 'POST'), cp.locator('.talk__compose .btn--primary').click()]);
+await cp.waitForFunction(() => document.querySelectorAll('.cmt--own').length === 3);
+const fresh = cp.locator('.cmt--own').last();
+check('новый комментарий клиента: «Не прочитано», править и удалять можно', (await fresh.locator('.cmt__state').textContent()).includes('Не прочитано') && await fresh.locator('[data-cmt-edit]').count() === 1 && await fresh.locator('[data-cmt-delete]').count() === 1);
+check('владелице он приходит как непрочитанный', (await unread(task.id)) === 1);
+await cp.screenshot({ path: `${SHOTS}/6.2-task-client.png` });
+const cpHtml = await cp.content();
+check('у клиента нет «Обсуждения» подзадач чужих проектов и меню скрытия', !/data-hide-mark|data-task-hide/.test(cpHtml));
+
+console.log('\nМетки у владелицы после прочтения');
+await page.goto(`${BASE}/task/${task.id}/`);
+await page.waitForTimeout(1800);
+await page.goto(`${BASE}/task/${sub.id}/`);
+await page.waitForTimeout(1800);
+await page.goto(`${BASE}/project/${P.id}/`);
+check('все прочитаны: «таблеток» и «N новых» нет, остались серые значки', await page.locator('.talk--new, .talk--agg').count() === 0 && await page.locator('.dcard__head .pill--new').count() === 0);
+await page.goto(`${BASE}/`);
+check('главная и меню: у этого проекта меток нет', await page.locator('a.row--lg', { hasText: `Чат ${uw}` }).locator('.pill--new').count() === 0 && await page.locator('.nav-link', { hasText: `Чат ${uw}` }).locator('.nav-new').count() === 0);
+
+console.log('\nНастройки и письма');
+await page.goto(`${BASE}/settings/`);
+const sw = page.locator('[data-comment-mail]');
+check('выключатель писем владелице включён по умолчанию', await sw.isChecked());
+await Promise.all([page.waitForResponse((r) => r.url().includes('/settings') && r.request().method() === 'PATCH'), sw.click()]);
+check('выключили: на сервере comment_mail = false', (await s.api('/settings')).data.comment_mail === false);
+await Promise.all([page.waitForResponse((r) => r.url().includes('/settings') && r.request().method() === 'PATCH'), sw.click()]);
+await page.locator('[data-client]', { hasText: clogin }).locator('summary').click();
+const cmail = page.locator('[data-client]', { hasText: clogin }).locator('[data-client-mail]');
+check('у клиента выключатель писем включён', await cmail.isChecked());
+await Promise.all([page.waitForResponse((r) => r.url().includes('/clients/') && r.request().method() === 'PATCH'), cmail.click()]);
+check('выключили у клиента: mail = false на сервере', (await s.api('/clients')).data.find((x) => x.login === clogin).mail === false);
+await page.screenshot({ path: `${SHOTS}/6.2-settings.png` });
+
+console.log('\nТелефон');
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const mp = await phone.newPage();
+watch(mp);
+await login(mp, 'admin', 'admin-pass-1');
+await mp.goto(`${BASE}/task/${task.id}/`);
+check('телефон: в переключателе пять вкладок, обсуждение скрыто, пока открыты посты', await mp.locator('.view-switch .tabs__item').count() === 5 && await mp.locator('.talk').isHidden());
+await mp.locator('.view-switch label', { hasText: 'Обсуждение' }).click();
+check('вкладка «Обсуждение» показывает ленту и поле ввода', await mp.locator('.talk').isVisible() && await mp.locator('.talk__compose .ProseMirror').isVisible() && await mp.locator('.side').isHidden());
+check('страница не шире экрана', await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+await mp.screenshot({ path: `${SHOTS}/6.2-phone.png` });
+const cphone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const cph = await cphone.newPage();
+watch(cph);
+await login(cph, clogin, cpass);
+await cph.goto(`${BASE}/task/${task.id}/`);
+check('клиент на телефоне: обсуждение видно сразу, без переключателя', await cph.locator('.talk').isVisible() && await cph.locator('.view-switch').count() === 0);
+
+check('ошибок в консоли нет', errors.length === 0, errors);
+await browser.close();
+summary();

@@ -40,7 +40,7 @@ $office_row = static function ( array $item ) use ( $office_kinds ): void {
 		$details[] = 'внутри ' . implode( ', ', $inside );
 	}
 	?>
-	<li class="row arow" data-id="<?php echo (int) $item['id']; ?>" data-depth="<?php echo (int) $item['depth']; ?>" data-title="<?php echo esc_attr( $item['title'] ); ?>" data-inside="<?php echo esc_attr( implode( ', ', $inside ) ); ?>"<?php echo $blocked ? ' data-blocked-by="' . (int) $blocked['id'] . '"' : ''; ?>>
+	<li class="row arow" data-id="<?php echo (int) $item['id']; ?>" data-depth="<?php echo (int) $item['depth']; ?>" data-title="<?php echo esc_attr( $item['title'] ); ?>" data-inside="<?php echo esc_attr( implode( ', ', $inside ) ); ?>" data-inside-dirs="<?php echo (int) $item['inside']['directions']; ?>" data-inside-tasks="<?php echo (int) $item['inside']['tasks']; ?>"<?php echo $blocked ? ' data-blocked-by="' . (int) $blocked['id'] . '"' : ''; ?>>
 		<span class="arow__body">
 			<span class="arow__title"><?php echo esc_html( $item['title'] ); ?></span>
 			<span class="arow__meta">
@@ -62,6 +62,9 @@ $office_row = static function ( array $item ) use ( $office_kinds ): void {
 		<header class="page-head">
 			<div class="page-head__top">
 				<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<div class="page-head__actions">
+					<button class="btn btn--soft btn--sm" type="button" data-purge aria-label="Очистить архив" title="Очистить архив"<?php echo $office_items ? '' : ' hidden'; ?>><?php echo office_icon( 'trash', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="btn__label">Очистить архив</span></button>
+				</div>
 			</div>
 			<div class="page-head__title-row">
 				<h1 class="page-title">Архив</h1>

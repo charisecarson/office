@@ -69,6 +69,20 @@ function office_app_config(): string {
 		'nonce' => wp_create_nonce( 'wp_rest' ),
 		'home'  => home_url( '/' ),
 		'user'  => get_current_user_id(),
+		'tags'  => office_can_manage() ? Office\Core\Card_Tags::all() : array(),
 	);
 	return (string) wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 }
+
+/**
+ * Значок вкладки: SVG из темы, на экранах приложения и на странице входа.
+ */
+function office_app_favicon(): void {
+	printf(
+		'<link rel="icon" type="image/svg+xml" href="%s">' . "\n",
+		esc_url( get_template_directory_uri() . '/assets/favicon.svg' )
+	);
+}
+add_action( 'wp_head', 'office_app_favicon', 1 );
+add_action( 'login_head', 'office_app_favicon', 1 );
+remove_action( 'wp_head', 'wp_site_icon', 99 );

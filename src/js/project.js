@@ -1,12 +1,14 @@
 import Sortable from 'sortablejs/modular/sortable.core.esm.js';
-import { api, config } from './api.js';
-import { toast, flash } from './toast.js';
+import { api } from './api.js';
+import { toast } from './toast.js';
+import { initHead } from './project-head.js';
 import { editTitle } from './edit.js';
 import { initStatusMenu } from './status-menu.js';
-import { initTree, rowOf } from './tree.js';
-import { count, icon } from './text.js';
-import { initColumnChecklists, totalProgress } from './column.js';
+import { initTree } from './tree.js';
+import { count } from './text.js';
+import { initColumnChecklists } from './column.js';
 import { initProjectNotes } from './project-notes.js';
+import { initExchange } from './markdown/exchange.js';
 
 export function initProject() {
   const main = document.querySelector('[data-project]');
@@ -21,55 +23,14 @@ export function initProject() {
   initHead(main, projectId);
   initFilters(main);
   initDirections(main, dirs, projectId, tree, recount);
+  initNewTask(main);
   initProjectNotes(projectId);
+  initExchange();
   const column = document.querySelector('[data-column-checklists]');
   if (column) {
     initColumnChecklists(column, {
-      onChange: () => {
-        const { done, total } = totalProgress(column);
-        document.querySelector('[data-cl-meta]').textContent = total ? `${done} из ${total}` : '';
-      },
     });
   }
-}
-
-function initHead(main, projectId) {
-  const title = main.querySelector('[data-edit-title]');
-  editTitle(title, async (value) => {
-    const node = await api(`/nodes/${projectId}`, { method: 'PATCH', body: { title: value } });
-    document.title = document.title.replace(/^.*?(\s·\s)/, `${node.title}$1`);
-    const link = document.querySelector('.nav-link[aria-current]');
-    if (link?.firstChild?.nodeType === Node.TEXT_NODE) link.firstChild.nodeValue = `${node.title} `;
-    return node.title;
-  });
-
-  const groupMenu = main.querySelector('[data-group-menu]');
-  groupMenu?.addEventListener('click', async (e) => {
-    const item = e.target.closest('[data-group-id]');
-    if (!item) return;
-    groupMenu.open = false;
-    if (item.hasAttribute('aria-current')) return;
-    try {
-      await api(`/nodes/${projectId}`, { method: 'PATCH', body: { group_id: Number(item.dataset.groupId) } });
-      groupMenu.querySelectorAll('[data-group-id]').forEach((b) => b.toggleAttribute('aria-current', b === item));
-      const name = item.textContent.trim();
-      groupMenu.querySelector('[data-group-name]').textContent = name;
-      groupMenu.querySelector('summary').setAttribute('aria-label', `Группа: ${name}. Изменить`);
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  });
-
-  main.querySelector('[data-project-archive]')?.addEventListener('click', async (e) => {
-    e.target.closest('details').open = false;
-    try {
-      await api(`/nodes/${projectId}/archive`, { method: 'POST' });
-      flash(`Проект «${title.textContent}» в архиве. Вернуть можно в разделе «Архив».`);
-      location.assign(config.home);
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  });
 }
 
 function initFilters(main) {
@@ -98,17 +59,6 @@ function applyFilter(main) {
   });
 }
 
-function setSubs(li, done, total) {
-  const slot = rowOf(li).querySelector('[data-subs]');
-  if (!total) {
-    slot.replaceChildren();
-    slot.removeAttribute('title');
-    return;
-  }
-  slot.replaceChildren(icon('list-tree', 'icon--sm'), document.createTextNode(`${done}/${total}`));
-  slot.title = `Подзадачи: готово ${done} из ${total}`;
-}
-
 function updateCounts(main) {
   const byStatus = { none: 0, in_progress: 0, paused: 0, done: 0 };
   const sections = [...main.querySelectorAll('[data-dir]')];
@@ -119,15 +69,9 @@ function updateCounts(main) {
     const done = tasks.filter((li) => li.dataset.status === 'done').length;
     tasks.forEach((li) => { byStatus[li.dataset.status] = (byStatus[li.dataset.status] ?? 0) + 1; });
     total += tasks.length;
-    section.querySelector('[data-dir-count]').textContent = String(tasks.length);
     section.querySelector('[data-dir-meta]').textContent = done ? count(done, 'готова', 'готовы', 'готовы') : '';
-  });
-
-  main.querySelectorAll('.tree li').forEach((li) => {
-    const sub = li.querySelector(':scope > details > ul');
-    if (!sub) return;
-    const kids = [...sub.children];
-    setSubs(li, kids.filter((k) => k.dataset.status === 'done').length, kids.length);
+    const counter = section.querySelector('[data-dir-count]');
+    if (counter) counter.textContent = String(tasks.length);
   });
 
   main.querySelector('[data-filter-count="all"]').textContent = String(total);
@@ -136,8 +80,8 @@ function updateCounts(main) {
     if (el) el.textContent = String(n);
   });
 
-  const meta = main.querySelector('[data-project-meta]');
-  meta.textContent = `${count(total, 'задача', 'задачи', 'задач')} в ${count(sections.length, 'направлении', 'направлениях', 'направлениях')}, изменён только что`;
+  const changed = main.querySelector('[data-when-changed]');
+  if (changed) changed.textContent = 'только что';
 
   const navCount = document.querySelector('.nav-link[aria-current] .count');
   if (navCount) navCount.textContent = String(total);
@@ -161,14 +105,67 @@ function initDirections(main, dirs, projectId, tree, recount) {
     }
   };
 
+  // Свёрнутые группы: запоминаются в браузере по проекту; без хранилища всё раскрыто.
+  const storeKey = `office-dirs-collapsed-${projectId}`;
+  const readCollapsed = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(storeKey) ?? '[]');
+      return Array.isArray(raw) ? raw.map(String) : [];
+    } catch {
+      return [];
+    }
+  };
+  const writeCollapsed = () => {
+    const ids = [...dirs.querySelectorAll('[data-dir][data-collapsed]')].map((n) => n.dataset.dir);
+    try {
+      if (ids.length) localStorage.setItem(storeKey, JSON.stringify(ids)); else localStorage.removeItem(storeKey);
+    } catch {
+      // Хранилище недоступно: состояние живёт до закрытия страницы.
+    }
+  };
+  const setCollapsed = (section, collapsed) => {
+    section.toggleAttribute('data-collapsed', collapsed);
+    const button = section.querySelector('[data-dir-toggle]');
+    const title = section.querySelector('[data-dir-title]').textContent;
+    button.setAttribute('aria-expanded', String(!collapsed));
+    button.setAttribute('aria-label', `${collapsed ? 'Развернуть' : 'Свернуть'} группу «${title}»`);
+    button.title = collapsed ? 'Развернуть' : 'Свернуть';
+  };
+  const saved = new Set(readCollapsed());
+  dirs.querySelectorAll('[data-dir]').forEach((section) => { if (saved.has(section.dataset.dir)) setCollapsed(section, true); });
+  const target = location.hash.match(/^#d(\d+)$/);
+  if (target && saved.has(target[1])) {
+    setCollapsed(dirs.querySelector(`[data-dir="${target[1]}"]`), false);
+    writeCollapsed();
+  }
+  dirs.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-dir-toggle]');
+    if (!button) return;
+    const section = button.closest('[data-dir]');
+    setCollapsed(section, !section.hasAttribute('data-collapsed'));
+    writeCollapsed();
+  });
+  main.addEventListener('office:expand-dir', (e) => {
+    const section = e.target.closest('[data-dir]');
+    if (section?.hasAttribute('data-collapsed')) {
+      setCollapsed(section, false);
+      writeCollapsed();
+    }
+  });
+
+  let origin = null;
   Sortable.create(dirs, {
     handle: '[data-dir-grip]',
     draggable: '> section',
     animation: 180,
     ghostClass: 'is-ghost',
+    onStart: (e) => {
+      origin = { next: e.item.nextElementSibling };
+    },
     onEnd: (e) => {
+      const { next } = origin;
       if (e.oldIndex === e.newIndex) return;
-      sendOrder(e.item, () => dirs.insertBefore(e.item, dirs.children[e.oldIndex] ?? null));
+      sendOrder(e.item, () => dirs.insertBefore(e.item, next));
     },
   });
 
@@ -198,6 +195,22 @@ function initDirections(main, dirs, projectId, tree, recount) {
     return editors.get(section);
   };
 
+  // Скрытие группы от клиентов: сервер возвращает свой флаг, стиль показывает значок у группы и у всех её задач.
+  dirs.addEventListener('click', async (e) => {
+    const toggle = e.target.closest('[data-dir-hide], [data-dir-show]');
+    if (!toggle) return;
+    const section = e.target.closest('[data-dir]');
+    toggle.closest('details').open = false;
+    const title = section.querySelector('[data-dir-title]').textContent;
+    try {
+      const node = await api(`/nodes/${section.dataset.dir}`, { method: 'PATCH', body: { client_hidden: toggle.hasAttribute('data-dir-hide') } });
+      section.toggleAttribute('data-client-hidden', node.client_hidden);
+      toast(node.client_hidden ? `Группа «${title}» скрыта от клиентов вместе с задачами.` : `Группа «${title}» снова видна клиентам.`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
   dirs.addEventListener('click', async (e) => {
     const rename = e.target.closest('[data-dir-rename]');
     const archive = e.target.closest('[data-dir-archive]');
@@ -218,7 +231,7 @@ function initDirections(main, dirs, projectId, tree, recount) {
         section.remove();
         recount();
       }, 200);
-      toast(`Направление «${title}» в архиве.`, 'info', {
+      toast(`Группа «${title}» в архиве.`, 'info', {
         label: 'Вернуть',
         run: async () => {
           try {
@@ -250,6 +263,8 @@ function initDirections(main, dirs, projectId, tree, recount) {
       section.setAttribute('aria-labelledby', `d${id}-title`);
       section.querySelector('.section-title').id = `d${id}-title`;
       section.querySelector('[data-list]').dataset.parent = id;
+      section.querySelector('[data-list]').id = `d${id}-list`;
+      section.querySelector('[data-dir-toggle]').setAttribute('aria-controls', `d${id}-list`);
       section.querySelector('form[data-add]').dataset.parent = id;
       relabel(section, node.title);
       dirs.append(section);
@@ -269,7 +284,31 @@ function initDirections(main, dirs, projectId, tree, recount) {
 
 function relabel(section, title) {
   section.querySelector('[data-dir-title]').textContent = title;
-  section.querySelector('details > summary').setAttribute('aria-label', `Действия с направлением «${title}»`);
-  section.querySelector('[data-dir-grip]').setAttribute('aria-label', `Порядок направления «${title}»: Alt + ↑ / ↓`);
-  section.querySelector('form[data-add] input').setAttribute('aria-label', `Новая задача в направлении «${title}»`);
+  section.querySelector('details > summary').setAttribute('aria-label', `Действия с группой «${title}»`);
+  section.querySelector('[data-dir-grip]').setAttribute('aria-label', `Порядок группы «${title}»: Alt + ↑ / ↓`);
+  section.querySelector('[data-dir-toggle]').setAttribute('aria-label', `${section.hasAttribute('data-collapsed') ? 'Развернуть' : 'Свернуть'} группу «${title}»`);
+  section.querySelector('form[data-add] input').setAttribute('aria-label', `Новая задача в группе «${title}»`);
+}
+
+// «Новая задача» живёт в меню направления: показывает строку ввода внизу карточки. Пустая строка при уходе прячется.
+function initNewTask(main) {
+  main.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-task-new]');
+    if (!item) return;
+    const section = item.closest('[data-dir]');
+    item.closest('details').open = false;
+    section.dispatchEvent(new CustomEvent('office:expand-dir', { bubbles: true }));
+    const form = section.querySelector('form[data-add]');
+    form.hidden = false;
+    form.querySelector('input').focus();
+  });
+  main.addEventListener('focusout', (e) => {
+    const form = e.target.closest?.('form[data-add]');
+    if (!form) return;
+    setTimeout(() => {
+      const section = form.closest('[data-dir]');
+      if (form.contains(document.activeElement) || form.elements.title.value.trim() || !section?.querySelector('.tree > li')) return;
+      form.hidden = true;
+    }, 0);
+  });
 }

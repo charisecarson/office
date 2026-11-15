@@ -41,9 +41,14 @@ function normalizeUrl(raw) {
 
 /**
  * Монтирует редактор в host: панель, таблица, тело.
- * opts: nodeId, html, onChange(), onSubmit(), getFiles()
+ * opts: nodeId, html, onChange(), onSubmit(); images: false — без изображений (справочник: у него нет файлов);
+ * where: ['задачи', 'задаче'] — чьи файлы показывает окно выбора изображения; minimal: true — для комментариев: без выделения,
+ * линии, картинок, таблицы, сворачиваемого блока и промта; label — подпись поля для чтения с экрана.
  */
 export function mountEditor(host, opts) {
+  const minimal = opts.minimal === true;
+  const images = opts.images !== false && !minimal;
+  const [whereOf, whereIn] = opts.where ?? ['задачи', 'задаче'];
   const toolbar = el('div', 'toolbar');
   toolbar.setAttribute('role', 'toolbar');
   toolbar.setAttribute('aria-label', 'Форматирование');
@@ -59,6 +64,10 @@ export function mountEditor(host, opts) {
 
   const uploadImage = async (file) => {
     if (!file.type.startsWith('image/')) return;
+    if (!images) {
+      toast(minimal ? 'В комментариях изображения не вставляются.' : 'Изображения здесь не вставляются: у справочника нет своих файлов.', 'error');
+      return;
+    }
     if (file.size > MAX_UPLOAD) {
       toast('Файл больше 20 МБ.', 'error');
       return;
@@ -81,7 +90,7 @@ export function mountEditor(host, opts) {
 
   const pickImage = () => {
     infoDialog({
-      title: 'Изображение из файлов задачи',
+      title: `Изображение из файлов ${whereOf}`,
       build: (box, close) => {
         const list = el('div', 'pick-grid');
         const status = el('p', 'dialog__text', 'Загружаю список…');
@@ -101,9 +110,9 @@ export function mountEditor(host, opts) {
         box.append(status, list, upload, input);
         api(`/nodes/${opts.nodeId}/files`)
           .then((files) => {
-            const images = files.filter((f) => f.is_image);
-            status.textContent = images.length ? '' : 'В задаче пока нет изображений.';
-            images.forEach((f) => {
+            const pictures = files.filter((f) => f.is_image);
+            status.textContent = pictures.length ? '' : `В ${whereIn} пока нет изображений.`;
+            pictures.forEach((f) => {
               const b = el('button', 'pick');
               b.type = 'button';
               const img = el('img');
@@ -179,7 +188,7 @@ export function mountEditor(host, opts) {
     tool('bold', 'Жирный', 'Жирный, Ctrl+B', () => chain().toggleBold().run(), { active: () => editor.isActive('bold') }),
     tool('italic', 'Курсив', 'Курсив, Ctrl+I', () => chain().toggleItalic().run(), { active: () => editor.isActive('italic') }),
     tool('strike', 'Зачёркнутый', 'Зачёркнутый', () => chain().toggleStrike().run(), { active: () => editor.isActive('strike') }),
-    tool('mark', 'Выделение', 'Выделение', () => chain().toggleHighlight().run(), { active: () => editor.isActive('highlight') }),
+    ...(minimal ? [] : [tool('mark', 'Выделение', 'Выделение', () => chain().toggleHighlight().run(), { active: () => editor.isActive('highlight') })]),
     tool('code', 'Код в строке', 'Код в строке', () => chain().toggleCode().run(), { active: () => editor.isActive('code') }),
     tool('link', 'Ссылка', 'Ссылка, Ctrl+K', editLink, { active: () => editor.isActive('link') }),
     gap(),
@@ -187,8 +196,8 @@ export function mountEditor(host, opts) {
     tool('list-ol', 'Нумерованный список', 'Нумерованный список', () => chain().toggleOrderedList().run(), { active: () => editor.isActive('orderedList'), blockOnly: true }),
     tool('quote', 'Цитата', 'Цитата', () => chain().toggleBlockquote().run(), { active: () => editor.isActive('blockquote'), blockOnly: true }),
     tool('codeblock', 'Блок кода', 'Блок кода', () => chain().toggleCodeBlock().run(), { active: () => editor.isActive('codeBlock'), blockOnly: true }),
-    tool('hr', 'Линия', 'Линия', () => chain().setHorizontalRule().run(), { blockOnly: true }),
-    tool('image', 'Изображение', 'Изображение из файлов', pickImage, { blockOnly: true }),
+    ...(minimal ? [] : [tool('hr', 'Линия', 'Линия', () => chain().setHorizontalRule().run(), { blockOnly: true })]),
+    ...(images ? [tool('image', 'Изображение', 'Изображение из файлов', pickImage, { blockOnly: true })] : []),
     gap(),
   ];
   const blocks = el('span', 'toolbar__group');
@@ -203,7 +212,7 @@ export function mountEditor(host, opts) {
     }, { text: true, blockOnly: true, active: () => editor.isActive('details') }),
     tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') }),
   );
-  toolbar.append(styleMenu, gap(), ...tools, blocks);
+  toolbar.append(styleMenu, gap(), ...tools, ...(minimal ? [] : [blocks]));
 
   const tableButtons = [
     ['row-add', 'Добавить строку', () => chain().addRowAfter().run()],
@@ -242,7 +251,7 @@ export function mountEditor(host, opts) {
     extensions: createExtensions({ nodeViews: true }),
     content: opts.html || '',
     editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Текст заметки', spellcheck: 'false' },
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label ?? 'Текст поста', spellcheck: 'false' },
       handleKeyDown: (_view, event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
           event.preventDefault();

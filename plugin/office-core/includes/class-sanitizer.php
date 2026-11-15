@@ -19,16 +19,23 @@ final class Sanitizer {
 	private const FILE_SRC = '~^/file/(\d+)-([0-9a-f]{32})/[^"\s<>]*$~';
 
 	/**
+	 * Теги, которые остаются в комментарии: то, что умеет облегчённый редактор (ТЗ, 3.9). Таблиц, блоков div, картинок и линий нет.
+	 */
+	private const COMMENT_TAGS = array( 'p', 'br', 'h2', 'h3', 'h4', 'strong', 'em', 's', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote', 'a' );
+
+	/**
 	 * Белый список для wp_kses.
 	 *
+	 * @param bool $comment Профиль комментария: короче списка заметки.
 	 * @return array<string,array<string,bool>>
 	 */
-	private static function allowed(): array {
+	private static function allowed( bool $comment = false ): array {
 		$span = array(
-			'colspan' => true,
-			'rowspan' => true,
+			'colspan'  => true,
+			'rowspan'  => true,
+			'colwidth' => true,
 		);
-		return array(
+		$all  = array(
 			'p'          => array(),
 			'br'         => array(),
 			'h2'         => array(),
@@ -50,7 +57,9 @@ final class Sanitizer {
 				'src' => true,
 				'alt' => true,
 			),
-			'table'      => array(),
+			'table'      => array( 'style' => true ),
+			'colgroup'   => array(),
+			'col'        => array( 'style' => true ),
 			'thead'      => array(),
 			'tbody'      => array(),
 			'tr'         => array(),
@@ -63,22 +72,79 @@ final class Sanitizer {
 				'data-title' => true,
 			),
 		);
+		return $comment ? array_intersect_key( $all, array_flip( self::COMMENT_TAGS ) ) : $all;
 	}
 
 	/**
 	 * Очищенный HTML для хранения.
 	 *
-	 * @param string $html Что прислал клиент.
+	 * @param string $html    Что прислал клиент.
+	 * @param bool   $comment Профиль комментария: только теги облегчённого редактора.
 	 */
-	public static function clean( string $html ): string {
+	public static function clean( string $html, bool $comment = false ): string {
 		$html = wp_check_invalid_utf8( $html );
-		$html = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $html );
-		$html = wp_kses( $html, self::allowed(), array( 'http', 'https', 'mailto', 'tel' ) );
+		// Управляющие символы и символы смены направления текста (подмена порядка букв в ссылке и тексте).
+		$html = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $html );
+		$html = wp_kses( $html, self::allowed( $comment ), array( 'http', 'https', 'mailto', 'tel' ) );
 
 		$html = (string) preg_replace_callback( '~<div\b([^>]*)>~i', array( self::class, 'clean_div' ), $html );
 		$html = (string) preg_replace_callback( '~<img\b([^>]*)>~i', array( self::class, 'clean_img' ), $html );
+		$html = (string) preg_replace_callback( '~<a\b([^>]*)>~i', array( self::class, 'clean_link' ), $html );
+		$html = (string) preg_replace_callback( '~<(table|col)\b([^>]*)>~i', array( self::class, 'clean_style' ), $html );
+		$html = (string) preg_replace_callback( '~<(td|th)\b([^>]*)>~i', array( self::class, 'clean_cell' ), $html );
 
 		return trim( $html );
+	}
+
+	/**
+	 * Ссылка: только http, https, mailto и tel. Относительные адреса и «//узел» теряют href: ссылка на чужой узел
+	 * без протокола открылась бы в том же окне как «своя».
+	 *
+	 * @param string[] $m Совпадение.
+	 */
+	private static function clean_link( array $m ): string {
+		$href = self::attr( $m[1], 'href' );
+		if ( null === $href || ! preg_match( '~^(?:https?://|mailto:|tel:)~i', html_entity_decode( $href, ENT_QUOTES, 'UTF-8' ) ) ) {
+			return '<a>';
+		}
+		return '<a href="' . $href . '">';
+	}
+
+	/**
+	 * Таблица и колонка: из style остаются только ширина в px или % (так её пишет редактор). Остальное, например
+	 * position:fixed или background:url(), вырезается: этим можно закрыть экран владелицы или посылать запросы на чужой узел.
+	 *
+	 * @param string[] $m Совпадение.
+	 */
+	private static function clean_style( array $m ): string {
+		$style = self::attr( $m[2], 'style' );
+		$out   = array();
+		if ( null !== $style && preg_match_all( '~(?:^|;)\s*(width|min-width)\s*:\s*(\d{1,4}(?:\.\d{1,2})?(?:px|%))\s*(?=;|$)~i', html_entity_decode( $style, ENT_QUOTES, 'UTF-8' ), $found, PREG_SET_ORDER ) ) {
+			foreach ( $found as $decl ) {
+				$out[] = strtolower( $decl[1] ) . ':' . strtolower( $decl[2] );
+			}
+		}
+		return '<' . strtolower( $m[1] ) . ( $out ? ' style="' . esc_attr( implode( ';', $out ) ) . '"' : '' ) . '>';
+	}
+
+	/**
+	 * Ячейка: colspan и rowspan — числа 1–99, colwidth — числа через запятую. Огромный rowspan вешает вёрстку браузера.
+	 *
+	 * @param string[] $m Совпадение.
+	 */
+	private static function clean_cell( array $m ): string {
+		$out = '';
+		foreach ( array( 'colspan', 'rowspan' ) as $name ) {
+			$value = self::attr( $m[2], $name );
+			if ( null !== $value && preg_match( '~^[1-9]\d?$~', $value ) ) {
+				$out .= ' ' . $name . '="' . $value . '"';
+			}
+		}
+		$width = self::attr( $m[2], 'colwidth' );
+		if ( null !== $width && preg_match( '~^\d{1,4}(?:,\d{1,4})*$~', $width ) ) {
+			$out .= ' colwidth="' . $width . '"';
+		}
+		return '<' . strtolower( $m[1] ) . $out . '>';
 	}
 
 	/**
@@ -185,7 +251,7 @@ final class Sanitizer {
 	 * @param string $html Очищенный HTML из базы.
 	 */
 	public static function render( string $html ): string {
-		$html = (string) preg_replace( '~<table>~', '<div class="table-wrap"><table>', $html );
+		$html = (string) preg_replace( '~<table\b~', '<div class="table-wrap"><table', $html );
 		$html = (string) preg_replace( '~</table>~', '</table></div>', $html );
 		$html = str_replace( '<div data-type="detailsContent">', '<div class="details-body">', $html );
 
@@ -209,5 +275,67 @@ final class Sanitizer {
 		);
 
 		return (string) preg_replace( '~<img src=~', '<img loading="lazy" src=', $html );
+	}
+
+	/**
+	 * Начало заметки для всплывающего окна списка: тот же вид, что в заметке, но не длиннее $max знаков текста.
+	 * Открытые теги закрываются, у обрезанного текста стоит многоточие; кнопки «Копировать» убираются.
+	 *
+	 * @param string $html Очищенный HTML из базы.
+	 * @param int    $max  Предел знаков текста; картинка считается за 80.
+	 */
+	public static function preview( string $html, int $max ): string {
+		$void  = array( 'br', 'hr', 'img', 'wbr', 'input' );
+		$out   = '';
+		$len   = 0;
+		$stack = array();
+		$cut   = false;
+		preg_match_all( '~<!--.*?-->|<[^>]*>|[^<]+~s', $html, $m );
+		foreach ( $m[0] as $tok ) {
+			if ( '<' !== $tok[0] ) {
+				$text = html_entity_decode( $tok, ENT_QUOTES, 'UTF-8' );
+				if ( '' === trim( $text ) ) {
+					$out .= $tok;
+					continue;
+				}
+				$n = mb_strlen( $text, 'UTF-8' );
+				if ( $len + $n > $max ) {
+					$out .= esc_html( rtrim( mb_substr( $text, 0, $max - $len, 'UTF-8' ) ) );
+					$cut  = true;
+					break;
+				}
+				$out .= $tok;
+				$len += $n;
+				continue;
+			}
+			if ( preg_match( '~^</\s*([a-z0-9]+)~i', $tok, $t ) ) {
+				array_pop( $stack );
+				$out .= $tok;
+				continue;
+			}
+			if ( ! preg_match( '~^<([a-z0-9]+)~i', $tok, $t ) ) {
+				continue;
+			}
+			$name = strtolower( $t[1] );
+			if ( 'img' === $name ) {
+				if ( $len > 0 && $len + 80 > $max ) {
+					$cut = true;
+					break;
+				}
+				$len += 80;
+			}
+			if ( ! in_array( $name, $void, true ) && '/>' !== substr( $tok, -2 ) ) {
+				$stack[] = $name;
+			}
+			$out .= $tok;
+		}
+		if ( $cut ) {
+			$out .= '…';
+		}
+		while ( $stack ) {
+			$out .= '</' . array_pop( $stack ) . '>';
+		}
+		$out = self::render( $out );
+		return (string) preg_replace( '~<button class="prompt__copy".*?</button>~s', '', $out );
 	}
 }

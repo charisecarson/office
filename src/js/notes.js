@@ -2,8 +2,41 @@ import { api } from './api.js';
 import { toast } from './toast.js';
 import { confirmDialog } from './dialog.js';
 import { startEdit, hasOpenEditor } from './note-edit.js';
+import { setClientFlag } from './client-flag.js';
 
 const changed = () => document.dispatchEvent(new CustomEvent('office:notes-changed'));
+
+// Длинный пост обрезается по высоте; полный текст открывается по клику.
+const LIMIT = 600;
+const heights = new ResizeObserver((entries) => entries.forEach(({ target }) => measure(target.closest('.note'))));
+
+function watchHeight(article) {
+  const prose = article.querySelector('[data-note-body]');
+  if (prose) heights.observe(prose);
+}
+
+function measure(article) {
+  const body = article?.querySelector('.note__body');
+  const more = article?.querySelector('[data-note-more]');
+  if (!body || !more) return;
+  const tall = body.firstElementChild.offsetHeight > LIMIT + 60;
+  if (!tall) {
+    body.removeAttribute('data-clamped');
+    more.hidden = true;
+    return;
+  }
+  const open = article.hasAttribute('data-expanded');
+  body.toggleAttribute('data-clamped', !open);
+  more.hidden = false;
+  more.textContent = open ? 'Свернуть' : 'Показать полностью';
+}
+
+function expandTarget() {
+  const article = /^#note-\d+$/.test(location.hash) ? document.querySelector(location.hash) : null;
+  if (!article?.classList.contains('note')) return;
+  article.setAttribute('data-expanded', '');
+  measure(article);
+}
 
 // Заметки в ленте задачи. Источник правды — разметка статей: закрепы собираются из неё.
 export function initNotes(nodeId) {
@@ -24,11 +57,15 @@ export function initNotes(nodeId) {
     title.textContent = note.title ?? '';
     title.hidden = !note.title;
     article.querySelector('[data-note-body]').innerHTML = note.view;
+    const author = article.querySelector('[data-note-author]');
+    if (author && note.author) author.textContent = note.author;
+    watchHeight(article);
     const pin = article.querySelector('[data-note-pin]');
     pin.classList.toggle('is-on', Boolean(note.pinned));
     pin.setAttribute('aria-pressed', String(Boolean(note.pinned)));
     pin.setAttribute('aria-label', note.pinned ? 'Открепить' : 'Закрепить');
-    pin.dataset.tip = note.pinned ? 'Закреплена. Открепить' : 'Закрепить';
+    pin.dataset.tip = note.pinned ? 'Закреплён. Открепить' : 'Закрепить';
+    setClientFlag(article, note.client_visible);
   };
 
   const makeArticle = (note) => {
@@ -67,7 +104,6 @@ export function initNotes(nodeId) {
 
   const renderMeta = () => {
     const n = articles().length;
-    feed.querySelector('[data-notes-count]').textContent = String(n);
     feed.querySelector('[data-notes-empty]').hidden = n > 0 || feed.querySelector('.note.is-new') !== null;
     const last = feed.querySelector('[data-notes-last]');
     last.hidden = n === 0;
@@ -90,7 +126,7 @@ export function initNotes(nodeId) {
 
     if (e.target.closest('[data-note-edit]')) {
       if (hasOpenEditor()) {
-        toast('Сначала сохрани или отмени открытую заметку.', 'error');
+        toast('Сначала сохрани или отмени открытый пост.', 'error');
         return;
       }
       let fresh;
@@ -121,8 +157,8 @@ export function initNotes(nodeId) {
       });
     } else if (e.target.closest('[data-note-delete]')) {
       const ok = await confirmDialog({
-        title: 'Удалить заметку?',
-        text: 'Заметка удалится вместе с историей версий. Файлы останутся в списке файлов задачи, связи чек-листа с заметкой пропадут. Вернуть будет нельзя.',
+        title: 'Удалить пост?',
+        text: 'Пост удалится вместе с историей версий. Файлы останутся в списке файлов задачи, связи чек-листа с постом пропадут. Вернуть будет нельзя.',
         ok: 'Удалить',
         danger: true,
       });
@@ -145,7 +181,7 @@ export function initNotes(nodeId) {
         button.classList.toggle('is-on', Boolean(saved.pinned));
         button.setAttribute('aria-pressed', String(Boolean(saved.pinned)));
         button.setAttribute('aria-label', saved.pinned ? 'Открепить' : 'Закрепить');
-        button.dataset.tip = saved.pinned ? 'Закреплена. Открепить' : 'Закрепить';
+        button.dataset.tip = saved.pinned ? 'Закреплён. Открепить' : 'Закрепить';
         renderPins();
       } catch (err) {
         toast(err.message, 'error');
@@ -155,7 +191,7 @@ export function initNotes(nodeId) {
 
   newButton.addEventListener('click', async () => {
     if (hasOpenEditor()) {
-      toast('Сначала сохрани или отмени открытую заметку.', 'error');
+      toast('Сначала сохрани или отмени открытый пост.', 'error');
       return;
     }
     const slot = document.createElement('article');
@@ -181,6 +217,22 @@ export function initNotes(nodeId) {
   feed.querySelector('[data-notes-last]').addEventListener('click', (e) => {
     e.preventDefault();
     articles().at(-1)?.scrollIntoView({ block: 'start' });
+  });
+
+  feed.addEventListener('click', (e) => {
+    const more = e.target.closest('[data-note-more]');
+    if (!more) return;
+    const article = more.closest('.note');
+    article.toggleAttribute('data-expanded');
+    measure(article);
+  });
+  articles().forEach(watchHeight);
+  window.addEventListener('hashchange', expandTarget);
+  expandTarget();
+
+  feed.querySelector('[data-note-new-top]')?.addEventListener('click', () => {
+    newButton.scrollIntoView({ block: 'center' });
+    newButton.click();
   });
 
   renderMeta();

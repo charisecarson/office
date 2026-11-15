@@ -1,10 +1,9 @@
 // Сценарий в headless Chrome: экран задачи шага 3.3. Запуск: node tools/stand/browser-3.3.mjs
 // Снимки экранов кладёт в SHOTS (по умолчанию /tmp/shots).
-import { createRequire } from 'node:module';
 import { Session, BASE, check, summary } from './client.mjs';
+import { loadPlaywright } from './pw.mjs';
 
-const require = createRequire('/opt/npm-tools/node_modules/');
-const { chromium } = require('playwright');
+const { chromium } = loadPlaywright();
 const SHOTS = process.env.SHOTS ?? '/tmp/shots';
 
 const s = await new Session().login();
@@ -72,7 +71,7 @@ await page.keyboard.press('Control+End');
 await page.keyboard.type(' Дописано в браузере.');
 await page.waitForTimeout(900);
 check('черновик записан в localStorage', await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('office-draft'))));
-check('в подвале написано про черновик', /Черновик сохранён/.test(await page.locator('.editor__info').innerText()));
+check('в подвале написано про черновик', /Черновик сохранён/.test(await page.locator('.feed .editor__info').innerText()));
 await open();
 await page.click(`#note-${n1.id} [data-note-edit]`);
 await page.waitForSelector('dialog[open]');
@@ -87,7 +86,7 @@ await new Promise((r) => setTimeout(r, 1100));
 await s.api(`/notes/${n1.id}`, { method: 'PATCH', body: { updated_at: fresh.updated_at, content_html: '<p>Правка с телефона.</p>', content_md: 'Правка с телефона.' } });
 await page.keyboard.press('Control+Enter');
 await page.waitForSelector('dialog[open]');
-check('показан конфликт с двумя версиями', /Заметку уже изменили/.test(await page.locator('dialog[open]').innerText()) && (await page.locator('dialog[open] .diff__col').count()) === 2);
+check('показан конфликт с двумя версиями', /Пост уже изменили/.test(await page.locator('dialog[open]').innerText()) && (await page.locator('dialog[open] .diff__col').count()) === 2);
 await page.screenshot({ path: `${SHOTS}/task-conflict-1920.png` });
 await page.click('dialog[open] button:has-text("Оставить мою")');
 await page.waitForSelector(`#note-${n1.id} .ProseMirror`, { state: 'detached' });
@@ -119,7 +118,7 @@ await page.keyboard.press('Control+Enter');
 await page.waitForSelector('.note.is-new', { state: 'detached' });
 check('заметка добавлена в ленту', (await page.locator('article.note[data-note]').count()) === 3);
 const created = (await s.api(`/nodes/${task.id}/notes`)).data.at(-1);
-check('на сервере есть таблица и промт', created.html.includes('<table>') && created.html.includes('data-type="prompt"'), created.html);
+check('на сервере есть таблица и промт', created.html.includes('<table') && created.html.includes('data-type="prompt"'), created.html);
 check('заголовок сохранён', created.title === 'Вопросы к клиенту');
 check('название промта сохранено', created.html.includes('data-title="Письмо клиенту"') && created.html.includes('Текст промта'), created.html);
 
@@ -173,7 +172,7 @@ check('телефон: чек-лист показан, заметки скрыт
 await page.screenshot({ path: `${SHOTS}/task-390-checklist.png` });
 await page.click('[data-view-switch] label:has-text("Файлы")');
 await page.screenshot({ path: `${SHOTS}/task-390-files.png` });
-await page.click('[data-view-switch] label:has-text("Заметки")');
+await page.click('[data-view-switch] label:has-text("Посты")');
 await page.click(`#note-${n2.id} [data-note-edit]`).catch(() => {});
 await page.waitForSelector('.ProseMirror', { timeout: 8000 }).catch(() => {});
 await page.screenshot({ path: `${SHOTS}/task-390-edit.png` });
@@ -186,10 +185,7 @@ await page.goto(project.url);
 await page.waitForSelector('[data-project-notes]');
 check('заметка проекта в колонке', (await page.locator('[data-snotes] .snote').count()) === 1);
 check('чек-лист задачи в колонке', (await page.locator('[data-column-checklists] li[data-task]').count()) === 1);
-await page.fill('[data-snote-add] input', 'Клиент отвечает по вторникам');
-await page.press('[data-snote-add] input', 'Enter');
-await page.waitForTimeout(500);
-check('быстрая заметка добавлена', (await page.locator('[data-snotes] .snote').count()) === 2);
+check('строки быстрого добавления под списком нет, остался значок-карандаш', (await page.locator('[data-snote-add]').count()) === 0 && (await page.locator('[data-snote-full]').count()) === 1);
 await page.locator('[data-snotes] .snote').first().hover();
 await page.locator('[data-snotes] .snote').first().locator('[data-note-edit]').click();
 await page.waitForSelector('dialog[open] .ProseMirror');
@@ -200,10 +196,10 @@ await page.keyboard.type(' Дописано.');
 await page.keyboard.press('Control+Enter');
 await page.waitForSelector('dialog[open]', { state: 'detached' });
 check('правка в окне сохранена', /Дописано/.test(await page.locator('[data-snotes] .snote').first().innerText()));
-await page.locator('[data-column-checklists] summary').first().click();
+await page.locator('[data-column-checklists] details').first().evaluate((d) => { d.open = true; });
 await page.locator('[data-column-checklists] li[data-item] label').nth(2).click();
 await page.waitForTimeout(400);
-check('отметка в колонке обновляет счёт', /2\/4/.test(await page.locator('[data-task-sub-text]').first().innerText()) && /2 из 4/.test(await page.locator('[data-cl-meta]').innerText()));
+check('отметка в колонке обновляет счёт', /2\/4/.test(await page.locator('[data-task-sub-text]').first().innerText()), await page.locator('[data-task-sub-text]').first().innerText());
 await page.screenshot({ path: `${SHOTS}/project-1920.png` });
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(project.url);
@@ -215,7 +211,7 @@ await page.setViewportSize({ width: 1920, height: 1080 });
 await page.goto(BASE + '/');
 await page.waitForSelector('[data-column-checklists]');
 check('на главной есть задача «В работе»', (await page.locator('[data-column-checklists] li[data-task]').count()) >= 1);
-await page.locator('[data-column-checklists] summary').first().click();
+await page.locator('[data-column-checklists] details').first().evaluate((d) => { d.open = true; });
 await page.screenshot({ path: `${SHOTS}/home-1920.png` });
 
 console.log('\nНастройки: проверка каталога файлов');

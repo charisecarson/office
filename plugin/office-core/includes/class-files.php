@@ -21,7 +21,7 @@ final class Files {
 	public const PROBE_FILE = 'probe.txt';
 	public const PROBE_BODY = 'office-private-probe';
 
-	private const IMAGE_TYPES = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif' );
+	private const IMAGE_TYPES  = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif' );
 	private const INLINE_TYPES = array( 'application/pdf' );
 
 	/**
@@ -108,7 +108,7 @@ final class Files {
 		if ( ! move_uploaded_file( $tmp, $dir . '/' . $token ) ) {
 			return new \WP_Error( 'office_storage', 'Не удалось сохранить файл на сервере.', array( 'status' => 500 ) );
 		}
-		chmod( $dir . '/' . $token, 0640 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.chmod_chmod
+		chmod( $dir . '/' . $token, 0640 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.chmod_chmod, WordPress.WP.AlternativeFunctions.file_system_operations_chmod
 
 		global $wpdb;
 		$table = Schema::table( 'files' );
@@ -206,6 +206,24 @@ final class Files {
 	}
 
 	/**
+	 * Может ли пользователь получить файл. Файл без проекта (справочник) и файл без заметки (список файлов задачи) —
+	 * только office_manage; клиент получает файл, вставленный в заметку, которую он видит.
+	 *
+	 * @param int                 $user_id Пользователь.
+	 * @param array<string,mixed> $file    Строка файла.
+	 */
+	private static function can_read( int $user_id, array $file ): bool {
+		if ( ! $file['project_id'] || ! office_can_read_project( $user_id, (int) $file['project_id'] ) ) {
+			return false;
+		}
+		if ( office_can_manage( $user_id ) ) {
+			return true;
+		}
+		$note = $file['note_id'] ? Notes::row( (int) $file['note_id'] ) : null;
+		return $note && office_can_read_note( $user_id, $note );
+	}
+
+	/**
 	 * Выдача по адресу /file/{id}-{токен}/…: гость уже ушёл на вход в Hardening::gate.
 	 * Нет прав и неверный токен — одинаково 404.
 	 */
@@ -215,7 +233,7 @@ final class Files {
 			return;
 		}
 		$file = self::row( (int) $m[1] );
-		if ( ! $file || ! hash_equals( $file['token'], $m[2] ) || ! $file['project_id'] || ! office_can_read_project( get_current_user_id(), $file['project_id'] ) ) {
+		if ( ! $file || ! hash_equals( $file['token'], $m[2] ) || ! self::can_read( get_current_user_id(), $file ) ) {
 			self::not_found();
 		}
 		$disk = self::dir() . '/' . $file['token'];
@@ -305,9 +323,9 @@ final class Files {
 			return null;
 		}
 		$guard = array(
-			'.htaccess'       => "# Прямой доступ закрыт: файлы отдаёт только PHP после проверки прав.\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\nOptions -Indexes\n",
-			'index.php'       => "<?php\n// Silence is golden.\n",
-			self::PROBE_FILE  => self::PROBE_BODY . "\n",
+			'.htaccess'      => "# Прямой доступ закрыт: файлы отдаёт только PHP после проверки прав.\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\nOptions -Indexes\n",
+			'index.php'      => "<?php\n// Silence is golden.\n",
+			self::PROBE_FILE => self::PROBE_BODY . "\n",
 		);
 		foreach ( $guard as $name => $body ) {
 			if ( ! is_file( $dir . '/' . $name ) ) {

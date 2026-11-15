@@ -81,13 +81,13 @@ foreach ( $office_entries as $office_entry ) {
 
 		<?php foreach ( $office_entries as $office_entry ) : ?>
 			<?php $office_gid = (int) $office_entry['group']['id']; ?>
-			<section class="group" data-group="<?php echo (int) $office_gid; ?>" aria-labelledby="g<?php echo (int) $office_gid; ?>-title">
-				<div class="block__head">
-					<h2 class="section-title" id="g<?php echo (int) $office_gid; ?>-title"><?php echo esc_html( $office_entry['group']['name'] ); ?> <span class="count"><?php echo count( $office_entry['projects'] ); ?></span></h2>
+			<section class="group dcard" data-group="<?php echo (int) $office_gid; ?>" aria-labelledby="g<?php echo (int) $office_gid; ?>-title">
+				<div class="dcard__head">
+					<h2 class="section-title" id="g<?php echo (int) $office_gid; ?>-title"><?php echo esc_html( $office_entry['group']['name'] ); ?></h2>
 				</div>
-				<ul class="panel">
+				<ul class="dcard__list">
 					<?php foreach ( $office_entry['projects'] as $office_p ) : ?>
-						<li><a class="row row--lg" href="<?php echo esc_url( $office_p['url'] ); ?>"><span class="row__text"><?php echo esc_html( $office_p['title'] ); ?></span><span class="stats">
+						<li><a class="row row--lg" href="<?php echo esc_url( $office_p['url'] ); ?>"><span class="row__text"><?php echo esc_html( $office_p['title'] ); ?></span><?php echo office_new_pill( (int) $office_p['unread'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="stats">
 							<?php
 							foreach ( OFFICE_APP_STATUSES as $office_status => $office_label ) :
 								$office_n = (int) $office_p['counts'][ $office_status ];
@@ -105,10 +105,9 @@ foreach ( $office_entries as $office_entry ) {
 
 <aside class="side" aria-label="Чек-листы задач в работе">
 	<div class="side__scroll">
-		<section class="block" aria-labelledby="work-title">
+		<section class="block block--col" aria-labelledby="work-title">
 			<div class="block__head">
-				<h2 class="section-title" id="work-title">Чек-листы в работе <span class="count"><?php echo (int) $office_a_count; ?></span></h2>
-				<span class="block__meta"><?php echo $office_active ? esc_html( office_count( count( $office_active ), 'проект', 'проекта', 'проектов' ) ) : ''; ?></span>
+				<h2 class="section-title" id="work-title">Чек-листы</h2>
 			</div>
 			<?php if ( ! $office_active ) : ?>
 				<p class="block-empty">Здесь появятся чек-листы задач со статусом «В работе».</p>

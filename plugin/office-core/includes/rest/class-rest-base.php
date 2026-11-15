@@ -99,22 +99,24 @@ abstract class Base {
 	 */
 	protected static function readable_node( int $id ) {
 		$node = \Office\Core\Nodes::row( $id );
-		if ( ! $node || ! office_can_read_project( get_current_user_id(), $node['project_id'] ) ) {
+		// Архивное и скрытое от клиентов клиент не видит: для него этого не существует.
+		if ( ! $node || ! office_can_read_node( get_current_user_id(), $node ) ) {
 			return self::not_found( 'Не найдено. Обнови страницу.' );
 		}
 		return $node;
 	}
 
 	/**
-	 * Заметка, которую текущий пользователь может читать; иначе 404.
+	 * Заметка или карточка, которую текущий пользователь может читать; иначе 404.
 	 *
 	 * @param int $id Заметка.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	protected static function readable_note( int $id ) {
-		$note = \Office\Core\Notes::row( $id );
-		if ( ! $note || ! office_can_read_project( get_current_user_id(), $note['project_id'] ) ) {
-			return self::not_found( 'Заметка не найдена. Обнови страницу.' );
+		$note    = \Office\Core\Notes::row( $id );
+		$allowed = $note && office_can_read_note( get_current_user_id(), $note );
+		if ( ! $allowed ) {
+			return self::not_found( 'Пост не найден. Обнови страницу.' );
 		}
 		return $note;
 	}

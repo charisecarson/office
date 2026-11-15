@@ -1,4 +1,5 @@
 export const STATUSES = { none: 'Без статуса', in_progress: 'В работе', paused: 'Пауза', done: 'Готово' };
+export const PROMPT_KIND_LABELS = { common: 'Общий', private: 'Частный', extra: 'Дополнительный' };
 export const FLAGS = { urgent: 'Важное и срочное', important: 'Важное', none: 'Без метки' };
 
 export function plural(n, one, few, many) {

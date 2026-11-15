@@ -26,11 +26,26 @@ $office_item    = static function ( string $key, string $label, string $icon, st
 		<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="6.4" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.7" fill="currentColor"/></svg>
 	</a>
 	<?php $office_item( 'home', 'Главная', 'home', '/' ); ?>
+	<?php $office_manage = office_can_manage(); ?>
 	<button class="rail__item rail__item--projects" type="button" aria-label="Проекты" aria-expanded="false" aria-controls="nav-panel" data-tip="Проекты" data-tip-side="right" data-nav-toggle<?php echo 'projects' === $office_current ? ' aria-current="true"' : ''; ?>><?php echo office_icon( 'projects' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
-	<?php $office_item( 'reference', 'Справочник', 'reference', '/reference/' ); ?>
-	<?php $office_item( 'search', 'Поиск', 'search', '/search/' ); ?>
+	<?php
+	if ( $office_manage ) {
+		$office_item( 'plan', 'План', 'plan', '/plan/' );
+		$office_item( 'reference', 'Справочник', 'reference', '/reference/' );
+		printf(
+			'<button class="rail__item" type="button" aria-label="Фокус-таймер" data-tip="Фокус-таймер" data-tip-side="right" data-focus-free>%s</button>',
+			office_icon( 'timer' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		);
+	}
+	$office_item( 'search', 'Поиск', 'search', '/search/' );
+	?>
 	<span class="rail__gap"></span>
-	<?php $office_item( 'archive', 'Архив', 'archive', '/archive/' ); ?>
-	<span class="rail__spacer"></span>
-	<?php $office_item( 'settings', 'Настройки', 'settings', '/settings/' ); ?>
+	<?php if ( $office_manage ) : ?>
+		<?php $office_item( 'archive', 'Архив', 'archive', '/archive/' ); ?>
+		<span class="rail__spacer"></span>
+		<?php $office_item( 'settings', 'Настройки', 'settings', '/settings/' ); ?>
+	<?php else : ?>
+		<span class="rail__spacer"></span>
+		<a class="rail__item" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>" aria-label="Выйти" data-tip="Выйти" data-tip-side="right"><?php echo office_icon( 'user' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+	<?php endif; ?>
 </nav>

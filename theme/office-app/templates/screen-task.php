@@ -1,7 +1,8 @@
 <?php
 /**
  * Задача: путь, название, статус, метка, перенос, архив, закрепы, заметки, чек-листы, подзадачи и файлы.
- * «Скопировать как Markdown» и импорт — шаг 4.1.
+ * У задачи с доской промтов — вкладки «Задача» и «Доска промтов».
+ * «Скопировать как Markdown» и импорт — обмен с чатом.
  *
  * @package Office\App
  *
@@ -23,9 +24,11 @@ $office_kind     = $office_task['depth'] > 2 ? 'подзадачей' : 'зад�
 $office_notes    = $args['data']['notes'];
 $office_lists    = $args['data']['checklists'];
 $office_files    = $args['data']['files'];
+$office_siblings = $args['data']['siblings'];
+$office_trail    = array_merge( array( $office_id ), array_column( $office_path, 'id' ) );
 $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) => $n['pinned'] ) );
 ?>
-<main class="main main--side" id="main" data-task="<?php echo (int) $office_id; ?>" data-project="<?php echo (int) $office_project['id']; ?>" data-parent="<?php echo (int) $office_parent['id']; ?>" data-back="<?php echo esc_url( $office_parent['url'] ); ?>">
+<main class="main main--side" id="main" data-task="<?php echo (int) $office_id; ?>" data-project="<?php echo (int) $office_project['id']; ?>" data-parent="<?php echo (int) $office_parent['id']; ?>"<?php echo ! empty( $office_task['client_closed'] ) ? ' data-client-closed' : ''; ?> data-back="<?php echo esc_url( $office_parent['url'] ); ?>">
 	<div class="page">
 		<div class="page__main">
 
@@ -35,14 +38,38 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 					<nav aria-label="Путь">
 						<ol class="crumbs">
 							<?php foreach ( $office_path as $office_a ) : ?>
-								<li><a href="<?php echo esc_url( $office_a['url'] ); ?>"><?php echo esc_html( $office_a['title'] ); ?></a></li>
+								<li>
+									<a href="<?php echo esc_url( $office_a['url'] ); ?>"><?php echo esc_html( $office_a['title'] ); ?></a>
+									<?php if ( 1 === $office_a['depth'] && $office_siblings ) : ?>
+										<details class="menu crumbs__menu" data-crumb-menu>
+											<summary class="icon-btn icon-btn--sm" aria-label="<?php echo esc_attr( 'Задачи направления «' . $office_a['title'] . '»' ); ?>" title="Задачи направления"><?php echo office_icon( 'chev-down', 'icon--sm icon--chev' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+											<div class="menu__list crumbs__list">
+												<?php foreach ( $office_siblings as $office_s ) : ?>
+													<a class="menu__item" href="<?php echo esc_url( $office_s['url'] ); ?>"<?php echo in_array( $office_s['id'], $office_trail, true ) ? ' aria-current="true"' : ''; ?>><span class="st-dot" data-status="<?php echo esc_attr( $office_s['status'] ); ?>"></span><span class="crumbs__title"><?php echo esc_html( $office_s['title'] ); ?></span><?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+												<?php endforeach; ?>
+											</div>
+										</details>
+									<?php endif; ?>
+								</li>
 							<?php endforeach; ?>
 						</ol>
 					</nav>
 					<div class="page-head__actions">
+						<?php office_export_menu( $office_id ); ?>
 						<details class="menu menu--end">
 							<summary class="icon-btn" aria-label="<?php echo esc_attr( 'Действия с ' . $office_kind ); ?>" title="<?php echo esc_attr( 'Действия с ' . $office_kind ); ?>"><?php echo office_icon( 'more' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
 							<div class="menu__list">
+								<button class="menu__item" type="button" data-import><?php echo office_icon( 'import' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Импорт из Markdown</button>
+								<?php if ( $office_task['has_board'] ) : ?>
+									<button class="menu__item" type="button" data-board-remove><?php echo office_icon( 'prompt' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Убрать доску промтов</button>
+								<?php else : ?>
+									<button class="menu__item" type="button" data-board-add><?php echo office_icon( 'prompt' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Добавить доску промтов</button>
+								<?php endif; ?>
+								<?php if ( $office_task['client_hidden'] ) : ?>
+									<button class="menu__item" type="button" data-task-hide="0"><?php echo office_icon( 'eye' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Показать клиентам</button>
+								<?php else : ?>
+									<button class="menu__item" type="button" data-task-hide="1"><?php echo office_icon( 'eye-off' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Скрыть от клиентов</button>
+								<?php endif; ?>
 								<button class="menu__item" type="button" data-task-move><?php echo office_icon( 'move' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Переместить</button>
 								<button class="menu__item menu__item--gap" type="button" data-task-archive><?php echo office_icon( 'archive' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button>
 							</div>
@@ -70,12 +97,33 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 							<?php endforeach; ?>
 						</div>
 					</details>
+					<details class="menu">
+						<summary class="chip" aria-label="Фокус-сессия: выбрать длину"><?php echo office_icon( 'timer', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Фокус<?php echo office_icon( 'chev-down', 'icon--sm icon--chev' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+						<div class="menu__list" role="group" aria-label="Длина фокус-сессии">
+							<?php for ( $office_min = 5; $office_min <= 45; $office_min += 5 ) : ?>
+								<button class="menu__item" type="button" data-focus-start="<?php echo (int) $office_min; ?>"><?php echo (int) $office_min; ?> минут</button>
+							<?php endfor; ?>
+						</div>
+					</details>
+					<?php office_when_menu( $office_task['created_at'], $office_task['updated_at'], true ); ?>
 				</div>
-				<p class="page-head__meta">
-					<?php echo esc_html( 'Создана ' . office_when( $office_task['created_at'] ) . ', изменена ' . office_when( $office_task['updated_at'] ) ); ?>
-				</p>
 
-			<section class="pins" aria-label="Закреплённые заметки" data-pins<?php echo $office_pins ? '' : ' hidden'; ?>>
+				<?php if ( ! empty( $office_task['client_closed'] ) ) : ?>
+					<?php
+					$office_above = '';
+					foreach ( $office_path as $office_a ) {
+						if ( ! empty( $office_a['client_hidden'] ) ) {
+							$office_above = (string) $office_a['title'];
+							break;
+						}
+					}
+					?>
+					<p class="hide-note" data-hide-note><?php echo office_icon( 'eye-off', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Скрыта от клиентов<?php echo ! $office_task['client_hidden'] && '' !== $office_above ? esc_html( ' вместе с «' . $office_above . '»' ) : ''; ?>. Клиент не видит ни её, ни посты, ни чек-листы, ни файлы.</p>
+				<?php endif; ?>
+
+				<?php office_task_tabs( $office_task, 'task' ); ?>
+
+			<section class="pins" aria-label="Закреплённые посты" data-pins<?php echo $office_pins ? '' : ' hidden'; ?>>
 				<?php
 				foreach ( $office_pins as $office_n ) {
 					office_pin_item( $office_n );
@@ -85,33 +133,37 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 			</header>
 
 			<div class="tabs view-switch" role="radiogroup" aria-label="Блоки задачи" data-view-switch>
-				<label class="tabs__item"><input class="sr" type="radio" name="view" value="notes" checked>Заметки</label>
+				<label class="tabs__item"><input class="sr" type="radio" name="view" value="notes" checked>Посты</label>
 				<label class="tabs__item"><input class="sr" type="radio" name="view" value="checklist">Чек-лист</label>
 				<label class="tabs__item"><input class="sr" type="radio" name="view" value="subtasks">Подзадачи</label>
 				<label class="tabs__item"><input class="sr" type="radio" name="view" value="files">Файлы</label>
+				<label class="tabs__item"><input class="sr" type="radio" name="view" value="talk">Обсуждение</label>
 			</div>
 
-			<section class="feed" data-block="notes" data-notes-feed aria-labelledby="feed-title">
+			<section class="feed" data-block="notes" data-notes-feed aria-labelledby="feed-title"<?php echo Office\Core\Projects::client_count( (int) $office_project['id'] ) ? ' data-has-clients' : ''; ?>>
 				<div class="feed__head">
-					<h2 class="section-title" id="feed-title">Заметки <span class="count" data-notes-count><?php echo count( $office_notes ); ?></span></h2>
-					<a class="text-link" href="#" data-notes-last<?php echo $office_notes ? '' : ' hidden'; ?>><?php echo office_icon( 'arrow-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>К последней заметке</a>
+					<h2 class="section-title" id="feed-title">Посты</h2>
+					<div class="feed__actions">
+						<a class="text-link" href="#" data-notes-last<?php echo $office_notes ? '' : ' hidden'; ?>><?php echo office_icon( 'arrow-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>К последнему посту</a>
+						<button class="btn btn--soft" type="button" data-note-new-top><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Новый пост</button>
+					</div>
 				</div>
-				<div class="panel empty feed__empty" data-notes-empty<?php echo $office_notes ? ' hidden' : ''; ?>>
-					<p>Заметок пока нет. Первая добавляется кнопкой внизу.</p>
-				</div>
+				<p class="feed__empty" data-notes-empty<?php echo $office_notes ? ' hidden' : ''; ?>>Постов пока нет.</p>
 				<?php
 				foreach ( $office_notes as $office_n ) {
 					office_note_article( $office_n );
 				}
 				?>
-				<button class="new-note" type="button" data-note-new><?php echo office_icon( 'plus' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Новая заметка</button>
+				<button class="new-note" type="button" data-note-new><?php echo office_icon( 'plus' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Новый пост</button>
 			</section>
+
+			<?php office_comments_block( $office_id, true ); ?>
 
 		</div>
 	</div>
 </main>
 
-<aside class="side" aria-label="Чек-лист, подзадачи и файлы">
+<aside class="side" aria-label="Чек-лист, подзадачи и файлы"<?php echo ! empty( $office_task['client_closed'] ) ? ' data-client-closed' : ''; ?>>
 	<div class="side__scroll">
 
 		<div data-checklists>
@@ -121,7 +173,7 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 			}
 			?>
 		</div>
-		<section class="block block--empty" data-block="checklist" data-checklist-empty<?php echo $office_lists ? ' hidden' : ''; ?> aria-labelledby="cl-empty-title">
+		<section class="block block--col block--empty" data-block="checklist" data-checklist-empty<?php echo $office_lists ? ' hidden' : ''; ?> aria-labelledby="cl-empty-title">
 			<div class="block__head">
 				<h2 class="section-title" id="cl-empty-title">Чек-лист</h2>
 			</div>
@@ -131,9 +183,9 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 			</div>
 		</section>
 
-		<section class="block" data-block="subtasks" aria-labelledby="sub-title">
+		<section class="block block--col" data-block="subtasks" aria-labelledby="sub-title">
 			<div class="block__head">
-				<h2 class="section-title" id="sub-title">Подзадачи <span class="count" data-subs-count><?php echo count( $office_children ); ?></span></h2>
+				<h2 class="section-title" id="sub-title">Подзадачи</h2>
 				<span class="block__meta" data-subs-meta><?php echo $office_done ? esc_html( office_count( $office_done, 'готова', 'готовы', 'готовы' ) ) : ''; ?></span>
 			</div>
 			<ul class="tree tree--flat" data-list data-parent="<?php echo (int) $office_id; ?>">
@@ -150,9 +202,9 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 			</form>
 		</section>
 
-		<section class="block" data-block="files" data-files aria-labelledby="files-title">
+		<section class="block block--col" data-block="files" data-files aria-labelledby="files-title">
 			<div class="block__head">
-				<h2 class="section-title" id="files-title">Файлы <span class="count" data-files-count><?php echo count( $office_files ); ?></span></h2>
+				<h2 class="section-title" id="files-title">Файлы</h2>
 			</div>
 			<ul data-files-list>
 				<?php
@@ -199,9 +251,46 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 
 <template data-note-template><?php office_note_article( office_blank_note() ); ?></template>
 <template data-pin-template><?php office_pin_item( office_blank_note() ); ?></template>
-<template data-block-template><?php office_checklist_block( array( 'id' => 0, 'title' => '', 'items' => array() ) ); ?></template>
-<template data-item-template><?php office_checklist_item( array( 'id' => 0, 'text' => '', 'done' => false, 'note_id' => null, 'note_title' => '' ) ); ?></template>
-<template data-file-template><?php office_file_row( array( 'id' => 0, 'note_id' => 0, 'name' => '', 'mime' => '', 'size' => 0, 'is_image' => false, 'url' => '/', 'created_at' => null ) ); ?></template>
+<template data-block-template>
+<?php
+office_checklist_block(
+	array(
+		'id'    => 0,
+		'title' => '',
+		'items' => array(),
+	)
+);
+?>
+</template>
+<template data-item-template>
+<?php
+office_checklist_item(
+	array(
+		'id'         => 0,
+		'text'       => '',
+		'done'       => false,
+		'note_id'    => null,
+		'note_title' => '',
+	)
+);
+?>
+</template>
+<template data-file-template>
+<?php
+office_file_row(
+	array(
+		'id'         => 0,
+		'note_id'    => 0,
+		'name'       => '',
+		'mime'       => '',
+		'size'       => 0,
+		'is_image'   => false,
+		'url'        => '/',
+		'created_at' => null,
+	)
+);
+?>
+</template>
 <template data-row-template><?php office_tree_row( office_blank_node( $office_task['depth'] + 1 ), false ); ?></template>
 <?php
 office_status_menu();

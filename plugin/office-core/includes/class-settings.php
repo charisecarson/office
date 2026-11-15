@@ -47,14 +47,24 @@ final class Settings {
 	}
 
 	/**
+	 * Письма владелице о комментариях клиентов: включены ли.
+	 *
+	 * @param bool $on Включить или выключить.
+	 */
+	public static function set_comment_mail( bool $on ): void {
+		update_option( 'office_comment_mail', $on ? '1' : '0', false );
+	}
+
+	/**
 	 * Данные для REST и экрана настроек.
 	 *
-	 * @return array<string,int>
+	 * @return array<string,int|bool>
 	 */
 	public static function to_array(): array {
 		return array(
 			'max_file_mb'   => self::max_file_mb(),
 			'host_limit_mb' => self::host_limit_mb(),
+			'comment_mail'  => Comment_Mail::owner_enabled(),
 		);
 	}
 }

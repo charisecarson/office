@@ -43,7 +43,7 @@ final class Checklists extends Base {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'active' ),
-				'permission_callback' => array( $this, 'can_read' ),
+				'permission_callback' => array( $this, 'can_manage' ),
 			)
 		);
 
@@ -144,7 +144,7 @@ final class Checklists extends Base {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'for_project' ),
-				'permission_callback' => array( $this, 'can_read' ),
+				'permission_callback' => array( $this, 'can_manage' ),
 				'args'                => array( 'id' => self::id_arg() ),
 			)
 		);
@@ -158,7 +158,7 @@ final class Checklists extends Base {
 	 */
 	public function for_node( \WP_REST_Request $request ) {
 		$node = self::readable_node( (int) $request['id'] );
-		return is_wp_error( $node ) ? $node : rest_ensure_response( Store::for_node( $node['id'] ) );
+		return is_wp_error( $node ) ? $node : rest_ensure_response( Store::for_reader( $node['id'], get_current_user_id() ) );
 	}
 
 	/**

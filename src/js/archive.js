@@ -1,5 +1,8 @@
 import { api } from './api.js';
 import { toast, flash } from './toast.js';
+import { count } from './text.js';
+
+const PURGE_WORD = 'удалить';
 
 export function initArchive() {
   const main = document.querySelector('#main');
@@ -20,6 +23,7 @@ export function initArchive() {
     if (!left) group.remove();
     if (!main.querySelector('li[data-id]')) {
       main.querySelector('[data-archive-meta]').textContent = 'В архиве пусто.';
+      main.querySelector('[data-purge]').hidden = true;
     }
     toast(message);
   };
@@ -45,6 +49,81 @@ export function initArchive() {
   });
 
   dialog.querySelector('[data-dialog-close]').addEventListener('click', () => dialog.close());
+  main.querySelector('[data-purge]').addEventListener('click', () => openPurge(dialog, main));
+}
+
+// Что уйдёт при очистке: корни (без архивного предка) и всё внутри них.
+function purgeSummary(main) {
+  const sum = { projects: 0, dirs: 0, tasks: 0 };
+  main.querySelectorAll('li[data-id]:not([data-blocked-by])').forEach((li) => {
+    const depth = Number(li.dataset.depth);
+    if (depth === 0) sum.projects += 1; else if (depth === 1) sum.dirs += 1; else sum.tasks += 1;
+    sum.dirs += Number(li.dataset.insideDirs || 0);
+    sum.tasks += Number(li.dataset.insideTasks || 0);
+  });
+  const parts = [];
+  if (sum.projects) parts.push(count(sum.projects, 'проект', 'проекта', 'проектов'));
+  if (sum.dirs) parts.push(count(sum.dirs, 'направление', 'направления', 'направлений'));
+  if (sum.tasks) parts.push(count(sum.tasks, 'задача', 'задачи', 'задач'));
+  return parts.join(', ');
+}
+
+function openPurge(dialog, main) {
+  const form = dialog.querySelector('form');
+  const field = dialog.querySelector('[data-confirm-field]');
+  const input = form.elements.confirm;
+  const msg = dialog.querySelector('[data-form-msg]');
+  const submit = form.querySelector('[type="submit"]');
+  const title = dialog.querySelector('#del-title');
+  const was = title.textContent;
+  const show = (text) => {
+    msg.textContent = text;
+    msg.hidden = !text;
+  };
+
+  title.textContent = 'Очистить архив?';
+  dialog.querySelector('[data-delete-text]').textContent = `Навсегда удалится весь архив: ${purgeSummary(main)}. Вместе с постами, чек-листами, файлами и комментариями. Вернуть будет нельзя.`;
+  field.hidden = false;
+  dialog.querySelector('[data-confirm-label]').textContent = `Чтобы подтвердить, введи слово: ${PURGE_WORD}`;
+  input.value = '';
+  submit.disabled = false;
+  submit.textContent = 'Очистить архив';
+  show('');
+  dialog.addEventListener('close', () => {
+    title.textContent = was;
+    submit.textContent = 'Удалить навсегда';
+  }, { once: true });
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const confirm = input.value.replace(/\s+/g, ' ').trim();
+    if (confirm.toLowerCase() !== PURGE_WORD) {
+      show(`Введи слово «${PURGE_WORD}».`);
+      input.focus();
+      return;
+    }
+    submit.disabled = true;
+    input.disabled = true;
+    let removed = 0;
+    try {
+      for (;;) {
+        const part = await api('/archive/purge', { method: 'POST', body: { confirm } });
+        removed += part.nodes;
+        if (!part.remaining) break;
+        show(`Удаляю… Осталось: ${part.remaining}.`);
+      }
+      dialog.close();
+      flash(removed ? `Архив очищен: удалено ${count(removed, 'элемент', 'элемента', 'элементов')}.` : 'Архив уже пуст.');
+      location.reload();
+    } catch (err) {
+      show(`${err.message} Обнови страницу: часть архива могла уже удалиться.`);
+      submit.disabled = false;
+      input.disabled = false;
+    }
+  };
+
+  dialog.showModal();
+  input.focus();
 }
 
 function openDelete(dialog, li, done) {
@@ -62,7 +141,7 @@ function openDelete(dialog, li, done) {
     msg.hidden = !text;
   };
 
-  dialog.querySelector('[data-delete-text]').textContent = `«${title}»${inside ? ` и всё внутри (${inside})` : ''} удалятся вместе с заметками, чек-листами и файлами. Вернуть будет нельзя.`;
+  dialog.querySelector('[data-delete-text]').textContent = `«${title}»${inside ? ` и всё внутри (${inside})` : ''} удалятся вместе с постами, чек-листами и файлами. Вернуть будет нельзя.`;
   field.hidden = !isProject;
   dialog.querySelector('[data-confirm-label]').textContent = `Чтобы подтвердить, введи название проекта: ${title}`;
   input.value = '';

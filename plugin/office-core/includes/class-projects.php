@@ -56,10 +56,15 @@ final class Projects {
 			: $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 
 		$rows   = $rows ? $rows : array();
-		$counts = self::task_counts( array_map( 'intval', array_column( $rows, 'id' ) ) );
+		$counts = self::task_counts( array_map( 'intval', array_column( $rows, 'id' ) ), ! office_can_manage( $user_id ) );
+		$unread = Comments::unread_by_project( $user_id );
 
 		return array_map(
-			static fn( array $row ) => self::shape( $row, $counts[ (int) $row['id'] ] ?? array() ),
+			static function ( array $row ) use ( $counts, $unread ) {
+				$project           = self::shape( $row, $counts[ (int) $row['id'] ] ?? array() );
+				$project['unread'] = $unread[ (int) $row['id'] ] ?? 0;
+				return $project;
+			},
 			$rows
 		);
 	}
@@ -83,11 +88,22 @@ final class Projects {
 		if ( ! $row ) {
 			return null;
 		}
-		$counts                = self::task_counts( array( $id ) );
+		$counts                = self::task_counts( array( $id ), ! office_can_manage() );
 		$project               = self::shape( $row, $counts[ $id ] ?? array() );
 		$project['archived']   = (bool) $row['is_archived'];
-		$project['directions'] = self::directions( $id );
+		$project['directions'] = self::directions( $id, ! office_can_manage() );
 		return $project;
+	}
+
+	/**
+	 * Сколько клиентов имеют доступ к проекту.
+	 *
+	 * @param int $id Проект.
+	 */
+	public static function client_count( int $id ): int {
+		global $wpdb;
+		$table = Schema::table( 'project_members' );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE project_id = %d", $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- своя таблица.
 	}
 
 	/**
@@ -164,15 +180,17 @@ final class Projects {
 	/**
 	 * Активные направления проекта по порядку.
 	 *
-	 * @param int $project_id Проект.
+	 * @param int  $project_id Проект.
+	 * @param bool $for_client Для клиента: без скрытых направлений.
 	 * @return list<array{id:int,title:string}>
 	 */
-	private static function directions( int $project_id ): array {
+	private static function directions( int $project_id, bool $for_client = false ): array {
 		global $wpdb;
 		$nodes = Schema::table( 'nodes' );
+		$open  = $for_client ? ' AND client_hidden = 0' : '';
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, title FROM $nodes WHERE project_id = %d AND depth = 1 AND is_archived = 0 ORDER BY position, id",
+				"SELECT id, title FROM $nodes WHERE project_id = %d AND depth = 1 AND is_archived = 0$open ORDER BY position, id",
 				$project_id
 			),
 			ARRAY_A
@@ -189,23 +207,25 @@ final class Projects {
 	/**
 	 * Счётчики задач по статусам: задачи (глубина 2), без подзадач и без архивного.
 	 *
-	 * @param int[] $ids    Проекты.
+	 * @param int[] $ids        Проекты.
+	 * @param bool  $for_client Счёт для клиента: без скрытых от него задач и направлений.
 	 * @return array<int,array<string,int>>
 	 */
-	private static function task_counts( array $ids ): array {
+	private static function task_counts( array $ids, bool $for_client = false ): array {
 		if ( ! $ids ) {
 			return array();
 		}
 		global $wpdb;
 		$nodes        = Schema::table( 'nodes' );
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$open         = $for_client ? ' AND t.client_hidden = 0 AND d.client_hidden = 0' : '';
 
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT t.project_id, t.status, COUNT(*) AS n
 				FROM $nodes t
 				JOIN $nodes d ON d.id = t.parent_id
-				WHERE t.depth = 2 AND t.is_archived = 0 AND d.is_archived = 0
+				WHERE t.depth = 2 AND t.is_archived = 0 AND d.is_archived = 0$open
 					AND t.project_id IN ($placeholders)
 				GROUP BY t.project_id, t.status", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 				$ids

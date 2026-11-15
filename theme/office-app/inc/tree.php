@@ -22,23 +22,38 @@ const OFFICE_APP_FLAGS = array(
  */
 function office_blank_node( int $depth ): array {
 	return array(
-		'id'        => 0,
-		'parent_id' => 0,
-		'depth'     => $depth,
-		'title'     => '',
-		'status'    => $depth >= 2 ? 'none' : null,
-		'flag'      => $depth >= 2 ? 'none' : null,
-		'url'       => '#',
-		'checklist' => array(
+		'id'            => 0,
+		'parent_id'     => 0,
+		'depth'         => $depth,
+		'title'         => '',
+		'status'        => $depth >= 2 ? 'none' : null,
+		'flag'          => $depth >= 2 ? 'none' : null,
+		'url'           => '#',
+		'client_hidden' => false,
+		'pinned'        => false,
+		'comments'      => array(
+			'total'  => 0,
+			'unread' => 0,
+			'below'  => 0,
+		),
+		'checklist'     => array(
 			'done'  => 0,
 			'total' => 0,
 		),
-		'subtasks'  => array(
+		'subtasks'      => array(
 			'done'  => 0,
 			'total' => 0,
 		),
-		'children'  => array(),
+		'children'      => array(),
 	);
+}
+
+/**
+ * Значок «скрыто от клиентов»: стоит в разметке всегда, показывается стилем, когда узел или его предок скрыт (data-client-hidden
+ * на узле, на секции направления или data-client-closed на экране задачи).
+ */
+function office_hide_mark(): string {
+	return '<span class="hide-mark" data-hide-mark role="img" aria-label="Скрыто от клиентов" title="Скрыто от клиентов">' . office_icon( 'eye-off', 'icon--sm' ) . '</span>';
 }
 
 /**
@@ -54,28 +69,39 @@ function office_tree_row( array $node, bool $nest = true ): void {
 	$label    = OFFICE_APP_STATUSES[ $status ] ?? OFFICE_APP_STATUSES['none'];
 	$children = $nest ? $node['children'] : array();
 	$check    = $node['checklist'];
-	$subs     = $node['subtasks'];
 	$tag      = $children ? 'summary' : 'div';
 
-	printf( '<li data-id="%d" data-status="%s" data-flag="%s">', (int) $id, esc_attr( $status ), esc_attr( $flag ) );
+	$pinned     = ! empty( $node['pinned'] );
+	$preview    = (string) ( $node['preview'] ?? '' );
+	$flag_label = OFFICE_APP_FLAGS[ $flag ] ?? OFFICE_APP_FLAGS['none'];
+
+	printf( '<li data-id="%d" data-status="%s" data-flag="%s"%s%s>', (int) $id, esc_attr( $status ), esc_attr( $flag ), ! empty( $node['client_hidden'] ) ? ' data-client-hidden' : '', $pinned ? ' data-pinned' : '' );
 	if ( $children ) {
 		echo '<details class="tnode">';
 	}
 
-	printf( '<%s class="row row--task trow"%s>', $tag, 'done' === $status ? ' data-done' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- имя тега из двух вариантов.
+	printf( '<%s class="row row--task trow%s"%s>', $tag, office_talk_is_new( $node ) ? ' is-new' : '', 'done' === $status ? ' data-done' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- имя тега из двух вариантов.
 	printf(
 		'<span class="grip" data-grip="%d" title="Перетащи, чтобы изменить порядок. С клавиатуры: Alt + ↑ / ↓">%s</span>',
 		(int) ( $node['parent_id'] ?? 0 ),
 		office_icon( 'grip' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	echo '<span class="twist">' . ( $children ? office_icon( 'chev-right', 'icon--sm' ) : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	printf(
 		'<button class="st-btn" type="button" data-status-btn aria-haspopup="menu" aria-label="%s" title="%s"><span class="st-dot" data-status="%s"></span></button>',
 		esc_attr( 'Статус: ' . $label . '. Изменить' ),
 		esc_attr( $label ),
 		esc_attr( $status )
 	);
-	printf( '<a class="row__text" href="%s" data-title>%s</a>', esc_url( $node['url'] ), esc_html( $node['title'] ) );
+	printf( '<span class="row__title"><a class="row__text" href="%s" data-title>%s</a>', esc_url( $node['url'] ), esc_html( $node['title'] ) );
+	echo office_hide_mark(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	if ( '' !== $preview ) {
+		printf(
+			'<button class="row__peek" type="button" data-peek-btn aria-label="%s" aria-haspopup="true">%s</button>',
+			esc_attr( 'Начало поста: ' . $node['title'] ),
+			office_icon( 'info', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		);
+	}
+	echo '<span class="twist">' . ( $children ? office_icon( 'chev-right', 'icon--sm' ) : '' ) . '</span></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 	echo '<span class="row__sub row__sub--check"';
 	if ( $check['total'] > 0 ) {
@@ -92,31 +118,42 @@ function office_tree_row( array $node, bool $nest = true ): void {
 	}
 	echo '</span>';
 
-	echo '<span class="row__sub row__sub--tree" data-subs';
-	if ( $subs['total'] > 0 ) {
-		printf(
-			' title="%s">%s%d/%d',
-			esc_attr( sprintf( 'Подзадачи: готово %d из %d', $subs['done'], $subs['total'] ) ),
-			office_icon( 'list-tree', 'icon--sm' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			(int) $subs['done'],
-			(int) $subs['total']
-		);
-	} else {
-		echo '>';
-	}
-	echo '</span>';
+	$notes = (int) ( $node['notes'] ?? 0 );
+	printf(
+		'<span class="row__sub row__sub--notes" data-notes%s>%s%s</span>',
+		$notes > 0 ? ' title="' . esc_attr( 'Постов: ' . $notes ) . '"' : '',
+		$notes > 0 ? office_icon( 'note', 'icon--sm' ) : '', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$notes > 0 ? (int) $notes : ''
+	);
 
-	echo '<span class="row__flag" data-flag-slot>';
-	if ( 'none' !== $flag && isset( OFFICE_APP_FLAGS[ $flag ] ) ) {
-		printf(
-			'<svg class="icon icon--sm flag" data-flag="%1$s" role="img" aria-label="%2$s"><title>%2$s</title><use href="#i-flag"/></svg>',
-			esc_attr( $flag ),
-			esc_attr( OFFICE_APP_FLAGS[ $flag ] )
-		);
-	}
-	echo '</span>';
+	echo office_talk_pill( $node ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+	printf(
+		'<button class="row__flag" type="button" data-flag-btn data-flag-slot aria-haspopup="menu" aria-label="%1$s" title="%2$s"><svg class="icon icon--sm flag" data-flag="%3$s" aria-hidden="true"><use href="#i-flag"/></svg></button>',
+		esc_attr( 'Метка: ' . $flag_label . '. Изменить' ),
+		esc_attr( $flag_label ),
+		esc_attr( isset( OFFICE_APP_FLAGS[ $flag ] ) ? $flag : 'none' )
+	);
+
+	printf(
+		'<button class="icon-btn icon-btn--sm row__pin" type="button" data-row-pin aria-pressed="%s" aria-label="%s" title="%s">%s</button>',
+		$pinned ? 'true' : 'false',
+		esc_attr( ( $pinned ? 'Открепить' : 'Закрепить' ) . ( '' !== (string) $node['title'] ? ': ' . $node['title'] : '' ) ),
+		$pinned ? 'Открепить' : 'Закрепить',
+		office_icon( 'pin' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+
+	printf(
+		'<button class="icon-btn icon-btn--sm row__archive" type="button" data-row-archive aria-label="%s" title="В архив">%s</button>',
+		esc_attr( '' !== (string) $node['title'] ? 'В архив: ' . $node['title'] : 'В архив' ),
+		office_icon( 'archive' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
 
 	printf( '</%s>', $tag ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+	if ( '' !== $preview ) {
+		echo '<template data-peek>' . $preview . '</template>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML поста очищен Sanitizer при сохранении и в preview().
+	}
 
 	if ( $children ) {
 		printf( '<ul data-list data-parent="%d">', (int) $id );
@@ -139,33 +176,41 @@ function office_direction( array $dir ): void {
 	$tasks = $dir['children'];
 	$done  = count( array_filter( $tasks, static fn( $t ) => 'done' === $t['status'] ) );
 	?>
-	<section class="group" id="d<?php echo (int) $id; ?>" data-dir="<?php echo (int) $id; ?>" aria-labelledby="d<?php echo (int) $id; ?>-title">
-		<div class="block__head">
-			<h2 class="section-title" id="d<?php echo (int) $id; ?>-title"><span class="section-title__text" data-dir-title><?php echo esc_html( $title ); ?></span> <span class="count" data-dir-count><?php echo count( $tasks ); ?></span></h2>
+	<section class="group dcard" id="d<?php echo (int) $id; ?>" data-dir="<?php echo (int) $id; ?>"<?php echo ! empty( $dir['client_hidden'] ) ? ' data-client-hidden' : ''; ?> aria-labelledby="d<?php echo (int) $id; ?>-title">
+		<div class="dcard__head">
+			<button class="icon-btn icon-btn--sm dcard__toggle" type="button" data-dir-toggle aria-expanded="true" aria-controls="d<?php echo (int) $id; ?>-list" aria-label="<?php echo esc_attr( 'Свернуть группу «' . $title . '»' ); ?>" title="Свернуть"><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+			<h2 class="section-title" id="d<?php echo (int) $id; ?>-title" data-dir-title><?php echo esc_html( $title ); ?></h2>
+			<span class="dcard__count" data-dir-count><?php echo count( $tasks ); ?></span>
+			<?php echo office_hide_mark(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php echo office_new_pill( office_dir_unread( $dir ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			<span class="block__meta" data-dir-meta><?php echo $done ? esc_html( office_count( $done, 'готова', 'готовы', 'готовы' ) ) : ''; ?></span>
 			<details class="menu menu--end">
-				<summary class="icon-btn icon-btn--sm" aria-label="<?php echo esc_attr( 'Действия с направлением «' . $title . '»' ); ?>" title="Действия с направлением"><?php echo office_icon( 'more' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+				<summary class="icon-btn icon-btn--sm" aria-label="<?php echo esc_attr( 'Действия с группой «' . $title . '»' ); ?>" title="Действия с группой"><?php echo office_icon( 'more' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
 				<div class="menu__list">
+					<button class="menu__item" type="button" data-task-new><?php echo office_icon( 'plus' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Новая задача</button>
 					<button class="menu__item" type="button" data-dir-rename><?php echo office_icon( 'pencil' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Переименовать</button>
+					<button class="menu__item" type="button" data-dir-hide><?php echo office_icon( 'eye-off' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Скрыть от клиентов</button>
+					<button class="menu__item" type="button" data-dir-show><?php echo office_icon( 'eye' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Показать клиентам</button>
+					<button class="menu__item" type="button" data-export-mode="structure"><?php echo office_icon( 'copy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Копировать как Markdown: структура</button>
+					<button class="menu__item" type="button" data-export-mode="full"><?php echo office_icon( 'copy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Копировать как Markdown: полностью</button>
+					<button class="menu__item" type="button" data-import><?php echo office_icon( 'import' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Импорт из Markdown</button>
 					<button class="menu__item menu__item--gap" type="button" data-dir-archive><?php echo office_icon( 'archive' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button>
 				</div>
 			</details>
-			<button class="grip grip--btn" type="button" data-dir-grip aria-label="<?php echo esc_attr( 'Порядок направления «' . $title . '»: Alt + ↑ / ↓' ); ?>" title="Перетащи, чтобы изменить порядок направлений. С клавиатуры: Alt + ↑ / ↓"><?php echo office_icon( 'grip' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+			<button class="grip grip--btn" type="button" data-dir-grip aria-label="<?php echo esc_attr( 'Порядок группы «' . $title . '»: Alt + ↑ / ↓' ); ?>" title="Перетащи, чтобы изменить порядок групп. С клавиатуры: Alt + ↑ / ↓"><?php echo office_icon( 'grip' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 		</div>
-		<div class="panel">
-			<ul class="tree" data-list data-parent="<?php echo (int) $id; ?>" data-sort-group="tasks">
-				<?php
-				foreach ( $tasks as $task ) {
-					office_tree_row( $task );
-				}
-				?>
-			</ul>
-			<form class="add-row" data-add data-parent="<?php echo (int) $id; ?>">
-				<?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-				<input type="text" name="title" maxlength="255" autocomplete="off" placeholder="Новая задача" aria-label="<?php echo esc_attr( 'Новая задача в направлении «' . $title . '»' ); ?>">
-				<span class="add-row__hint">Enter</span>
-			</form>
-		</div>
+		<ul class="tree" id="d<?php echo (int) $id; ?>-list" data-list data-parent="<?php echo (int) $id; ?>" data-sort-group="tasks">
+			<?php
+			foreach ( $tasks as $task ) {
+				office_tree_row( $task );
+			}
+			?>
+		</ul>
+		<form class="add-row" data-add data-parent="<?php echo (int) $id; ?>"<?php echo $tasks ? ' hidden' : ''; ?>>
+			<?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<input type="text" name="title" maxlength="255" autocomplete="off" placeholder="Название новой задачи" aria-label="<?php echo esc_attr( 'Новая задача в группе «' . $title . '»' ); ?>">
+			<span class="add-row__hint">Enter</span>
+		</form>
 	</section>
 	<?php
 }

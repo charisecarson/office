@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Правки дизайна · макет · Онлайн-офис</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="../../src/css/tokens.css">
+<link rel="stylesheet" href="../../src/css/app.css">
+<style>
+/* Только для макета. После согласования переезжает в src/css/app.css (DECISIONS № 244+). */
+:root { --soft: #e1d9c9; --st-pause: #c6baa3; --st-done: #a8aed3; }
+body { padding: 32px 24px 80px; }
+.fx { max-width: 920px; margin: 0 auto 72px; }
+.fx__cap { margin: 0 0 4px; font-size: var(--fz-title); font-weight: 600; line-height: 1.1; }
+.fx__note { margin: 0 0 20px; color: var(--ink-2); max-width: 70ch; }
+.fx__note b { color: var(--ink); font-weight: 600; }
+.fx__stage { padding: 24px; border-radius: var(--r-panel); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.fx__stage + .fx__stage { margin-top: 16px; }
+.fx__label { margin: 0 0 12px; color: var(--ink-3); font-size: var(--fz-sm); }
+.fx__row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.fx__row > * { flex: 1 1 340px; min-width: 0; }
+
+/* Вкладки: чёрный фон */
+.tabs { background: var(--ink); }
+.tabs__item { color: #cfc7b6; }
+.tabs__item:hover { color: #fff; }
+.tabs__item[aria-current] { background: var(--sheet); color: var(--ink); box-shadow: none; }
+
+/* Иконка часов и всплывающая подсказка со временем */
+.when { position: relative; }
+.when > summary { list-style: none; }
+.when__pop {
+  position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: max-content; padding: 10px 14px;
+  border-radius: var(--r-block); background: var(--sheet); box-shadow: var(--shadow-pop);
+  color: var(--ink-2); font-size: var(--fz-sm); line-height: 1.5;
+}
+.when__pop b { color: var(--ink); font-weight: 500; }
+.title-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.title-row h1 { margin: 0; }
+
+/* Направление — карточка */
+.dcard { margin-top: 16px; border-radius: var(--r-sheet); background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.dcard__head { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 10px 8px 18px; border-bottom: 1px solid var(--line); }
+.dcard__head .section-title { flex: 1; min-width: 0; }
+.dcard .tree { padding: 6px; }
+.dcard .row:hover, .dcard .row:focus-within { background: none; }
+.dcard .grip { opacity: 1; }
+.dcard .row__text { font-weight: 500; }
+.dcard a.row__text:hover { text-decoration: none; }
+.row__title { display: flex; flex: 1; min-width: 0; align-items: center; gap: 4px; }
+.row__title .row__text { flex: 0 1 auto; }
+.row__sub--notes { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; width: 44px; }
+.dcard .tnode > ul { margin-left: 0; }
+.dcard .tnode > ul .row--task { padding-left: 34px; }
+.dcard .tnode[open] .twist .icon { transform: rotate(90deg); }
+.dcard .add-row { margin: 0 6px 6px; }
+
+/* Заметки → посты */
+.feed__actions { display: flex; align-items: center; gap: 12px; }
+.new-note { cursor: pointer; }
+.note__sheet { box-shadow: none; }
+.note__sheet:hover { box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); }
+.note__bar { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: -6px -8px 6px 0; }
+.note__author { flex: 1; min-width: 0; font-size: var(--fz-base); font-weight: 600; }
+.note__author small { margin-left: 8px; color: var(--ink-3); font-size: var(--fz-sm); font-weight: 400; }
+.note__bar .note__actions { position: static; }
+.note__title { padding-right: 0; }
+.note__actions + .prose > p:first-child, .note__bar + .prose > p:first-child { padding-right: 0; }
+.note__actions .is-on .icon, .pin-mark { fill: currentColor; }
+.note__body[data-clamped] { position: relative; max-height: 600px; overflow: hidden; }
+.note__body[data-clamped]::after { content: ""; position: absolute; inset: auto 0 0; height: 96px; background: linear-gradient(to bottom, transparent, var(--sheet)); pointer-events: none; }
+.note__more { margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fz-sm); cursor: pointer; }
+.pin__body { overflow-wrap: anywhere; }
+.pin { min-width: 0; }
+.pin > summary { min-width: 0; }
+.prose > * + * { margin-top: 0.7em; }
+.prose > p + p, .prose li + li { margin-top: 0.1em; }
+.prose table { border: 1px solid var(--line); border-collapse: separate; border-spacing: 0; border-radius: var(--r-block); overflow: hidden; }
+.prose th, .prose td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+.prose tr > :last-child { border-right: 0; }
+.prose tbody tr:last-child td { border-bottom: 0; }
+.prose tbody tr + tr td { border-top: 0; }
+
+/* Правая колонка: одна вертикаль, заголовки — ориентир */
+.fx .side { position: static; width: 100%; max-width: 424px; }
+.side .block { padding-inline: 18px; }
+.side .block__head { padding-left: 0; padding-right: 0; }
+.side .progress { margin-inline: 0; }
+.side .row { padding-left: 0; }
+.side .tnode > ul { margin-left: 0; }
+.side .tnode > ul .row { padding-left: 0; }
+.side .snote { margin-inline: 0; }
+.side .row__sort { color: var(--ink-3); cursor: grab; display: grid; place-items: center; width: 24px; height: 24px; }
+
+/* Спойлер: в редакторе и в заметке */
+.spoiler { border-radius: var(--r-block); background: var(--well); }
+.spoiler > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; list-style: none; }
+.spoiler > summary::-webkit-details-marker { display: none; }
+.spoiler > summary:hover { background: var(--soft); border-radius: var(--r-block); }
+.spoiler[open] > summary:hover { border-radius: var(--r-block) var(--r-block) 0 0; }
+.spoiler > summary .icon { color: var(--ink-2); transition: transform var(--t-mid) var(--ease); }
+.spoiler[open] > summary .icon { transform: rotate(90deg); }
+.spoiler__title { flex: 1; font-weight: 500; }
+.spoiler__body { padding: 4px 14px 14px 38px; }
+.spoiler--edit { box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--sheet); }
+.spoiler--edit > .spoiler__head { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px 0 14px; background: var(--well); border-radius: var(--r-block) var(--r-block) 0 0; border-bottom: 1px solid var(--line); }
+.spoiler--edit .spoiler__input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; font: 500 var(--fz-note) var(--font-ui); color: var(--ink); }
+.spoiler--edit .spoiler__input::placeholder { color: var(--ink-3); font-weight: 400; }
+.spoiler--edit .spoiler__input:focus { outline: none; box-shadow: inset 0 -1.5px 0 var(--accent); }
+.spoiler--edit .spoiler__body { padding: 12px 14px 14px 38px; min-height: 64px; }
+.spoiler--edit .spoiler__hint { color: var(--ink-3); }
+.colgrip { position: relative; }
+.colgrip::after { content: ""; position: absolute; top: 0; right: -2px; bottom: 0; width: 4px; background: var(--accent); border-radius: 2px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 10px; color: var(--ink-2); font-size: var(--fz-sm); }
+
+/* Меню проектов с категориями */
+.fx .nav-panel-demo { width: 280px; padding: 14px; border-radius: var(--r-sheet); background: var(--sheet); box-shadow: var(--shadow-pop); }
+.navg > summary { display: flex; align-items: center; gap: 6px; padding: 6px 8px; list-style: none; cursor: pointer; border-radius: var(--r-ctl); color: var(--ink-2); font-size: var(--fz-sm); font-weight: 500; text-transform: none; }
+.navg > summary::-webkit-details-marker { display: none; }
+.navg > summary:hover { background: var(--soft); color: var(--ink); }
+.navg > summary .icon { transition: transform var(--t-mid) var(--ease); }
+.navg[open] > summary .icon { transform: rotate(90deg); }
+.navg > summary .count { margin-left: auto; font-size: var(--fz-xs); }
+
+/* Настройки: теги */
+.tagset { background: var(--sheet); border-radius: var(--r-sheet); box-shadow: var(--shadow-sheet); padding: 8px; }
+.tagrow { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px 4px 12px; border-radius: var(--r-ctl); }
+.tagrow + .tagrow { border-top: 1px solid var(--line); border-radius: 0; }
+.tagrow .icon:first-child { color: var(--ink-2); }
+.tagrow__name { flex: 1; min-width: 0; font-weight: 500; }
+.tagrow__name small { margin-left: 8px; color: var(--ink-3); font-weight: 400; font-size: var(--fz-sm); }
+.tagrow__edit { display: flex; flex: 1; gap: 8px; align-items: center; }
+.tagrow__edit .input { flex: 1; }
+.icons-pick { display: flex; flex-wrap: wrap; gap: 4px; }
+.icons-pick .icon-btn[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.dim { color: var(--ink-3); font-size: var(--fz-sm); }
+</style>
+</head>
+<body>
+<!-- icons:start -->
+<!-- Иконки: Lucide 1.72, лицензия ISC -->
+<svg class="sr" aria-hidden="true" focusable="false">
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+  <symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 010 8H7a1 1 0 01-1-1V5a1 1 0 011-1h7a4 4 0 010 8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+  <symbol id="i-codeblock" viewBox="0 0 24 24"><path d="m10 9-3 3 3 3"/><path d="m14 15 3-3-3-3"/><rect x="3" y="3" width="18" height="18" rx="2"/></symbol>
+  <symbol id="i-col-add" viewBox="0 0 24 24"><rect width="7" height="13" x="3" y="3" rx="1"/><path d="m9 22 3-3 3 3"/><rect width="7" height="13" x="14" y="3" rx="1"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-details" viewBox="0 0 24 24"><path d="M10 5h11"/><path d="M10 12h11"/><path d="M10 19h11"/><path d="m3 10 3-3-3-3"/><path d="m3 20 3-3-3-3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></symbol>
+  <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-hr" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol>
+  <symbol id="i-italic" viewBox="0 0 24 24"><line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+  <symbol id="i-list-ol" viewBox="0 0 24 24"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></symbol>
+  <symbol id="i-list-tree" viewBox="0 0 24 24"><path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-projects" viewBox="0 0 24 24"><path d="M20 5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2.5a1.5 1.5 0 0 1 1.2.6l.6.8a1.5 1.5 0 0 0 1.2.6z"/><path d="M3 8.268a2 2 0 0 0-1 1.738V19a2 2 0 0 0 2 2h11a2 2 0 0 0 1.732-1"/></symbol>
+  <symbol id="i-prompt" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M17 5H3"/><path d="M21 12H8"/><path d="M21 19H8"/><path d="M3 12v7"/></symbol>
+  <symbol id="i-reference" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></symbol>
+  <symbol id="i-row-add" viewBox="0 0 24 24"><rect width="13" height="7" x="3" y="3" rx="1"/><path d="m22 15-3-3 3-3"/><rect width="13" height="7" x="3" y="14" rx="1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-strike" viewBox="0 0 24 24"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+</svg>
+<!-- icons:end -->
+
+<div class="fx">
+  <h1 class="fx__cap">Правки дизайна</h1>
+  <p class="fx__note">Макет на текущих стилях <code>src/css</code>, поверх них только то, что меняется (блок <code>&lt;style&gt;</code> вверху). Допущения: <b>«выбор направления»</b> в шапке проекта я понял как чип группы проекта; <b>«важное и срочное»</b> в задаче — чип метки. Если имелось в виду другое, скажи.</p>
+</div>
+
+<!-- 1. ЗАДАЧИ -->
+<section class="fx">
+  <h2 class="fx__cap">1. Проект, «Задачи»</h2>
+  <p class="fx__note">Вкладки на чёрном, строка «14 задач в трёх направлениях» убрана, время в иконке часов рядом с группой. Направление — карточка: название и меню в шапке, под ней черта, ниже задачи. В заголовке нет счётчика, «+ Новая задача» живёт в меню «Действия с направлением» (строка ввода появляется внизу карточки). У строки задачи нет hover, значок раскрытия подзадач стоит справа от названия, сортировка видна всегда, справа счётчик заметок (клиенту считаются только открытые).</p>
+  <div class="fx__stage">
+    <header class="page-head">
+      <div class="title-row">
+        <h1 class="page-title">Сайт стоматологии</h1>
+        <span class="chip">Клиентские<svg class="icon icon--sm icon--chev"><use href="#i-chev-down"/></svg></span>
+        <details class="when">
+          <summary class="icon-btn" aria-label="Даты проекта" title="Даты проекта"><svg class="icon"><use href="#i-clock"/></svg></summary>
+          <div class="when__pop">Создан <b>3 ноября</b><br>Изменён <b>сегодня в 10:42</b></div>
+        </details>
+      </div>
+      <nav class="tabs" aria-label="Разделы проекта">
+        <a class="tabs__item" href="#" aria-current="page">Задачи</a>
+        <a class="tabs__item" href="#">Канбан</a>
+        <a class="tabs__item" href="#">Информация</a>
+      </nav>
+    </header>
+
+    <section class="dcard">
+      <div class="dcard__head">
+        <h3 class="section-title">Вёрстка</h3>
+        <span class="block__meta">3 готовы</span>
+        <details class="menu menu--end" open>
+          <summary class="icon-btn icon-btn--sm" aria-label="Действия с направлением"><svg class="icon"><use href="#i-more"/></svg></summary>
+          <div class="menu__list">
+            <button class="menu__item" type="button"><svg class="icon"><use href="#i-plus"/></svg>Новая задача</button>
+            <button class="menu__item" type="button"><svg class="icon"><use href="#i-pencil"/></svg>Переименовать</button>
+            <button class="menu__item" type="button"><svg class="icon"><use href="#i-copy"/></svg>Копировать как Markdown: структура</button>
+            <button class="menu__item" type="button"><svg class="icon"><use href="#i-copy"/></svg>Копировать как Markdown: полностью</button>
+            <button class="menu__item" type="button"><svg class="icon"><use href="#i-import"/></svg>Импорт из Markdown</button>
+            <button class="menu__item menu__item--gap" type="button"><svg class="icon"><use href="#i-archive"/></svg>Отправить в архив</button>
+          </div>
+        </details>
+        <span class="grip" style="opacity:1"><svg class="icon"><use href="#i-grip"/></svg></span>
+      </div>
+      <ul class="tree">
+        <li><details class="tnode" open>
+          <summary class="row row--task trow">
+            <span class="grip"><svg class="icon"><use href="#i-grip"/></svg></span>
+            <span class="st-dot" data-status="in_progress"></span>
+            <span class="row__title"><a class="row__text" href="#">Главная страница</a><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span></span>
+            <span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:57%"></span></span>4/7</span>
+            <span class="row__sub row__sub--notes"><svg class="icon icon--sm"><use href="#i-note"/></svg>6</span>
+            <span class="row__flag"><svg class="icon icon--sm flag" data-flag="important"><use href="#i-flag"/></svg></span>
+          </summary>
+          <ul>
+            <li><div class="row row--task trow"><span class="grip"><svg class="icon"><use href="#i-grip"/></svg></span><span class="st-dot" data-status="paused"></span><span class="row__title"><a class="row__text" href="#">Адаптив шапки</a></span><span class="row__sub row__sub--check"></span><span class="row__sub row__sub--notes"><svg class="icon icon--sm"><use href="#i-note"/></svg>2</span><span class="row__flag"></span></div></li>
+            <li><div class="row row--task trow" data-done><span class="grip"><svg class="icon"><use href="#i-grip"/></svg></span><span class="st-dot" data-status="done"></span><span class="row__title"><a class="row__text" href="#">Липкая шапка</a></span><span class="row__sub row__sub--check"></span><span class="row__sub row__sub--notes"></span><span class="row__flag"></span></div></li>
+          </ul>
+        </details></li>
+        <li><div class="row row--task trow"><span class="grip"><svg class="icon"><use href="#i-grip"/></svg></span><span class="st-dot" data-status="in_progress"></span><span class="row__title"><a class="row__text" href="#">Страница контактов</a></span><span class="row__sub row__sub--check"></span><span class="row__sub row__sub--notes"><svg class="icon icon--sm"><use href="#i-note"/></svg>1</span><span class="row__flag"><svg class="icon icon--sm flag" data-flag="urgent"><use href="#i-flag"/></svg></span></div></li>
+        <li><div class="row row--task trow" data-done><span class="grip"><svg class="icon"><use href="#i-grip"/></svg></span><span class="st-dot" data-status="done"></span><span class="row__title"><a class="row__text" href="#">Шапка и подвал</a></span><span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:100%"></span></span>6/6</span><span class="row__sub row__sub--notes"></span><span class="row__flag"></span></div></li>
+      </ul>
+      <form class="add-row"><svg class="icon icon--sm"><use href="#i-plus"/></svg><input type="text" placeholder="Название новой задачи" aria-label="Новая задача"><span class="add-row__hint">Enter</span></form>
+    </section>
+  </div>
+</section>
+
+<!-- 2. ЗАДАЧА -->
+<section class="fx">
+  <h2 class="fx__cap">2. Задача, «Посты»</h2>
+  <p class="fx__note">Строка «Создана/изменена» ушла в часы рядом с меткой. У ленты нет счётчика, рядом со ссылкой — светлая кнопка «Новый пост» (скролл к форме внизу и фокус в ней). В строке действий слева <b>автор</b>, текст ниже и не наезжает на кнопки. Тень у листа убрана. Пост выше 600 px обрезается с затуханием и кнопкой «Показать полностью». Длинный текст в закрепе переносится внутри плашки.</p>
+  <div class="fx__stage">
+    <div class="title-row"><h1 class="page-title">Главная страница</h1>
+      <span class="chip"><svg class="icon icon--sm flag" data-flag="urgent"><use href="#i-flag"/></svg>Важное и срочное<svg class="icon icon--sm icon--chev"><use href="#i-chev-down"/></svg></span>
+      <details class="when">
+        <summary class="icon-btn" aria-label="Даты задачи" title="Даты задачи"><svg class="icon"><use href="#i-clock"/></svg></summary>
+        <div class="when__pop">Создана <b>3 ноября</b><br>Изменена <b>сегодня в 10:42</b></div>
+      </details>
+    </div>
+
+    <section class="pins" aria-label="Закреплённые посты">
+      <details class="pin" open>
+        <summary><svg class="icon icon--sm icon--chev"><use href="#i-chev-right"/></svg><svg class="icon pin-mark"><use href="#i-pin"/></svg><span class="pin__title">Тестовый стенд</span><span class="pin__excerpt">dent.example.com/stage</span></summary>
+        <div class="pin__body prose"><p>Адрес стенда и длинная строка без пробелов: https://dent.example.com/stage/very/long/path/that/never/ends/and/used/to/overflow/the/pin/card/Ok</p><p class="pin__foot"><a class="text-link" href="#">Показать в ленте</a></p></div>
+      </details>
+    </section>
+
+    <section class="feed">
+      <div class="feed__head">
+        <h2 class="section-title">Посты</h2>
+        <div class="feed__actions">
+          <a class="text-link" href="#"><svg class="icon icon--sm"><use href="#i-arrow-down"/></svg>К последнему посту</a>
+          <button class="btn btn--soft" type="button"><svg class="icon icon--sm"><use href="#i-plus"/></svg>Новый пост</button>
+        </div>
+      </div>
+
+      <article class="note">
+        <div class="note__sheet">
+          <div class="note__bar">
+            <span class="note__author">Ольга<small>3 ноября, 10:42</small></span>
+            <span class="note__actions">
+              <button class="icon-btn" type="button" aria-label="Править"><svg class="icon"><use href="#i-pencil"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="Удалить"><svg class="icon"><use href="#i-trash"/></svg></button>
+              <button class="icon-btn is-on" type="button" aria-label="Открепить" aria-pressed="true"><svg class="icon"><use href="#i-pin"/></svg></button>
+            </span>
+          </div>
+          <h3 class="note__title">Правки клиента от 10 ноября</h3>
+          <div class="note__body prose">
+            <p>Клиент утвердил макет главной 2 ноября. Верстаем по сетке в 12 колонок, контейнер 1320 px, отступы кратны 8.</p>
+            <ul><li>Точки перестройки: 1440, 1024, 768 и 390 px</li><li>Шрифты подключаем локально в формате <code>woff2</code></li></ul>
+            <p>Макет лежит в Figma: <a href="#">Главная, версия 3</a>.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="note">
+        <div class="note__sheet">
+          <div class="note__bar"><span class="note__author">Ольга<small>5 ноября, 16:20</small></span>
+            <span class="note__actions"><button class="icon-btn" type="button" aria-label="Править"><svg class="icon"><use href="#i-pencil"/></svg></button><button class="icon-btn" type="button" aria-label="Удалить"><svg class="icon"><use href="#i-trash"/></svg></button><button class="icon-btn" type="button" aria-label="Закрепить"><svg class="icon"><use href="#i-pin"/></svg></button></span></div>
+          <div class="note__body prose" data-clamped style="max-height:170px">
+            <p>Длинный пост: обрезан по высоте, полный текст открывается по клику. Порог 600 px, здесь для наглядности 170.</p>
+            <p>Ещё один абзац, который продолжает длинный пост и находится ниже линии обрезки, поэтому читателю виден только затухающий край.</p>
+            <p>И третий абзац, которого на экране уже нет.</p>
+          </div>
+          <button class="text-link note__more" type="button">Показать полностью<svg class="icon icon--sm"><use href="#i-chev-down"/></svg></button>
+        </div>
+      </article>
+
+      <button class="new-note" type="button"><svg class="icon"><use href="#i-plus"/></svg>Новый пост</button>
+    </section>
+  </div>
+</section>
+
+<!-- 3. ПРАВАЯ КОЛОНКА -->
+<section class="fx">
+  <h2 class="fx__cap">3. Правая колонка</h2>
+  <p class="fx__note">Тексты, заголовки и списки стоят на одной левой вертикали (по заголовку). Счётчика подзадач нет, сортировка подзадачи справа, без подчёркивания. Раскрытые и свёрнутые чек-листы запоминаются.</p>
+  <div class="fx__stage">
+    <aside class="side"><div class="side__scroll">
+      <div class="block">
+        <div class="block__head"><h2 class="section-title">Посты проекта</h2></div>
+        <article class="snote"><h3 class="snote__title">Тестовый стенд</h3><div class="prose"><p>dent.example.com/stage, вход по ссылке из письма.</p></div></article>
+      </div>
+      <div class="block">
+        <div class="block__head"><h2 class="section-title">Чек-листы задач</h2></div>
+        <ul>
+          <li><details class="tnode" open>
+            <summary class="row row--task trow"><span class="st-dot" data-status="in_progress"></span><span class="row__title"><span class="row__text">Главная страница</span><span class="twist"><svg class="icon icon--sm"><use href="#i-chev-right"/></svg></span></span><span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:57%"></span></span>4/7</span><a class="row__link" href="#" aria-label="Открыть задачу"><svg class="icon icon--sm"><use href="#i-arrow-up-right"/></svg></a></summary>
+            <ul>
+              <li class="row"><input class="check" type="checkbox" id="a1" checked><label class="row__text" for="a1">Шапка и меню</label><span class="row__sort"><svg class="icon icon--sm"><use href="#i-grip"/></svg></span></li>
+              <li class="row"><input class="check" type="checkbox" id="a2"><label class="row__text" for="a2">Первый экран с кнопкой записи</label><span class="row__sort"><svg class="icon icon--sm"><use href="#i-grip"/></svg></span></li>
+            </ul>
+          </details></li>
+        </ul>
+      </div>
+    </div></aside>
+  </div>
+</section>
+
+<!-- 4. РЕДАКТОР -->
+<section class="fx">
+  <h2 class="fx__cap">4. Спойлер и таблица</h2>
+  <p class="fx__note"><b>Спойлер в редакторе:</b> шапка с полем «Заголовок спойлера» (ввод текста для свёрнутого состояния), под ней всегда видимое тело с текстом. Минимальная высота шапки 44 px. <b>В заметке:</b> строка на всю ширину, высота 44 px, вся строка кликабельна. <b>Таблица:</b> тонкая светлая рамка; у границы колонки при наведении появляется ручка ширины (перетаскивание). Ширины хранятся в HTML поста, в Markdown не попадают.</p>
+  <div class="fx__row">
+    <div class="fx__stage">
+      <p class="fx__label">Редактор</p>
+      <div class="spoiler spoiler--edit" open>
+        <div class="spoiler__head"><svg class="icon icon--sm"><use href="#i-chev-down"/></svg><input class="spoiler__input" type="text" value="Доступы к стенду" placeholder="Заголовок спойлера"><button class="icon-btn icon-btn--sm" type="button" aria-label="Убрать спойлер"><svg class="icon"><use href="#i-trash"/></svg></button></div>
+        <div class="spoiler__body prose"><p>Логин и пароль приходят письмом. <span class="spoiler__hint">Здесь пишется скрытый текст.</span></p></div>
+      </div>
+      <div class="prose" style="margin-top:20px"><div class="table-wrap"><table>
+        <thead><tr><th class="colgrip" style="width:30%">Страница</th><th>Статус</th><th>Срок</th></tr></thead>
+        <tbody><tr><td>Главная</td><td>В работе</td><td>12 ноября</td></tr><tr><td>Контакты</td><td>Готово</td><td>8 ноября</td></tr></tbody></table></div></div>
+    </div>
+    <div class="fx__stage">
+      <p class="fx__label">В посте</p>
+      <details class="spoiler"><summary><svg class="icon icon--sm"><use href="#i-chev-right"/></svg><span class="spoiler__title">Доступы к стенду</span></summary><div class="spoiler__body prose"><p>Логин и пароль приходят письмом.</p></div></details>
+      <details class="spoiler" style="margin-top:6px" open><summary><svg class="icon icon--sm"><use href="#i-chev-right"/></svg><span class="spoiler__title">Как выкладывать</span></summary><div class="spoiler__body prose"><p>Ветка <code>stage</code> выкладывается сама.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<!-- 5. НАСТРОЙКИ: ТЕГИ -->
+<section class="fx">
+  <h2 class="fx__cap">5. Настройки, «Теги карточек»</h2>
+  <p class="fx__note">Одни теги на «Информацию» проекта и «Справочник». Встроенные четыре можно переименовать и сменить иконку, удалить нельзя (у «Промта» кнопка копирования). Свои теги: добавить, переименовать, сменить иконку, удалить. Карточки удалённого тега становятся «Данными».</p>
+  <div class="fx__stage">
+    <div class="tagset">
+      <div class="tagrow"><svg class="icon"><use href="#i-file-text"/></svg><span class="tagrow__name">Данные<small>встроенный</small></span><button class="icon-btn icon-btn--sm" type="button" aria-label="Править тег"><svg class="icon"><use href="#i-pencil"/></svg></button></div>
+      <div class="tagrow"><svg class="icon"><use href="#i-link"/></svg><span class="tagrow__name">Ссылка<small>встроенный</small></span><button class="icon-btn icon-btn--sm" type="button" aria-label="Править тег"><svg class="icon"><use href="#i-pencil"/></svg></button></div>
+      <div class="tagrow"><svg class="icon"><use href="#i-prompt"/></svg><span class="tagrow__name">Промт<small>встроенный, с кнопкой копирования</small></span><button class="icon-btn icon-btn--sm" type="button" aria-label="Править тег"><svg class="icon"><use href="#i-pencil"/></svg></button></div>
+      <div class="tagrow"><svg class="icon"><use href="#i-tag"/></svg>
+        <div class="tagrow__edit"><input class="input" type="text" value="Доступы" aria-label="Название тега"><div class="icons-pick"><button class="icon-btn icon-btn--sm" aria-pressed="true" type="button"><svg class="icon"><use href="#i-tag"/></svg></button><button class="icon-btn icon-btn--sm" aria-pressed="false" type="button"><svg class="icon"><use href="#i-file"/></svg></button><button class="icon-btn icon-btn--sm" aria-pressed="false" type="button"><svg class="icon"><use href="#i-image"/></svg></button></div></div>
+        <button class="btn btn--primary" type="button">Сохранить</button><button class="icon-btn icon-btn--sm" type="button" aria-label="Удалить тег"><svg class="icon"><use href="#i-trash"/></svg></button></div>
+    </div>
+    <p class="dim" style="margin-top:10px">Ниже форма «Новый тег»: название, иконка, «Добавить».</p>
+  </div>
+</section>
+
+<!-- 6. МЕНЮ ПРОЕКТОВ -->
+<section class="fx">
+  <h2 class="fx__cap">6. Меню «Проекты»</h2>
+  <p class="fx__note">Категории сворачиваются по клику на название, шеврон слева; состояние запоминается в браузере. Открыта группа, где лежит текущий проект.</p>
+  <div class="fx__stage">
+    <div class="nav-panel-demo">
+      <details class="navg" open><summary><svg class="icon icon--sm"><use href="#i-chev-right"/></svg>Клиентские<span class="count">3</span></summary>
+        <a class="nav-link" href="#" aria-current="page">Сайт стоматологии <span class="count">14</span></a><a class="nav-link" href="#">Интернет-магазин <span class="count">8</span></a></details>
+      <details class="navg"><summary><svg class="icon icon--sm"><use href="#i-chev-right"/></svg>Свои<span class="count">2</span></summary></details>
+      <details class="navg"><summary><svg class="icon icon--sm"><use href="#i-chev-right"/></svg>Обучение<span class="count">1</span></summary></details>
+    </div>
+  </div>
+</section>
+</body>
+</html>

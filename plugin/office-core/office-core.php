@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Office Core
  * Description: Логика онлайн-офиса: таблицы, права, REST API.
- * Version: 0.3.0
+ * Version: 0.24.0
  * Requires at least: 6.9
  * Requires PHP: 8.1
  * Author: Charise Carson
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_CORE_VERSION', '0.3.0' );
+define( 'OFFICE_CORE_VERSION', '0.24.0' );
 define( 'OFFICE_CORE_DIR', __DIR__ );
 
 require_once __DIR__ . '/includes/access.php';
@@ -30,9 +30,21 @@ require_once __DIR__ . '/includes/class-groups.php';
 require_once __DIR__ . '/includes/class-projects.php';
 require_once __DIR__ . '/includes/class-db-failure.php';
 require_once __DIR__ . '/includes/class-nodes.php';
+require_once __DIR__ . '/includes/class-card-tags.php';
 require_once __DIR__ . '/includes/class-notes.php';
 require_once __DIR__ . '/includes/class-checklists.php';
 require_once __DIR__ . '/includes/class-files.php';
+require_once __DIR__ . '/includes/class-prompts.php';
+require_once __DIR__ . '/includes/class-board.php';
+require_once __DIR__ . '/includes/class-sections.php';
+require_once __DIR__ . '/includes/class-wall.php';
+require_once __DIR__ . '/includes/class-search.php';
+require_once __DIR__ . '/includes/class-clients.php';
+require_once __DIR__ . '/includes/class-comments.php';
+require_once __DIR__ . '/includes/class-comment-mail.php';
+require_once __DIR__ . '/includes/class-exporter.php';
+require_once __DIR__ . '/includes/class-importer.php';
+require_once __DIR__ . '/includes/class-plan.php';
 require_once __DIR__ . '/includes/rest/class-rest-base.php';
 require_once __DIR__ . '/includes/rest/class-rest-groups.php';
 require_once __DIR__ . '/includes/rest/class-rest-projects.php';
@@ -41,6 +53,14 @@ require_once __DIR__ . '/includes/rest/class-rest-settings.php';
 require_once __DIR__ . '/includes/rest/class-rest-notes.php';
 require_once __DIR__ . '/includes/rest/class-rest-checklists.php';
 require_once __DIR__ . '/includes/rest/class-rest-files.php';
+require_once __DIR__ . '/includes/rest/class-rest-prompts.php';
+require_once __DIR__ . '/includes/rest/class-rest-board.php';
+require_once __DIR__ . '/includes/rest/class-rest-clients.php';
+require_once __DIR__ . '/includes/rest/class-rest-comments.php';
+require_once __DIR__ . '/includes/rest/class-rest-wall.php';
+require_once __DIR__ . '/includes/rest/class-rest-search.php';
+require_once __DIR__ . '/includes/rest/class-rest-exchange.php';
+require_once __DIR__ . '/includes/rest/class-rest-plan.php';
 require_once __DIR__ . '/includes/class-plugin.php';
 
 register_activation_hook( __FILE__, array( Office\Core\Schema::class, 'upgrade' ) );

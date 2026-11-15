@@ -15,12 +15,14 @@
 /* ---------- Каркас: колонки значков нет, разделы открывает кнопка меню ---------- */
 
 .shell { padding-bottom: 88px; }
-.main, .main--side { margin: 0; padding: 12px 12px 0; }
+.main, .main--side, .main--board { margin: 0; padding: 12px 12px 0; }
 
 .nav-toggle { display: inline-grid; margin-left: -6px; }
 .page-head__top { gap: 8px; }
 .page-head__top > nav { flex: 1; min-width: 0; }
-.crumbs { font-size: var(--fz-sm); }
+.crumbs { position: relative; font-size: var(--fz-sm); }
+.crumbs__menu { position: static; }
+.crumbs__list { left: 0; right: auto; max-width: calc(100vw - 64px); }
 .page-head__actions .btn { justify-content: center; width: var(--ctl); padding: 0; }
 .page-head__actions .btn__label { display: none; }
 .page-title { flex-basis: 100%; margin-right: 0; }
@@ -61,7 +63,8 @@
 .shell[data-view="checklist"] [data-block="checklist"],
 .shell[data-view="subtasks"] [data-block="subtasks"],
 .shell[data-view="files"] [data-block="files"] { display: block; }
-.shell[data-view="notes"] .side { display: none; }
+.shell[data-view="talk"] [data-block="talk"] { display: grid; }
+.shell[data-view="notes"] .side, .shell[data-view="talk"] .side { display: none; }
 
 .side {
   position: static; width: auto; max-height: none; margin: 20px 12px 0;
@@ -71,7 +74,7 @@
 .block { padding: 14px 8px 8px; }
 .block + .block { border-top: 0; }
 
-.grip, .row__ghost { opacity: 1; }
+.grip, .row__ghost, .row__archive { opacity: 1; }
 .row__ghost { color: var(--grey); }
 .icon-btn--sm { width: 32px; height: 32px; }
 
@@ -114,6 +117,9 @@
 /* ---------- Дерево проекта ---------- */
 
 .trow .progress--mini { display: none; }
+.trow .row__sub:empty { display: none; }
+.row__peek { display: none; }
+.row__pin { opacity: 1; }
 .row__sub--check { width: auto; min-width: 30px; }
 .row__sub--tree { width: auto; min-width: 40px; }
 .st-btn { width: 32px; height: 32px; }
@@ -124,3 +130,44 @@
 .arow__body { flex-basis: 100%; }
 .arow .btn { margin-left: auto; }
 .dialog__foot { flex-wrap: wrap; }
+
+/* ---------- Канбан: колонки листаются по горизонтали, меню карточки у верхнего края видно всегда ---------- */
+
+.board { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+.board__col { flex-basis: 84%; }
+.card__top { padding-right: 36px; }
+.card > .card__menu { top: 6px; bottom: auto; right: 6px; width: 32px; height: 32px; }
+
+/* ---------- Шаг 4.4: поиск ---------- */
+
+.search-form__input { flex-basis: 100%; }
+.hit { padding: 10px 8px 10px 10px; }
+
+/* ---------- Шаг 5.3: доска промтов ---------- */
+
+.pboard__progress { flex-basis: 100%; order: 3; }
+.pbar { flex: 1; width: auto; }
+.pitem--card, .pitem--row { padding: 12px 14px 14px; }
+.pitem__acts .btn { height: var(--ctl); }
+.pitem--row .pitem__acts .btn { flex: 1; justify-content: center; }
+.pitem .input { font-size: 16px; }
+
+/* Комментарии на телефоне: лист шире, пять вкладок переключателя помельче */
+.cmt { max-width: 94%; }
+.view-switch .tabs__item { font-size: var(--fz-xs); padding: 0 3px; }
+
+/* План и мастер */
+.plan-list { padding-inline: 10px; }
+.plan .pitem__sector { display: none; }
+.plan .pitem__head > .icon-btn { opacity: 1; }
+.plan .pitem__steps { margin-left: 28px; }
+.plan .pstep > .icon-btn { opacity: 1; }
+.plan .pstep--new .input { height: 40px; }
+.plan-add .input, .wiz .input { font-size: 16px; }
+.wiz__title { font-size: 26px; }
+.matrix__cell { min-height: 96px; padding: 8px 10px; }
+.wcard__meta, .wcard__steps { margin-left: 0; }
+.wiz__actions .btn { flex: 1 1 auto; justify-content: center; }
+.wiz__need, .wiz__note { text-align: left; }
+
+.nav-panel__focus { display: inline-flex; }

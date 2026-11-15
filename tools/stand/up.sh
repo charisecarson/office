@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Стенд для проверки: MariaDB + WordPress 6.9 + PHP-сервер. Плагин и тема подключены ссылками из репозитория.
-# Использование: tools/stand/up.sh [каталог стенда]; WordPress должен лежать в <каталог>/wp (git clone --branch 6.9).
+# Использование: tools/stand/up.sh [каталог стенда]; WordPress лежит в <каталог>/wp, при отсутствии скачивается wordpress-6.9.zip с wordpress.org.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -10,7 +10,15 @@ DB="$STAND/db"
 PORT="${STAND_PORT:-8080}"
 DBPORT=3307
 
-[ -f "$WP/wp-settings.php" ] || { echo "Нет WordPress в $WP"; exit 1; }
+if [ ! -f "$WP/wp-settings.php" ]; then
+  mkdir -p "$STAND"
+  TMP="$(mktemp -d)"
+  curl -fsSL -o "$TMP/wp.zip" https://wordpress.org/wordpress-6.9.zip
+  unzip -q "$TMP/wp.zip" -d "$TMP"
+  rm -rf "$WP"
+  mv "$TMP/wordpress" "$WP"
+  rm -rf "$TMP"
+fi
 
 if ! mariadb -h127.0.0.1 -P$DBPORT -uroot -e 'select 1' >/dev/null 2>&1; then
   [ -d "$DB/mysql" ] || mariadb-install-db --user=root --datadir="$DB" --auth-root-authentication-method=normal >/dev/null
@@ -44,6 +52,27 @@ PHP
 mkdir -p "$WP/wp-content/plugins" "$WP/wp-content/themes" "$WP/wp-content/uploads"
 ln -sfn "$REPO/plugin/office-core" "$WP/wp-content/plugins/office-core"
 ln -sfn "$REPO/theme/office-app" "$WP/wp-content/themes/office-app"
+
+# Только стенд: письма не отправляются, а пишутся строками JSON в <каталог>/mail.log; окно писем о комментариях берётся из
+# файла <каталог>/mail-window (секунды), если он есть.
+mkdir -p "$WP/wp-content/mu-plugins"
+cat >"$WP/wp-content/mu-plugins/office-stand.php" <<PHP
+<?php
+add_filter( 'pre_wp_mail', static function ( \$null, \$atts ) {
+	file_put_contents( '$STAND/mail.log', wp_json_encode( array( 'to' => \$atts['to'], 'subject' => \$atts['subject'], 'message' => \$atts['message'], 'at' => time() ), JSON_UNESCAPED_UNICODE ) . "\n", FILE_APPEND );
+	return true;
+}, 10, 2 );
+add_filter( 'office_purge_seconds', static function ( \$seconds ) {
+	\$file = '$STAND/purge-seconds';
+	clearstatcache( true, \$file );
+	return is_file( \$file ) ? (int) trim( (string) file_get_contents( \$file ) ) : \$seconds;
+} );
+add_filter( 'office_comment_mail_window', static function ( \$window ) {
+	\$file = '$STAND/mail-window';
+	clearstatcache( true, \$file ); // воркеры php -S живут долго: без этого появление файла может остаться незамеченным
+	return is_file( \$file ) ? (int) trim( (string) file_get_contents( \$file ) ) : \$window;
+} );
+PHP
 
 cat >"$STAND/router.php" <<'PHP'
 <?php

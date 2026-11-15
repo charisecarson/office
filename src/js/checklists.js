@@ -62,8 +62,8 @@ export function initChecklists(nodeId) {
     const a = el('a', 'row__link');
     a.href = `#note-${item.note_id}`;
     a.dataset.itemNote = '';
-    a.setAttribute('aria-label', `Открыть заметку «${item.note_title}»`);
-    a.title = `Заметка «${item.note_title}»`;
+    a.setAttribute('aria-label', `Открыть пост «${item.note_title}»`);
+    a.title = `Пост «${item.note_title}»`;
     a.append(icon('note', 'icon--sm'));
     return a;
   };
@@ -72,8 +72,8 @@ export function initChecklists(nodeId) {
     const b = el('button', 'icon-btn icon-btn--sm row__ghost');
     b.type = 'button';
     b.dataset.itemLink = '';
-    b.setAttribute('aria-label', 'Связать с заметкой');
-    b.title = 'Связать с заметкой';
+    b.setAttribute('aria-label', 'Связать с постом');
+    b.title = 'Связать с постом';
     b.append(icon('note', 'icon--sm'));
     return b;
   };
@@ -268,7 +268,7 @@ export function initChecklists(nodeId) {
   const linkNote = (li) => {
     const notes = noteChoices();
     infoDialog({
-      title: 'Связать пункт с заметкой',
+      title: 'Связать пункт с постом',
       build: (box, close) => {
         const list = el('div', 'dest');
         const choose = async (noteId) => {
@@ -302,8 +302,8 @@ export function initChecklists(nodeId) {
         else if (item?.note_id) {
           const link = li.querySelector('[data-item-note]');
           if (link) {
-            link.setAttribute('aria-label', `Открыть заметку «${item.note_title}»`);
-            link.title = `Заметка «${item.note_title}»`;
+            link.setAttribute('aria-label', `Открыть пост «${item.note_title}»`);
+            link.title = `Пост «${item.note_title}»`;
           }
         }
       });

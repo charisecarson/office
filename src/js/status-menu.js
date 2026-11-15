@@ -44,7 +44,8 @@ export function initStatusMenu() {
   window.addEventListener('scroll', () => close(false), { capture: true, passive: true });
 }
 
-export function openStatusMenu(button, { status, flag }, cb) {
+// flags: false — только статусы (список, меню карточки канбана); statuses: false — только метки (отдельное меню метки).
+export function openStatusMenu(button, { status, flag }, cb, { flags = true, statuses = true } = {}) {
   if (!menu) return;
   if (opener === button) {
     close(true);
@@ -54,8 +55,16 @@ export function openStatusMenu(button, { status, flag }, cb) {
   opener = button;
   onPick = cb;
 
-  menu.querySelectorAll('[data-set-status]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.setStatus === status)));
-  menu.querySelectorAll('[data-set-flag]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.setFlag === flag)));
+  menu.classList.toggle('status-menu--flags', !statuses);
+  menu.setAttribute('aria-label', statuses ? (flags ? 'Статус и метка' : 'Статус') : 'Метка');
+  menu.querySelectorAll('[data-set-status]').forEach((b) => {
+    b.hidden = !statuses;
+    b.setAttribute('aria-checked', String(b.dataset.setStatus === status));
+  });
+  menu.querySelectorAll('[data-set-flag]').forEach((b) => {
+    b.hidden = !flags;
+    b.setAttribute('aria-checked', String(b.dataset.setFlag === flag));
+  });
 
   menu.hidden = false;
   button.setAttribute('aria-expanded', 'true');

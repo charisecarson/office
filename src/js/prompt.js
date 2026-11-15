@@ -1,6 +1,6 @@
 import { toast } from './toast.js';
 
-async function copy(text) {
+export async function copy(text) {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(text);
     return;

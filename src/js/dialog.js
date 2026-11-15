@@ -85,6 +85,11 @@ export function inputDialog({ title, label, value = '', ok = 'Готово', pla
   });
 }
 
+// Пустое окно: заголовок, тело и подвал. Содержимое, кнопки и showModal() — на вызывающем.
+export function customDialog(title, { wide = false } = {}) {
+  return shell(title, wide);
+}
+
 // Окно с произвольным содержимым и одной кнопкой «Закрыть». build(body, close) заполняет body.
 export function infoDialog({ title, build, wide = false }) {
   const { dialog, body, foot } = shell(title, wide);
@@ -106,7 +111,7 @@ export function editorDialog(title) {
   dialog.addEventListener('close', () => dialog.remove());
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
-    host.querySelector('.editor__foot .btn--ghost:last-of-type')?.click();
+    host.querySelector('[data-editor-cancel]')?.click();
   });
   dialog.showModal();
   return { dialog, host };

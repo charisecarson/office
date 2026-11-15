@@ -49,7 +49,7 @@ final class Files extends Base {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'index' ),
-				'permission_callback' => array( $this, 'can_read' ),
+				'permission_callback' => array( $this, 'can_manage' ),
 				'args'                => array( 'id' => self::id_arg() ),
 			)
 		);

@@ -9,18 +9,21 @@ namespace Office\Core;
 
 defined( 'ABSPATH' ) || exit;
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- свои таблицы, имена из Schema::table(), списки id приведены к int.
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- свои таблицы, имена из Schema::table(), списки id приведены к int.
 
 /**
  * Создание, правка, перенос, архив и удаление узлов. Тип узла — глубина (ТЗ, 3.1).
  */
 final class Nodes {
 
-	public const TITLE_MAX = 255;
-	public const FLAGS     = array( 'important', 'urgent' );
-	public const MAX_DEPTH = 32;
+	public const TITLE_MAX     = 255;
+	public const FLAGS         = array( 'important', 'urgent' );
+	public const PREVIEW_CHARS = 300;
+	public const MAX_DEPTH     = 32;
 
-	private const COLS = 'id, project_id, parent_id, depth, title, status, flag, group_id, position, is_archived, archived_at, created_at, updated_at';
+	public const PURGE_WORD = 'удалить';
+
+	private const COLS = 'id, project_id, parent_id, depth, title, status, flag, group_id, position, board_position, has_board, client_hidden, is_pinned, is_archived, archived_at, created_at, updated_at';
 
 	/**
 	 * Строка узла из базы.
@@ -37,6 +40,70 @@ final class Nodes {
 	}
 
 	/**
+	 * Следующее место в конце колонки канбана: задачи проекта (глубина 2) с этим статусом.
+	 *
+	 * @param int    $project_id Проект.
+	 * @param string $status     Статус колонки.
+	 */
+	public static function board_tail( int $project_id, string $status ): int {
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		return 1 + (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT COALESCE(MAX(board_position), 0) FROM $nodes WHERE project_id = %d AND depth = 2 AND status = %s", $project_id, $status )
+		);
+	}
+
+	/**
+	 * Место в списке соседей при смене статуса: «Готово» — в конец, «В работе» — в начало, остальные статусы порядок не меняют.
+	 * Закреплённые всё равно показываются выше (№ 360), поэтому «начало» и «конец» считаются внутри своей части списка.
+	 *
+	 * @param array<string,mixed> $node Узел до правки (строка из row()).
+	 * @param string              $to   Новый статус.
+	 * @return int|null Новая position или null, если порядок не меняется.
+	 */
+	public static function status_position( array $node, string $to ): ?int {
+		if ( $node['depth'] < 2 || ( $node['status'] ?? 'none' ) === $to || ! in_array( $to, array( 'done', 'in_progress' ), true ) ) {
+			return null;
+		}
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		$agg   = 'done' === $to ? 'MAX' : 'MIN';
+		$edge  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE($agg(position), 0) FROM $nodes WHERE parent_id = %d AND id <> %d", $node['parent_id'], $node['id'] ) );
+		return 'done' === $to ? $edge + 1 : $edge - 1;
+	}
+
+	/**
+	 * Закрепление: закреплённые соседи идут первыми. Узел встаёт в конец закреплённых и при закреплении,
+	 * и при откреплении (тогда он первый среди незакреплённых), остальной порядок не меняется.
+	 *
+	 * @param array<string,mixed> $node   Узел до правки.
+	 * @param bool                $pinned Новое значение.
+	 */
+	private static function set_pinned( array $node, bool $pinned ): void {
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, position, is_pinned FROM $nodes WHERE parent_id = %d AND id <> %d ORDER BY position, id", $node['parent_id'], $node['id'] ), ARRAY_A );
+		$front = array();
+		$back  = array();
+		foreach ( $rows ? $rows : array() as $r ) {
+			if ( (int) $r['is_pinned'] ) {
+				$front[] = (int) $r['id'];
+			} else {
+				$back[] = (int) $r['id'];
+			}
+		}
+		$order     = array_merge( $front, array( $node['id'] ), $back );
+		$positions = array_column( $rows ? $rows : array(), 'position', 'id' );
+		foreach ( $order as $i => $sid ) {
+			$was = $sid === $node['id'] ? $node['position'] : (int) ( $positions[ $sid ] ?? 0 );
+			if ( $was !== $i + 1 ) {
+				self::ok( $wpdb->update( $nodes, array( 'position' => $i + 1 ), array( 'id' => $sid ), array( '%d' ), array( '%d' ) ) );
+			}
+		}
+		self::ok( $wpdb->update( $nodes, array( 'is_pinned' => $pinned ? 1 : 0 ), array( 'id' => $node['id'] ), array( '%d' ), array( '%d' ) ) );
+	}
+
+	/**
 	 * Узел в виде ответа API.
 	 *
 	 * @param int $id Узел.
@@ -44,7 +111,7 @@ final class Nodes {
 	 */
 	public static function get( int $id ): ?array {
 		$row = self::row( $id );
-		return $row ? self::shape( $row ) : null;
+		return $row ? self::shape( $row, office_can_manage() ? self::is_client_closed( $row ) : null ) : null;
 	}
 
 	/**
@@ -120,6 +187,74 @@ final class Nodes {
 	}
 
 	/**
+	 * Закрыт ли узел от клиентов: скрыт сам или лежит внутри скрытого направления или задачи (DECISIONS № 284).
+	 * Архив здесь не учитывается: его проверяет is_hidden().
+	 *
+	 * @param array<string,mixed>                 $row Узел.
+	 * @param array<int,array<string,mixed>>|null $map Узлы проекта.
+	 */
+	public static function is_client_closed( array $row, ?array $map = null ): bool {
+		if ( $row['client_hidden'] ) {
+			return true;
+		}
+		foreach ( self::ancestors( $row['id'], $map ) as $ancestor ) {
+			if ( $ancestor['client_hidden'] ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Узлы, закрытые от клиентов в указанных проектах: скрытые и всё внутри них.
+	 *
+	 * @param int[] $project_ids Проекты.
+	 * @return array<int,true>
+	 */
+	public static function client_closed_ids( array $project_ids ): array {
+		global $wpdb;
+		$project_ids = array_values( array_filter( array_map( 'intval', $project_ids ) ) );
+		if ( ! $project_ids ) {
+			return array();
+		}
+		$nodes    = Schema::table( 'nodes' );
+		$in       = self::ids_sql( $project_ids );
+		$projects = $wpdb->get_col( "SELECT DISTINCT project_id FROM $nodes WHERE client_hidden = 1 AND project_id IN ($in)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- список id приведён к int.
+		$closed   = array();
+		foreach ( array_map( 'intval', $projects ? $projects : array() ) as $pid ) {
+			$map = self::project_rows( $pid );
+			foreach ( $map as $row ) {
+				if ( ! isset( $closed[ $row['id'] ] ) && self::is_client_closed( $row, $map ) ) {
+					$closed[ $row['id'] ] = true;
+				}
+			}
+		}
+		return $closed;
+	}
+
+	/**
+	 * Сколько узлов скрыто от клиентов флагом в каждом проекте (без архивных; вложенное в скрытое не считается).
+	 *
+	 * @param int[] $project_ids Проекты.
+	 * @return array<int,int> project_id => число (нули не возвращаются).
+	 */
+	public static function client_hidden_counts( array $project_ids ): array {
+		global $wpdb;
+		$project_ids = array_values( array_filter( array_map( 'intval', $project_ids ) ) );
+		if ( ! $project_ids ) {
+			return array();
+		}
+		$nodes = Schema::table( 'nodes' );
+		$in    = self::ids_sql( $project_ids );
+		$rows  = $wpdb->get_results( "SELECT project_id, COUNT(*) AS n FROM $nodes WHERE client_hidden = 1 AND is_archived = 0 AND project_id IN ($in) GROUP BY project_id", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- список id приведён к int.
+		$out   = array();
+		foreach ( $rows ? $rows : array() as $row ) {
+			$out[ (int) $row['project_id'] ] = (int) $row['n'];
+		}
+		return $out;
+	}
+
+	/**
 	 * Новый узел в конце списка соседей. Задача и подзадача — «Без статуса».
 	 *
 	 * @param int    $parent_id Родитель.
@@ -164,6 +299,10 @@ final class Nodes {
 					$data['status'] = 'none';
 					$formats[]      = '%s';
 				}
+				if ( 2 === $depth ) {
+					$data['board_position'] = self::board_tail( $parent['project_id'], 'none' );
+					$formats[]              = '%d';
+				}
 
 				self::ok( $wpdb->insert( $nodes, $data, $formats ) );
 				$id = (int) $wpdb->insert_id;
@@ -174,10 +313,10 @@ final class Nodes {
 	}
 
 	/**
-	 * Правка полей. Статус и метка — только у задач и подзадач, группа — только у проекта.
+	 * Правка полей. Статус и метка — только у задач и подзадач, группа — только у проекта, скрытие от клиентов — не у проекта.
 	 *
 	 * @param int                 $id     Узел.
-	 * @param array<string,mixed> $fields title, status, flag ('none' — без метки), group_id; уже проверены схемой.
+	 * @param array<string,mixed> $fields title, status, flag ('none' — без метки), group_id, has_board, client_hidden; уже проверены схемой.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function update( int $id, array $fields ) {
@@ -203,11 +342,45 @@ final class Nodes {
 			if ( isset( $fields['status'] ) ) {
 				$data['status'] = $fields['status'];
 				$formats[]      = '%s';
+				$place          = self::status_position( $node, $fields['status'] );
+				if ( null !== $place ) {
+					$data['position'] = $place;
+					$formats[]        = '%d';
+				}
+				if ( 2 === $node['depth'] && ( $node['status'] ?? 'none' ) !== $fields['status'] ) {
+					// В новой колонке задача встаёт в конец (ТЗ, 3.1).
+					$data['board_position'] = self::board_tail( $node['project_id'], $fields['status'] );
+					$formats[]              = '%d';
+				}
 			}
 			if ( isset( $fields['flag'] ) ) {
 				$data['flag'] = 'none' === $fields['flag'] ? null : $fields['flag'];
 				$formats[]    = '%s';
 			}
+		}
+		$pin = null;
+		if ( isset( $fields['pinned'] ) ) {
+			if ( $node['depth'] < 2 ) {
+				return self::bad( 'office_no_pin', 'Закрепить можно задачу или подзадачу.' );
+			}
+			$pin = (bool) $fields['pinned'];
+			if ( $pin === $node['is_pinned'] ) {
+				$pin = null;
+			}
+		}
+		if ( isset( $fields['has_board'] ) ) {
+			if ( $node['depth'] < 2 ) {
+				return self::bad( 'office_no_board', 'Доска промтов есть только у задач и подзадач.' );
+			}
+			$data['has_board'] = $fields['has_board'] ? 1 : 0;
+			$formats[]         = '%d';
+		}
+		if ( isset( $fields['client_hidden'] ) ) {
+			if ( $node['depth'] < 1 ) {
+				return self::bad( 'office_no_client_flag', 'Скрыть от клиентов можно направление, задачу или подзадачу, проект нельзя.' );
+			}
+			$data['client_hidden'] = $fields['client_hidden'] ? 1 : 0;
+			$formats[]             = '%d';
 		}
 		if ( isset( $fields['group_id'] ) ) {
 			if ( 0 !== $node['depth'] ) {
@@ -219,18 +392,35 @@ final class Nodes {
 			$data['group_id'] = (int) $fields['group_id'];
 			$formats[]        = '%d';
 		}
-		if ( ! $data ) {
+		if ( ! $data && ! isset( $fields['pinned'] ) ) {
 			return self::bad( 'office_nothing', 'Нечего сохранять.' );
 		}
+		// Видимость и закрепление правкой не считаются: время узла и активность проекта не меняются.
+		$flag_only = ! array_diff( array_keys( $data ), array( 'client_hidden' ) );
 
 		global $wpdb;
-		$data['updated_at'] = Schema::now();
-		$formats[]          = '%s';
+		if ( ! $flag_only ) {
+			$data['updated_at'] = Schema::now();
+			$formats[]          = '%s';
+		}
 
-		if ( false === $wpdb->update( Schema::table( 'nodes' ), $data, array( 'id' => $id ), $formats, array( '%d' ) ) ) {
+		if ( $data && false === $wpdb->update( Schema::table( 'nodes' ), $data, array( 'id' => $id ), $formats, array( '%d' ) ) ) {
 			return Rest\Base::db_error();
 		}
-		self::touch( $node['project_id'] );
+		if ( null !== $pin ) {
+			$done = self::transaction(
+				static function () use ( $node, $pin ) {
+					self::set_pinned( $node, $pin );
+					return true;
+				}
+			);
+			if ( is_wp_error( $done ) ) {
+				return $done;
+			}
+		}
+		if ( ! $flag_only ) {
+			self::touch( $node['project_id'] );
+		}
 		return self::get( $id ) ?? Rest\Base::db_error();
 	}
 
@@ -301,6 +491,9 @@ final class Nodes {
 		} else {
 			$order[] = $id;
 		}
+		// Закреплённые остаются первыми: тот, кто встал не по своей стороне границы, садится у границы.
+		$pin   = static fn( int $sid ): bool => $sid === $id ? $node['is_pinned'] : (bool) ( $new_map[ $sid ]['is_pinned'] ?? false );
+		$order = array_merge( array_values( array_filter( $order, $pin ) ), array_values( array_filter( $order, static fn( int $sid ): bool => ! $pin( $sid ) ) ) );
 
 		global $wpdb;
 		$nodes     = Schema::table( 'nodes' );
@@ -309,30 +502,37 @@ final class Nodes {
 		$positions = array_column( $siblings, 'position', 'id' );
 		$ids_sql   = self::ids_sql( $subtree );
 		$now       = Schema::now();
+		// Перенос не открывает скрытое: узел, который был закрыт от клиентов, остаётся закрытым и на новом месте (№ 288).
+		$keep_hidden = ! $node['client_hidden'] && self::is_client_closed( $node, $old_map ) && ! self::is_client_closed( $parent, $new_map );
+		$entering    = 2 === $parent['depth'] + 1 && ( 2 !== $node['depth'] || $old_pid !== $new_pid );
+		$tail        = $entering ? self::board_tail( $new_pid, (string) ( $node['status'] ?? 'none' ) ) : null;
 
 		return self::transaction(
-			static function () use ( $wpdb, $nodes, $id, $parent_id, $order, $positions, $ids_sql, $delta, $old_pid, $new_pid, $now ) {
+			static function () use ( $wpdb, $nodes, $id, $parent_id, $order, $positions, $ids_sql, $delta, $old_pid, $new_pid, $now, $tail, $keep_hidden ) {
 				if ( 0 !== $delta || $old_pid !== $new_pid ) {
 					self::ok( $wpdb->query( $wpdb->prepare( "UPDATE $nodes SET project_id = %d, depth = depth + %d WHERE id IN ($ids_sql)", $new_pid, $delta ) ) );
 				}
 				if ( $old_pid !== $new_pid ) {
-					foreach ( array( 'notes', 'files' ) as $table ) {
+					foreach ( array( 'notes', 'files', 'comments' ) as $table ) {
 						$name = Schema::table( $table );
 						self::ok( $wpdb->query( $wpdb->prepare( "UPDATE $name SET project_id = %d WHERE node_id IN ($ids_sql)", $new_pid ) ) );
 					}
 				}
-				self::ok(
-					$wpdb->update(
-						$nodes,
-						array(
-							'parent_id'  => $parent_id,
-							'updated_at' => $now,
-						),
-						array( 'id' => $id ),
-						array( '%d', '%s' ),
-						array( '%d' )
-					)
+				$fields  = array(
+					'parent_id'  => $parent_id,
+					'updated_at' => $now,
 				);
+				$formats = array( '%d', '%s' );
+				if ( null !== $tail ) {
+					// Задача пришла на доску: из другого проекта или с глубины подзадачи, встаёт в конец колонки.
+					$fields['board_position'] = $tail;
+					$formats[]                = '%d';
+				}
+				if ( $keep_hidden ) {
+					$fields['client_hidden'] = 1;
+					$formats[]               = '%d';
+				}
+				self::ok( $wpdb->update( $nodes, $fields, array( 'id' => $id ), $formats, array( '%d' ) ) );
 
 				foreach ( $order as $i => $sid ) {
 					if ( ( $positions[ $sid ] ?? null ) !== $i + 1 ) {
@@ -405,6 +605,17 @@ final class Nodes {
 			return self::bad( 'office_confirm', 'Название проекта не совпадает.' );
 		}
 
+		return self::remove_tree( $node );
+	}
+
+	/**
+	 * Удаляет архивный узел с поддеревом одной транзакцией, затем файлы с диска.
+	 *
+	 * @param array<string,mixed> $node Архивный узел.
+	 * @return array{deleted:bool,id:int,nodes:int}|\WP_Error
+	 */
+	private static function remove_tree( array $node ) {
+		$id = $node['id'];
 		global $wpdb;
 		$map     = self::project_rows( $node['project_id'] );
 		$subtree = self::subtree_ids( $id, $map );
@@ -417,6 +628,7 @@ final class Nodes {
 			'files'   => Schema::table( 'files' ),
 			'members' => Schema::table( 'project_members' ),
 			'revs'    => Schema::table( 'note_revisions' ),
+			'prompts' => Schema::table( 'prompt_items' ),
 		);
 
 		$result = self::transaction(
@@ -444,6 +656,8 @@ final class Nodes {
 					self::ok( $wpdb->query( 'DELETE FROM ' . $t['files'] . ' WHERE id IN (' . self::ids_sql( array_column( $files, 'id' ) ) . ')' ) );
 				}
 				self::ok( $wpdb->query( "DELETE FROM {$t['lists']} WHERE node_id IN ($ids_sql)" ) );
+				self::ok( $wpdb->query( "DELETE FROM {$t['prompts']} WHERE node_id IN ($ids_sql)" ) );
+				Comments::delete_for_nodes( $ids_sql );
 
 				if ( $is_project ) {
 					self::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['members']} WHERE project_id = %d", $id ) ) );
@@ -473,6 +687,60 @@ final class Nodes {
 	}
 
 	/**
+	 * Очистка архива: навсегда удаляет все архивные узлы с содержимым, по одному корню за транзакцию.
+	 * Корень — архивный узел без архивного предка; вложенные архивные уходят вместе с ним. За вызов обрабатывается
+	 * не больше $seconds секунд: остаток возвращается в `remaining`, повторный вызов продолжает с места остановки.
+	 * Вернувшийся из архива за время очистки узел не удаляется.
+	 *
+	 * @param string $confirm Слово подтверждения, набранное владелицей.
+	 * @param int    $seconds Бюджет времени одного вызова.
+	 * @return array{roots:int,nodes:int,remaining:int}|\WP_Error
+	 */
+	public static function purge_archive( string $confirm, int $seconds = 15 ) {
+		if ( mb_strtolower( Text::line( $confirm ) ) !== self::PURGE_WORD ) {
+			return self::bad( 'office_confirm', 'Слово подтверждения не совпадает.' );
+		}
+		$seconds = (int) apply_filters( 'office_purge_seconds', $seconds );
+
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		$roots = array();
+		foreach ( array_map( 'intval', (array) $wpdb->get_col( "SELECT DISTINCT project_id FROM $nodes WHERE is_archived = 1" ) ) as $pid ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- своя таблица.
+			$map = self::project_rows( $pid );
+			foreach ( $map as $row ) {
+				if ( $row['is_archived'] && null === self::archived_ancestor( $row['id'], $map ) ) {
+					$roots[] = $row['id'];
+				}
+			}
+		}
+		sort( $roots );
+
+		$start = microtime( true );
+		$done  = 0;
+		$count = 0;
+		foreach ( $roots as $root ) {
+			if ( $done > 0 && microtime( true ) - $start > $seconds ) {
+				break;
+			}
+			++$done;
+			$row = self::row( $root );
+			if ( ! $row || ! $row['is_archived'] ) {
+				continue;
+			}
+			$result = self::remove_tree( $row );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			$count += $result['nodes'];
+		}
+		return array(
+			'roots'     => $done,
+			'nodes'     => $count,
+			'remaining' => count( $roots ) - $done,
+		);
+	}
+
+	/**
 	 * Активное дерево проекта: направления, в них задачи и подзадачи. Узлы внутри архивных не попадают.
 	 * У задач — прогресс чек-листов и счётчик подзадач, у направлений — счётчик задач.
 	 *
@@ -485,7 +753,7 @@ final class Nodes {
 		if ( ! $root || 0 !== $root['depth'] ) {
 			return array();
 		}
-		return self::build_branch( $map, $project_id );
+		return self::build_branch( $map, $project_id, self::notes_open_only() );
 	}
 
 	/**
@@ -496,7 +764,41 @@ final class Nodes {
 	 */
 	public static function branch( int $id ): array {
 		$row = self::row( $id );
-		return $row ? self::build_branch( self::project_rows( $row['project_id'] ), $id ) : array();
+		return $row ? self::build_branch( self::project_rows( $row['project_id'] ), $id, self::notes_open_only() ) : array();
+	}
+
+	/**
+	 * Активные прямые дети узла в порядке списка (закреплённые первыми), без счётчиков. Для меню в крошках.
+	 *
+	 * @param int                            $parent_id Родитель.
+	 * @param array<int,array<string,mixed>> $map       Узлы проекта.
+	 * @return list<array{id:int,title:string,status:string,url:string}>
+	 */
+	public static function active_children( int $parent_id, array $map ): array {
+		$manage = office_can_manage();
+		$list   = array();
+		foreach ( $map as $row ) {
+			if ( $row['parent_id'] === $parent_id && ! $row['is_archived'] && ( $manage || ! $row['client_hidden'] ) ) {
+				$list[] = $row;
+			}
+		}
+		usort( $list, array( self::class, $manage ? 'by_pin_position' : 'by_position' ) );
+		return array_map(
+			static fn( $row ) => array(
+				'id'     => $row['id'],
+				'title'  => $row['title'],
+				'status' => in_array( $row['status'], Projects::STATUSES, true ) ? $row['status'] : 'none',
+				'url'    => self::url( $row ),
+			),
+			$list
+		);
+	}
+
+	/**
+	 * Счётчик заметок в дереве у клиента считает только открытые заметки, иначе число выдаёт скрытые.
+	 */
+	private static function notes_open_only(): bool {
+		return ! office_can_manage();
 	}
 
 	/**
@@ -504,29 +806,43 @@ final class Nodes {
 	 *
 	 * @param array<int,array<string,mixed>> $map       Узлы проекта.
 	 * @param int                            $parent_id Родитель.
+	 * @param bool                           $open_only Считать только заметки, видимые клиенту.
 	 * @return list<array<string,mixed>>
 	 */
-	private static function build_branch( array $map, int $parent_id ): array {
+	private static function build_branch( array $map, int $parent_id, bool $open_only = false ): array {
 		$project_id = (int) ( $map[ $parent_id ]['project_id'] ?? 0 );
 		$checks     = self::checklist_counts( $project_id );
+		$notes      = self::note_counts( $project_id, $open_only );
+		$talk       = Comments::counts( $project_id, get_current_user_id() );
 
+		// Скрытое от клиентов в дерево клиента не попадает вместе со всем, что внутри: счётчики считаются по оставшемуся.
+		$manage   = office_can_manage();
 		$children = array();
 		foreach ( $map as $row ) {
-			if ( ! $row['is_archived'] && null !== $row['parent_id'] ) {
+			if ( ! $row['is_archived'] && null !== $row['parent_id'] && ( $manage || ! $row['client_hidden'] ) ) {
 				$children[ $row['parent_id'] ][] = $row;
 			}
 		}
 		foreach ( $children as &$list ) {
-			usort( $list, array( self::class, 'by_position' ) );
+			usort( $list, array( self::class, $manage ? 'by_pin_position' : 'by_position' ) );
 		}
 		unset( $list );
+		$peeks = $manage ? self::previews( $project_id ) : array();
 
-		$build = static function ( array $row ) use ( &$build, $children, $checks ): array {
-			$node  = self::shape( $row );
-			$kids  = array_map( $build, $children[ $row['id'] ] ?? array() );
-			$done  = count( array_filter( $kids, static fn( $k ) => 'done' === $k['status'] ) );
-			$check = $checks[ $row['id'] ] ?? array( 0, 0 );
-			$node += array(
+		$build = static function ( array $row, bool $above ) use ( &$build, $children, $checks, $notes, $talk, $manage, $peeks ): array {
+			$closed = $above || $row['client_hidden'];
+			$node   = self::shape( $row, $manage ? $closed : null );
+			$kids   = array_map( static fn( $kid ) => $build( $kid, $closed ), $children[ $row['id'] ] ?? array() );
+			$done   = count( array_filter( $kids, static fn( $k ) => 'done' === $k['status'] ) );
+			$check  = $checks[ $row['id'] ] ?? array( 0, 0 );
+			$own    = $talk[ $row['id'] ] ?? array( 0, 0 );
+			$below  = array_sum( array_map( static fn( $k ) => $k['comments']['unread'] + $k['comments']['below'], $kids ) );
+			$node  += array(
+				'comments'  => array(
+					'total'  => $own[0],
+					'unread' => $own[1],
+					'below'  => $below,
+				),
 				'checklist' => array(
 					'done'  => $check[0],
 					'total' => $check[1],
@@ -535,12 +851,17 @@ final class Nodes {
 					'done'  => $done,
 					'total' => count( $kids ),
 				),
+				'notes'     => $notes[ $row['id'] ] ?? 0,
 				'children'  => $kids,
 			);
+			if ( isset( $peeks[ $row['id'] ] ) ) {
+				$node['preview'] = $peeks[ $row['id'] ];
+			}
 			return $node;
 		};
 
-		return array_map( $build, $children[ $parent_id ] ?? array() );
+		$above = $manage && isset( $map[ $parent_id ] ) && self::is_client_closed( $map[ $parent_id ], $map );
+		return array_map( static fn( $row ) => $build( $row, $above ), $children[ $parent_id ] ?? array() );
 	}
 
 	/**
@@ -639,10 +960,11 @@ final class Nodes {
 	/**
 	 * Узел для ответа API.
 	 *
-	 * @param array<string,mixed> $row Строка после cast().
+	 * @param array<string,mixed> $row    Строка после cast().
+	 * @param bool|null           $closed Закрыт ли узел от клиентов (свой флаг или у предка); null — не показывать.
 	 * @return array<string,mixed>
 	 */
-	public static function shape( array $row ): array {
+	public static function shape( array $row, ?bool $closed = null ): array {
 		$task = $row['depth'] >= 2;
 		$out  = array(
 			'id'          => $row['id'],
@@ -661,6 +983,16 @@ final class Nodes {
 		);
 		if ( 0 === $row['depth'] ) {
 			$out['group_id'] = $row['group_id'];
+		}
+		if ( $task && office_can_manage() ) {
+			$out['has_board'] = $row['has_board'];
+			$out['pinned']    = $row['is_pinned'];
+		}
+		if ( $row['depth'] >= 1 && office_can_manage() ) {
+			$out['client_hidden'] = $row['client_hidden'];
+			if ( null !== $closed ) {
+				$out['client_closed'] = $closed;
+			}
 		}
 		return $out;
 	}
@@ -718,6 +1050,69 @@ final class Nodes {
 		$out   = array();
 		foreach ( $rows ? $rows : array() as $row ) {
 			$out[ (int) $row['node_id'] ] = array( (int) $row['done'], (int) $row['total'] );
+		}
+		return $out;
+	}
+
+	/**
+	 * Предпросмотр поста для списка задач (только владелице): закреплённый пост задачи, иначе первый по времени.
+	 * HTML для показа, не длиннее PREVIEW_CHARS знаков текста.
+	 *
+	 * @param int $project_id Проект.
+	 * @return array<int,string> Узел => HTML.
+	 */
+	private static function previews( int $project_id ): array {
+		global $wpdb;
+		$notes = Schema::table( 'notes' );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare( "SELECT node_id, id FROM $notes WHERE project_id = %d AND scope = 'task' ORDER BY node_id, is_pinned DESC, created_at, id", $project_id ),
+			ARRAY_A
+		);
+		$pick  = array();
+		foreach ( $rows ? $rows : array() as $r ) {
+			$pick[ (int) $r['node_id'] ] ??= (int) $r['id'];
+		}
+		if ( ! $pick ) {
+			return array();
+		}
+		$ids  = self::ids_sql( array_values( $pick ) );
+		$html = $wpdb->get_results( "SELECT id, title, content_html FROM $notes WHERE id IN ($ids)", OBJECT_K ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- id приведены к числам в ids_sql().
+		$out  = array();
+		foreach ( $pick as $node_id => $note_id ) {
+			$row = $html[ $note_id ] ?? null;
+			if ( ! $row ) {
+				continue;
+			}
+			$body = Sanitizer::is_blank( (string) $row->content_html )
+				? ( '' !== (string) $row->title ? '<p>' . esc_html( (string) $row->title ) . '</p>' : '' )
+				: Sanitizer::preview( (string) $row->content_html, self::PREVIEW_CHARS );
+			if ( '' !== $body ) {
+				$out[ $node_id ] = $body;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Число заметок по узлам проекта.
+	 *
+	 * @param int  $project_id Проект.
+	 * @param bool $open_only  Только видимые клиенту.
+	 * @return array<int,int>
+	 */
+	private static function note_counts( int $project_id, bool $open_only ): array {
+		global $wpdb;
+		$notes = Schema::table( 'notes' );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT node_id, COUNT(*) AS total FROM $notes WHERE project_id = %d AND scope = 'task'" . ( $open_only ? ' AND client_visible = 1' : '' ) . ' GROUP BY node_id',
+				$project_id
+			),
+			ARRAY_A
+		);
+		$out   = array();
+		foreach ( $rows ? $rows : array() as $row ) {
+			$out[ (int) $row['node_id'] ] = (int) $row['total'];
 		}
 		return $out;
 	}
@@ -793,20 +1188,33 @@ final class Nodes {
 	}
 
 	/**
+	 * Порядок соседей у владелицы: закреплённые первыми, затем position и id. Клиент закрепления не видит и порядок держит по position.
+	 *
+	 * @param array<string,mixed> $a Узел.
+	 * @param array<string,mixed> $b Узел.
+	 */
+	private static function by_pin_position( array $a, array $b ): int {
+		return array( $a['is_pinned'] ? 0 : 1, $a['position'], $a['id'] ) <=> array( $b['is_pinned'] ? 0 : 1, $b['position'], $b['id'] );
+	}
+
+	/**
 	 * Типы полей строки.
 	 *
 	 * @param array<string,mixed> $row Строка из базы.
 	 * @return array<string,mixed>
 	 */
 	private static function cast( array $row ): array {
-		foreach ( array( 'id', 'project_id', 'depth', 'position' ) as $key ) {
+		foreach ( array( 'id', 'project_id', 'depth', 'position', 'board_position' ) as $key ) {
 			$row[ $key ] = (int) $row[ $key ];
 		}
 		foreach ( array( 'parent_id', 'group_id' ) as $key ) {
 			$row[ $key ] = null === $row[ $key ] ? null : (int) $row[ $key ];
 		}
-		$row['title']       = (string) $row['title'];
-		$row['is_archived'] = (bool) (int) $row['is_archived'];
+		$row['title']         = (string) $row['title'];
+		$row['is_archived']   = (bool) (int) $row['is_archived'];
+		$row['has_board']     = (bool) (int) ( $row['has_board'] ?? 0 );
+		$row['client_hidden'] = (bool) (int) ( $row['client_hidden'] ?? 0 );
+		$row['is_pinned']     = (bool) (int) ( $row['is_pinned'] ?? 0 );
 		return $row;
 	}
 

@@ -14,14 +14,35 @@ defined( 'ABSPATH' ) || exit;
  */
 function office_blank_note(): array {
 	return array(
-		'id'         => 0,
-		'node_id'    => 0,
-		'title'      => null,
-		'view'       => '',
-		'excerpt'    => '',
-		'pinned'     => false,
-		'created_at' => null,
-		'updated_at' => null,
+		'id'             => 0,
+		'node_id'        => 0,
+		'title'          => null,
+		'view'           => '',
+		'excerpt'        => '',
+		'pinned'         => false,
+		'client_visible' => false,
+		'created_at'     => null,
+		'updated_at'     => null,
+	);
+}
+
+/**
+ * Переключатель «виден клиенту» у заметки.
+ *
+ * @param bool $on    Включён ли.
+ * @param bool $small Кнопка поменьше (заметка проекта).
+ */
+function office_client_flag_button( bool $on, bool $small = false ): void {
+	$label = $on ? 'Виден клиенту. Скрыть' : 'Скрыт от клиента. Показать';
+	printf(
+		'<button class="icon-btn%s%s" type="button" data-note-client aria-pressed="%s" aria-label="%s" data-tip="%s" title="%s">%s</button>',
+		$small ? ' icon-btn--sm' : '',
+		$on ? ' is-on' : '',
+		$on ? 'true' : 'false',
+		esc_attr( $label ),
+		esc_attr( $label ),
+		esc_attr( $label ),
+		office_icon( $on ? 'user' : 'eye-off', $small ? 'icon--sm' : '' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 }
 
@@ -34,12 +55,13 @@ function office_note_article( array $note ): void {
 	$id     = (int) $note['id'];
 	$pinned = ! empty( $note['pinned'] );
 	printf(
-		'<article class="note" id="note-%1$d" data-note="%1$d" data-excerpt="%2$s"%3$s>',
+		'<article class="note" id="note-%1$d" data-note="%1$d" data-excerpt="%2$s"%3$s%4$s>',
 		(int) $id,
 		esc_attr( (string) $note['excerpt'] ),
-		$pinned ? ' data-pinned' : ''
+		$pinned ? ' data-pinned' : '',
+		! empty( $note['client_visible'] ) ? ' data-client-visible' : ''
 	);
-	echo '<div class="note__sheet"><div class="note__actions">';
+	printf( '<div class="note__sheet"><div class="note__bar"><span class="note__author" data-note-author>%s</span><div class="note__actions">', esc_html( (string) ( $note['author'] ?? '' ) ) );
 	printf(
 		'<button class="icon-btn" type="button" data-note-edit aria-label="Править" data-tip="Править">%s</button>',
 		office_icon( 'pencil' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -53,12 +75,14 @@ function office_note_article( array $note ): void {
 		$pinned ? ' is-on' : '',
 		$pinned ? 'true' : 'false',
 		$pinned ? 'Открепить' : 'Закрепить',
-		$pinned ? 'Закреплена. Открепить' : 'Закрепить',
+		$pinned ? 'Закреплён. Открепить' : 'Закрепить',
 		office_icon( 'pin' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	echo '</div>';
+	office_client_flag_button( ! empty( $note['client_visible'] ) );
+	echo '</div></div>';
 	printf( '<h3 class="note__title"%s>%s</h3>', ! empty( $note['title'] ) ? '' : ' hidden', esc_html( (string) ( $note['title'] ?? '' ) ) );
-	echo '<div class="prose" data-note-body>' . $note['view'] . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+	echo '<div class="note__body"><div class="prose" data-note-body>' . $note['view'] . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+	echo '<button class="note__more" type="button" data-note-more hidden>Показать полностью</button>';
 	echo '</div></article>';
 }
 
@@ -98,17 +122,17 @@ function office_checklist_item( array $item ): void {
 		office_icon( 'pencil', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 	if ( $note ) {
-		$label = 'Открыть заметку «' . (string) $item['note_title'] . '»';
+		$label = 'Открыть пост «' . (string) $item['note_title'] . '»';
 		printf(
 			'<a class="row__link" href="#note-%d" data-item-note aria-label="%s" title="%s">%s</a>',
 			(int) $note,
 			esc_attr( $label ),
-			esc_attr( 'Заметка «' . (string) $item['note_title'] . '»' ),
+			esc_attr( 'Пост «' . (string) $item['note_title'] . '»' ),
 			office_icon( 'note', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		);
 	} else {
 		printf(
-			'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-link aria-label="Связать с заметкой" title="Связать с заметкой">%s</button>',
+			'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-link aria-label="Связать с постом" title="Связать с постом">%s</button>',
 			office_icon( 'note', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		);
 	}
@@ -122,15 +146,15 @@ function office_checklist_item( array $item ): void {
 /**
  * Чек-лист задачи в правой колонке.
  *
- * @param array<string,mixed> $list Чек-лист с пунктами.
+ * @param array<string,mixed> $checklist Чек-лист с пунктами.
  */
-function office_checklist_block( array $list ): void {
-	$id    = (int) $list['id'];
-	$total = count( $list['items'] );
-	$done  = count( array_filter( $list['items'], static fn( $i ) => $i['done'] ) );
-	printf( '<section class="block" data-block="checklist" data-checklist="%1$d" aria-labelledby="cl-title-%1$d">', (int) $id );
+function office_checklist_block( array $checklist ): void {
+	$id    = (int) $checklist['id'];
+	$total = count( $checklist['items'] );
+	$done  = count( array_filter( $checklist['items'], static fn( $i ) => $i['done'] ) );
+	printf( '<section class="block block--col" data-block="checklist" data-checklist="%1$d" aria-labelledby="cl-title-%1$d">', (int) $id );
 	echo '<div class="block__head">';
-	printf( '<h2 class="section-title" id="cl-title-%d" data-list-title>%s</h2>', (int) $id, esc_html( (string) $list['title'] ) );
+	printf( '<h2 class="section-title" id="cl-title-%d" data-list-title>%s</h2>', (int) $id, esc_html( (string) $checklist['title'] ) );
 	printf( '<span class="block__meta" data-list-meta>%s</span>', $total ? esc_html( $done . ' из ' . $total ) : '' );
 	echo '<details class="menu menu--end"><summary class="icon-btn icon-btn--sm" aria-label="Действия с чек-листом" title="Переименовать, добавить чек-лист, удалить">' . office_icon( 'more' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '<div class="menu__list">';
@@ -145,7 +169,7 @@ function office_checklist_block( array $list ): void {
 		esc_attr( $total ? number_format( $done / $total * 100, 2, '.', '' ) : '0' )
 	);
 	echo '<ul data-items>';
-	foreach ( $list['items'] as $item ) {
+	foreach ( $checklist['items'] as $item ) {
 		office_checklist_item( $item );
 	}
 	echo '</ul>';
@@ -170,7 +194,7 @@ function office_file_row( array $file ): void {
 	$when = office_when( $file['created_at'] );
 	$meta = esc_html( office_file_size( (int) $file['size'] ) . ', ' . $when );
 	if ( ! empty( $file['note_id'] ) ) {
-		$meta .= sprintf( ', <a href="#note-%d">в заметке</a>', (int) $file['note_id'] );
+		$meta .= sprintf( ', <a href="#note-%d">в посте</a>', (int) $file['note_id'] );
 	}
 	printf(
 		'<span class="file__body"><a class="file__name" href="%s" target="_blank" rel="noopener noreferrer">%s</a><span class="file__meta">%s</span></span>',
@@ -200,7 +224,8 @@ function office_file_size( int $bytes ): string {
 	$units = array( 'Б', 'КБ', 'МБ', 'ГБ' );
 	$n     = (float) $bytes;
 	$i     = 0;
-	while ( $n >= 1024 && $i < count( $units ) - 1 ) {
+	$last  = count( $units ) - 1;
+	while ( $n >= 1024 && $i < $last ) {
 		$n /= 1024;
 		++$i;
 	}
@@ -218,7 +243,7 @@ function office_column_task( array $task ): void {
 	$total = (int) $task['total'];
 	$path  = implode( ' / ', $task['path'] );
 	printf( '<li data-task="%d"><details class="tnode"%s>', (int) $task['id'], '' );
-	echo '<summary class="row row--task trow"><span class="twist">' . office_icon( 'chev-right', 'icon--sm' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '<summary class="row row--task trow">';
 	$status = (string) $task['status'];
 	printf(
 		'<span class="st-dot" data-status="%s" role="img" aria-label="%s" title="%s"></span>',
@@ -226,7 +251,7 @@ function office_column_task( array $task ): void {
 		esc_attr( OFFICE_APP_STATUSES[ $status ] ),
 		esc_attr( OFFICE_APP_STATUSES[ $status ] )
 	);
-	printf( '<span class="row__text"%s>%s</span>', '' !== $path ? ' title="' . esc_attr( $path ) . '"' : '', esc_html( (string) $task['title'] ) );
+	printf( '<span class="row__title"><span class="row__text"%s>%s</span><span class="twist">%s</span></span>', '' !== $path ? ' title="' . esc_attr( $path ) . '"' : '', esc_html( (string) $task['title'] ), office_icon( 'chev-right', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	printf(
 		'<span class="row__sub row__sub--check" data-task-sub title="%s"><span class="progress progress--mini"><span class="progress__bar" style="width:%s%%"></span></span><span data-task-sub-text>%s</span></span>',
 		esc_attr( 'Чек-лист: ' . $done . ' из ' . $total ),
@@ -263,8 +288,9 @@ function office_column_task( array $task ): void {
  * @param array<string,mixed> $note Заметка.
  */
 function office_snote( array $note ): void {
-	printf( '<article class="snote" data-note="%d">', (int) $note['id'] );
+	printf( '<article class="snote" data-note="%d"%s>', (int) $note['id'], ! empty( $note['client_visible'] ) ? ' data-client-visible' : '' );
 	echo '<div class="snote__actions">';
+	office_client_flag_button( ! empty( $note['client_visible'] ), true );
 	printf( '<button class="icon-btn icon-btn--sm" type="button" data-note-edit aria-label="Править" title="Править">%s</button>', office_icon( 'pencil', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	printf( '<button class="icon-btn icon-btn--sm" type="button" data-note-delete aria-label="Удалить" title="Удалить">%s</button>', office_icon( 'trash', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '</div>';

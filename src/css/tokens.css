@@ -21,10 +21,10 @@
   /* Статусы: «В работе» синий, остальные в монохроме */
   --st-none: var(--grey);
   --st-progress: var(--accent);
-  --st-pause: #8A8170;
-  --st-done: var(--ink);
+  --st-pause: #c6baa3;
+  --st-done: #a8aed3;
 
-  --soft: color-mix(in srgb, var(--ink) 6%, transparent);
+  --soft: #e1d9c9;
   --press: color-mix(in srgb, var(--ink) 11%, transparent);
 
   /* Шрифт. У Jost низкие строчные, поэтому кегли на ступень крупнее обычных */
