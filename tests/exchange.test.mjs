@@ -466,3 +466,29 @@ test('доска промтов: только у задачи, название 
   assert.deepEqual(direct.errors, []);
   assert.equal(direct.root.prompts[0].kind, 'private');
 });
+
+test('чек-лист проекта: место назначения — проект, у направления нельзя', () => {
+  let r = parseMarkdown('## Чек-лист: Запуск\n- [x] Домен\n- [ ] Метрика', { depth: 0 });
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.root.checklists.length, 1);
+  assert.equal(r.root.checklists[0].title, 'Запуск');
+  assert.deepEqual(r.root.checklists[0].items.map((i) => [i.text, i.done]), [['Домен', true], ['Метрика', false]]);
+  assert.equal(r.counts.checklists, 1);
+  assert.equal(r.counts.items, 2);
+
+  r = parseMarkdown('# Проект: П\n\n## Чек-лист: Запуск\n- [ ] Домен', { depth: 0 });
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.root.checklists.length, 1);
+
+  r = parseMarkdown('### Чек-лист: Х\n- [ ] а', { depth: 1 });
+  assert.equal(r.errors.length, 1);
+  assert.match(r.errors[0].text, /направления чек-листов нет/);
+});
+
+test('чек-лист проекта: ссылка на пост остаётся текстом, даже если пост того же проекта есть', () => {
+  const { root, warnings } = parseMarkdown('## Пост: Поля\nтекст\n\n## Чек-лист: Х\n- [ ] Форма → пост «Поля»', { depth: 0 });
+  const item = root.checklists[0].items[0];
+  assert.equal(item.noteTitle, null);
+  assert.equal(item.text, 'Форма → пост «Поля»');
+  assert.equal(warnings.length, 1);
+});

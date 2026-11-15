@@ -240,7 +240,8 @@ final class Exporter {
 			}
 		}
 
-		if ( $depth >= 2 ) {
+		// Чек-листы бывают у проекта, задачи и подзадачи; привязка пункта проекта к задаче в обмен не входит, остаётся текст.
+		if ( 1 !== $depth ) {
 			foreach ( $ctx['lists'][ $row['id'] ] ?? array() as $list ) {
 				$lines = array();
 				foreach ( $list['items'] as $item ) {

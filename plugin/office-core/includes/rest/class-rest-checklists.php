@@ -75,7 +75,11 @@ final class Checklists extends Base {
 				'permission_callback' => array( $this, 'can_manage' ),
 				'args'                => array(
 					'checklist_id' => self::id_arg(),
-					'text'         => self::line_arg( Store::TEXT_MAX ),
+					'text'         => self::line_arg( Store::TEXT_MAX, false ),
+					'task_id'      => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+					),
 				),
 			)
 		);
@@ -114,6 +118,10 @@ final class Checklists extends Base {
 						'text'    => self::line_arg( Store::TEXT_MAX, false ),
 						'done'    => array( 'type' => 'boolean' ),
 						'note_id' => array(
+							'type'    => array( 'integer', 'null' ),
+							'minimum' => 1,
+						),
+						'task_id' => array(
 							'type'    => array( 'integer', 'null' ),
 							'minimum' => 1,
 						),
@@ -158,7 +166,14 @@ final class Checklists extends Base {
 	 */
 	public function for_node( \WP_REST_Request $request ) {
 		$node = self::readable_node( (int) $request['id'] );
-		return is_wp_error( $node ) ? $node : rest_ensure_response( Store::for_reader( $node['id'], get_current_user_id() ) );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		// Чек-лист проекта виден только команде: клиенту его, как и скрытое, не существует.
+		if ( 0 === $node['depth'] && ! office_can_manage() ) {
+			return self::not_found( 'Не найдено. Обнови страницу.' );
+		}
+		return rest_ensure_response( Store::for_reader( $node['id'], get_current_user_id() ) );
 	}
 
 	/**
@@ -233,12 +248,15 @@ final class Checklists extends Base {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function add_item( \WP_REST_Request $request ) {
-		$text  = (string) $request['text'];
-		$check = self::check_line( $text, Store::TEXT_MAX, 'Пункт' );
-		if ( is_wp_error( $check ) ) {
-			return $check;
+		$text    = $request->has_param( 'text' ) ? (string) $request['text'] : '';
+		$task_id = $request->has_param( 'task_id' ) ? (int) $request['task_id'] : null;
+		if ( '' !== $text || null === $task_id ) {
+			$check = self::check_line( $text, Store::TEXT_MAX, 'Пункт' );
+			if ( is_wp_error( $check ) ) {
+				return $check;
+			}
 		}
-		$item = Store::add_item( (int) $request['checklist_id'], $text );
+		$item = Store::add_item( (int) $request['checklist_id'], $text, $task_id );
 		if ( is_wp_error( $item ) ) {
 			return $item;
 		}
@@ -267,6 +285,9 @@ final class Checklists extends Base {
 		}
 		if ( $request->has_param( 'note_id' ) ) {
 			$fields['note_id'] = (int) $request['note_id'];
+		}
+		if ( $request->has_param( 'task_id' ) ) {
+			$fields['task_id'] = (int) $request['task_id'];
 		}
 		return self::respond( Store::update_item( (int) $request['id'], $fields ) );
 	}

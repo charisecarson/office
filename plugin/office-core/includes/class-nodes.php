@@ -525,11 +525,13 @@ final class Nodes {
 		$tail        = $entering ? self::board_tail( $new_pid, (string) ( $node['status'] ?? 'none' ) ) : null;
 
 		return self::transaction(
-			static function () use ( $wpdb, $nodes, $id, $parent_id, $order, $positions, $ids_sql, $delta, $old_pid, $new_pid, $now, $tail, $keep_hidden ) {
+			static function () use ( $wpdb, $nodes, $id, $parent_id, $order, $positions, $ids_sql, $subtree, $delta, $old_pid, $new_pid, $now, $tail, $keep_hidden ) {
 				if ( 0 !== $delta || $old_pid !== $new_pid ) {
 					self::ok( $wpdb->query( $wpdb->prepare( "UPDATE $nodes SET project_id = %d, depth = depth + %d WHERE id IN ($ids_sql)", $new_pid, $delta ) ) );
 				}
 				if ( $old_pid !== $new_pid ) {
+					// Пункты чек-листа старого проекта больше не ссылаются на задачи, ушедшие в другой проект.
+					Checklists::unlink_tasks( $subtree );
 					foreach ( array( 'notes', 'files', 'comments' ) as $table ) {
 						$name = Schema::table( $table );
 						self::ok( $wpdb->query( $wpdb->prepare( "UPDATE $name SET project_id = %d WHERE node_id IN ($ids_sql)", $new_pid ) ) );
@@ -663,6 +665,7 @@ final class Nodes {
 					$lists_sql = self::ids_sql( $list_ids );
 					self::ok( $wpdb->query( "DELETE FROM {$t['items']} WHERE checklist_id IN ($lists_sql)" ) );
 				}
+				Checklists::unlink_tasks( $subtree );
 				if ( $note_ids ) {
 					$notes_sql = self::ids_sql( $note_ids );
 					self::ok( $wpdb->query( "UPDATE {$t['items']} SET note_id = NULL WHERE note_id IN ($notes_sql)" ) );
@@ -1062,7 +1065,7 @@ final class Nodes {
 				FROM $lists c
 				JOIN $nodes n ON n.id = c.node_id
 				JOIN $items i ON i.checklist_id = c.id
-				WHERE n.project_id = %d
+				WHERE n.project_id = %d AND n.depth > 0
 				GROUP BY c.node_id",
 				$project_id
 			),
@@ -1159,9 +1162,20 @@ final class Nodes {
 			$data['position'] = Projects::top_position( (int) $node['group_id'], $node['id'] );
 			$formats[]        = '%d';
 		}
-		$ok = $wpdb->update( Schema::table( 'nodes' ), $data, array( 'id' => $node['id'] ), $formats, array( '%d' ) );
-		if ( false === $ok ) {
-			return Rest\Base::db_error();
+		// Задача или направление в архиве: пункты чек-листа проекта перестают на неё ссылаться (возврат ссылки не восстанавливает).
+		// Проект уходит в архив целиком вместе со своим чек-листом, поэтому его ссылки остаются.
+		$unlink = $archived && $node['depth'] > 0 ? self::subtree_ids( $node['id'], self::project_rows( $node['project_id'] ) ) : array();
+		$result = self::transaction(
+			static function () use ( $wpdb, $data, $formats, $node, $unlink ) {
+				self::ok( $wpdb->update( Schema::table( 'nodes' ), $data, array( 'id' => $node['id'] ), $formats, array( '%d' ) ) );
+				if ( $unlink ) {
+					Checklists::unlink_tasks( $unlink );
+				}
+				return true;
+			}
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
 		}
 		self::touch( $node['project_id'] );
 		return self::get( $node['id'] ) ?? Rest\Base::db_error();

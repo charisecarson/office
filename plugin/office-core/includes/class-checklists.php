@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- свои таблицы, имена из Schema::table(), списки id приведены к int.
 
 /**
- * Чек-лист принадлежит задаче или подзадаче (глубина 2 и больше). Вложенных пунктов нет.
+ * Чек-лист принадлежит проекту (глубина 0), задаче или подзадаче (глубина 2 и больше); у направления его нет. Вложенных пунктов нет.
+ * Чек-лист проекта виден только команде; его пункт — свободный текст или ссылка на задачу или подзадачу того же проекта (`task_id`).
  */
 final class Checklists {
 
@@ -42,12 +43,12 @@ final class Checklists {
 	public static function item_row( int $id ): ?array {
 		global $wpdb;
 		$table = Schema::table( 'checklist_items' );
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT id, checklist_id, text, is_done, done_at, note_id, position FROM $table WHERE id = %d", $id ), ARRAY_A );
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT id, checklist_id, text, is_done, done_at, note_id, task_id, position FROM $table WHERE id = %d", $id ), ARRAY_A );
 		return $row ? self::cast_item( $row ) : null;
 	}
 
 	/**
-	 * Узел, которому можно вести чек-лист: задача или подзадача не в архиве.
+	 * Узел, которому можно вести чек-лист: проект, задача или подзадача не в архиве.
 	 *
 	 * @param int $node_id Узел.
 	 * @return array<string,mixed>|\WP_Error
@@ -57,8 +58,8 @@ final class Checklists {
 		if ( ! $node ) {
 			return Rest\Base::not_found( 'Задача не найдена. Обнови страницу.' );
 		}
-		if ( $node['depth'] < 2 ) {
-			return Db::bad( 'office_bad_target', 'Чек-листы есть у задач и подзадач.' );
+		if ( 1 === $node['depth'] ) {
+			return Db::bad( 'office_bad_target', 'Чек-листы есть у проектов, задач и подзадач.' );
 		}
 		if ( Nodes::is_hidden( $node ) ) {
 			return Db::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
@@ -88,6 +89,11 @@ final class Checklists {
 		$lists = self::for_node( $node_id );
 		if ( office_can_manage( $user_id ) ) {
 			return $lists;
+		}
+		// Чек-лист проекта клиент не видит.
+		$node = Nodes::row( $node_id );
+		if ( ! $node || 0 === $node['depth'] ) {
+			return array();
 		}
 
 		$linked = array();
@@ -218,13 +224,44 @@ final class Checklists {
 	}
 
 	/**
-	 * Новый пункт в конце.
+	 * Задача, на которую можно сослаться из чек-листа проекта: задача или подзадача того же проекта не в архиве.
 	 *
-	 * @param int    $list_id Чек-лист.
-	 * @param string $text    Текст.
+	 * @param int                 $task_id Узел.
+	 * @param array<string,mixed> $node    Проект, которому принадлежит чек-лист.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public static function add_item( int $list_id, string $text ) {
+	private static function link_target( int $task_id, array $node ) {
+		if ( 0 !== $node['depth'] ) {
+			return Db::bad( 'office_bad_task', 'Привязка к задаче есть только у чек-листа проекта.' );
+		}
+		$task = Nodes::row( $task_id );
+		if ( ! $task || $task['project_id'] !== $node['id'] || $task['depth'] < 2 || Nodes::is_hidden( $task ) ) {
+			return Db::bad( 'office_bad_task', 'Привязать можно задачу или подзадачу этого проекта, не из архива.' );
+		}
+		return $task;
+	}
+
+	/**
+	 * Обнуляет ссылки пунктов на задачи, когда они уходят в архив, удаляются или покидают проект. Вызывается внутри транзакции.
+	 *
+	 * @param int[] $ids Узлы поддерева.
+	 * @throws Db_Failure Если запрос не выполнился.
+	 */
+	public static function unlink_tasks( array $ids ): void {
+		global $wpdb;
+		$items = Schema::table( 'checklist_items' );
+		Db::ok( $wpdb->query( "UPDATE $items SET task_id = NULL WHERE task_id IN (" . Db::ids( $ids ) . ')' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- список id приведён к int.
+	}
+
+	/**
+	 * Новый пункт в конце. У чек-листа проекта вместо текста можно дать задачу: текстом станет её название.
+	 *
+	 * @param int      $list_id Чек-лист.
+	 * @param string   $text    Текст; пустой допустим только вместе с задачей.
+	 * @param int|null $task_id Задача или подзадача проекта (только чек-лист проекта).
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function add_item( int $list_id, string $text, ?int $task_id = null ) {
 		$list = self::row( $list_id );
 		if ( ! $list ) {
 			return Rest\Base::not_found( 'Чек-лист не найден. Обнови страницу.' );
@@ -232,6 +269,18 @@ final class Checklists {
 		$node = self::target( $list['node_id'] );
 		if ( is_wp_error( $node ) ) {
 			return $node;
+		}
+		if ( $task_id ) {
+			$task = self::link_target( $task_id, $node );
+			if ( is_wp_error( $task ) ) {
+				return $task;
+			}
+			if ( '' === $text ) {
+				$text = mb_substr( Text::line( $task['title'] ), 0, self::TEXT_MAX, 'UTF-8' );
+			}
+		}
+		if ( '' === $text ) {
+			return Db::bad( 'office_bad_text', 'Напиши текст пункта.' );
 		}
 		global $wpdb;
 		$table = Schema::table( 'checklist_items' );
@@ -243,6 +292,7 @@ final class Checklists {
 				'checklist_id' => $list_id,
 				'text'         => $text,
 				'is_done'      => 0,
+				'task_id'      => $task_id ? $task_id : null,
 				'position'     => $pos,
 				'created_at'   => $now,
 				'updated_at'   => $now,
@@ -255,10 +305,11 @@ final class Checklists {
 	}
 
 	/**
-	 * Правка пункта: текст, отметка, ссылка на заметку (0 — снять). Заметка должна быть той же задачи.
+	 * Правка пункта: текст, отметка, ссылка на заметку (0 — снять; заметка той же задачи, у чек-листа проекта ссылок на заметки нет),
+	 * ссылка на задачу проекта (0 — снять; только у чек-листа проекта).
 	 *
 	 * @param int                 $id     Пункт.
-	 * @param array<string,mixed> $fields text, done, note_id.
+	 * @param array<string,mixed> $fields text, done, note_id, task_id.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function update_item( int $id, array $fields ) {
@@ -285,6 +336,9 @@ final class Checklists {
 		}
 		if ( array_key_exists( 'note_id', $fields ) ) {
 			$note_id = (int) $fields['note_id'];
+			if ( $note_id > 0 && 0 === $node['depth'] ) {
+				return Db::bad( 'office_bad_note', 'У чек-листа проекта нет ссылок на посты.' );
+			}
 			if ( $note_id > 0 ) {
 				$note = Notes::row( $note_id );
 				if ( ! $note || $note['node_id'] !== $node['id'] ) {
@@ -292,6 +346,16 @@ final class Checklists {
 				}
 			}
 			$data['note_id'] = $note_id > 0 ? $note_id : null;
+		}
+		if ( array_key_exists( 'task_id', $fields ) ) {
+			$task_id = (int) $fields['task_id'];
+			if ( $task_id > 0 ) {
+				$task = self::link_target( $task_id, $node );
+				if ( is_wp_error( $task ) ) {
+					return $task;
+				}
+			}
+			$data['task_id'] = $task_id > 0 ? $task_id : null;
 		}
 		if ( ! $data ) {
 			return Db::bad( 'office_nothing', 'Нечего сохранять.' );
@@ -531,11 +595,13 @@ final class Checklists {
 			$wpdb->prepare(
 				"SELECT c.id AS list_id, c.node_id, c.title AS list_title, c.position AS list_pos,
 					i.id AS item_id, i.text, i.is_done, i.done_at, i.note_id, i.position AS item_pos,
-					nt.title AS note_title, LEFT(nt.content_text, 120) AS note_text
+					nt.title AS note_title, LEFT(nt.content_text, 120) AS note_text,
+					tk.id AS task_id, tk.title AS task_title
 				FROM $lists c
 				JOIN $nodes n ON n.id = c.node_id
 				LEFT JOIN $items i ON i.checklist_id = c.id
 				LEFT JOIN $notes nt ON nt.id = i.note_id
+				LEFT JOIN $nodes tk ON tk.id = i.task_id AND tk.depth >= 2 AND tk.is_archived = 0
 				WHERE $where
 				ORDER BY c.position, c.id, i.position, i.id",
 				$args
@@ -570,6 +636,9 @@ final class Checklists {
 					'done_at'    => Db::iso( $row['done_at'] ),
 					'note_id'    => null === $row['note_id'] ? null : (int) $row['note_id'],
 					'note_title' => $note_label,
+					'task_id'    => null === $row['task_id'] ? null : (int) $row['task_id'],
+					'task_title' => null === $row['task_id'] ? null : (string) $row['task_title'],
+					'task_url'   => null === $row['task_id'] ? null : home_url( '/task/' . (int) $row['task_id'] . '/' ),
 					'position'   => (int) $row['item_pos'],
 				);
 			}
@@ -605,6 +674,7 @@ final class Checklists {
 			'text'         => (string) $row['text'],
 			'done'         => (bool) (int) $row['is_done'],
 			'note_id'      => null === $row['note_id'] ? null : (int) $row['note_id'],
+			'task_id'      => null === $row['task_id'] ? null : (int) $row['task_id'],
 			'position'     => (int) $row['position'],
 		);
 	}
