@@ -249,6 +249,7 @@ await open(pp, `/task/${T.id}/`);
 await pp.locator('[data-view-switch] input[value="checklist"]').evaluate((el) => el.click());
 const pgrip = pp.locator('[data-checklists] [data-item-grip]').first();
 check('на телефоне ручка видна без наведения, не меньше 28 × 32, страница не шире экрана', await pgrip.isVisible() && await pgrip.evaluate((el) => getComputedStyle(el).opacity === '1' && el.getBoundingClientRect().width >= 28 && el.getBoundingClientRect().height >= 32) && await pp.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+check('на телефоне пустой блок «Создать чек-лист» скрыт, когда чек-листы есть', await pp.locator('[data-checklist-empty]').isHidden() && await pp.locator('[data-list-create]').isHidden());
 await pp.screenshot({ path: `${SHOTS}/8.6-task-phone.png`, fullPage: true });
 await pctx.close();
 
