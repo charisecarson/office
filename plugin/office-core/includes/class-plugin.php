@@ -47,5 +47,7 @@ final class Plugin {
 		( new Rest\Comments() )->register();
 		( new Rest\Exchange() )->register();
 		( new Rest\Plan() )->register();
+		( new Rest\Categories() )->register();
+		( new Rest\Blocks() )->register();
 	}
 }

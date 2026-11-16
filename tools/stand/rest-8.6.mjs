@@ -24,7 +24,7 @@ const positions = (list_id) => sql(`select group_concat(position order by positi
 const seq = (n) => Array.from({ length: n }, (_, i) => i + 1).join(',');
 
 console.log('Схема не меняется');
-check('версия схемы 14', sql("select option_value from wp_options where option_name = 'office_db_version'") === '14');
+check('версия схемы не ниже 14', Number(sql("select option_value from wp_options where option_name = 'office_db_version'")) >= 14);
 
 console.log('\nПервый пункт создаёт чек-лист проекта');
 const P = await mkProject(`Гонка ${uw}`);

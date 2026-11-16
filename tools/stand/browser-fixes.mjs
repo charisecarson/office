@@ -135,7 +135,8 @@ await page.goto(`${BASE}/task/${t1.id}/`);
 await page.waitForLoadState('networkidle');
 await page.waitForTimeout(400);
 check('в заголовке ленты «Посты» без счётчика', (await page.locator('#feed-title').innerText()).trim() === 'Посты');
-check('строки «Создана/изменена» нет, часы рядом с меткой', (await page.locator('.page-head__meta').count()) === 0 && (await page.locator('.page-head__title-row .when').count()) === 1);
+// С шага 8.7 пилюли и часы стоят отдельной строкой под заголовком (№ 407).
+check('строки «Создана/изменена» нет, часы в ряду пилюль', (await page.locator('.page-head__meta').count()) === 0 && (await page.locator('.page-head__pills .when').count()) === 1);
 check('в строке поста слева автор', (await page.locator('.note__bar .note__author').first().innerText()).trim() === 'admin');
 check('автор в строке действий выше заголовка и текста', await page.locator('article.note').first().evaluate((a) => a.querySelector('.note__author').getBoundingClientRect().bottom <= a.querySelector('.note__title').getBoundingClientRect().top + 1));
 check('у листа поста нет тени', (await css('.note__sheet', 'boxShadow')) === 'none');

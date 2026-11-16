@@ -1,7 +1,8 @@
 import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
 import { toast } from './toast.js';
-import { plural } from './text.js';
+import { count } from './text.js';
+import { confirmDialog } from './dialog.js';
 import { initClients } from './clients.js';
 import { initTags } from './tags.js';
 
@@ -19,25 +20,32 @@ export function initSettings() {
   });
 
   initGroups();
+  initCategories();
+  initCalendar();
   initTags();
   initLimit();
   initFilesCheck();
   initClients();
 }
 
-function initGroups() {
-  const list = document.querySelector('[data-groups]');
+// Группы проектов и категории календаря — один и тот же список: порядок ручкой и Alt + ↑ / ↓, название правится на месте,
+// новая строка добавляется формой внизу. Различия — в конфигурации: адрес REST, подписи, условие удаления.
+function initNameList({ key, path, meta, deleteLabel, renamed, deleted, confirmDelete = null, onAdd = null }) {
+  const list = document.querySelector(`[data-${key}]`);
   if (!list) return;
+  const one = key.replace(/ies$/, 'y').replace(/s$/, '');
+  const nameSel = `[data-${one}-name]`;
+  const deleteSel = `[data-${one}-delete]`;
 
-  const counter = document.querySelector('[data-groups-count]');
-  const template = document.querySelector('[data-group-template]');
-  const addForm = document.querySelector('[data-group-add]');
+  const counter = document.querySelector(`[data-${key}-count]`);
+  const template = document.querySelector(`[data-${one}-template]`);
+  const addForm = document.querySelector(`[data-${one}-add]`);
   const updateCounter = () => { counter.textContent = String(list.children.length); };
 
   const saveOrder = async () => {
     const ids = [...list.children].map((li) => Number(li.dataset.id));
     try {
-      await api('/groups/reorder', { method: 'POST', body: { ids } });
+      await api(`${path}/reorder`, { method: 'POST', body: { ids } });
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -52,7 +60,7 @@ function initGroups() {
   });
 
   list.addEventListener('keydown', (e) => {
-    const input = e.target.closest('[data-group-name]');
+    const input = e.target.closest(nameSel);
     if (!input) return;
     const li = input.closest('li');
 
@@ -73,7 +81,7 @@ function initGroups() {
   });
 
   list.addEventListener('focusout', async (e) => {
-    const input = e.target.closest('[data-group-name]');
+    const input = e.target.closest(nameSel);
     if (!input) return;
     const value = input.value.trim();
     if (!value || value === input.dataset.saved) {
@@ -81,10 +89,11 @@ function initGroups() {
       return;
     }
     try {
-      const group = await api(`/groups/${input.closest('li').dataset.id}`, { method: 'PATCH', body: { name: value } });
-      input.value = group.name;
-      input.dataset.saved = group.name;
-      toast('Группа переименована.');
+      const entity = await api(`${path}/${input.closest('li').dataset.id}`, { method: 'PATCH', body: { name: value } });
+      input.value = entity.name;
+      input.dataset.saved = entity.name;
+      input.closest('li').querySelector(deleteSel).setAttribute('aria-label', deleteLabel(entity.name));
+      toast(renamed);
     } catch (err) {
       input.value = input.dataset.saved;
       toast(err.message, 'error');
@@ -92,15 +101,16 @@ function initGroups() {
   });
 
   list.addEventListener('click', async (e) => {
-    const button = e.target.closest('[data-group-delete]');
+    const button = e.target.closest(deleteSel);
     if (!button || button.disabled) return;
     const li = button.closest('li');
+    if (confirmDelete && !(await confirmDelete(li))) return;
     button.disabled = true;
     try {
-      await api(`/groups/${li.dataset.id}`, { method: 'DELETE' });
+      await api(`${path}/${li.dataset.id}`, { method: 'DELETE' });
       li.remove();
       updateCounter();
-      toast('Группа удалена.');
+      toast(deleted);
     } catch (err) {
       button.disabled = false;
       toast(err.message, 'error');
@@ -114,16 +124,15 @@ function initGroups() {
     if (!name) return;
     input.disabled = true;
     try {
-      const group = await api('/groups', { method: 'POST', body: { name } });
+      const entity = await api(path, { method: 'POST', body: { name } });
       const li = template.content.firstElementChild.cloneNode(true);
-      li.dataset.id = String(group.id);
-      const field = li.querySelector('[data-group-name]');
-      field.value = group.name;
-      field.dataset.saved = group.name;
-      li.querySelector('[data-group-delete]').setAttribute('aria-label', `Удалить группу «${group.name}»`);
-      li.querySelector('[data-group-count]').textContent = group.total
-        ? `${group.total} ${plural(group.total, 'проект', 'проекта', 'проектов')}`
-        : 'нет проектов';
+      li.dataset.id = String(entity.id);
+      const field = li.querySelector(nameSel);
+      field.value = entity.name;
+      field.dataset.saved = entity.name;
+      li.querySelector(deleteSel).setAttribute('aria-label', deleteLabel(entity.name));
+      li.querySelector(`[data-${one}-count]`).textContent = meta(entity);
+      onAdd?.(li, entity);
       list.append(li);
       updateCounter();
       input.value = '';
@@ -132,6 +141,92 @@ function initGroups() {
     } finally {
       input.disabled = false;
       input.focus();
+    }
+  });
+}
+
+function initGroups() {
+  initNameList({
+    key: 'groups',
+    path: '/groups',
+    meta: (g) => (g.total ? count(g.total, 'проект', 'проекта', 'проектов') : 'нет проектов'),
+    deleteLabel: (name) => `Удалить группу «${name}»`,
+    renamed: 'Группа переименована.',
+    deleted: 'Группа удалена.',
+  });
+}
+
+// Категории календаря (№ 451): занятую категорию удалить можно, её проекты и дела останутся без категории.
+function initCategories() {
+  initNameList({
+    key: 'categories',
+    path: '/categories',
+    meta: () => 'не используется',
+    deleteLabel: (name) => `Удалить категорию «${name}»`,
+    renamed: 'Категория переименована.',
+    deleted: 'Категория удалена.',
+    onAdd: (li) => { li.dataset.used = '0'; },
+    confirmDelete: (li) => (Number(li.dataset.used) > 0
+      ? confirmDialog({
+        title: `Удалить категорию «${li.querySelector('[data-category-name]').dataset.saved}»?`,
+        text: `Она занята: ${li.querySelector('[data-category-count]').textContent}. Проекты и дела останутся без категории и в календаре будут видны только при фильтре «Всё».`,
+        ok: 'Удалить',
+        danger: true,
+      })
+      : true),
+  });
+}
+
+// Лимит часов на каждый день недели и резерв: в форме часы, на сервере минуты.
+function initCalendar() {
+  const form = document.querySelector('[data-calendar-form]');
+  if (!form) return;
+  const msg = form.querySelector('[data-form-msg]');
+  const button = form.querySelector('[type="submit"]');
+  const days = Array.from({ length: 7 }, (_, i) => form.elements[`limit_${i}`]);
+  const reserve = form.elements.reserve;
+  const hours = (minutes) => String(Math.round((minutes / 60) * 100) / 100);
+  const show = (text) => {
+    msg.textContent = text;
+    msg.hidden = !text;
+  };
+  const minutes = (input) => {
+    const value = Number(String(input.value).replace(',', '.'));
+    return input.value.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= 24 ? Math.round(value * 60) : null;
+  };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const limits = days.map(minutes);
+    const bad = limits.indexOf(null);
+    if (bad !== -1) {
+      show('Лимит дня: число часов от 0 до 24.');
+      days[bad].focus();
+      return;
+    }
+    const spare = minutes(reserve);
+    const working = limits.filter((n) => n > 0);
+    if (spare === null) {
+      show('Резерв: число часов от 0 до 24.');
+      reserve.focus();
+      return;
+    }
+    if (working.length && spare > Math.min(...working)) {
+      show('Резерв не может быть больше лимита рабочего дня.');
+      reserve.focus();
+      return;
+    }
+    button.disabled = true;
+    show('');
+    try {
+      const saved = await api('/settings', { method: 'PATCH', body: { calendar: { limits_min: limits, reserve_min: spare } } });
+      saved.calendar.limits_min.forEach((n, i) => { days[i].value = hours(n); });
+      reserve.value = hours(saved.calendar.reserve_min);
+      toast('Сохранено.');
+    } catch (err) {
+      show(err.message);
+    } finally {
+      button.disabled = false;
     }
   });
 }

@@ -206,7 +206,8 @@ for (const [w, h] of sizes) {
     await page.screenshot({ path: `${SHOTS}/client-nav-390.png` });
   }
   if (w === 1366) {
-    check('1366: в колонке значков: главная, проекты, поиск, выход', (await page.locator('.rail__item').count()) === 4, await page.locator('.rail__item').count());
+    // С шага 8.8 в колонке клиента есть кнопка темы (№ 409): пять значков.
+    check('1366: в колонке значков: главная, проекты, поиск, тема, выход', (await page.locator('.rail__item').count()) === 5 && (await page.locator('.rail__item[data-theme-toggle]').count()) === 1, await page.locator('.rail__item').count());
     const out = await page.request.get(BASE + '/settings/');
     check('1366: /settings/ клиенту: 403', out.status() === 403, out.status());
   }

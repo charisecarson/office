@@ -75,7 +75,7 @@ await page.waitForLoadState('networkidle');
 const h1 = await page.locator('.page-title').boundingBox();
 const pills = await page.locator('.page-head__pills').boundingBox();
 check('заголовок и пилюли в разных строках', pills.y >= h1.y + h1.height - 1);
-check('в строке пилюль статус, метка, фокус и даты', (await page.locator('.page-head__pills > *').count()) === 4);
+check('в строке пилюль статус, метка, фокус, срок, оценка (шаг 9.2) и даты', (await page.locator('.page-head__pills > *').count()) === 6);
 check('фон пилюль задачи --soft', (await bg('.page-head__pills .chip')) === SOFT && (await page.locator('.page-head__pills .chip').evaluateAll((l) => l.every((n) => getComputedStyle(n).backgroundColor === 'rgb(225, 217, 201)'))));
 await page.screenshot({ path: `${SHOTS}/8.7-task.png` });
 

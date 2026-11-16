@@ -24,7 +24,8 @@ const items = await plan();
 check('порядок — как отправлено, позиции растут', items.map((i) => i.title.slice(0, 5)).join() === 'Сдать,Оплат,Когда' && items[0].position < items[1].position && items[1].position < items[2].position, items);
 check('название и шаги нормализованы, пустой шаг отброшен', items[0].title === `Сдать отчёт ${uw}` && items[0].steps.map((x) => x.text).join('|') === 'Собрать цифры|Отправить', items[0]);
 check('сектор и отметки сохранены, дело без шагов — пустой список', items[0].sector === 'do' && items[1].sector === 'quick' && items[2].sector === 'drop' && items.every((i) => i.done === false) && items[1].steps.length === 0);
-check('в ответе нет срока, времени и дат', items.every((i) => Object.keys(i).sort().join() === 'done,id,position,sector,steps,title'), Object.keys(items[0]));
+// С шага 9.2 у дела есть срок, оценка и категория (№ 413, 415, 451); времени выполнения и дат отметок по-прежнему нет.
+check('в ответе поля дела и календаря, времени и дат отметок нет', items.every((i) => Object.keys(i).sort().join() === 'category_id,done,due_on,estimate_min,id,position,sector,steps,title' && i.due_on === null && i.estimate_min === null && i.category_id === null), Object.keys(items[0]));
 r = await add([{ title: `Второй заход ${uw}`, sector: 'plan' }]);
 check('следующая пачка встаёт в конец', r.status === 201 && r.data.items.at(-1).title === `Второй заход ${uw}` && r.data.items.length === 4);
 

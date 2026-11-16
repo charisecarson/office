@@ -59,7 +59,10 @@ final class Board {
 					'subtasks'       => $task['subtasks'],
 					'board_position' => $order[ $task['id'] ] ?? 0,
 					'url'            => $task['url'],
-				);
+				) + ( office_can_manage() ? array(
+					'due_on'       => $task['due_on'] ?? null,
+					'estimate_min' => $task['estimate_min'] ?? null,
+				) : array() );
 			}
 		}
 
@@ -156,6 +159,10 @@ final class Board {
 				return Nodes::get( $id );
 			}
 		);
+
+		if ( ! is_wp_error( $result ) && $changed && 'done' === $status ) {
+			Blocks::close_target( 'node', $id );
+		}
 
 		return is_wp_error( $result ) ? $result : array(
 			'node'   => $result,

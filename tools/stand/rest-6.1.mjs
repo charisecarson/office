@@ -178,7 +178,7 @@ p = await page(s, `/project/${P.id}/`);
 check('проект: у скрытой группы data-client-hidden и пункты меню, у открытой нет', /<section[^>]*data-dir="\d+"[^>]*data-client-hidden/.test(p.html) && p.html.includes('data-dir-hide') && p.html.includes('data-dir-show') && p.html.includes('data-hide-mark'));
 check('проект: у скрытой задачи li с data-client-hidden', new RegExp(`<li data-id="${tHide.id}"[^>]*data-client-hidden`).test(p.html));
 p = await page(s, '/settings/');
-check('настройки: схема 14 и число скрытых у проекта', /версия 14/.test(p.html) && new RegExp(`name="projects" value="${P.id}" data-notes="\\d+" data-hidden="[1-9]`).test(p.html), p.html.match(/name="projects" value="\d+" data-notes="\d+" data-hidden="\d+"/g));
+check('настройки: схема 15 и число скрытых у проекта', /версия 15/.test(p.html) && new RegExp(`name="projects" value="${P.id}" data-notes="\\d+" data-hidden="[1-9]`).test(p.html), p.html.match(/name="projects" value="\d+" data-notes="\d+" data-hidden="\d+"/g));
 check('настройки: у клиента показан последний вход', p.html.includes('Последний вход:') && p.html.includes('Входов по логину и паролю: 2'));
 r = (await s.api('/projects')).data.find((x) => x.id === P.id);
 check('у владелицы счётчик задач проекта полный: 4', r.tasks === 4, r.tasks);

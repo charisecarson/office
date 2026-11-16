@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- свои таблицы, имена из Schema::table(), списки id приведены к int.
 
 /**
- * Дело плана: название, сектор матрицы, отметка и шаги. Срока, времени и истории нет (DECISIONS № 291, 303, 322).
+ * Дело плана: название, сектор матрицы, отметка и шаги. С шага 9.2 у дела есть срок, оценка и категория календаря
+ * (DECISIONS № 413, 415, 451); учёта времени и истории нет.
  * План личный: все выборки и правки ограничены пользователем, чужое дело отвечает как несуществующее.
  */
 final class Plan {
@@ -35,7 +36,7 @@ final class Plan {
 		$items = Schema::table( 'plan_items' );
 		$steps = Schema::table( 'plan_steps' );
 
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, sector, is_done, position FROM $items WHERE user_id = %d ORDER BY position, id", $user_id ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, sector, is_done, position, due_on, estimate_min, category_id FROM $items WHERE user_id = %d ORDER BY position, id", $user_id ), ARRAY_A );
 		if ( ! $rows ) {
 			return array();
 		}
@@ -57,7 +58,7 @@ final class Plan {
 				'done'     => (bool) (int) $r['is_done'],
 				'position' => (int) $r['position'],
 				'steps'    => $by[ (int) $r['id'] ] ?? array(),
-			),
+			) + self::plan_shape( $r ),
 			$rows
 		);
 	}
@@ -149,11 +150,11 @@ final class Plan {
 	}
 
 	/**
-	 * Правка дела: отметка и/или название.
+	 * Правка дела: отметка, название, срок, оценка, категория. Закрытое дело закрывает и свои блоки календаря.
 	 *
 	 * @param int                 $user_id Пользователь.
 	 * @param int                 $id      Дело.
-	 * @param array<string,mixed> $fields  `done` (bool) и/или `title` (строка).
+	 * @param array<string,mixed> $fields  `done` (bool), `title` (строка); `due_on`, `estimate_min`, `category_id` (null — очистить).
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function update( int $user_id, int $id, array $fields ) {
@@ -171,22 +172,64 @@ final class Plan {
 			$data['is_done'] = $fields['done'] ? 1 : 0;
 			$format[]        = '%d';
 		}
+		if ( array_key_exists( 'due_on', $fields ) ) {
+			$due = null === $fields['due_on'] || '' === $fields['due_on'] ? null : Calendar::date( $fields['due_on'] );
+			if ( null === $due && null !== $fields['due_on'] && '' !== $fields['due_on'] ) {
+				return Db::bad( 'office_bad_date', 'Срок: нужна дата.' );
+			}
+			$data['due_on'] = $due;
+			$format[]       = '%s';
+		}
+		if ( array_key_exists( 'estimate_min', $fields ) ) {
+			$estimate = null === $fields['estimate_min'] ? null : (int) $fields['estimate_min'];
+			if ( null !== $estimate && ( $estimate < Nodes::ESTIMATE_MIN || $estimate > Nodes::ESTIMATE_MAX ) ) {
+				return Db::bad( 'office_bad_estimate', sprintf( 'Оценка: от %d минут до %d часов.', Nodes::ESTIMATE_MIN, Nodes::ESTIMATE_MAX / 60 ) );
+			}
+			$data['estimate_min'] = $estimate;
+			$format[]             = '%d';
+		}
+		if ( array_key_exists( 'category_id', $fields ) ) {
+			$category = null === $fields['category_id'] ? null : (int) $fields['category_id'];
+			if ( null !== $category && ! Categories::exists( $category ) ) {
+				return Db::bad( 'office_bad_category', 'Такой категории нет. Обнови страницу.' );
+			}
+			$data['category_id'] = $category;
+			$format[]            = '%d';
+		}
 		if ( ! $data ) {
-			return Db::bad( 'office_bad_plan', 'Нужно название или отметка.' );
+			return Db::bad( 'office_bad_plan', 'Нечего сохранять.' );
 		}
 		if ( ! self::owns( $user_id, $id ) ) {
 			return Rest\Base::not_found( 'Дело не найдено. Обнови страницу.' );
 		}
 		global $wpdb;
 		$items = Schema::table( 'plan_items' );
+		$was   = (bool) (int) $wpdb->get_var( $wpdb->prepare( "SELECT is_done FROM $items WHERE id = %d", $id ) );
 		if ( false === $wpdb->update( $items, $data, array( 'id' => $id ), $format, array( '%d' ) ) ) {
 			return Rest\Base::db_error();
 		}
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT title, is_done FROM $items WHERE id = %d", $id ), ARRAY_A );
+		if ( ! $was && ! empty( $data['is_done'] ) ) {
+			Blocks::close_target( 'item', $id );
+		}
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT title, is_done, due_on, estimate_min, category_id FROM $items WHERE id = %d", $id ), ARRAY_A );
 		return array(
 			'id'    => $id,
 			'title' => (string) ( $row['title'] ?? '' ),
 			'done'  => (bool) (int) ( $row['is_done'] ?? 0 ),
+		) + self::plan_shape( (array) $row );
+	}
+
+	/**
+	 * Поля календаря дела для ответа.
+	 *
+	 * @param array<string,mixed> $row Строка plan_items.
+	 * @return array{due_on:?string,estimate_min:?int,category_id:?int}
+	 */
+	private static function plan_shape( array $row ): array {
+		return array(
+			'due_on'       => empty( $row['due_on'] ) ? null : (string) $row['due_on'],
+			'estimate_min' => null === ( $row['estimate_min'] ?? null ) ? null : (int) $row['estimate_min'],
+			'category_id'  => null === ( $row['category_id'] ?? null ) ? null : (int) $row['category_id'],
 		);
 	}
 
@@ -451,7 +494,7 @@ final class Plan {
 	}
 
 	/**
-	 * Удаляет дела и их шаги одной транзакцией.
+	 * Удаляет дела, их шаги и блоки календаря одной транзакцией.
 	 *
 	 * @param int[] $ids Дела.
 	 * @return true|\WP_Error
@@ -462,7 +505,9 @@ final class Plan {
 		$steps = Schema::table( 'plan_steps' );
 		$list  = Db::ids( $ids );
 		return Db::transaction(
-			static function () use ( $wpdb, $items, $steps, $list ) {
+			static function () use ( $wpdb, $items, $steps, $list, $ids ) {
+				// Блоки календаря удалённого дела уходят вместе с ним (ТЗ, 11.2).
+				Blocks::delete_for( 'item_id', $ids );
 				Db::ok( $wpdb->query( "DELETE FROM $steps WHERE item_id IN ($list)" ) );
 				Db::ok( $wpdb->query( "DELETE FROM $items WHERE id IN ($list)" ) );
 				return true;

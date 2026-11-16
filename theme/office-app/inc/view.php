@@ -121,6 +121,41 @@ function office_when( ?string $iso ): string {
 }
 
 /**
+ * Календарная дата в виде «сегодня», «завтра», «18 ноября», «3 марта 2027». Та же запись — в `calendar-text.js`.
+ *
+ * @param string|null $date Дата ГГГГ-ММ-ДД в часовом поясе сайта.
+ */
+function office_day_label( ?string $date ): string {
+	if ( ! $date || ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m ) ) {
+		return '';
+	}
+	$today = wp_date( 'Y-m-d' );
+	if ( $date === $today ) {
+		return 'сегодня';
+	}
+	if ( $date === gmdate( 'Y-m-d', strtotime( $today . ' 00:00:00 UTC' ) + DAY_IN_SECONDS ) ) {
+		return 'завтра';
+	}
+	$months = array( 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' );
+	$label  = (int) $m[3] . ' ' . $months[ (int) $m[2] - 1 ];
+	return substr( $today, 0, 4 ) === $m[1] ? $label : $label . ' ' . $m[1];
+}
+
+/**
+ * Длительность: «45 мин», «2 ч», «1 ч 30 мин». Та же запись — в `calendar-text.js`.
+ *
+ * @param int|null $minutes Минуты.
+ */
+function office_minutes_label( ?int $minutes ): string {
+	if ( ! $minutes ) {
+		return '';
+	}
+	$h = intdiv( $minutes, 60 );
+	$m = $minutes % 60;
+	return trim( ( $h ? $h . ' ч' : '' ) . ( $m ? ' ' . $m . ' мин' : '' ) );
+}
+
+/**
  * Группы с активными проектами текущего пользователя. Один запрос на страницу.
  *
  * @return list<array{group:array<string,mixed>,projects:list<array<string,mixed>>}>

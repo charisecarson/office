@@ -1710,3 +1710,25 @@ ul.plan-list .pitem__sector { display: none; }
 .wcard__top > .btn { align-self: center; }
 .wcard__meta { margin: 4px 0 0 32px; color: var(--ink-2); font-size: var(--fz-sm); }
 .wcard__steps { margin: 6px 0 0 32px; padding-left: 18px; color: var(--ink-2); }
+
+/* ---------- Календарь, шаг 9.2: срок, оценка, строка «В календаре», окно «Когда», настройки ---------- */
+
+/* Кнопки формы в выпадающем меню: «Убрать срок» и «Сохранить» в одну строку справа, как в подвале окна */
+.menu__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.chip[data-overdue] > .icon:first-child { color: var(--urgent); }
+/* Длинный пункт меню не переносится: меню шире своих 232 px */
+.menu__item--nowrap { white-space: nowrap; }
+
+/* Строка «В календаре» в шапке задачи. Высота держится и до того, как скрипт впишет блоки: шапка не прыгает */
+.cal-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: var(--ctl); margin-top: 10px; }
+.cal-line__label, .cal-line__text, .cal-line__sum { color: var(--ink-2); font-size: var(--fz-sm); }
+.cal-line__list { display: contents; }
+.cal-line__sum { font-variant-numeric: tabular-nums; }
+
+/* Действие слева в подвале окна: «Убрать из календаря», «Убрать срок» */
+.dialog__foot .dialog__aside { margin-right: auto; }
+
+/* Настройки календаря: семь полей лимита в ряд, заголовок списка категорий внутри блока */
+.week-fields { display: flex; flex-wrap: wrap; gap: 8px; }
+.week-fields .input--num { width: 72px; }
+.block__head--sub { margin-top: 16px; padding-left: 4px; }

@@ -42,6 +42,7 @@ final class Settings extends Base {
 							'validate_callback' => 'rest_validate_request_arg',
 							'sanitize_callback' => 'rest_sanitize_request_arg',
 						),
+						'calendar'     => array( 'type' => 'object' ),
 					),
 				),
 			)
@@ -107,14 +108,21 @@ final class Settings extends Base {
 	}
 
 	/**
-	 * Сохранение лимита. Больше лимита хостинга — отказ с подсказкой.
+	 * Сохранение настроек: письма, календарь (лимиты по дням недели и резерв), лимит файла. Лимит файла больше лимита
+	 * хостинга — отказ с подсказкой.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
-		if ( null === $request->get_param( 'max_file_mb' ) && null === $request->get_param( 'comment_mail' ) ) {
+		if ( null === $request->get_param( 'max_file_mb' ) && null === $request->get_param( 'comment_mail' ) && null === $request->get_param( 'calendar' ) ) {
 			return new \WP_Error( 'office_nothing', 'Нечего сохранять.', array( 'status' => 400 ) );
+		}
+		if ( null !== $request->get_param( 'calendar' ) ) {
+			$saved = Store::set_calendar( $request->get_param( 'calendar' ) );
+			if ( is_wp_error( $saved ) ) {
+				return $saved;
+			}
 		}
 		if ( null !== $request->get_param( 'comment_mail' ) ) {
 			Store::set_comment_mail( (bool) $request['comment_mail'] );
