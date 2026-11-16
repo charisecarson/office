@@ -93,7 +93,13 @@ add_action(
  */
 function office_app_pwa_head(): void {
 	printf( '<link rel="manifest" href="%s">' . "\n", esc_url( home_url( '/manifest.webmanifest' ) ) );
-	printf( '<meta name="theme-color" content="%s">' . "\n", esc_attr( OFFICE_APP_THEME_COLOR ) );
+	$theme = office_app_theme();
+	if ( '' === $theme ) {
+		printf( '<meta name="theme-color" content="%s" media="(prefers-color-scheme: light)">' . "\n", esc_attr( OFFICE_APP_THEME_COLOR ) );
+		printf( '<meta name="theme-color" content="%s" media="(prefers-color-scheme: dark)">' . "\n", esc_attr( OFFICE_APP_THEME_DARK ) );
+	} else {
+		printf( '<meta name="theme-color" content="%s">' . "\n", esc_attr( 'dark' === $theme ? OFFICE_APP_THEME_DARK : OFFICE_APP_THEME_COLOR ) );
+	}
 	echo '<meta name="mobile-web-app-capable" content="yes">' . "\n";
 	echo '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n";
 	printf( '<meta name="apple-mobile-web-app-title" content="%s">' . "\n", esc_attr( get_bloginfo( 'name' ) ) );

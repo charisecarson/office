@@ -43,9 +43,11 @@ $office_item    = static function ( string $key, string $label, string $icon, st
 	<?php if ( $office_manage ) : ?>
 		<?php $office_item( 'archive', 'Архив', 'archive', '/archive/' ); ?>
 		<span class="rail__spacer"></span>
+		<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" aria-pressed="<?php echo 'dark' === office_app_theme() ? 'true' : 'false'; ?>" data-tip="Тема" data-tip-side="right" data-theme-toggle><?php echo office_icon( 'moon', 'icon--to-dark' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo office_icon( 'sun', 'icon--to-light' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 		<?php $office_item( 'settings', 'Настройки', 'settings', '/settings/' ); ?>
 	<?php else : ?>
 		<span class="rail__spacer"></span>
+		<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" aria-pressed="<?php echo 'dark' === office_app_theme() ? 'true' : 'false'; ?>" data-tip="Тема" data-tip-side="right" data-theme-toggle><?php echo office_icon( 'moon', 'icon--to-dark' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo office_icon( 'sun', 'icon--to-light' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 		<a class="rail__item" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>" aria-label="Выйти" data-tip="Выйти" data-tip-side="right"><?php echo office_icon( 'user' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 	<?php endif; ?>
 </nav>

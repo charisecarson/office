@@ -7,9 +7,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_APP_VERSION', '0.34.0' );
+define( 'OFFICE_APP_VERSION', '0.35.0' );
 define( 'OFFICE_APP_DIR', __DIR__ );
 
+require_once __DIR__ . '/inc/color-scheme.php';
 require_once __DIR__ . '/inc/view.php';
 require_once __DIR__ . '/inc/tree.php';
 require_once __DIR__ . '/inc/comments.php';
