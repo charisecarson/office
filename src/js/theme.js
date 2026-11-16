@@ -1,5 +1,5 @@
 const COOKIE = 'office_theme';
-const DARK_COLOR = '#16130E';
+const DARK_COLOR = '#151515';
 const LIGHT_COLOR = '#F4EFE6';
 
 const systemDark = () => matchMedia('(prefers-color-scheme: dark)');

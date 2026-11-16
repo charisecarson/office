@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const OFFICE_APP_THEME_COOKIE = 'office_theme';
-const OFFICE_APP_THEME_DARK   = '#16130E';
+const OFFICE_APP_THEME_DARK   = '#151515';
 
 /**
  * Выбранная тема: light, dark или пустая строка (по системе).

@@ -25,7 +25,7 @@ const task = (await s.api('/nodes', { method: 'POST', body: { parent_id: dir.id,
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const errors = [];
 const LIGHT = 'rgb(244, 239, 230)';
-const DARK = 'rgb(22, 19, 14)';
+const DARK = 'rgb(21, 21, 21)';
 
 async function open(colorScheme, viewport = { width: 1440, height: 1000 }) {
   const ctx = await browser.newContext({ viewport, colorScheme });
@@ -52,7 +52,7 @@ console.log('Вход: без куки тема по системе');
   check('страница входа при тёмной системе тёмная', (await bodyBg(page)) === DARK);
   check('на странице входа нет атрибута data-theme', (await attr(page)) === null);
   const logo = await page.locator('.login h1 a').evaluate((n) => getComputedStyle(n).backgroundColor);
-  check('логотип входа рисуется цветом текста (виден в тёмной теме)', logo === 'rgb(240, 234, 220)');
+  check('логотип входа рисуется цветом текста (виден в тёмной теме)', logo === 'rgb(216, 216, 216)');
   await page.screenshot({ path: `${SHOTS}/8.8-login-dark.png` });
   await ctx.close();
 }
@@ -86,7 +86,7 @@ console.log('Главная: система светлая, куки нет');
   check('после нажатия data-theme=dark, фон тёмный', (await attr(page)) === 'dark' && (await bodyBg(page)) === DARK);
   check('кука office_theme=dark на устройстве', (await cookie(ctx)) === 'dark');
   check('кнопка нажата, видно солнце', (await btn(page).getAttribute('aria-pressed')) === 'true' && (await page.locator('.icon--to-light').evaluate((n) => getComputedStyle(n).display)) !== 'none');
-  check('theme-color: одна метка, тёмная', (await page.locator('meta[name="theme-color"]').count()) === 1 && (await page.locator('meta[name="theme-color"]').getAttribute('content')) === '#16130E');
+  check('theme-color: одна метка, тёмная', (await page.locator('meta[name="theme-color"]').count()) === 1 && (await page.locator('meta[name="theme-color"]').getAttribute('content')) === '#151515');
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/8.8-home-dark.png` });
 
@@ -104,6 +104,8 @@ console.log('Главная: система светлая, куки нет');
   }
   const tabs = await page.goto(BASE + `/project/${P.id}/`).then(() => page.locator('.tabs__item:not([aria-current])').first().evaluate((n) => ({ c: getComputedStyle(n).color, bg: getComputedStyle(n.parentElement).backgroundColor })));
   check('вкладки: текст отличается от фона плашки', tabs.c !== tabs.bg);
+  const h1 = await page.locator('h1.page-title').first().evaluate((n) => getComputedStyle(n).color);
+  check('заголовок H1 в тёмной теме #d8d8d8', h1 === 'rgb(216, 216, 216)');
   const taskUrl = (await s.api(`/nodes/${task.id}`)).data.url ?? `/task/${task.id}/`;
   await page.goto(taskUrl.startsWith('http') ? taskUrl : BASE + taskUrl);
   await page.waitForLoadState('networkidle');
@@ -111,6 +113,7 @@ console.log('Главная: система светлая, куки нет');
 
   await btn(page).click();
   check('второе нажатие возвращает светлую тему и куку light', (await attr(page)) === 'light' && (await bodyBg(page)) === LIGHT && (await cookie(ctx)) === 'light');
+  check('в светлой теме H1 прежнего цвета (--ink)', (await page.locator('h1.page-title').first().evaluate((n) => getComputedStyle(n).color)) === 'rgb(30, 27, 22)');
   await ctx.close();
 }
 
