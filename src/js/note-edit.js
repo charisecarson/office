@@ -26,7 +26,7 @@ function loadEditorChunk() {
 /**
  * Редактор заметки внутри host.
  * note: свежая заметка или null (новая). Возвращает управление: isDirty, destroy.
- * opts: nodeId, onSaved(note), onCancel(); card: { scope: 'wall' | 'reference', type, section? } — карточка стены:
+ * opts: nodeId, onSaved(note), onCancel(); card: { scope: 'wall' | 'reference', type, section?, sections? } — карточка стены (sections — разделы справочника для выбора при создании):
  * заголовок обязателен, тело может быть пустым, у карточки есть тип; у справочника (nodeId нет) нет и изображений.
  */
 export async function startEdit(host, note, opts) {
@@ -69,6 +69,25 @@ export async function startEdit(host, note, opts) {
       return input;
     });
   }
+  let sectionRow = null;
+  let sectionInputs = [];
+  if (card && !note && card.sections?.length) {
+    sectionRow = el('div', 'editor__type picks');
+    sectionRow.setAttribute('role', 'radiogroup');
+    sectionRow.setAttribute('aria-label', 'Раздел справочника');
+    sectionInputs = [{ id: 0, name: 'Без раздела' }, ...card.sections].map((section) => {
+      const label = el('label', 'chip chip--pick');
+      const input = el('input', 'sr');
+      input.type = 'radio';
+      input.name = 'card-section';
+      input.value = String(section.id);
+      input.checked = section.id === (card.section ?? 0);
+      label.append(input, document.createTextNode(section.name));
+      sectionRow.append(label);
+      return input;
+    });
+  }
+  const currentSection = () => Number(sectionInputs.find((i) => i.checked)?.value ?? card?.section ?? 0);
   const currentType = () => typeInputs.find((i) => i.checked)?.value ?? baselineType;
   const setType = (value) => typeInputs.forEach((i) => { i.checked = i.value === value; });
   const surface = el('div');
@@ -87,7 +106,7 @@ export async function startEdit(host, note, opts) {
   const what = card ? 'карточку' : 'пост';
   submit.append(document.createTextNode(note ? `Сохранить ${what} ` : `Добавить ${what} `), el('kbd', '', 'Ctrl+Enter'));
   foot.append(info, ...(note ? [versions] : []), cancel, submit);
-  root.append(...(typeRow ? [typeRow] : []), title, surface, foot);
+  root.append(...(sectionRow ? [sectionRow] : []), ...(typeRow ? [typeRow] : []), title, surface, foot);
   host.replaceChildren(root);
 
   const setMeta = () => {
@@ -194,7 +213,7 @@ export async function startEdit(host, note, opts) {
       if (note) {
         saved = await api(`/notes/${note.id}`, { method: 'PATCH', body: { ...body, updated_at: force ?? base } });
       } else {
-        const extra = card ? { scope: card.scope, ...(opts.nodeId ? { node_id: opts.nodeId } : {}), ...(card.section ? { section_id: card.section } : {}) } : { node_id: opts.nodeId };
+        const extra = card ? { scope: card.scope, ...(opts.nodeId ? { node_id: opts.nodeId } : {}), ...(currentSection() ? { section_id: currentSection() } : {}) } : { node_id: opts.nodeId };
         saved = await api('/notes', { method: 'POST', body: { ...body, ...extra } });
       }
       saving = false;

@@ -22,7 +22,7 @@ foreach ( $office_dirs as $office_d ) {
 	}
 }
 ?>
-<main class="main main--side" id="main" data-project="<?php echo (int) $office_pid; ?>">
+<main class="main main--side main--soft" id="main" data-project="<?php echo (int) $office_pid; ?>">
 	<div class="page">
 
 		<?php

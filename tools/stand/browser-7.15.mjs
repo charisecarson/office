@@ -73,12 +73,12 @@ await page.keyboard.press('Escape');
 
 console.log('Кнопки в строке заголовка');
 await page.goto(`${BASE}/task/${T['А'].id}/`);
-const order = await page.locator('.page-head__title-row > *').evaluateAll((els) => els.map((e) => (e.matches('[data-when-menu]') ? 'when' : e.querySelector('[aria-label^="Фокус"]') ? 'focus' : e.dataset.chipMenu ?? e.tagName)));
-check('порядок: статус, метка, фокус, даты', order.join() === 'H1,status,flag,focus,when');
-await page.click('.page-head__title-row [data-when-menu] > summary');
+const order = await page.locator('.page-head__pills > *').evaluateAll((els) => els.map((e) => (e.matches('[data-when-menu]') ? 'when' : e.querySelector('[aria-label^="Фокус"]') ? 'focus' : e.dataset.chipMenu ?? e.tagName)));
+check('порядок: статус, метка, фокус, даты', order.join() === 'status,flag,focus,when');
+await page.click('.page-head__pills [data-when-menu] > summary');
 check('окошко дат открывается и показывает «Создана»', (await page.locator('.when__pop').innerText()).includes('Создана'));
 await page.keyboard.press('Escape');
-await page.click('.page-head__title-row details:has([aria-label^="Фокус"]) > summary');
+await page.click('.page-head__pills details:has([aria-label^="Фокус"]) > summary');
 check('меню «Фокус» открывается', await page.locator('[data-focus-start="25"]').isVisible());
 await page.keyboard.press('Escape');
 

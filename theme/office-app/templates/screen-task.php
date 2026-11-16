@@ -28,7 +28,7 @@ $office_siblings = $args['data']['siblings'];
 $office_trail    = array_merge( array( $office_id ), array_column( $office_path, 'id' ) );
 $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) => $n['pinned'] ) );
 ?>
-<main class="main main--side" id="main" data-task="<?php echo (int) $office_id; ?>" data-project="<?php echo (int) $office_project['id']; ?>" data-parent="<?php echo (int) $office_parent['id']; ?>"<?php echo ! empty( $office_task['client_closed'] ) ? ' data-client-closed' : ''; ?> data-back="<?php echo esc_url( $office_parent['url'] ); ?>">
+<main class="main main--side main--soft" id="main" data-task="<?php echo (int) $office_id; ?>" data-project="<?php echo (int) $office_project['id']; ?>" data-parent="<?php echo (int) $office_parent['id']; ?>"<?php echo ! empty( $office_task['client_closed'] ) ? ' data-client-closed' : ''; ?> data-back="<?php echo esc_url( $office_parent['url'] ); ?>">
 	<div class="page">
 		<div class="page__main">
 
@@ -79,7 +79,9 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 
 				<div class="page-head__title-row">
 					<h1 class="page-title" data-edit-title data-node="<?php echo (int) $office_id; ?>"><?php echo esc_html( $office_task['title'] ); ?></h1>
+				</div>
 
+				<div class="page-head__pills">
 					<details class="menu" data-chip-menu="status">
 						<summary class="chip" aria-label="<?php echo esc_attr( 'Статус: ' . OFFICE_APP_STATUSES[ $office_status ] . '. Изменить' ); ?>"><span class="st-dot" data-status="<?php echo esc_attr( $office_status ); ?>"></span><span data-chip-label><?php echo esc_html( OFFICE_APP_STATUSES[ $office_status ] ); ?></span><?php echo office_icon( 'chev-down', 'icon--sm icon--chev' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
 						<div class="menu__list">

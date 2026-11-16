@@ -1,6 +1,7 @@
-// Раскрытые проекты на главной: список номеров в localStorage устройства (DECISIONS № 386). Запись — внешний ввод.
+// Раскрытые проекты и свёрнутые направления на главной (списки номеров, одна и та же запись): список номеров в localStorage устройства (DECISIONS № 386). Запись — внешний ввод.
 
 export const OPEN_KEY = 'office-home-open';
+export const FOLD_KEY = 'office-home-dirs-folded';
 export const OPEN_MAX = 200;
 
 export function parseOpen(raw) {

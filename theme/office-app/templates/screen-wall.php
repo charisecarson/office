@@ -25,7 +25,7 @@ $office_filters  = static function () use ( $office_wall, $office_is_wall ): voi
 	office_wall_filters( $office_wall, $office_is_wall );
 };
 ?>
-<main class="main<?php echo $office_is_wall ? ' main--board' : ''; ?>" id="main" data-wall="<?php echo esc_attr( $office_scope ); ?>"<?php echo $office_is_wall ? ' data-project="' . (int) $office_project['id'] . '"' : ' data-sections="' . esc_attr( $office_sections ) . '"'; ?>>
+<main class="main main--soft<?php echo $office_is_wall ? ' main--board' : ''; ?>" id="main" data-wall="<?php echo esc_attr( $office_scope ); ?>"<?php echo $office_is_wall ? ' data-project="' . (int) $office_project['id'] . '"' : ' data-sections="' . esc_attr( $office_sections ) . '"'; ?>>
 	<div class="page page--wide">
 
 		<?php if ( $office_is_wall ) : ?>

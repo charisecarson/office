@@ -13,7 +13,7 @@ $office_project = $args['data']['project'];
 $office_board   = $args['data']['board'];
 $office_pid     = (int) $office_project['id'];
 ?>
-<main class="main main--board" id="main" data-board data-project="<?php echo (int) $office_pid; ?>">
+<main class="main main--board main--soft" id="main" data-board data-project="<?php echo (int) $office_pid; ?>">
 	<div class="page page--wide">
 
 		<?php

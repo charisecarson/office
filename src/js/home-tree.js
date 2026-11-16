@@ -1,25 +1,28 @@
 import { api } from './api.js';
 import { STATUSES, icon, flagIcon } from './text.js';
-import { OPEN_KEY, parseOpen, setOpen } from './home-state.js';
+import { OPEN_KEY, FOLD_KEY, parseOpen, setOpen } from './home-state.js';
 
 // Дерево проекта на главной: «направление → задача → подзадача», подгружается при первом раскрытии (DECISIONS № 386).
 // Архивное и скрытое от клиента отсекает сервер (GET /projects/{id}/tree); у владелицы скрытое помечено значком.
 
-const readOpen = () => {
+const readList = (key) => {
   try {
-    return parseOpen(localStorage.getItem(OPEN_KEY));
+    return parseOpen(localStorage.getItem(key));
   } catch {
     return [];
   }
 };
 
-const writeOpen = (list) => {
+const writeList = (key, list) => {
   try {
-    if (list.length) localStorage.setItem(OPEN_KEY, JSON.stringify(list)); else localStorage.removeItem(OPEN_KEY);
+    if (list.length) localStorage.setItem(key, JSON.stringify(list)); else localStorage.removeItem(key);
   } catch {
-    // Хранилище недоступно: раскрытое живёт до закрытия страницы.
+    // Хранилище недоступно: состояние живёт до закрытия страницы.
   }
 };
+
+const readOpen = () => readList(OPEN_KEY);
+const writeOpen = (list) => writeList(OPEN_KEY, list);
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -65,7 +68,18 @@ function taskList(tasks) {
   return ul;
 }
 
-export function renderTree(directions) {
+const foldLabel = (title, folded) => `${folded ? 'Развернуть' : 'Свернуть'} направление «${title}»`;
+
+const setFolded = (section, folded) => {
+  section.toggleAttribute('data-folded', folded);
+  const button = section.querySelector('[data-dir-fold]');
+  const title = section.querySelector('.ptree__dir-title').textContent;
+  button.setAttribute('aria-expanded', String(!folded));
+  button.setAttribute('aria-label', foldLabel(title, folded));
+  button.title = folded ? 'Развернуть' : 'Свернуть';
+};
+
+export function renderTree(directions, folded = []) {
   const withTasks = directions.filter((d) => d.children?.length);
   if (!withTasks.length) return el('p', 'ptree__note', 'Задач пока нет.');
   const frag = document.createDocumentFragment();
@@ -74,8 +88,16 @@ export function renderTree(directions) {
     section.dataset.dir = dir.id;
     if (dir.client_hidden) section.dataset.clientHidden = '';
     const head = el('div', 'ptree__head');
-    head.append(link(dir, 'ptree__dir-title'), hideMark());
-    section.append(head, taskList(dir.children));
+    const fold = el('button', 'icon-btn icon-btn--sm ptree__fold');
+    fold.type = 'button';
+    fold.dataset.dirFold = '';
+    fold.setAttribute('aria-controls', `ptree-d${dir.id}`);
+    fold.append(icon('chev-down', 'icon--sm'));
+    head.append(fold, link(dir, 'ptree__dir-title'), el('span', 'ptree__count', String(dir.children.length)), hideMark());
+    const list = taskList(dir.children);
+    list.id = `ptree-d${dir.id}`;
+    section.append(head, list);
+    setFolded(section, folded.includes(Number(dir.id)));
     frag.append(section);
   }
   return frag;
@@ -96,7 +118,7 @@ export function initHomeTree(root = document.getElementById('main')) {
     box.replaceChildren(el('p', 'ptree__note', 'Загрузка…'));
     try {
       const data = await api(`/projects/${li.dataset.id}/tree`);
-      box.replaceChildren(renderTree(data.directions ?? []));
+      box.replaceChildren(renderTree(data.directions ?? [], readList(FOLD_KEY)));
       state.set(li, 'done');
     } catch (err) {
       state.delete(li);
@@ -121,6 +143,14 @@ export function initHomeTree(root = document.getElementById('main')) {
   };
 
   root.addEventListener('click', (e) => {
+    const fold = e.target.closest('[data-dir-fold]');
+    if (fold && root.contains(fold)) {
+      const section = fold.closest('.ptree__dir');
+      const next = !section.hasAttribute('data-folded');
+      setFolded(section, next);
+      writeList(FOLD_KEY, setOpen(readList(FOLD_KEY), Number(section.dataset.dir), next));
+      return;
+    }
     const button = e.target.closest('[data-tree-toggle]');
     if (!button || !root.contains(button)) return;
     const li = button.closest('li[data-id]');
