@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Календарь · макет · Онлайн-офис</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="../../src/css/tokens.css">
+<link rel="stylesheet" href="../../src/css/app.css">
+<link rel="stylesheet" href="css/calendar.css">
+<style>
+/* Только для макета: рамки экранов. В тему не переезжает. */
+body { padding: 32px 24px 80px; }
+.doc-head, .fx { max-width: 1840px; margin-inline: auto; }
+.doc-head { margin-bottom: 56px; }
+.doc-head h1 { font-size: var(--fz-title); font-weight: 600; line-height: 1.15; color: var(--title); }
+.doc-head p { max-width: 80ch; margin-top: 10px; color: var(--ink-2); }
+.doc-head__mark { display: inline-block; margin-top: 14px; padding: 4px 12px; border-radius: var(--r-pill); background: var(--soft); font-size: var(--fz-sm); }
+.fx { margin-bottom: 72px; }
+.fx__cap { margin: 0 0 4px; font-size: 26px; font-weight: 600; line-height: 1.2; color: var(--title); }
+.fx__note { max-width: 86ch; margin: 0 0 20px; color: var(--ink-2); }
+.fx__note b { color: var(--ink); font-weight: 600; }
+.fx__stage { padding: 24px; border-radius: var(--r-panel); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.fx__label { margin: 0 0 12px; color: var(--ink-3); font-size: var(--fz-sm); }
+.fx__row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.fx__row > * { min-width: 0; }
+.fx__row--cards > * { flex: 0 0 236px; }
+.fx__row--wiz > * { flex: 1 1 440px; }
+.fx__row--wiz .wiz { margin-top: 0; padding: 20px; border-radius: var(--r-sheet); box-shadow: inset 0 0 0 1px var(--line); }
+.fx__row--wiz .wiz__screen { animation: none; }
+.fx__scroll { overflow-x: auto; border-radius: var(--r-panel); box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* Рамка экрана: transform делает её опорой для position: fixed, поэтому колонка значков и правая колонка встают внутри рамки */
+.frame { position: relative; min-width: 1280px; overflow: hidden; background: var(--paper); transform: translate(0); }
+.frame .shell { height: 100%; overflow-y: auto; }
+.frame .side { max-height: calc(100% - 32px); }
+.frame .main { padding-bottom: 48px; }
+.phones { display: flex; flex-wrap: wrap; gap: 32px; }
+.phones figure { margin: 0; }
+.phones figcaption { margin-bottom: 12px; color: var(--ink-3); font-size: var(--fz-sm); }
+.phones iframe { display: block; width: 390px; height: 780px; border: 0; border-radius: 32px; background: var(--paper); box-shadow: 0 0 0 8px var(--ink), var(--shadow-lift); }
+.qs { display: grid; gap: 14px; max-width: 86ch; counter-reset: q; }
+.qs li { padding: 14px 18px; border-radius: var(--r-block); background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.qs b { display: block; font-weight: 600; }
+.qs span { color: var(--ink-2); }
+@media (max-width: 720px) {
+  body { padding: 20px 16px 60px; }
+  .fx__stage { padding: 14px; overflow-x: auto; }
+  .fx__row > * { flex: 1 1 100% !important; }
+  .fx .dialog { width: auto; max-width: 100%; }
+  .fx__row--wiz .wiz { padding: 12px; }
+  .phones iframe { width: 100%; max-width: 390px; }
+}
+</style>
+</head>
+<body>
+<svg class="sr" aria-hidden="true" focusable="false">
+	<symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+	<symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+	<symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+	<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 010 8H7a1 1 0 01-1-1V5a1 1 0 011-1h7a4 4 0 010 8"/></symbol>
+	<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+	<symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+	<symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+	<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+	<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+	<symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+	<symbol id="i-codeblock" viewBox="0 0 24 24"><path d="m10 9-3 3 3 3"/><path d="m14 15 3-3-3-3"/><rect x="3" y="3" width="18" height="18" rx="2"/></symbol>
+	<symbol id="i-col-add" viewBox="0 0 24 24"><rect width="7" height="13" x="3" y="3" rx="1"/><path d="m9 22 3-3 3 3"/><rect width="7" height="13" x="14" y="3" rx="1"/></symbol>
+	<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+	<symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+	<symbol id="i-details" viewBox="0 0 24 24"><path d="M10 5h11"/><path d="M10 12h11"/><path d="M10 19h11"/><path d="m3 10 3-3-3-3"/><path d="m3 20 3-3-3-3"/></symbol>
+	<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+	<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+	<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+	<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></symbol>
+	<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+	<symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
+	<symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+	<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+	<symbol id="i-hr" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+	<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+	<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol>
+	<symbol id="i-italic" viewBox="0 0 24 24"><line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/></symbol>
+	<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+	<symbol id="i-unlink" viewBox="0 0 24 24"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3"/><path d="M2 8h3"/><path d="M16 19v3"/><path d="M19 16h3"/></symbol>
+	<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+	<symbol id="i-list-ol" viewBox="0 0 24 24"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></symbol>
+	<symbol id="i-list-tree" viewBox="0 0 24 24"><path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/></symbol>
+	<symbol id="i-mark" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+	<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+	<symbol id="i-message" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol>
+	<symbol id="i-send" viewBox="0 0 24 24"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></symbol>
+	<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+	<symbol id="i-move" viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/></symbol>
+	<symbol id="i-note" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+	<symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
+	<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+	<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+	<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+	<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+	<symbol id="i-projects" viewBox="0 0 24 24"><path d="M20 5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2.5a1.5 1.5 0 0 1 1.2.6l.6.8a1.5 1.5 0 0 0 1.2.6z"/><path d="M3 8.268a2 2 0 0 0-1 1.738V19a2 2 0 0 0 2 2h11a2 2 0 0 0 1.732-1"/></symbol>
+	<symbol id="i-plan" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+	<symbol id="i-prompt" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol>
+	<symbol id="i-quote" viewBox="0 0 24 24"><path d="M17 5H3"/><path d="M21 12H8"/><path d="M21 19H8"/><path d="M3 12v7"/></symbol>
+	<symbol id="i-reference" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></symbol>
+	<symbol id="i-row-add" viewBox="0 0 24 24"><rect width="13" height="7" x="3" y="3" rx="1"/><path d="m22 15-3-3 3-3"/><rect width="13" height="7" x="3" y="14" rx="1"/></symbol>
+	<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+	<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+	<symbol id="i-strike" viewBox="0 0 24 24"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/></symbol>
+	<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+	<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+	<symbol id="i-table" viewBox="0 0 24 24"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></symbol>
+	<symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+	<symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+	<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+	<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+	<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+	<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
+	<symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+	<symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+</svg>
+<header class="doc-head">
+	<h1>Календарь: макет серии 9</h1>
+	<p>Статический макет на принятых стилях приложения: поверх них только новое (<code>css/calendar.css</code>). Скриптов нет, данные условные: неделя 16–22 ноября 2026, «сегодня» — среда 18-е. Раскрытие списков и вкладки на телефоне работают, остальное нарисовано.</p>
+	<span class="doc-head__mark">Шаг 9.1 · на согласование · код не написан</span>
+</header>
+<section class="fx" id="week">
+	<h2 class="fx__cap">1. Неделя</h2>
+	<p class="fx__note">Основной вид. Семь колонок дней; у каждой — загрузка против лимита из настроек, сроки, блоки. <b>Среда — сегодня</b>, понедельник и вторник прошли: сделанное приглушено, несделанное помечено и собрано справа в «Не сделано». Четверг перегружен. Задачи перетаскиваются из «Не распределено» в день и между днями; то же делает окно «Когда».</p>
+	<div class="fx__scroll"><div class="frame" style="height:1060px"><div class="shell" data-side="open">
+<nav class="rail" aria-label="Разделы">
+	<a class="rail__logo" href="#" aria-label="Онлайн-офис, на главную"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="6.4" fill="none" stroke="currentColor" stroke-width="2.4"></rect><circle cx="12" cy="12" r="2.7" fill="currentColor"></circle></svg></a>
+	<a class="rail__item" href="#" aria-label="Главная" data-tip="Главная" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-home"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Проекты" data-tip="Проекты" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-projects"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Календарь" data-tip="Календарь" data-tip-side="right" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg></a>
+	<a class="rail__item" href="#" aria-label="Справочник" data-tip="Справочник" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-reference"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Фокус-таймер" data-tip="Фокус-таймер" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Поиск" data-tip="Поиск" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg></a>
+	<span class="rail__gap"></span>
+	<a class="rail__item" href="#" aria-label="Архив" data-tip="Архив" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-archive"></use></svg></a>
+	<span class="rail__spacer"></span>
+	<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" data-tip="Тема" data-tip-side="right"><svg class="icon icon--to-dark" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg><svg class="icon icon--to-light" aria-hidden="true" focusable="false"><use href="#i-sun"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Настройки" data-tip="Настройки" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg></a>
+</nav>
+<main class="main main--board" id="main">
+	<div class="page page--wide">
+		<header class="page-head">
+	<div class="page-head__top">
+		<button class="icon-btn nav-toggle" type="button" aria-label="Меню"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg></button>
+		<div class="page-head__actions">
+			<button class="btn btn--soft btn--sm" type="button" aria-pressed="true" aria-label="Не распределено и не сделано" title="Показать или скрыть правую колонку"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-panel-right"></use></svg><span class="btn__label">Не распределено</span></button>
+			<button class="btn btn--primary btn--sm" type="button" aria-label="Разобрать дела" title="Разобрать дела"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><span class="btn__label">Разобрать дела</span></button>
+		</div>
+	</div>
+	<div class="page-head__title-row"><h1 class="page-title">Календарь</h1></div>
+	<div class="filters">
+		<div class="cal-nav">
+			<button class="icon-btn" type="button" aria-label="Раньше" title="Раньше"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-left"></use></svg></button>
+			<button class="btn btn--soft btn--sm" type="button">Сегодня</button>
+			<button class="icon-btn" type="button" aria-label="Позже" title="Позже"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></button>
+			<span class="cal-nav__period">16–22 ноября 2026</span>
+		</div>
+		<div class="picks" role="radiogroup" aria-label="Вид"><label class="chip chip--pick"><input class="sr" type="radio" name="view-week">День</label><label class="chip chip--pick"><input class="sr" type="radio" name="view-week" checked>Неделя</label><label class="chip chip--pick"><input class="sr" type="radio" name="view-week">Месяц</label></div>
+	</div>
+</header>
+		<div class="cal-week">
+			<div class="cal-band" style="grid-column: 2 / span 3"><a href="#">Наполнение сайта контентом</a><span class="cal-band__when">вт 17 – чт 19 · Сайт студии «Лён»</span></div>
+			<section class="board__col cal-day" data-past aria-label="Пн, 16 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Пн</span><span class="cal-day__num">16</span></h2><span class="block__meta" title="Запланировано 4 ч из 6 ч">4 / 6 ч</span></div>
+	<div class="progress cal-load" role="progressbar" aria-label="Загрузка дня" aria-valuemin="0" aria-valuemax="360" aria-valuenow="240"><span class="progress__bar" style="width:67%"></span></div><div class="board__list"><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b1" aria-label="Сделано: Главная страница: шапка и первый экран" checked><a class="card__title" href="#">Главная страница: шапка и первый экран</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag cal-card__time">10:00</span><span class="cal-card__tag">2 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b2" aria-label="Сделано: Спорт" checked><span class="card__title">Спорт</span></div>
+	<div class="card__meta"><span class="cal-card__tag cal-card__time">19:00</span><span class="cal-card__tag">1 ч</span><span class="cal-card__tag" title="Повтор: пн, ср, пт"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>пн, ср, пт</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card" data-missed>
+	<div class="card__top"><input class="check" type="checkbox" id="b3" aria-label="Сделано: Меню и ценники: собрать тексты"><a class="card__title" href="#">Меню и ценники: собрать тексты</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Без статуса. Изменить" title="Без статуса"><span class="st-dot" data-status="none"></span></button>Фирменный стиль кофейни</div><div class="card__meta"><span class="cal-card__tag">1 ч</span><span class="cal-card__tag warn">не сделано</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b4" aria-label="Сделано: Покормить кота" checked><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 16 ноября"></label>
+</section>
+<section class="board__col cal-day" data-past aria-label="Вт, 17 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Вт</span><span class="cal-day__num">17</span></h2><span class="block__meta" title="Запланировано 4 ч из 6 ч">4 / 6 ч</span></div>
+	<div class="progress cal-load" role="progressbar" aria-label="Загрузка дня" aria-valuemin="0" aria-valuemax="360" aria-valuenow="240"><span class="progress__bar" style="width:67%"></span></div><div class="board__list"><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b5" aria-label="Сделано: Логотип: три варианта" checked><a class="card__title" href="#">Логотип: три варианта</a><span class="row__flag" title="Важное"><svg class="icon icon--sm flag" data-flag="important" aria-hidden="true"><use href="#i-flag"></use></svg></span></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Фирменный стиль кофейни</div><div class="card__meta"><span class="cal-card__tag">3 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card" data-missed>
+	<div class="card__top"><input class="check" type="checkbox" id="b6" aria-label="Сделано: Статья про сетки: план"><a class="card__title" href="#">Статья про сетки: план</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Без статуса. Изменить" title="Без статуса"><span class="st-dot" data-status="none"></span></button>Личный блог</div><div class="card__meta"><span class="cal-card__tag">1 ч</span><span class="cal-card__tag warn">не сделано</span><span class="cal-card__tag" title="Переносилась 2 раза">перенос ×2</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b7" aria-label="Сделано: Покормить кота" checked><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 17 ноября"></label>
+</section>
+<section class="board__col cal-day" data-today aria-label="Ср, 18 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Ср</span><span class="cal-day__num">18</span></h2><span class="block__meta" title="Запланировано 5 ч из 6 ч">5 / 6 ч</span></div>
+	<div class="progress cal-load" role="progressbar" aria-label="Загрузка дня" aria-valuemin="0" aria-valuemax="360" aria-valuenow="300"><span class="progress__bar" style="width:83%"></span></div><div class="board__list"><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b8" aria-label="Сделано: Главная страница: блок «Работы»"><a class="card__title" href="#">Главная страница: блок «Работы»</a><span class="row__flag" title="Важное и срочное"><svg class="icon icon--sm flag" data-flag="urgent" aria-hidden="true"><use href="#i-flag"></use></svg></span></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag cal-card__time">10:00</span><span class="cal-card__tag">2 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b9" aria-label="Сделано: Созвон с клиентом"><span class="card__title">Созвон с клиентом</span></div>
+	<div class="card__meta"><span class="cal-card__tag cal-card__time">16:00</span><span class="cal-card__tag">30 мин</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b10" aria-label="Сделано: Спорт"><span class="card__title">Спорт</span></div>
+	<div class="card__meta"><span class="cal-card__tag cal-card__time">19:00</span><span class="cal-card__tag">1 ч</span><span class="cal-card__tag" title="Повтор: пн, ср, пт"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>пн, ср, пт</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b11" aria-label="Сделано: Страница контактов"><a class="card__title" href="#">Страница контактов</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag">1 ч 30 мин</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b12" aria-label="Сделано: Заказать продукты"><span class="card__title">Заказать продукты</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждую неделю"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждую неделю</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b13" aria-label="Сделано: Покормить кота" checked><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 18 ноября"></label>
+</section>
+<section class="board__col cal-day" aria-label="Чт, 19 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Чт</span><span class="cal-day__num">19</span></h2><span class="block__meta" data-over title="Запланировано 8 ч из 6 ч">8 / 6 ч</span></div>
+	<div class="progress cal-load" data-over role="progressbar" aria-label="Загрузка дня" aria-valuemin="0" aria-valuemax="360" aria-valuenow="360"><span class="progress__bar" style="width:100%"></span></div><div class="board__list"><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b14" aria-label="Сделано: Стоматолог"><span class="card__title">Стоматолог</span></div>
+	<div class="card__meta"><span class="cal-card__tag cal-card__time">15:00</span><span class="cal-card__tag">1 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b15" aria-label="Сделано: Страница услуг"><a class="card__title" href="#">Страница услуг</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Без статуса. Изменить" title="Без статуса"><span class="st-dot" data-status="none"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag">3 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b16" aria-label="Сделано: Адаптив шапки"><a class="card__title" href="#">Адаптив шапки</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Пауза. Изменить" title="Пауза"><span class="st-dot" data-status="paused"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag">2 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b17" aria-label="Сделано: Презентация для клиента"><a class="card__title" href="#">Презентация для клиента</a><span class="row__flag" title="Важное"><svg class="icon icon--sm flag" data-flag="important" aria-hidden="true"><use href="#i-flag"></use></svg></span></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Без статуса. Изменить" title="Без статуса"><span class="st-dot" data-status="none"></span></button>Фирменный стиль кофейни</div><div class="card__meta"><span class="cal-card__tag">2 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b18" aria-label="Сделано: Покормить кота"><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 19 ноября"></label>
+</section>
+<section class="board__col cal-day" aria-label="Пт, 20 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Пт</span><span class="cal-day__num">20</span></h2><span class="block__meta" title="Запланировано 2 ч 30 мин из 6 ч">2:30 / 6 ч</span></div>
+	<div class="progress cal-load" role="progressbar" aria-label="Загрузка дня" aria-valuemin="0" aria-valuemax="360" aria-valuenow="150"><span class="progress__bar" style="width:42%"></span></div><ul class="cal-dues" aria-label="Сроки"><li class="cal-due">Срок: <a href="#" title="Сайт студии «Лён»">Главная страница</a></li><li class="cal-due">Срок: <a href="#">Оплатить хостинг</a></li></ul><div class="board__list"><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b19" aria-label="Сделано: Спорт"><span class="card__title">Спорт</span></div>
+	<div class="card__meta"><span class="cal-card__tag cal-card__time">19:00</span><span class="cal-card__tag">1 ч</span><span class="cal-card__tag" title="Повтор: пн, ср, пт"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>пн, ср, пт</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b20" aria-label="Сделано: Бэкап сайтов"><span class="card__title">Бэкап сайтов</span></div>
+	<div class="card__meta"><span class="cal-card__tag">30 мин</span><span class="cal-card__tag" title="Повтор: каждую пятницу"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждую пятницу</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b21" aria-label="Сделано: Презентация для клиента"><a class="card__title" href="#">Презентация для клиента</a><span class="row__flag" title="Важное"><svg class="icon icon--sm flag" data-flag="important" aria-hidden="true"><use href="#i-flag"></use></svg></span></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Без статуса. Изменить" title="Без статуса"><span class="st-dot" data-status="none"></span></button>Фирменный стиль кофейни</div><div class="card__meta"><span class="cal-card__tag">1 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b22" aria-label="Сделано: Покормить кота"><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 20 ноября"></label>
+</section>
+<section class="board__col cal-day" data-off aria-label="Сб, 21 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Сб</span><span class="cal-day__num">21</span></h2><span class="block__meta">выходной</span></div>
+	<div class="board__list"><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b23" aria-label="Сделано: Покормить кота"><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 21 ноября"></label>
+</section>
+<section class="board__col cal-day" data-off aria-label="Вс, 22 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Вс</span><span class="cal-day__num">22</span></h2><span class="block__meta">2 ч</span></div>
+	<div class="board__list"><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b24" aria-label="Сделано: Статья про сетки: черновик"><a class="card__title" href="#">Статья про сетки: черновик</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Без статуса. Изменить" title="Без статуса"><span class="st-dot" data-status="none"></span></button>Личный блог</div><div class="card__meta"><span class="cal-card__tag">2 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b25" aria-label="Сделано: Покормить кота"><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 22 ноября"></label>
+</section>
+		</div>
+	</div>
+</main>
+<aside class="side side--toggle" aria-label="Не сделано и не распределено">
+	<div class="side__scroll">
+		<section class="block block--col" aria-labelledby="missed-title">
+			<div class="block__head"><h2 class="section-title" id="missed-title">Не сделано <span class="count">3</span></h2></div>
+			<ul>
+				<li class="cal-missed">
+	<div><a class="cal-missed__title" href="#">Статья про сетки: план</a><div class="cal-missed__meta">Личный блог · вт, 17 ноября · переносилась 2 раза</div></div>
+	<div class="cal-missed__acts"><button class="btn btn--soft btn--sm" type="button">На сегодня</button><button class="btn btn--soft btn--sm" type="button">На завтра</button><button class="icon-btn icon-btn--sm" type="button" aria-label="Убрать из календаря" title="Убрать из календаря"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></button></div>
+</li>
+				<li class="cal-missed">
+	<div><a class="cal-missed__title" href="#">Меню и ценники: собрать тексты</a><div class="cal-missed__meta">Фирменный стиль кофейни · пн, 16 ноября</div></div>
+	<div class="cal-missed__acts"><button class="btn btn--soft btn--sm" type="button">На сегодня</button><button class="btn btn--soft btn--sm" type="button">На завтра</button><button class="icon-btn icon-btn--sm" type="button" aria-label="Убрать из календаря" title="Убрать из календаря"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></button></div>
+</li>
+				<li class="cal-missed">
+	<div><span class="cal-missed__title">Счёт подрядчику</span><div class="cal-missed__meta"><span class="warn">срок был 14 ноября</span></div></div>
+	<div class="cal-missed__acts"><button class="btn btn--soft btn--sm" type="button">На сегодня</button><button class="btn btn--soft btn--sm" type="button">На завтра</button></div>
+</li>
+			</ul>
+		</section>
+		<section class="block block--col cal-pool" aria-labelledby="pool-title">
+			<div class="block__head"><h2 class="section-title" id="pool-title">Не распределено</h2></div>
+			<div class="cal-pool__filters">
+				<select class="input" aria-label="Проект"><option>Все проекты и дела</option><option>Сайт студии «Лён»</option><option>Фирменный стиль кофейни</option><option>Личный блог</option><option>Только дела</option></select>
+				<div class="picks" role="group" aria-label="Статус"><label class="chip chip--pick"><input class="sr" type="checkbox" checked><span class="st-dot" data-status="in_progress"></span>В работе</label><label class="chip chip--pick"><input class="sr" type="checkbox" checked><span class="st-dot" data-status="none"></span>Без статуса</label><label class="chip chip--pick"><input class="sr" type="checkbox"><span class="st-dot" data-status="paused"></span>Пауза</label></div>
+			</div>
+			<p class="cal-pool__group">Из разбора 16 ноября</p>
+			<ul>
+				<li><details class="tnode" open><summary class="row row--task trow"><span class="cal-pool__num">1.</span><span class="row__title"><span class="row__text">Сайт студии «Лён»</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="cal-pool__sector">Делать сейчас</span></summary><ul><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Форма заявки</span></span><span class="row__sub">без оценки</span><a class="row__link" href="#" aria-label="Открыть задачу «Форма заявки»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Страница услуг</span></span><span class="row__sub">осталось 1 из 4 ч</span><a class="row__link" href="#" aria-label="Открыть задачу «Страница услуг»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="in_progress"></span><span class="row__title"><span class="row__text">Тексты для «О студии»</span></span><span class="row__sub">2 ч · срок 24.11</span><a class="row__link" href="#" aria-label="Открыть задачу «Тексты для «О студии»»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li></ul></details></li>
+				<li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="row__title"><span class="row__text">Оплатить хостинг</span></span><span class="row__sub" data-late>срок 20.11</span></li>
+				<li><details class="tnode" open><summary class="row row--task trow"><span class="cal-pool__num">3.</span><span class="row__title"><span class="row__text">Фирменный стиль кофейни</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="cal-pool__sector">Запланировать</span></summary><ul><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Меню и ценники</span></span><span class="row__sub">осталось 2 из 3 ч</span><a class="row__link" href="#" aria-label="Открыть задачу «Меню и ценники»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Вывеска</span></span><span class="row__sub">4 ч</span><a class="row__link" href="#" aria-label="Открыть задачу «Вывеска»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li></ul></details></li>
+			</ul>
+			<p class="cal-pool__group">Дела</p>
+			<ul>
+				<li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="row__title"><span class="row__text">Записаться на техосмотр</span></span></li>
+				<li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="row__title"><span class="row__text">Подарок маме</span></span><span class="row__sub">срок 28.11</span></li>
+			</ul>
+			<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело"></label>
+			<p class="cal-pool__group">Остальные проекты</p>
+			<ul>
+				<li><details class="tnode"><summary class="row row--task trow"><span class="row__title"><span class="row__text">Личный блог</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="row__sub">2</span></summary><ul><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Статья про сетки</span></span><a class="row__link" href="#" aria-label="Открыть задачу «Статья про сетки»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Обновить «Обо мне»</span></span><a class="row__link" href="#" aria-label="Открыть задачу «Обновить «Обо мне»»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li></ul></details></li>
+				<li><details class="tnode"><summary class="row row--task trow"><span class="row__title"><span class="row__text">Курс по типографике</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="row__sub">3</span></summary><ul><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Урок 4</span></span><a class="row__link" href="#" aria-label="Открыть задачу «Урок 4»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Урок 5</span></span><a class="row__link" href="#" aria-label="Открыть задачу «Урок 5»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li><li class="row row--task trow"><span class="grip" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grip"></use></svg></span><span class="st-dot" data-status="none"></span><span class="row__title"><span class="row__text">Домашняя работа</span></span><a class="row__link" href="#" aria-label="Открыть задачу «Домашняя работа»" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></li></ul></details></li>
+			</ul>
+		</section>
+	</div>
+</aside>
+</div></div></div>
+</section>
+
+<section class="fx" id="day">
+	<h2 class="fx__cap">2. День</h2>
+	<p class="fx__note">Тот же день подробнее: сначала блоки со временем, потом те, что «в течение дня». Правая колонка свёрнута кнопкой «Не распределено».</p>
+	<div class="fx__scroll"><div class="frame" style="height:980px"><div class="shell">
+<nav class="rail" aria-label="Разделы">
+	<a class="rail__logo" href="#" aria-label="Онлайн-офис, на главную"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="6.4" fill="none" stroke="currentColor" stroke-width="2.4"></rect><circle cx="12" cy="12" r="2.7" fill="currentColor"></circle></svg></a>
+	<a class="rail__item" href="#" aria-label="Главная" data-tip="Главная" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-home"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Проекты" data-tip="Проекты" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-projects"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Календарь" data-tip="Календарь" data-tip-side="right" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg></a>
+	<a class="rail__item" href="#" aria-label="Справочник" data-tip="Справочник" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-reference"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Фокус-таймер" data-tip="Фокус-таймер" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Поиск" data-tip="Поиск" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg></a>
+	<span class="rail__gap"></span>
+	<a class="rail__item" href="#" aria-label="Архив" data-tip="Архив" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-archive"></use></svg></a>
+	<span class="rail__spacer"></span>
+	<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" data-tip="Тема" data-tip-side="right"><svg class="icon icon--to-dark" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg><svg class="icon icon--to-light" aria-hidden="true" focusable="false"><use href="#i-sun"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Настройки" data-tip="Настройки" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg></a>
+</nav>
+<main class="main main--board" id="main-day">
+	<div class="page page--wide">
+		<header class="page-head">
+	<div class="page-head__top">
+		<button class="icon-btn nav-toggle" type="button" aria-label="Меню"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg></button>
+		<div class="page-head__actions">
+			<button class="btn btn--soft btn--sm" type="button" aria-pressed="false" aria-label="Не распределено и не сделано" title="Показать или скрыть правую колонку"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-panel-right"></use></svg><span class="btn__label">Не распределено</span></button>
+			<button class="btn btn--primary btn--sm" type="button" aria-label="Разобрать дела" title="Разобрать дела"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><span class="btn__label">Разобрать дела</span></button>
+		</div>
+	</div>
+	<div class="page-head__title-row"><h1 class="page-title">Календарь</h1></div>
+	<div class="filters">
+		<div class="cal-nav">
+			<button class="icon-btn" type="button" aria-label="Раньше" title="Раньше"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-left"></use></svg></button>
+			<button class="btn btn--soft btn--sm" type="button">Сегодня</button>
+			<button class="icon-btn" type="button" aria-label="Позже" title="Позже"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></button>
+			<span class="cal-nav__period">Среда, 18 ноября 2026</span>
+		</div>
+		<div class="picks" role="radiogroup" aria-label="Вид"><label class="chip chip--pick"><input class="sr" type="radio" name="view-day" checked>День</label><label class="chip chip--pick"><input class="sr" type="radio" name="view-day">Неделя</label><label class="chip chip--pick"><input class="sr" type="radio" name="view-day">Месяц</label></div>
+	</div>
+</header>
+		<div class="cal-dayview">
+			<div class="cal-band"><a href="#">Наполнение сайта контентом</a><span class="cal-band__when">вт 17 – чт 19 · Сайт студии «Лён»</span></div>
+			<section class="board__col cal-day" data-today aria-label="Ср, 18 ноября">
+	<div class="block__head"><h2 class="section-title"><span class="cal-day__dow">Ср</span><span class="cal-day__num">18</span></h2><span class="block__meta" title="Запланировано 5 ч из 6 ч">5 / 6 ч</span></div>
+	<div class="progress cal-load" role="progressbar" aria-label="Загрузка дня" aria-valuemin="0" aria-valuemax="360" aria-valuenow="300"><span class="progress__bar" style="width:83%"></span></div><p class="cal-part">По времени</p><div class="board__list"><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b26" aria-label="Сделано: Главная страница: блок «Работы»"><a class="card__title" href="#">Главная страница: блок «Работы»</a><span class="row__flag" title="Важное и срочное"><svg class="icon icon--sm flag" data-flag="urgent" aria-hidden="true"><use href="#i-flag"></use></svg></span></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag cal-card__time">10:00</span><span class="cal-card__tag">2 ч</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b27" aria-label="Сделано: Созвон с клиентом"><span class="card__title">Созвон с клиентом</span></div>
+	<div class="card__meta"><span class="cal-card__tag cal-card__time">16:00</span><span class="cal-card__tag">30 мин</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b28" aria-label="Сделано: Спорт"><span class="card__title">Спорт</span></div>
+	<div class="card__meta"><span class="cal-card__tag cal-card__time">19:00</span><span class="cal-card__tag">1 ч</span><span class="cal-card__tag" title="Повтор: пн, ср, пт"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>пн, ср, пт</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div><p class="cal-part">В течение дня</p><div class="board__list"><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b29" aria-label="Сделано: Страница контактов"><a class="card__title" href="#">Страница контактов</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag">1 ч 30 мин</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Фокус-сессия" title="Фокус-сессия"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b30" aria-label="Сделано: Заказать продукты"><span class="card__title">Заказать продукты</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждую неделю"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждую неделю</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b31" aria-label="Сделано: Покормить кота" checked><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	<div class="cal-card__acts"><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с блоком" title="Когда, перенести, убрать"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+</article></div>
+	<label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить дело" aria-label="Добавить дело на 18 ноября"></label>
+</section>
+		</div>
+	</div>
+</main>
+</div></div></div>
+</section>
+
+<section class="fx" id="month">
+	<h2 class="fx__cap">3. Месяц</h2>
+	<p class="fx__note">Обзор: в ячейке загрузка, сроки и до трёх блоков, остальное — «ещё N». Число открывает день. Блоки переносятся между ячейками.</p>
+	<div class="fx__scroll"><div class="frame" style="height:1120px"><div class="shell">
+<nav class="rail" aria-label="Разделы">
+	<a class="rail__logo" href="#" aria-label="Онлайн-офис, на главную"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="6.4" fill="none" stroke="currentColor" stroke-width="2.4"></rect><circle cx="12" cy="12" r="2.7" fill="currentColor"></circle></svg></a>
+	<a class="rail__item" href="#" aria-label="Главная" data-tip="Главная" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-home"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Проекты" data-tip="Проекты" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-projects"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Календарь" data-tip="Календарь" data-tip-side="right" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg></a>
+	<a class="rail__item" href="#" aria-label="Справочник" data-tip="Справочник" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-reference"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Фокус-таймер" data-tip="Фокус-таймер" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Поиск" data-tip="Поиск" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg></a>
+	<span class="rail__gap"></span>
+	<a class="rail__item" href="#" aria-label="Архив" data-tip="Архив" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-archive"></use></svg></a>
+	<span class="rail__spacer"></span>
+	<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" data-tip="Тема" data-tip-side="right"><svg class="icon icon--to-dark" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg><svg class="icon icon--to-light" aria-hidden="true" focusable="false"><use href="#i-sun"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Настройки" data-tip="Настройки" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg></a>
+</nav>
+<main class="main main--board" id="main-month">
+	<div class="page page--wide">
+		<header class="page-head">
+	<div class="page-head__top">
+		<button class="icon-btn nav-toggle" type="button" aria-label="Меню"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg></button>
+		<div class="page-head__actions">
+			<button class="btn btn--soft btn--sm" type="button" aria-pressed="false" aria-label="Не распределено и не сделано" title="Показать или скрыть правую колонку"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-panel-right"></use></svg><span class="btn__label">Не распределено</span></button>
+			<button class="btn btn--primary btn--sm" type="button" aria-label="Разобрать дела" title="Разобрать дела"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><span class="btn__label">Разобрать дела</span></button>
+		</div>
+	</div>
+	<div class="page-head__title-row"><h1 class="page-title">Календарь</h1></div>
+	<div class="filters">
+		<div class="cal-nav">
+			<button class="icon-btn" type="button" aria-label="Раньше" title="Раньше"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-left"></use></svg></button>
+			<button class="btn btn--soft btn--sm" type="button">Сегодня</button>
+			<button class="icon-btn" type="button" aria-label="Позже" title="Позже"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></button>
+			<span class="cal-nav__period">Ноябрь 2026</span>
+		</div>
+		<div class="picks" role="radiogroup" aria-label="Вид"><label class="chip chip--pick"><input class="sr" type="radio" name="view-month">День</label><label class="chip chip--pick"><input class="sr" type="radio" name="view-month">Неделя</label><label class="chip chip--pick"><input class="sr" type="radio" name="view-month" checked>Месяц</label></div>
+	</div>
+</header>
+		<div class="cal-month">
+			<div class="cal-month__dow">Пн</div><div class="cal-month__dow">Вт</div><div class="cal-month__dow">Ср</div><div class="cal-month__dow">Чт</div><div class="cal-month__dow">Пт</div><div class="cal-month__dow">Сб</div><div class="cal-month__dow">Вс</div>
+			<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="26: открыть день">26</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="27: открыть день">27</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="28: открыть день">28</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="29: открыть день">29</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="30: открыть день">30</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="31: открыть день">31</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="1: открыть день">1</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="2: открыть день">2</a><span class="cal-cell__load">1 ч</span></div><ul><li class="cal-line" data-done><span class="st-dot" data-status="done"></span><span>Урок 4</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="3: открыть день">3</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="4: открыть день">4</a><span class="cal-cell__load">3 ч</span></div><ul><li class="cal-line" data-done><span class="st-dot" data-status="done"></span><span>Логотип: эскизы</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="5: открыть день">5</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="6: открыть день">6</a><span class="cal-cell__load">0:30 ч</span></div><ul><li class="cal-line" data-done><span>Бэкап сайтов</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="7: открыть день">7</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="8: открыть день">8</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="9: открыть день">9</a><span class="cal-cell__load">4 ч</span></div><ul><li class="cal-line" data-done><span class="st-dot" data-status="done"></span><span>Главная страница</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="10: открыть день">10</a><span class="cal-cell__load">5 ч</span></div><ul><li class="cal-line" data-done><span class="st-dot" data-status="done"></span><span>Главная страница</span></li><li class="cal-line" data-done><span>Счёт подрядчику</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="11: открыть день">11</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="12: открыть день">12</a><span class="cal-cell__load">1 ч</span></div><ul><li class="cal-line" data-done><span class="st-dot" data-status="done"></span><span>Урок 5</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="13: открыть день">13</a><span class="cal-cell__load">0:30 ч</span></div><ul><li class="cal-line" data-done><span>Бэкап сайтов</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="14: открыть день">14</a></div><ul><li class="cal-line" data-due><span class="warn">Срок: Счёт подрядчику</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="15: открыть день">15</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="16: открыть день">16</a><span class="cal-cell__load">4 ч</span></div><ul><li class="cal-line" data-done><span class="st-dot" data-status="in_progress"></span><span>10:00 Главная страница: шапка и первый экран</span></li><li class="cal-line" data-done><span>19:00 Спорт</span></li><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Меню и ценники: собрать тексты</span></li><li class="cal-cell__more">ещё 1</li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="17: открыть день">17</a><span class="cal-cell__load">4 ч</span></div><ul><li class="cal-line" data-band><span>Наполнение сайта</span></li><li class="cal-line" data-done><span class="st-dot" data-status="in_progress"></span><span>Логотип: три варианта</span></li><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Статья про сетки: план</span></li><li class="cal-cell__more">ещё 1</li></ul></div>
+<div class="cal-cell" data-today><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="18: открыть день">18</a><span class="cal-cell__load">5 ч</span></div><ul><li class="cal-line" data-band><span>Наполнение сайта</span></li><li class="cal-line"><span class="st-dot" data-status="in_progress"></span><span>10:00 Главная страница: блок «Работы»</span></li><li class="cal-line"><span>16:00 Созвон с клиентом</span></li><li class="cal-line"><span>19:00 Спорт</span></li><li class="cal-cell__more">ещё 3</li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="19: открыть день">19</a><span class="cal-cell__load" data-over>8 ч</span></div><ul><li class="cal-line" data-band><span>Наполнение сайта</span></li><li class="cal-line"><span>15:00 Стоматолог</span></li><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Страница услуг</span></li><li class="cal-line"><span class="st-dot" data-status="paused"></span><span>Адаптив шапки</span></li><li class="cal-cell__more">ещё 2</li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="20: открыть день">20</a><span class="cal-cell__load">2:30 ч</span></div><ul><li class="cal-line" data-due><span>Срок: Главная страница</span></li><li class="cal-line"><span>Бэкап сайтов</span></li><li class="cal-line"><span>19:00 Спорт</span></li><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Презентация для клиента</span></li><li class="cal-cell__more">ещё 1</li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="21: открыть день">21</a></div><ul><li class="cal-cell__more">ещё 1</li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="22: открыть день">22</a><span class="cal-cell__load">2 ч</span></div><ul><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Статья про сетки: черновик</span></li><li class="cal-cell__more">ещё 1</li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="23: открыть день">23</a><span class="cal-cell__load">5 ч</span></div><ul><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Форма заявки</span></li><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Вывеска</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="24: открыть день">24</a><span class="cal-cell__load">4 ч</span></div><ul><li class="cal-line" data-due><span>Срок: Тексты для «О студии»</span></li><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Вывеска</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="25: открыть день">25</a><span class="cal-cell__load">1 ч</span></div><ul><li class="cal-line"><span>Спорт</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="26: открыть день">26</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="27: открыть день">27</a><span class="cal-cell__load">1:30 ч</span></div><ul><li class="cal-line"><span>Бэкап сайтов</span></li><li class="cal-line"><span>Спорт</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="28: открыть день">28</a></div><ul><li class="cal-line" data-due><span>Срок: Подарок маме</span></li></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="29: открыть день">29</a></div><ul></ul></div>
+<div class="cal-cell"><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="30: открыть день">30</a><span class="cal-cell__load">1 ч</span></div><ul><li class="cal-line"><span class="st-dot" data-status="none"></span><span>Урок 6</span></li></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="1: открыть день">1</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="2: открыть день">2</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="3: открыть день">3</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="4: открыть день">4</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="5: открыть день">5</a></div><ul></ul></div>
+<div class="cal-cell" data-out><div class="cal-cell__head"><a class="cal-cell__num" href="#" aria-label="6: открыть день">6</a></div><ul></ul></div>
+		</div>
+	</div>
+</main>
+</div></div></div>
+</section>
+
+<section class="fx" id="block">
+	<h2 class="fx__cap">4. Блок, его меню и окно «Когда»</h2>
+	<p class="fx__note">Обязательна только дата. Время и длительность можно не указывать: блок без времени стоит в дне по порядку, без длительности не считается в загрузку.</p>
+	<div class="fx__stage"><div class="fx__row fx__row--cards">
+	<div><p class="fx__label">Задача проекта: время, метка, статус</p><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b32" aria-label="Сделано: Главная страница: блок «Работы»"><a class="card__title" href="#">Главная страница: блок «Работы»</a><span class="row__flag" title="Важное и срочное"><svg class="icon icon--sm flag" data-flag="urgent" aria-hidden="true"><use href="#i-flag"></use></svg></span></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag cal-card__time">10:00</span><span class="cal-card__tag">2 ч</span></div>
+	
+</article></div>
+	<div><p class="fx__label">Задача без времени: стоит в дне по порядку</p><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b33" aria-label="Сделано: Страница контактов"><a class="card__title" href="#">Страница контактов</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag">1 ч 30 мин</span></div>
+	
+</article></div>
+	<div><p class="fx__label">Дело с повтором, без длительности</p><article class="card cal-card">
+	<div class="card__top"><input class="check" type="checkbox" id="b34" aria-label="Сделано: Покормить кота"><span class="card__title">Покормить кота</span></div>
+	<div class="card__meta"><span class="cal-card__tag" title="Повтор: каждый день"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>каждый день</span></div>
+	
+</article></div>
+	<div><p class="fx__label">Сделано</p><article class="card cal-card" data-done>
+	<div class="card__top"><input class="check" type="checkbox" id="b35" aria-label="Сделано: Главная страница: шапка и первый экран" checked><a class="card__title" href="#">Главная страница: шапка и первый экран</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: В работе. Изменить" title="В работе"><span class="st-dot" data-status="in_progress"></span></button>Сайт студии «Лён»</div><div class="card__meta"><span class="cal-card__tag cal-card__time">10:00</span><span class="cal-card__tag">2 ч</span></div>
+	
+</article></div>
+	<div><p class="fx__label">Прошло без отметки</p><article class="card cal-card" data-missed>
+	<div class="card__top"><input class="check" type="checkbox" id="b36" aria-label="Сделано: Статья про сетки: план"><a class="card__title" href="#">Статья про сетки: план</a></div>
+	<div class="card__dir"><button class="st-btn" type="button" aria-label="Статус: Без статуса. Изменить" title="Без статуса"><span class="st-dot" data-status="none"></span></button>Личный блог</div><div class="card__meta"><span class="cal-card__tag">1 ч</span><span class="cal-card__tag warn">не сделано</span><span class="cal-card__tag" title="Переносилась 2 раза">перенос ×2</span></div>
+	
+</article></div>
+</div>
+<div class="fx__row" style="margin-top:28px">
+	<div style="flex:0 0 264px"><p class="fx__label">Галочка у повтора или у задачи с несколькими блоками</p><div class="menu__list" style="position:static;animation:none;width:264px"><button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>Сделано сегодня</button><button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>Задача готова</button></div></div>
+	<div style="flex:0 0 264px"><p class="fx__label">Меню блока (три точки)</p><div class="menu__list" style="position:static;animation:none;width:264px"><button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>Когда…</button><button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg>Открыть задачу</button><button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg>Фокус-сессия</button><button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg>На завтра</button><button class="menu__item menu__item--gap" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>Убрать из календаря</button></div></div>
+	<div style="flex:0 0 460px"><p class="fx__label">Окно «Когда»: открывается из меню блока, из задачи и на телефоне вместо перетаскивания</p><div class="dialog" role="dialog" aria-labelledby="when-title" style="position:static;margin:0;display:block">
+	<form class="dialog__form">
+		<div class="dialog__body">
+			<h2 class="dialog__title" id="when-title">Когда: «Спорт»</h2>
+			<div class="when-grid">
+				<label class="field"><span class="field__label">День</span><input class="input" type="date" value="2026-11-18"></label>
+				<label class="field"><span class="field__label">По какой день <span class="count">необязательно</span></span><input class="input" type="date"></label>
+			</div>
+			<label class="field"><span class="field__label">Время начала <span class="count">необязательно</span></span><input class="input input--num" type="time" value="19:00"></label>
+			<fieldset class="field"><legend class="field__label">Сколько отвожу <span class="count">необязательно</span></legend><div class="picks"><label class="chip chip--pick"><input class="sr" type="radio" name="dur">15 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="dur">30 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="dur" checked>1 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="dur">2 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="dur">4 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="dur">Своё</label></div></fieldset>
+			<label class="field"><span class="field__label">Повтор</span><select class="input"><option>Не повторять</option><option>Каждый день</option><option selected>По дням недели</option><option>Раз в несколько дней</option><option>Раз в несколько недель</option><option>Каждый месяц</option><option>Каждый год</option></select></label>
+			<div class="when-days" role="group" aria-label="Дни недели"><label class="chip chip--pick"><input class="sr" type="checkbox" checked>Пн</label><label class="chip chip--pick"><input class="sr" type="checkbox">Вт</label><label class="chip chip--pick"><input class="sr" type="checkbox" checked>Ср</label><label class="chip chip--pick"><input class="sr" type="checkbox">Чт</label><label class="chip chip--pick"><input class="sr" type="checkbox" checked>Пт</label><label class="chip chip--pick"><input class="sr" type="checkbox">Сб</label><label class="chip chip--pick"><input class="sr" type="checkbox">Вс</label></div>
+			<label class="field"><span class="field__label">Повторять до <span class="count">необязательно</span></span><input class="input" type="date"></label>
+		</div>
+		<div class="dialog__foot"><button class="btn btn--ghost" type="button" style="margin-right:auto">Убрать из календаря</button><button class="btn btn--ghost" type="button">Отменить</button><button class="btn btn--primary" type="button">Сохранить</button></div>
+	</form>
+</div></div>
+</div></div>
+</section>
+
+<section class="fx" id="phone">
+	<h2 class="fx__cap">5. Телефон</h2>
+	<p class="fx__note">Вместо недели — три дня списком сверху вниз. Вкладки у нижнего края переключают календарь, «Не распределено» и «Не сделано» (в макете они нажимаются). Перетаскивания между вкладками нет: задача ставится на день через окно «Когда».</p>
+	<div class="phones"><figure><figcaption>Календарь: три дня</figcaption><iframe src="calendar-phone.html" title="Календарь на телефоне" loading="lazy"></iframe></figure><figure><figcaption>Вкладка «Не распределено»</figcaption><iframe src="calendar-phone-pool.html" title="Не распределено на телефоне" loading="lazy"></iframe></figure></div>
+</section>
+
+<section class="fx" id="wizard">
+	<h2 class="fx__cap">6. Мастер «Разобрать дела»</h2>
+	<p class="fx__note">Мастер открывается кнопкой на странице календаря и необязателен. Строка разбора — проект (шаги выбираются из его задач) или дело без проекта. Блоки календаря мастер не меняет.</p>
+	<div class="fx__stage"><div class="fx__row fx__row--wiz">
+	<div><p class="fx__label">Экран 1 (новый). Показывается, если с прошлого разбора осталось несделанное</p><div class="plan wiz"><div class="wiz__screen">
+	<div class="wiz__head"><div class="wiz__top"><span class="wiz__kicker">Разобрать дела</span><button class="btn btn--ghost btn--sm" type="button">К календарю</button></div><h2 class="wiz__title">Что из прежнего ещё актуально</h2></div>
+	<p class="wiz__lead">Это несделанное из разбора 12 ноября. Сними отметку с того, что больше не нужно. Блоки в календаре от этого не меняются.</p>
+	<ul class="wiz-proj wiz-keep">
+		<li class="row"><input class="check" type="checkbox" id="k1" checked><label class="row__text" for="k1">Сайт студии «Лён»<span class="wiz-keep__note">Проект · 3 задачи в разборе, 2 уже в календаре</span></label></li>
+		<li class="row"><input class="check" type="checkbox" id="k2" checked><label class="row__text" for="k2">Оплатить хостинг<span class="wiz-keep__note">Дело · срок 20 ноября</span></label></li>
+		<li class="row"><input class="check" type="checkbox" id="k3"><label class="row__text" for="k3">Разобрать фотоархив<span class="wiz-keep__note">Дело · снятое дело удалится вместе со своими блоками</span></label></li>
+		<li class="row"><input class="check" type="checkbox" id="k4" checked><label class="row__text" for="k4">Фирменный стиль кофейни<span class="wiz-keep__note">Проект · снятый проект уходит только из разбора</span></label></li>
+	</ul>
+	<div class="wiz__actions"><button class="btn btn--ghost" type="button" style="margin-right:auto">Снять все</button><button class="btn btn--primary" type="button">Дальше</button></div>
+</div></div></div>
+	<div><p class="fx__label">Экран 2. Дела текстом и проекты из списка</p><div class="plan wiz"><div class="wiz__screen">
+	<div class="wiz__head"><div class="wiz__top"><span class="wiz__kicker">Разобрать дела</span><button class="btn btn--ghost btn--sm" type="button">К календарю</button></div><h2 class="wiz__title">Выпиши всё, что висит над тобой</h2></div>
+	<p class="wiz__lead">Дела без проекта — по одному в строке. Проекты выбери из списка: их задачи станут шагами.</p>
+	<label class="field"><span class="field__label">Какие у тебя дела?</span><textarea class="input wiz__area" rows="4">записаться на техосмотр
+подарок маме</textarea></label>
+	<fieldset class="field"><legend class="field__label">Какие проекты давят?</legend>
+		<div class="picks"><label class="chip chip--pick"><input class="sr" type="checkbox" checked>Сайт студии «Лён»</label><label class="chip chip--pick"><input class="sr" type="checkbox" checked>Фирменный стиль кофейни</label><label class="chip chip--pick"><input class="sr" type="checkbox">Личный блог</label><label class="chip chip--pick"><input class="sr" type="checkbox">Курс по типографике</label></div>
+	</fieldset>
+	<p class="wiz__counter">Записано: 2 дела и 2 проекта</p>
+	<div class="wiz__actions"><button class="btn btn--ghost" type="button">Назад</button><button class="btn btn--primary" type="button">Разобрать</button></div>
+</div></div></div>
+</div>
+<div class="fx__row fx__row--wiz" style="margin-top:36px">
+	<div><p class="fx__label">Экран 3. Оценка проекта: задачи вместо шагов, срок подставлен, время посчитано</p><div class="plan wiz"><div class="wiz__screen">
+	<div class="wiz__head"><div class="wiz__top"><span class="wiz__kicker">Дело 1 из 4 · проект</span><button class="btn btn--ghost btn--sm" type="button">К календарю</button></div><div class="wiz__bar" aria-hidden="true"><span style="width:25%"></span></div><h2 class="wiz__title">Сайт студии «Лён»</h2></div>
+	<fieldset class="field"><legend class="field__label">Какие задачи берёшь?</legend>
+		<p class="wiz__hint">2 задачи с меткой «Важное». Время по выбранным: ≈ 6 ч, у 1 задачи оценки нет.</p>
+		<ul class="wiz-proj">
+			<li class="row"><input class="check" type="checkbox" id="t1" checked><span class="st-dot" data-status="in_progress"></span><label class="row__text" for="t1">Главная страница</label><span class="row__sub">срок 20.11 · в календаре: ср 18.11</span></li>
+			<div class="wiz-est" role="radiogroup" aria-label="Оценка"><label class="chip chip--pick"><input class="sr" type="radio" name="e1">15 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="e1">30 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="e1">1 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e1" checked>2 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e1">4 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e1">день</label></div>
+			<li class="row"><input class="check" type="checkbox" id="t2" checked><span class="st-dot" data-status="none"></span><label class="row__text" for="t2">Страница услуг</label><span class="row__sub">в календаре: чт 19.11</span></li>
+			<div class="wiz-est" role="radiogroup" aria-label="Оценка"><label class="chip chip--pick"><input class="sr" type="radio" name="e2">15 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="e2">30 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="e2">1 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e2">2 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e2" checked>4 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e2">день</label></div>
+			<li class="row"><input class="check" type="checkbox" id="t3" checked><span class="st-dot" data-status="none"></span><label class="row__text" for="t3">Форма заявки</label></li>
+			<div class="wiz-est" role="radiogroup" aria-label="Оценка"><label class="chip chip--pick"><input class="sr" type="radio" name="e3">15 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="e3">30 мин</label><label class="chip chip--pick"><input class="sr" type="radio" name="e3">1 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e3">2 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e3">4 ч</label><label class="chip chip--pick"><input class="sr" type="radio" name="e3">день</label></div>
+			<li class="row"><input class="check" type="checkbox" id="t4"><span class="st-dot" data-status="paused"></span><label class="row__text" for="t4">Адаптив шапки</label></li>
+			<li class="row"><label class="add-row" style="flex:1"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Новая задача в этом проекте" aria-label="Новая задача"></label></li>
+		</ul>
+	</fieldset>
+	<fieldset class="field"><legend class="field__label">Когда нужно сделать?</legend>
+		<p class="wiz__hint">Подставлен ближайший срок из задач: 20 ноября. Можно изменить.</p>
+		<div class="picks"><label class="chip chip--pick"><input class="sr" type="radio" name="due">Сегодня</label><label class="chip chip--pick"><input class="sr" type="radio" name="due">1–2 дня</label><label class="chip chip--pick"><input class="sr" type="radio" name="due">3–5 дней</label><label class="chip chip--pick"><input class="sr" type="radio" name="due">2 недели</label><label class="chip chip--pick"><input class="sr" type="radio" name="due">Без срока</label></div>
+		<label class="field wiz__date"><span class="field__label">Или точный дедлайн</span><input class="input" type="date" value="2026-11-20"></label>
+	</fieldset>
+	<fieldset class="field"><legend class="field__label">Что будет, если не сделать?</legend><p class="wiz__hint">Можно выбрать несколько</p>
+		<div class="picks"><label class="chip chip--pick"><input class="sr" type="checkbox">Ничего</label><label class="chip chip--pick"><input class="sr" type="checkbox">Буду нервничать</label><label class="chip chip--pick"><input class="sr" type="checkbox" checked>Потеря времени/денег</label><label class="chip chip--pick"><input class="sr" type="checkbox">Не смогу двигаться дальше</label><label class="chip chip--pick"><input class="sr" type="checkbox">Критично</label><label class="chip chip--pick"><input class="sr" type="checkbox">Свой вариант</label></div>
+	</fieldset>
+	<div class="wiz__actions"><button class="btn btn--ghost" type="button">Назад</button><button class="btn btn--primary" type="button">Далее</button></div>
+</div></div></div>
+	<div><p class="fx__label">Экран 5. Итог (экран зависимостей не меняется)</p><div class="plan wiz"><div class="wiz__screen">
+	<div class="wiz__head"><div class="wiz__top"><span class="wiz__kicker">Итог</span><button class="btn btn--ghost btn--sm" type="button">К календарю</button></div><h2 class="wiz__title">План из хаоса</h2></div>
+	<div class="wiz__summary"><b>4 дела: 2 проекта и 2 дела без проекта</b><span>Сохранится: порядок, важность и срочность, сроки, оценки задач. Блоки календаря не меняются.</span></div>
+	<ol class="wiz-list">
+		<li class="wcard"><div class="wcard__top"><span class="wcard__num">1.</span><span class="wcard__title">Сайт студии «Лён»</span><button class="btn btn--ghost btn--sm" type="button">Изменить</button></div><p class="wcard__meta">Делать сейчас · срок 20 ноября · ≈ 6 ч</p><ol class="wcard__steps"><li>Главная страница</li><li>Страница услуг</li><li>Форма заявки</li></ol></li>
+		<li class="wcard"><div class="wcard__top"><span class="wcard__num">2.</span><span class="wcard__title">Оплатить хостинг</span><button class="btn btn--ghost btn--sm" type="button">Изменить</button></div><p class="wcard__meta">Быстро закрыть · срок 20 ноября · 15 мин</p></li>
+		<li class="wcard"><div class="wcard__top"><span class="wcard__num">3.</span><span class="wcard__title">Фирменный стиль кофейни</span><button class="btn btn--ghost btn--sm" type="button">Изменить</button></div><p class="wcard__meta">Запланировать · срок 2 недели · ≈ 7 ч</p><ol class="wcard__steps"><li>Меню и ценники</li><li>Вывеска</li></ol></li>
+	</ol>
+	<p class="wiz__note">Матрица и «Можно отложить» остаются как сейчас.</p>
+	<div class="wiz__actions"><button class="btn btn--ghost" type="button">Назад</button><button class="btn btn--soft" type="button">Сохранить</button><button class="btn btn--primary" type="button">Сохранить и разложить по дням</button></div>
+</div></div></div>
+</div></div>
+</section>
+
+<section class="fx" id="task">
+	<h2 class="fx__cap">7. Задача: срок, оценка, файлы, единый чек-лист</h2>
+	<p class="fx__note">В шапке новые пилюли «Срок», «Оценка» и «Файлы» и строка «В календаре». Файлы переехали из правой колонки под посты. В правой колонке — «Сегодня», единый чек-лист проекта (раздел этой задачи раскрыт первым) и подзадачи.</p>
+	<div class="fx__scroll"><div class="frame" style="height:1240px"><div class="shell">
+<nav class="rail" aria-label="Разделы">
+	<a class="rail__logo" href="#" aria-label="Онлайн-офис, на главную"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="6.4" fill="none" stroke="currentColor" stroke-width="2.4"></rect><circle cx="12" cy="12" r="2.7" fill="currentColor"></circle></svg></a>
+	<a class="rail__item" href="#" aria-label="Главная" data-tip="Главная" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-home"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Проекты" data-tip="Проекты" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-projects"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Календарь" data-tip="Календарь" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg></a>
+	<a class="rail__item" href="#" aria-label="Справочник" data-tip="Справочник" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-reference"></use></svg></a>
+	<button class="rail__item" type="button" aria-label="Фокус-таймер" data-tip="Фокус-таймер" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Поиск" data-tip="Поиск" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg></a>
+	<span class="rail__gap"></span>
+	<a class="rail__item" href="#" aria-label="Архив" data-tip="Архив" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-archive"></use></svg></a>
+	<span class="rail__spacer"></span>
+	<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" data-tip="Тема" data-tip-side="right"><svg class="icon icon--to-dark" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg><svg class="icon icon--to-light" aria-hidden="true" focusable="false"><use href="#i-sun"></use></svg></button>
+	<a class="rail__item" href="#" aria-label="Настройки" data-tip="Настройки" data-tip-side="right"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg></a>
+</nav>
+<main class="main main--side main--soft" id="main-task">
+	<div class="page">
+		<header class="page-head">
+			<div class="page-head__top">
+				<button class="icon-btn nav-toggle" type="button" aria-label="Меню"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"></use></svg></button>
+				<nav aria-label="Путь"><ol class="crumbs"><li><a href="#">Сайт студии «Лён»</a></li><li><a href="#">Вёрстка</a></li></ol></nav>
+				<div class="page-head__actions"><button class="icon-btn" type="button" aria-label="Действия с задачей"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+			</div>
+			<div class="page-head__title-row"><h1 class="page-title">Главная страница</h1></div>
+			<div class="page-head__pills">
+				<button class="chip" type="button"><span class="st-dot" data-status="in_progress"></span><span>В работе</span><svg class="icon icon--sm icon--chev" aria-hidden="true" focusable="false"><use href="#i-chev-down"></use></svg></button>
+				<button class="chip" type="button"><svg class="icon icon--sm flag" data-flag="urgent" aria-hidden="true"><use href="#i-flag"></use></svg><span>Важное и срочное</span><svg class="icon icon--sm icon--chev" aria-hidden="true" focusable="false"><use href="#i-chev-down"></use></svg></button>
+				<button class="chip" type="button" aria-label="Срок: 20 ноября. Изменить"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg><span>Срок 20 ноября</span><svg class="icon icon--sm icon--chev" aria-hidden="true" focusable="false"><use href="#i-chev-down"></use></svg></button>
+				<button class="chip" type="button" aria-label="Оценка: 6 часов. Изменить"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg><span>Оценка 6 ч</span><svg class="icon icon--sm icon--chev" aria-hidden="true" focusable="false"><use href="#i-chev-down"></use></svg></button>
+				<button class="chip" type="button"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg><span>Фокус</span><svg class="icon icon--sm icon--chev" aria-hidden="true" focusable="false"><use href="#i-chev-down"></use></svg></button>
+				<a class="chip chip--static" href="#files" style="text-decoration:none"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-file"></use></svg><span>Файлы</span><span class="count">3</span></a>
+			</div>
+			<p class="task-plan"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg><span>В календаре: <b>пн 16.11</b> 2 ч (сделано), <b>ср 18.11</b> 10:00, 2 ч · распределено 4 из 6 ч</span><button class="btn btn--soft btn--sm" type="button">Запланировать</button></p>
+		</header>
+		<section class="feed" aria-labelledby="feed-title">
+			<div class="feed__head"><h2 class="section-title" id="feed-title">Посты</h2></div>
+			<article class="note"><div class="note__sheet"><div class="note__bar"><span class="note__author">Вы · сегодня в 09:40</span></div><h3 class="note__title">Правки по первому экрану</h3><div class="prose"><p>Заголовок короче, кнопку «Обсудить проект» вынести в шапку. Фото заменить на серию из трёх работ.</p></div></div></article>
+			<article class="note"><div class="note__sheet"><div class="note__bar"><span class="note__author">Вы · вчера в 18:15</span></div><h3 class="note__title">Сетка блока «Работы»</h3><div class="prose"><p>Три колонки на компьютере, одна на телефоне, подписи под фото в две строки.</p></div></div></article>
+		</section>
+		<details class="files-fold" id="files" open>
+			<summary><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span><h2 class="section-title">Файлы <span class="count">3</span></h2></summary>
+			<div class="files-fold__body">
+				<ul>
+					<li class="row file"><span class="file__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file"></use></svg></span><span class="file__body"><a class="file__name" href="#">maket-glavnaya-v3.fig</a><span class="file__meta">4,2 МБ · 14 ноября</span></span></li>
+					<li class="row file"><span class="file__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file"></use></svg></span><span class="file__body"><a class="file__name" href="#">teksty-pervyj-ekran.docx</a><span class="file__meta">38 КБ · 12 ноября</span></span></li>
+					<li class="row file"><span class="file__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file"></use></svg></span><span class="file__body"><a class="file__name" href="#">foto-rabot.zip</a><span class="file__meta">18,6 МБ · 10 ноября</span></span></li>
+				</ul>
+				<div class="drop"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"></use></svg><span class="drop__text">Перетащи файлы сюда<small>до 20 МБ каждый</small></span><button class="btn btn--raised" type="button">Выбрать файлы</button></div>
+			</div>
+		</details>
+	</div>
+</main>
+<aside class="side" aria-label="Сегодня, чек-лист проекта и подзадачи">
+	<div class="side__scroll">
+		<section class="block block--col today" aria-labelledby="today-title-37">
+	<div class="block__head"><h2 class="section-title" id="today-title-37">Сегодня</h2><span class="block__meta">ср, 18 ноября · 5 из 6 ч</span><a class="row__link" href="#" aria-label="Открыть календарь" title="Открыть календарь"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></div>
+	<div class="today__now"><span class="today__label">Сейчас · до 12:00</span><a class="today__title" href="#">Главная страница: блок «Работы»</a><button class="btn btn--raised btn--sm" type="button"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg>Фокус</button></div>
+	<p class="today__next">Далее в 16:00 — Созвон с клиентом</p>
+	<ul>
+		<li class="row"><input class="check" type="checkbox" id="td37a"><span class="today__time">10:00</span><a class="row__text" href="#">Главная страница: блок «Работы»</a></li>
+		<li class="row"><input class="check" type="checkbox" id="td37b"><span class="today__time">16:00</span><label class="row__text" for="td37b">Созвон с клиентом</label></li>
+		<li class="row"><input class="check" type="checkbox" id="td37c"><span class="today__time">19:00</span><label class="row__text" for="td37c">Спорт</label></li>
+		<li class="row"><input class="check" type="checkbox" id="td37d"><span class="today__time"></span><a class="row__text" href="#">Страница контактов</a></li>
+		<li class="row"><input class="check" type="checkbox" id="td37e"><span class="today__time"></span><label class="row__text" for="td37e">Заказать продукты</label></li>
+		<li class="row"><input class="check" type="checkbox" id="td37f" checked><span class="today__time"></span><label class="row__text" for="td37f">Покормить кота</label></li>
+	</ul>
+	<p class="today__late"><a class="warn" href="#">1 срок прошёл</a><a href="#">2 блока не сделаны</a></p>
+</section>
+		<section class="block block--col" aria-labelledby="pcl-38">
+	<div class="block__head"><h2 class="section-title" id="pcl-38">Чек-лист проекта</h2><span class="block__meta">4 из 12</span><button class="icon-btn icon-btn--sm" type="button" aria-label="Действия с чек-листом" title="Добавить раздел, переименовать"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-more"></use></svg></button></div>
+	<div class="progress" role="progressbar" aria-label="Выполнено пунктов" aria-valuemin="0" aria-valuemax="12" aria-valuenow="4"><span class="progress__bar" style="width:33%"></span></div>
+	<details class="tnode cl-sec" open data-current><summary class="row row--task trow"><span class="st-dot" data-status="in_progress"></span><span class="row__title"><span class="row__text">Главная страница</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:40%"></span></span>2/5</span><a class="row__link" href="#" aria-label="Открыть задачу" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></summary><ul><li class="row"><input class="check" type="checkbox" id="cs1-0" checked><label class="row__text" for="cs1-0">Согласовать макет с клиентом</label></li><li class="row"><input class="check" type="checkbox" id="cs1-1" checked><label class="row__text" for="cs1-1">Свёрстать шапку и подвал</label></li><li class="row"><input class="check" type="checkbox" id="cs1-2"><label class="row__text" for="cs1-2">Подключить шрифты</label></li><li class="row"><input class="check" type="checkbox" id="cs1-3"><label class="row__text" for="cs1-3">Блок «Работы»: сетка и подписи</label></li><li class="row"><input class="check" type="checkbox" id="cs1-4"><label class="row__text" for="cs1-4">Проверить на телефоне</label></li><li><label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить пункт" aria-label="Добавить пункт"></label></li></ul></details><details class="tnode cl-sec"><summary class="row row--task trow"><span class="row__title"><span class="row__text">Запуск</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:25%"></span></span>1/4</span><span class="row__link" aria-hidden="true"></span></summary><ul><li class="row"><input class="check" type="checkbox" id="cs2-0" checked><label class="row__text" for="cs2-0">Домен и почта</label></li><li class="row"><input class="check" type="checkbox" id="cs2-1"><a class="row__text" href="#" title="Пункт-ссылка на задачу">Страница контактов</a></li><li class="row"><input class="check" type="checkbox" id="cs2-2"><label class="row__text" for="cs2-2">Счётчик и вебмастер</label></li><li class="row"><input class="check" type="checkbox" id="cs2-3"><label class="row__text" for="cs2-3">Резервная копия</label></li><li><label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить пункт" aria-label="Добавить пункт"></label></li></ul></details><details class="tnode cl-sec"><summary class="row row--task trow"><span class="st-dot" data-status="in_progress"></span><span class="row__title"><span class="row__text">Страница контактов</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:33%"></span></span>1/3</span><a class="row__link" href="#" aria-label="Открыть задачу" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></summary><ul><li class="row"><input class="check" type="checkbox" id="cs3-0" checked><label class="row__text" for="cs3-0">Карта проезда</label></li><li class="row"><input class="check" type="checkbox" id="cs3-1"><label class="row__text" for="cs3-1">Форма</label></li><li class="row"><input class="check" type="checkbox" id="cs3-2"><label class="row__text" for="cs3-2">Реквизиты</label></li><li><label class="add-row"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить пункт" aria-label="Добавить пункт"></label></li></ul></details>
+	<label class="add-row add-row--section"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg><input type="text" placeholder="Добавить раздел: название или задача" aria-label="Добавить раздел"></label>
+</section>
+		<section class="block block--col" aria-labelledby="sub-title-m">
+			<div class="block__head"><h2 class="section-title" id="sub-title-m">Подзадачи</h2><span class="block__meta">1 из 2</span></div>
+			<ul class="tree tree--flat">
+				<li class="row row--task trow"><span class="st-dot" data-status="done"></span><span class="row__title"><a class="row__text" href="#">Шапка и первый экран</a></span></li>
+				<li class="row row--task trow"><span class="st-dot" data-status="in_progress"></span><span class="row__title"><a class="row__text" href="#">Блок «Работы»</a></span><span class="row__sub">срок 19.11</span></li>
+			</ul>
+		</section>
+	</div>
+</aside>
+</div></div></div>
+</section>
+
+<section class="fx" id="home">
+	<h2 class="fx__cap">8. Главная: правая колонка</h2>
+	<p class="fx__note">Сверху блок «Сегодня»: что делать сейчас, что дальше, план дня с отметками, просроченное. Ниже, как и раньше, чек-листы задач в работе — теперь это разделы чек-листов проектов, привязанные к задачам «В работе».</p>
+	<div class="fx__stage"><div style="max-width:424px"><aside class="side" aria-label="Сегодня и чек-листы задач в работе" style="position:static;max-height:none">
+	<div class="side__scroll" style="mask-image:none;padding-bottom:12px">
+		<section class="block block--col today" aria-labelledby="today-title-39">
+	<div class="block__head"><h2 class="section-title" id="today-title-39">Сегодня</h2><span class="block__meta">ср, 18 ноября · 5 из 6 ч</span><a class="row__link" href="#" aria-label="Открыть календарь" title="Открыть календарь"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></div>
+	<div class="today__now"><span class="today__label">Сейчас · до 12:00</span><a class="today__title" href="#">Главная страница: блок «Работы»</a><button class="btn btn--raised btn--sm" type="button"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg>Фокус</button></div>
+	<p class="today__next">Далее в 16:00 — Созвон с клиентом</p>
+	<ul>
+		<li class="row"><input class="check" type="checkbox" id="td39a"><span class="today__time">10:00</span><a class="row__text" href="#">Главная страница: блок «Работы»</a></li>
+		<li class="row"><input class="check" type="checkbox" id="td39b"><span class="today__time">16:00</span><label class="row__text" for="td39b">Созвон с клиентом</label></li>
+		<li class="row"><input class="check" type="checkbox" id="td39c"><span class="today__time">19:00</span><label class="row__text" for="td39c">Спорт</label></li>
+		<li class="row"><input class="check" type="checkbox" id="td39d"><span class="today__time"></span><a class="row__text" href="#">Страница контактов</a></li>
+		<li class="row"><input class="check" type="checkbox" id="td39e"><span class="today__time"></span><label class="row__text" for="td39e">Заказать продукты</label></li>
+		<li class="row"><input class="check" type="checkbox" id="td39f" checked><span class="today__time"></span><label class="row__text" for="td39f">Покормить кота</label></li>
+	</ul>
+	<p class="today__late"><a class="warn" href="#">1 срок прошёл</a><a href="#">2 блока не сделаны</a></p>
+</section>
+		<section class="block block--col" aria-labelledby="work-title-m">
+			<div class="block__head"><h2 class="section-title" id="work-title-m">Чек-листы</h2></div>
+			<div class="nav-group"><h3 class="nav-group__name"><a href="#">Сайт студии «Лён»</a></h3>
+				<ul>
+					<li><details class="tnode" open><summary class="row row--task trow"><span class="st-dot" data-status="in_progress"></span><span class="row__title"><span class="row__text">Главная страница</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:40%"></span></span>2/5</span><a class="row__link" href="#" aria-label="Открыть задачу" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></summary><ul><li class="row"><input class="check" type="checkbox" id="h-16-0" checked><label class="row__text" for="h-16-0">Согласовать макет с клиентом</label></li><li class="row"><input class="check" type="checkbox" id="h-16-1" checked><label class="row__text" for="h-16-1">Свёрстать шапку и подвал</label></li><li class="row"><input class="check" type="checkbox" id="h-16-2"><label class="row__text" for="h-16-2">Подключить шрифты</label></li><li class="row"><input class="check" type="checkbox" id="h-16-3"><label class="row__text" for="h-16-3">Блок «Работы»: сетка и подписи</label></li><li class="row"><input class="check" type="checkbox" id="h-16-4"><label class="row__text" for="h-16-4">Проверить на телефоне</label></li></ul></details></li>
+					<li><details class="tnode" open><summary class="row row--task trow"><span class="st-dot" data-status="in_progress"></span><span class="row__title"><span class="row__text">Страница контактов</span><span class="twist"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-right"></use></svg></span></span><span class="row__sub row__sub--check"><span class="progress progress--mini"><span class="progress__bar" style="width:33%"></span></span>1/3</span><a class="row__link" href="#" aria-label="Открыть задачу" title="Открыть задачу"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"></use></svg></a></summary><ul><li class="row"><input class="check" type="checkbox" id="h-18-0" checked><label class="row__text" for="h-18-0">Карта проезда</label></li><li class="row"><input class="check" type="checkbox" id="h-18-1"><label class="row__text" for="h-18-1">Форма</label></li><li class="row"><input class="check" type="checkbox" id="h-18-2"><label class="row__text" for="h-18-2">Реквизиты</label></li></ul></details></li>
+				</ul>
+			</div>
+		</section>
+	</div>
+</aside></div></div>
+</section>
+
+<section class="fx" id="settings">
+	<h2 class="fx__cap">9. Настройки и меню проекта</h2>
+	<p class="fx__note">Лимит часов по дням недели, состав блока «Сегодня», экраны, где он виден, и выключатель напоминаний. У проекта — срок и «Не показывать в календаре».</p>
+	<div class="fx__stage"><div class="fx__row">
+	<div style="flex:1 1 560px">
+		<p class="fx__label">Настройки: новый блок «Календарь»</p>
+		<section class="panel">
+			<div class="block__head" style="padding:10px 12px 0"><h2 class="section-title">Календарь</h2></div>
+			<div class="settings-form">
+				<fieldset class="field"><legend class="field__label">Сколько часов планировать на день (0 — выходной)</legend><div class="hours"><label class="field"><span class="field__label">Пн</span><input class="input" type="number" min="0" max="24" step="0.5" value="6"></label><label class="field"><span class="field__label">Вт</span><input class="input" type="number" min="0" max="24" step="0.5" value="6"></label><label class="field"><span class="field__label">Ср</span><input class="input" type="number" min="0" max="24" step="0.5" value="6"></label><label class="field"><span class="field__label">Чт</span><input class="input" type="number" min="0" max="24" step="0.5" value="6"></label><label class="field"><span class="field__label">Пт</span><input class="input" type="number" min="0" max="24" step="0.5" value="6"></label><label class="field"><span class="field__label">Сб</span><input class="input" type="number" min="0" max="24" step="0.5" value="0"></label><label class="field"><span class="field__label">Вс</span><input class="input" type="number" min="0" max="24" step="0.5" value="0"></label></div></fieldset>
+				<fieldset class="field"><legend class="field__label">Блок «Сегодня» в правой колонке показывает</legend><label class="switch"><input type="checkbox" checked>Сейчас и далее</label><label class="switch"><input type="checkbox" checked>План на день</label><label class="switch"><input type="checkbox" checked>Просроченное и несделанное</label></fieldset>
+				<fieldset class="field"><legend class="field__label">Блок «Сегодня» виден на экранах</legend><label class="switch"><input type="checkbox" checked>Главная</label><label class="switch"><input type="checkbox" checked>Проект</label><label class="switch"><input type="checkbox" checked>Задача</label><label class="switch"><input type="checkbox">Канбан</label></fieldset>
+				<fieldset class="field"><legend class="field__label">Напоминания</legend><label class="switch"><input type="checkbox" checked>Напоминать на сайте, когда подошло время блока</label><span class="field__hint">Сообщение внизу экрана и мигание заголовка вкладки. Работает, пока сайт открыт.</span></fieldset>
+			</div>
+		</section>
+	</div>
+	<div style="flex:0 0 320px">
+		<p class="fx__label">Меню проекта: новый пункт</p>
+		<div class="menu__list" style="position:static;animation:none">
+			<button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-import"></use></svg>Импорт из Markdown</button>
+			<button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>Срок проекта…</button>
+			<button class="menu__item" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eye-off"></use></svg>Не показывать в календаре</button>
+			<button class="menu__item menu__item--gap" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-archive"></use></svg>Отправить в архив</button>
+		</div>
+		<p class="fx__label" style="margin-top:20px">Напоминание, когда подошло время</p>
+		<div class="toast" style="animation:none;display:inline-flex;gap:14px;align-items:center">16:00 · Созвон с клиентом<button class="btn btn--sm" type="button" style="background:var(--sheet);color:var(--ink)">Открыть</button></div>
+	</div>
+</div></div>
+</section>
+
+<section class="fx" id="questions">
+	<h2 class="fx__cap">10. Что я решил сам и что стоит подтвердить</h2>
+	<p class="fx__note">Каждый пункт — моё решение по умолчанию. Если возражений нет, так и будет сделано.</p>
+	<ol class="qs"><li><b>Телефон: три дня идут сверху вниз списком, а не тремя колонками.</b><span>На ширине 390 px колонка в 120 px не вмещает название задачи. Если хочешь именно колонки с прокруткой вбок, как на канбане, — скажи.</span></li><li><b>Многодневный блок — полоса над днями, в загрузку часов не входит.</b><span>У него нет длительности в часах. Если нужно делить его часы по дням, это отдельное правило.</span></li><li><b>«Не сделано» показывает и блоки без отметки, и задачи с прошедшим сроком.</b><span>У задачи с прошедшим сроком кнопки те же: поставить блок на сегодня или завтра.</span></li><li><b>Блок «Сегодня» стоит первым в правой колонке, над фокус-сессией ничего не меняется.</b><span>На экране задачи колонка получается длинной: «Сегодня», чек-лист проекта, подзадачи. В настройках «Сегодня» для задачи можно выключить.</span></li><li><b>Файлы задачи: блок под постами и обсуждением, открыт по умолчанию, состояние запоминает браузер.</b><span>В шапке — пилюля «Файлы 3», она прокручивает к блоку.</span></li><li><b>Чек-лист проекта на экране задачи: раздел этой задачи раскрыт и стоит первым.</b><span>Остальные разделы свёрнуты. Пункты можно отмечать в любом разделе, не уходя из задачи.</span></li><li><b>В мастере оценка задачи — шесть кнопок от 15 минут до дня, можно не ставить.</b><span>Точную длительность блока выбираешь при раскладке в окне «Когда».</span></li><li><b>Из мастера сроком становится только точная дата.</b><span>Ответы «1–2 дня», «2 недели» и подобные влияют на срочность в разборе, но срок задаче, проекту или делу не ставят: иначе в календаре появятся дедлайны, которых на самом деле нет.</span></li><li><b>У повторяющегося блока в «Не сделано» попадает только последний пропуск.</b><span>Иначе неделя без отметок у «Покормить кота» дала бы семь строк. Более ранние пропуски просто остаются неотмеченными в своих днях.</span></li><li><b>На экране уже 1600 px правая колонка календаря по умолчанию свёрнута.</b><span>С открытой колонкой семь дней не помещаются и неделя листается вбок. Кнопка «Не распределено» открывает колонку, выбор запоминается.</span></li></ol>
+</section>
+</body>
+</html>
