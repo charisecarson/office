@@ -1,6 +1,9 @@
+import { initTheme } from './theme.js';
+
 export function initShell() {
   initNavPanel();
   initMenus();
+  initTheme();
 }
 
 function initNavPanel() {

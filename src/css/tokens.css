@@ -25,7 +25,10 @@
   --st-done: #a8aed3;
 
   --soft: #e1d9c9;
+  --raised: #FFFFFF;
+  --shade: #1E1B16;
   --press: color-mix(in srgb, var(--ink) 11%, transparent);
+  color-scheme: light;
 
   /* Шрифт. У Jost низкие строчные, поэтому кегли на ступень крупнее обычных */
   --font-ui: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -53,11 +56,11 @@
   --r-panel: 24px;
   --r-pill: 999px;
 
-  --shadow-sheet: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
-  --shadow-pop: 0 18px 40px -12px color-mix(in srgb, var(--ink) 28%, transparent),
-                0 2px 8px color-mix(in srgb, var(--ink) 9%, transparent);
-  --shadow-lift: 0 28px 56px -12px color-mix(in srgb, var(--ink) 40%, transparent),
-                 0 4px 12px color-mix(in srgb, var(--ink) 11%, transparent);
+  --shadow-sheet: 0 1px 2px color-mix(in srgb, var(--shade) 5%, transparent);
+  --shadow-pop: 0 18px 40px -12px color-mix(in srgb, var(--shade) 28%, transparent),
+                0 2px 8px color-mix(in srgb, var(--shade) 9%, transparent);
+  --shadow-lift: 0 28px 56px -12px color-mix(in srgb, var(--shade) 40%, transparent),
+                 0 4px 12px color-mix(in srgb, var(--shade) 11%, transparent);
 
   --t-fast: 120ms;
   --t-mid: 200ms;
@@ -67,4 +70,51 @@
 
   --rail-w: 60px;
   --side-w: 424px;
+}
+
+/* Тёмная тема: выбор в куке office_theme (атрибут data-theme на <html>), без выбора — по настройке системы */
+:root[data-theme="dark"] {
+  --paper: #16130E;
+  --sheet: #201C16;
+  --well: #29241C;
+  --line: #342E24;
+  --line-strong: #52493A;
+  --ink: #F0EADC;
+  --ink-2: #CBC2AD;
+  --ink-3: #A59C87;
+  --grey: #7D7565;
+  --mark: #5E551B;
+  --accent: #8C9BFF;
+  --accent-ink: #0E1230;
+  --urgent: #FF8570;
+  --st-pause: #5A5142;
+  --st-done: #4D537C;
+  --soft: #3A3328;
+  --raised: #2D271E;
+  --shade: #000000;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #16130E;
+    --sheet: #201C16;
+    --well: #29241C;
+    --line: #342E24;
+    --line-strong: #52493A;
+    --ink: #F0EADC;
+    --ink-2: #CBC2AD;
+    --ink-3: #A59C87;
+    --grey: #7D7565;
+    --mark: #5E551B;
+    --accent: #8C9BFF;
+    --accent-ink: #0E1230;
+    --urgent: #FF8570;
+    --st-pause: #5A5142;
+    --st-done: #4D537C;
+    --soft: #3A3328;
+    --raised: #2D271E;
+    --shade: #000000;
+    color-scheme: dark;
+  }
 }

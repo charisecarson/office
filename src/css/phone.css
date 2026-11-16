@@ -32,9 +32,11 @@
 .shell:has(.nav-panel[data-open]) .rail {
   display: flex; flex-direction: row; align-items: stretch; gap: 2px;
   top: 0; right: 0; bottom: auto; left: 0; width: auto; height: 72px; padding: 8px 8px 0;
-  border-radius: 0; box-shadow: none;
+  border-radius: 0; box-shadow: none; overflow-x: auto; scrollbar-width: none;
   animation: reveal var(--t-mid) var(--ease);
 }
+.rail::-webkit-scrollbar { display: none; }
+.rail > .rail__item { flex: none; min-width: 64px; }
 .rail__logo, .rail__gap, .rail__spacer { display: none; }
 .rail__item {
   display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
