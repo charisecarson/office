@@ -1,0 +1,202 @@
+/* Серия 9 «Календарь»: новые стили макета docs/design/calendar.html.
+   После согласования переезжают в src/css/app.css. Все значения — переменные из src/css/tokens.css. */
+
+/* ---------- Шапка: период и вид ---------- */
+
+.cal-nav { display: flex; align-items: center; gap: 4px; }
+.cal-nav__period { margin-left: 10px; font-size: var(--fz-h); font-weight: 600; white-space: nowrap; }
+
+/* ---------- Неделя: семь колонок дней, как колонки канбана ---------- */
+
+.cal-week {
+  display: grid; grid-template-columns: repeat(7, minmax(148px, 1fr)); gap: var(--gap);
+  align-items: start; margin-top: var(--gap-section); padding-bottom: 8px;
+  overflow-x: auto; scrollbar-width: thin;
+}
+.cal-band {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  min-height: var(--row); padding: 4px 12px;
+  border-radius: var(--r-ctl); background: var(--sheet); box-shadow: var(--shadow-sheet);
+}
+.cal-band a { min-width: 0; overflow: hidden; font-weight: 500; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.cal-band a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cal-band__when { margin-left: auto; color: var(--ink-2); font-size: var(--fz-xs); white-space: nowrap; }
+
+.cal-week > .cal-band { grid-row: 1; }
+.cal-week > .cal-day { grid-row: 2; }
+.cal-day { min-height: 340px; min-width: 0; }
+.cal-day .board__list { grid-template-columns: minmax(0, 1fr); }
+.cal-day > .block__head { gap: 6px; padding-right: 8px; }
+.cal-day .section-title { display: flex; align-items: center; gap: 6px; }
+.cal-day__dow { color: var(--ink-2); font-size: var(--fz-sm); font-weight: 400; }
+.cal-day__num { display: inline-grid; place-items: center; min-width: 28px; height: 28px; font-variant-numeric: tabular-nums; }
+.cal-day[data-today] .cal-day__num { padding: 0 6px; border-radius: var(--r-pill); background: var(--ink); color: var(--sheet); }
+.cal-day[data-past] .cal-day__num, .cal-day[data-off] .cal-day__num { color: var(--ink-2); }
+.cal-day .block__meta { font-size: var(--fz-xs); white-space: nowrap; }
+
+/* Загрузка дня: сумма длительностей против лимита из настроек */
+.cal-load { margin: 0 8px 10px; background: var(--soft); }
+.cal-load[data-over] .progress__bar { background: var(--urgent); }
+.cal-day .block__meta[data-over] { color: var(--urgent); font-weight: 500; }
+
+/* Дедлайны дня: строка, не блок; отметки у неё нет */
+.cal-dues { display: grid; gap: 2px; margin: 0 4px 8px; }
+.cal-due { display: flex; align-items: baseline; gap: 5px; padding: 1px 4px; color: var(--ink-2); font-size: var(--fz-sm); line-height: 1.3; }
+.cal-due a { min-width: 0; color: var(--ink); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.cal-due a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cal-due[data-late], .cal-due[data-late] a { color: var(--urgent); }
+
+/* Блок в дне: карточка канбана с отметкой, временем и строкой сведений */
+.cal-card .card__top { gap: 8px; }
+.cal-card .card__top .check { margin-top: 1px; }
+.cal-week .cal-card { padding: 10px 10px 10px 12px; }
+.cal-week .cal-card .card__title { font-size: var(--fz-sm); line-height: 1.35; }
+.cal-week .cal-card .card__dir, .cal-week .cal-card .card__meta { margin-left: 2px; }
+.cal-card__time { color: var(--ink); font-weight: 600; }
+.cal-card .card__dir { display: flex; align-items: center; gap: 6px; margin: 5px 0 0 26px; }
+.cal-card .card__dir .st-btn { margin: -4px -4px -4px -6px; }
+.cal-card .card__meta { flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 0 26px; color: var(--ink-2); font-size: var(--fz-xs); font-variant-numeric: tabular-nums; }
+.cal-card .card__meta .icon { width: 13px; height: 13px; }
+.cal-card__tag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cal-card[data-done] { background: color-mix(in srgb, var(--sheet) 55%, transparent); box-shadow: none; }
+.cal-card[data-done] .card__title { text-decoration: line-through; }
+.cal-card[data-done] .card__dir, .cal-card[data-done] .card__meta { opacity: 0.6; }
+.cal-card__acts { position: absolute; right: 5px; bottom: 5px; display: flex; gap: 2px; border-radius: 8px; background: var(--sheet); opacity: 0; transition: opacity var(--t-fast); }
+.cal-card:hover .cal-card__acts, .cal-card:focus-within .cal-card__acts { opacity: 1; }
+@media (hover: none) { .cal-card__acts { opacity: 1; } }
+
+.cal-day > .add-row { margin-top: 8px; padding-left: 12px; font-size: var(--fz-sm); }
+
+/* ---------- День: одна колонка, строки крупнее ---------- */
+
+.cal-dayview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); max-width: 760px; margin-top: var(--gap-section); }
+.cal-dayview .cal-day { min-height: 0; padding: 14px 12px 12px; }
+.cal-dayview .cal-card .card__title { font-size: var(--fz-note); }
+.cal-part { margin: 12px 8px 6px; color: var(--ink-2); font-size: var(--fz-sm); }
+.cal-part:first-of-type { margin-top: 2px; }
+
+/* ---------- Месяц ---------- */
+
+.cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: var(--gap-section); }
+.cal-month__dow { padding: 0 10px; color: var(--ink-2); font-size: var(--fz-sm); }
+.cal-cell { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; min-height: 132px; padding: 8px 8px 10px; border-radius: var(--r-block); background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.cal-cell[data-out] { background: var(--well); box-shadow: none; }
+.cal-cell[data-out] > * { opacity: 0.55; }
+.cal-cell__head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 2px; }
+.cal-cell__num { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: var(--r-pill); font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none; }
+.cal-cell[data-today] .cal-cell__num { padding: 0 6px; background: var(--ink); color: var(--sheet); }
+.cal-cell__load { color: var(--ink-2); font-size: var(--fz-xs); font-variant-numeric: tabular-nums; }
+.cal-cell__load[data-over] { color: var(--urgent); font-weight: 500; }
+.cal-cell > ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.cal-line { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 1px 2px; font-size: var(--fz-sm); line-height: 1.3; }
+.cal-line > span:last-child, .cal-line > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.cal-line .st-dot { width: 8px; height: 8px; }
+.cal-line[data-done] { color: var(--ink-3); text-decoration: line-through; }
+.cal-line[data-due] { color: var(--ink-2); }
+.cal-line[data-band] { padding: 1px 8px; border-radius: 6px; background: var(--soft); font-weight: 500; }
+.cal-cell__more { padding: 0 2px; color: var(--ink-2); font-size: var(--fz-xs); }
+
+/* ---------- Правая колонка календаря: «Не сделано» и «Не распределено» ---------- */
+
+.cal-missed { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cal-missed:last-child { border-bottom: 0; }
+.cal-missed__title { font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.cal-missed__title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cal-missed__meta { color: var(--ink-2); font-size: var(--fz-xs); }
+.cal-missed__acts { display: flex; align-items: center; gap: 6px; }
+.cal-missed__acts .icon-btn { margin-left: auto; }
+
+.cal-pool__filters { display: grid; gap: 8px; margin-bottom: 10px; }
+.cal-pool__group { margin: 14px 0 4px; color: var(--ink-2); font-size: var(--fz-sm); }
+.cal-pool .row--task { min-height: 36px; cursor: grab; }
+.cal-pool .grip { opacity: 1; }
+.cal-pool__num { flex: none; min-width: 18px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cal-pool__sector { flex: none; color: var(--ink-3); font-size: var(--fz-xs); white-space: nowrap; }
+.cal-pool .row__sub { min-width: 0; white-space: nowrap; }
+.cal-pool .row__sub[data-late] { color: var(--urgent); font-weight: 500; }
+.cal-pool .tnode > ul { margin-left: 22px; }
+
+/* ---------- Блок «Сегодня» в правой колонке главной, проекта и задачи ---------- */
+
+.today__now { display: grid; gap: 8px; margin-bottom: 10px; padding: 12px 14px; border-radius: var(--r-block); background: var(--well); }
+.today__label { color: var(--ink-2); font-size: var(--fz-sm); }
+.today__title { font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.today__title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.today__now .btn { justify-self: start; }
+.today__next { margin-bottom: 8px; color: var(--ink-2); font-size: var(--fz-sm); }
+.today__time { flex: none; min-width: 40px; color: var(--ink-2); font-size: var(--fz-sm); font-variant-numeric: tabular-nums; line-height: 1.5; }
+.today__late { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: var(--fz-sm); }
+.today__late a { text-underline-offset: 3px; }
+
+/* ---------- Задача: срок, оценка, файлы, строка «в календаре» ---------- */
+
+.chip[data-late] { color: var(--urgent); }
+.task-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; color: var(--ink-2); font-size: var(--fz-sm); }
+.task-plan b { color: var(--ink); font-weight: 500; }
+.files-fold { margin-top: var(--gap-section); border-radius: var(--r-sheet); background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.files-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 14px 8px 18px; }
+.files-fold > summary .twist .icon { transition: transform var(--t-mid) var(--ease); }
+.files-fold[open] > summary .twist .icon { transform: rotate(90deg); }
+.files-fold[open] > summary { border-bottom: 1px solid var(--line); }
+.files-fold__body { padding: 8px 12px 12px; animation: reveal var(--t-mid) var(--ease); }
+
+/* ---------- Единый чек-лист проекта: разделы ---------- */
+
+.cl-sec { border-top: 1px solid var(--line); }
+.cl-sec:first-of-type { border-top: 0; }
+.cl-sec > summary { min-height: 40px; }
+.cl-sec > summary .row__text { font-weight: 500; }
+.cl-sec[data-current] > summary .row__text { font-weight: 600; }
+.cl-sec > ul { padding-bottom: 6px; }
+
+/* ---------- Окно «Когда» и поля срока ---------- */
+
+.when-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.when-days { display: flex; flex-wrap: wrap; gap: 4px; }
+.when-days .chip--pick { justify-content: center; min-width: 44px; padding-inline: 8px; }
+.when-every { display: flex; align-items: center; gap: 8px; }
+.when-every .input { width: 72px; }
+
+/* ---------- Мастер: проект с задачами ---------- */
+
+.wiz-proj { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--r-block); background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.wiz-proj__head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.wiz-proj__head .count { margin-left: auto; font-size: var(--fz-sm); }
+.wiz-proj .row { padding-left: 0; }
+.wiz-proj .row:hover, .wiz-proj .row:focus-within { background: none; }
+.wiz-proj .check:checked ~ .row__text { color: inherit; text-decoration-color: transparent; }
+.wiz-proj .row__sub { min-width: 0; white-space: nowrap; }
+.wiz-proj .row__sub[data-late] { color: var(--urgent); font-weight: 500; }
+.wiz-est { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px 26px; }
+.wiz-est .chip--pick { height: 26px; padding-inline: 10px; font-size: var(--fz-sm); font-weight: 400; }
+.wiz-keep .row { align-items: flex-start; }
+.wiz-keep__note { display: block; color: var(--ink-2); font-size: var(--fz-sm); }
+
+/* ---------- Настройки: часы по дням недели ---------- */
+
+.hours { display: grid; grid-template-columns: repeat(7, 64px); gap: 8px; }
+.hours .field__label { text-align: center; }
+.hours .input { padding: 0 6px; text-align: center; }
+
+/* ---------- Уже 1180 px и телефон ---------- */
+
+@media (max-width: 1180px) {
+  .cal-week { display: flex; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .cal-week > .cal-day { flex: 0 0 min(260px, 78%); scroll-snap-align: start; }
+  .cal-week > .cal-band { display: none; }
+  .cal-month { gap: 4px; }
+  .cal-cell { min-height: 96px; }
+}
+@media (max-width: 720px) {
+  .cal-week { display: grid; grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .cal-week > .cal-day { grid-row: auto; min-height: 0; }
+  .cal-week > .cal-band { display: flex; grid-row: auto; }
+  .cal-nav__period { font-size: var(--fz-base); }
+  .cal-week .cal-card { padding: 11px 12px 11px 14px; }
+  .cal-week .cal-card .card__title { font-size: var(--fz-base); }
+  .cal-week .cal-card .card__dir, .cal-week .cal-card .card__meta { margin-left: 26px; }
+  .cal-card__acts { top: 6px; bottom: auto; }
+  .cal-card .card__top { padding-right: 60px; }
+  .hours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .when-grid { grid-template-columns: 1fr; }
+}
