@@ -126,7 +126,7 @@ export function initWall() {
     const type = filter() in CARD_TYPES ? filter() : 'data';
     const controller = await startEdit(host, card, {
       nodeId: scope === 'wall' ? projectId : null,
-      card: { scope, type, section: Number(sectionFilter()) || 0 },
+      card: { scope, type, section: Number(sectionFilter()) || 0, sections },
       onSaved: (saved) => {
         dialog.close();
         done(saved);
