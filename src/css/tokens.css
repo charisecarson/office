@@ -27,6 +27,7 @@
   --soft: #e1d9c9;
   --raised: #FFFFFF;
   --shade: #1E1B16;
+  --title: var(--ink);
   --press: color-mix(in srgb, var(--ink) 11%, transparent);
   color-scheme: light;
 
@@ -74,47 +75,49 @@
 
 /* Тёмная тема: выбор в куке office_theme (атрибут data-theme на <html>), без выбора — по настройке системы */
 :root[data-theme="dark"] {
-  --paper: #16130E;
-  --sheet: #201C16;
-  --well: #29241C;
+  --paper: #151515;
+  --sheet: #202020;
+  --well: #282828;
   --line: #342E24;
-  --line-strong: #52493A;
-  --ink: #F0EADC;
-  --ink-2: #CBC2AD;
-  --ink-3: #A59C87;
-  --grey: #7D7565;
-  --mark: #5E551B;
-  --accent: #8C9BFF;
+  --line-strong: #3e3e3e;
+  --ink: #a2a2a2;
+  --ink-2: #909090;
+  --ink-3: #6f6f6f;
+  --grey: #7f7f7f;
+  --mark: #626262;
+  --accent: #689F38;
   --accent-ink: #0E1230;
   --urgent: #FF8570;
-  --st-pause: #5A5142;
-  --st-done: #4D537C;
-  --soft: #3A3328;
-  --raised: #2D271E;
+  --st-pause: #515151;
+  --st-done: #45623a;
+  --soft: #252525;
+  --raised: #292929;
   --shade: #000000;
+  --title: #d8d8d8;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #16130E;
-    --sheet: #201C16;
-    --well: #29241C;
+    --paper: #151515;
+    --sheet: #202020;
+    --well: #282828;
     --line: #342E24;
-    --line-strong: #52493A;
-    --ink: #F0EADC;
-    --ink-2: #CBC2AD;
-    --ink-3: #A59C87;
-    --grey: #7D7565;
-    --mark: #5E551B;
-    --accent: #8C9BFF;
+    --line-strong: #3e3e3e;
+    --ink: #a2a2a2;
+    --ink-2: #909090;
+    --ink-3: #6f6f6f;
+    --grey: #7f7f7f;
+    --mark: #626262;
+    --accent: #689F38;
     --accent-ink: #0E1230;
     --urgent: #FF8570;
-    --st-pause: #5A5142;
-    --st-done: #4D537C;
-    --soft: #3A3328;
-    --raised: #2D271E;
+    --st-pause: #515151;
+    --st-done: #45623a;
+    --soft: #252525;
+    --raised: #292929;
     --shade: #000000;
+    --title: #d8d8d8;
     color-scheme: dark;
   }
 }

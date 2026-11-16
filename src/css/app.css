@@ -366,6 +366,7 @@ legend.field__label { margin-bottom: 6px; }
 .page-title {
   margin: 0 10px 0 -8px; padding: 0 8px;
   border-radius: var(--r-ctl);
+  color: var(--title);
   font-size: var(--fz-title); font-weight: 500; line-height: 1.2; letter-spacing: -0.012em;
   transition: background-color var(--t-fast), box-shadow var(--t-fast);
 }
