@@ -102,8 +102,11 @@ final class Plan extends Base {
 					'callback'            => array( $this, 'mark' ),
 					'permission_callback' => array( $this, 'can_manage' ),
 					'args'                => array(
-						'done'  => array( 'type' => 'boolean' ),
-						'title' => array( 'type' => 'string' ),
+						'done'         => array( 'type' => 'boolean' ),
+						'title'        => array( 'type' => 'string' ),
+						'due_on'       => array( 'type' => array( 'string', 'null' ) ),
+						'estimate_min' => array( 'type' => array( 'integer', 'null' ) ),
+						'category_id'  => array( 'type' => array( 'integer', 'null' ) ),
 					),
 				),
 				array(
@@ -203,7 +206,7 @@ final class Plan extends Base {
 	}
 
 	/**
-	 * Правка дела: отметка и/или название.
+	 * Правка дела: отметка, название, срок, оценка, категория.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
@@ -215,6 +218,11 @@ final class Plan extends Base {
 		}
 		if ( null !== $request->get_param( 'title' ) ) {
 			$fields['title'] = $request['title'];
+		}
+		foreach ( array( 'due_on', 'estimate_min', 'category_id' ) as $key ) {
+			if ( $request->has_param( $key ) ) {
+				$fields[ $key ] = $request->get_param( $key );
+			}
 		}
 		$result = Store::update( get_current_user_id(), (int) $request['id'], $fields );
 		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );

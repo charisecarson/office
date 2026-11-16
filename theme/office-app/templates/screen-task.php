@@ -1,6 +1,7 @@
 <?php
 /**
- * Задача: путь, название, статус, метка, перенос, архив, закрепы, заметки, чек-листы, подзадачи и файлы.
+ * Задача: путь, название, статус, метка, срок, оценка, строка «В календаре», перенос, архив, закрепы, заметки, чек-листы,
+ * подзадачи и файлы.
  * У задачи с доской промтов — вкладки «Задача» и «Доска промтов».
  * «Скопировать как Markdown» и импорт — обмен с чатом.
  *
@@ -27,6 +28,17 @@ $office_files    = $args['data']['files'];
 $office_siblings = $args['data']['siblings'];
 $office_trail    = array_merge( array( $office_id ), array_column( $office_path, 'id' ) );
 $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) => $n['pinned'] ) );
+$office_plan     = $args['data']['plan'];
+$office_due      = (string) ( $office_task['due_on'] ?? '' );
+$office_estimate = (int) ( $office_task['estimate_min'] ?? 0 );
+$office_presets  = array(
+	15  => '15 минут',
+	30  => '30 минут',
+	60  => '1 час',
+	120 => '2 часа',
+	240 => '4 часа',
+	480 => 'День (8 часов)',
+);
 ?>
 <main class="main main--side main--soft" id="main" data-task="<?php echo (int) $office_id; ?>" data-project="<?php echo (int) $office_project['id']; ?>" data-parent="<?php echo (int) $office_parent['id']; ?>"<?php echo ! empty( $office_task['client_closed'] ) ? ' data-client-closed' : ''; ?> data-back="<?php echo esc_url( $office_parent['url'] ); ?>">
 	<div class="page">
@@ -107,7 +119,35 @@ $office_pins     = array_values( array_filter( $office_notes, static fn( $n ) =>
 							<?php endfor; ?>
 						</div>
 					</details>
+					<details class="menu" data-due-menu>
+						<summary class="chip" aria-label="<?php echo esc_attr( 'Срок: ' . ( $office_due ? office_day_label( $office_due ) : 'не задан' ) . '. Изменить' ); ?>"<?php echo $office_due && $office_due < $office_plan['today'] && 'done' !== $office_status ? ' data-overdue' : ''; ?>><?php echo office_icon( 'calendar', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span data-chip-label><?php echo esc_html( $office_due ? 'Срок: ' . office_day_label( $office_due ) : 'Срок' ); ?></span><?php echo office_icon( 'chev-down', 'icon--sm icon--chev' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+						<form class="menu__list menu__list--form" aria-label="Срок задачи" novalidate>
+							<label class="field"><span class="field__label">Срок</span><input class="input" type="date" name="due_on" value="<?php echo esc_attr( $office_due ); ?>"></label>
+							<p class="form-msg" role="alert" hidden data-form-msg></p>
+							<div class="menu__actions">
+								<button class="btn btn--ghost" type="button" data-due-clear<?php echo $office_due ? '' : ' hidden'; ?>>Убрать срок</button>
+								<button class="btn btn--primary" type="submit">Сохранить</button>
+							</div>
+						</form>
+					</details>
+					<details class="menu" data-estimate-menu data-estimate="<?php echo (int) $office_estimate; ?>">
+						<summary class="chip" aria-label="<?php echo esc_attr( 'Оценка: ' . ( $office_estimate ? office_minutes_label( $office_estimate ) : 'не задана' ) . '. Изменить' ); ?>"><?php echo office_icon( 'hourglass', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span data-chip-label><?php echo esc_html( $office_estimate ? 'Оценка: ' . office_minutes_label( $office_estimate ) : 'Оценка' ); ?></span><?php echo office_icon( 'chev-down', 'icon--sm icon--chev' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+						<div class="menu__list" role="group" aria-label="Оценка времени на задачу">
+							<?php foreach ( $office_presets as $office_min => $office_label ) : ?>
+								<button class="menu__item" type="button" data-set-estimate="<?php echo (int) $office_min; ?>"<?php echo $office_min === $office_estimate ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $office_label ); ?><?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+							<?php endforeach; ?>
+							<button class="menu__item" type="button" data-estimate-own>Другая…</button>
+							<button class="menu__item menu__item--gap" type="button" data-set-estimate="0"<?php echo $office_estimate ? '' : ' aria-current="true"'; ?>>Без оценки<?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+						</div>
+					</details>
 					<?php office_when_menu( $office_task['created_at'], $office_task['updated_at'], true ); ?>
+				</div>
+
+				<div class="cal-line" data-cal-line data-plan="<?php echo esc_attr( (string) wp_json_encode( $office_plan ) ); ?>">
+					<span class="cal-line__label">В календаре:</span>
+					<span class="cal-line__list" data-cal-list></span>
+					<span class="cal-line__sum" data-cal-sum hidden></span>
+					<button class="btn btn--soft btn--sm" type="button" data-cal-add><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Запланировать</button>
 				</div>
 
 				<?php if ( ! empty( $office_task['client_closed'] ) ) : ?>

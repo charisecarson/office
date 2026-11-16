@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 14;
+	public const VERSION = 15;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
@@ -84,6 +84,9 @@ final class Schema {
 			}
 			if ( $from >= 1 && $from < 13 ) {
 				Projects::seed_positions();
+			}
+			if ( $from < 15 ) {
+				Categories::seed();
 			}
 
 			Roles::install();
@@ -174,6 +177,9 @@ final class Schema {
 		$notices    = self::table( 'comment_notices' );
 		$plan       = self::table( 'plan_items' );
 		$plan_steps = self::table( 'plan_steps' );
+		$categories = self::table( 'categories' );
+		$blocks     = self::table( 'blocks' );
+		$marks      = self::table( 'block_marks' );
 
 		$sql = array(
 			"CREATE TABLE $nodes (
@@ -186,6 +192,10 @@ final class Schema {
   flag varchar(10) DEFAULT NULL,
   color varchar(20) DEFAULT NULL,
   group_id bigint(20) unsigned DEFAULT NULL,
+  category_id bigint(20) unsigned DEFAULT NULL,
+  due_on date DEFAULT NULL,
+  estimate_min int(10) unsigned DEFAULT NULL,
+  calendar_off tinyint(1) NOT NULL DEFAULT 0,
   position int(11) NOT NULL DEFAULT 0,
   board_position int(11) NOT NULL DEFAULT 0,
   has_board tinyint(1) NOT NULL DEFAULT 0,
@@ -341,6 +351,9 @@ final class Schema {
   title varchar(255) NOT NULL DEFAULT '',
   sector varchar(5) NOT NULL DEFAULT 'plan',
   is_done tinyint(1) NOT NULL DEFAULT 0,
+  category_id bigint(20) unsigned DEFAULT NULL,
+  due_on date DEFAULT NULL,
+  estimate_min int(10) unsigned DEFAULT NULL,
   position int(11) NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
@@ -354,6 +367,44 @@ final class Schema {
   position int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY  (id),
   KEY item_id (item_id)
+) $c;",
+			"CREATE TABLE $categories (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(100) NOT NULL DEFAULT '',
+  position int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id)
+) $c;",
+			"CREATE TABLE $blocks (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  node_id bigint(20) unsigned DEFAULT NULL,
+  item_id bigint(20) unsigned DEFAULT NULL,
+  day date NOT NULL,
+  day_end date DEFAULT NULL,
+  start_min smallint(5) unsigned DEFAULT NULL,
+  duration_min smallint(5) unsigned DEFAULT NULL,
+  repeat_kind varchar(10) DEFAULT NULL,
+  repeat_n smallint(5) unsigned DEFAULT NULL,
+  repeat_days tinyint(3) unsigned DEFAULT NULL,
+  repeat_until date DEFAULT NULL,
+  position int(11) NOT NULL DEFAULT 0,
+  is_done tinyint(1) NOT NULL DEFAULT 0,
+  done_at datetime DEFAULT NULL,
+  moved int(10) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY user_day (user_id,day),
+  KEY node_id (node_id),
+  KEY item_id (item_id)
+) $c;",
+			"CREATE TABLE $marks (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  block_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  day date NOT NULL,
+  state varchar(10) NOT NULL DEFAULT 'done',
+  PRIMARY KEY  (id),
+  UNIQUE KEY block_day (block_id,day)
 ) $c;",
 		);
 

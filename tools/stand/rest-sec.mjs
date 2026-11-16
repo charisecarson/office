@@ -160,6 +160,14 @@ for (const [name, c] of [['клиент А', cA], ['клиент Б', cB]]) {
   check(`${name}: все прочие ${deny.length} пар «метод — маршрут» дают 403`, bad.length === 0, bad);
 }
 check('матрица ничего не изменила (дерево, число клиентов и групп)', before === JSON.stringify([(await s.api(`/projects/${P.id}/tree`)).data, (await s.api('/clients')).data.length, (await s.api('/groups')).data.length]));
+// Календарь (шаг 9.2) закрыт клиенту целиком: маршруты — в матрице выше, а в открытых ему ответах нет срока, оценки, категории и признака.
+await s.api(`/nodes/${tA.id}`, { method: 'PATCH', body: { due_on: '2027-01-15', estimate_min: 90 } });
+await s.api(`/nodes/${P.id}`, { method: 'PATCH', body: { due_on: '2027-02-01', calendar_off: true } });
+const calendarOwner = JSON.stringify((await s.api(`/projects/${P.id}/tree`)).data);
+const calendarClient = JSON.stringify([(await cA.s.api(`/projects/${P.id}/tree`)).data, (await cA.s.api('/projects')).data]);
+check('владелице срок, оценка, категория и признак календаря в дереве отдаются', ['due_on', 'estimate_min', 'category_id', 'calendar_off'].every((k) => calendarOwner.includes(`"${k}"`)));
+check('клиенту в дереве и списке проектов их нет', !/due_on|estimate_min|category_id|calendar_off|2027-01-15|2027-02-01/.test(calendarClient), calendarClient.match(/due_on|estimate_min|category_id|calendar_off/g));
+await s.api(`/nodes/${P.id}`, { method: 'PATCH', body: { due_on: null, calendar_off: false } });
 check('индекс маршрутов клиенту закрыт', (await cA.s.api('')).status === 403);
 check('штатный REST клиенту закрыт (403)', (await cA.s.raw('/wp-json/wp/v2/users/me', { headers: { 'X-WP-Nonce': cA.s.nonce } })).status === 403);
 

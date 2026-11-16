@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Office Core
  * Description: Логика онлайн-офиса: таблицы, права, REST API.
- * Version: 0.30.0
+ * Version: 0.31.0
  * Requires at least: 6.9
  * Requires PHP: 8.1
  * Author: Charise Carson
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_CORE_VERSION', '0.30.0' );
+define( 'OFFICE_CORE_VERSION', '0.31.0' );
 define( 'OFFICE_CORE_DIR', __DIR__ );
 
 require_once __DIR__ . '/includes/access.php';
@@ -45,6 +45,9 @@ require_once __DIR__ . '/includes/class-comment-mail.php';
 require_once __DIR__ . '/includes/class-exporter.php';
 require_once __DIR__ . '/includes/class-importer.php';
 require_once __DIR__ . '/includes/class-plan.php';
+require_once __DIR__ . '/includes/class-categories.php';
+require_once __DIR__ . '/includes/class-calendar.php';
+require_once __DIR__ . '/includes/class-blocks.php';
 require_once __DIR__ . '/includes/rest/class-rest-base.php';
 require_once __DIR__ . '/includes/rest/class-rest-groups.php';
 require_once __DIR__ . '/includes/rest/class-rest-projects.php';
@@ -61,6 +64,8 @@ require_once __DIR__ . '/includes/rest/class-rest-wall.php';
 require_once __DIR__ . '/includes/rest/class-rest-search.php';
 require_once __DIR__ . '/includes/rest/class-rest-exchange.php';
 require_once __DIR__ . '/includes/rest/class-rest-plan.php';
+require_once __DIR__ . '/includes/rest/class-rest-categories.php';
+require_once __DIR__ . '/includes/rest/class-rest-blocks.php';
 require_once __DIR__ . '/includes/class-plugin.php';
 
 register_activation_hook( __FILE__, array( Office\Core\Schema::class, 'upgrade' ) );

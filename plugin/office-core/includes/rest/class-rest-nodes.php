@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * POST /nodes, PATCH /nodes/{id}, POST /nodes/{id}/move, /archive, /restore, DELETE /nodes/{id}, POST /archive/purge.
+ * Срок, оценка, категория и «не показывать в календаре» — в PATCH /nodes/{id} (шаг 9.2).
  */
 final class Nodes extends Base {
 
@@ -56,6 +57,10 @@ final class Nodes extends Base {
 						'has_board'     => array( 'type' => 'boolean' ),
 						'client_hidden' => array( 'type' => 'boolean' ),
 						'pinned'        => array( 'type' => 'boolean' ),
+						'due_on'        => array( 'type' => array( 'string', 'null' ) ),
+						'estimate_min'  => array( 'type' => array( 'integer', 'null' ) ),
+						'category_id'   => array( 'type' => array( 'integer', 'null' ) ),
+						'calendar_off'  => array( 'type' => 'boolean' ),
 					),
 				),
 				array(
@@ -155,15 +160,22 @@ final class Nodes extends Base {
 	}
 
 	/**
-	 * Правка названия, статуса, метки, цвета проекта, группы, признака доски промтов или скрытия от клиентов.
+	 * Правка названия, статуса, метки, цвета проекта, группы, признака доски промтов, скрытия от клиентов, срока, оценки,
+	 * категории проекта и признака «не показывать в календаре».
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
 		$fields = array();
-		foreach ( array( 'title', 'status', 'flag', 'color', 'group_id', 'has_board', 'client_hidden', 'pinned' ) as $key ) {
+		foreach ( array( 'title', 'status', 'flag', 'color', 'group_id', 'has_board', 'client_hidden', 'pinned', 'calendar_off' ) as $key ) {
 			if ( null !== $request->get_param( $key ) ) {
+				$fields[ $key ] = $request->get_param( $key );
+			}
+		}
+		// Срок, оценку и категорию можно очистить: null в запросе — «убрать», отсутствие ключа — «не менять».
+		foreach ( array( 'due_on', 'estimate_min', 'category_id' ) as $key ) {
+			if ( $request->has_param( $key ) ) {
 				$fields[ $key ] = $request->get_param( $key );
 			}
 		}

@@ -310,6 +310,7 @@ function office_app_task_screen( int $id ): array {
 			'notes'      => Office\Core\Notes::for_node( $id ),
 			'checklists' => Office\Core\Checklists::for_node( $id ),
 			'files'      => Office\Core\Files::for_node( $id ),
+			'plan'       => Office\Core\Blocks::for_node( get_current_user_id(), $id ),
 		)
 	);
 }

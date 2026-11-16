@@ -45,7 +45,7 @@ final class Projects {
 			$args[]  = $user_id;
 		}
 
-		$sql = "SELECT p.id, p.title, p.group_id, p.flag, p.color, p.activity_at, p.created_at
+		$sql = "SELECT p.id, p.title, p.group_id, p.flag, p.color, p.category_id, p.due_on, p.calendar_off, p.activity_at, p.created_at
 			FROM $nodes p
 			LEFT JOIN $groups g ON g.id = p.group_id
 			WHERE " . implode( ' AND ', $where ) . '
@@ -80,7 +80,7 @@ final class Projects {
 		$nodes = Schema::table( 'nodes' );
 		$row   = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, title, group_id, flag, color, activity_at, created_at, is_archived FROM $nodes WHERE id = %d AND depth = 0",
+				"SELECT id, title, group_id, flag, color, category_id, due_on, calendar_off, activity_at, created_at, is_archived FROM $nodes WHERE id = %d AND depth = 0",
 				$id
 			),
 			ARRAY_A
@@ -141,8 +141,10 @@ final class Projects {
 				'title'       => $title,
 				'group_id'    => $group_id,
 				'activity_at' => $now,
+				// Новый проект получает первую категорию списка (№ 451); список пуст — без категории.
+				'category_id' => Categories::first_id(),
 			),
-			array_merge( $formats, array( '%d', '%s', '%d', '%s', '%d', '%s' ) )
+			array_merge( $formats, array( '%d', '%s', '%d', '%s', '%d', '%s', '%d' ) )
 		);
 		$id = (int) $wpdb->insert_id;
 
@@ -335,6 +337,10 @@ final class Projects {
 		if ( office_can_manage() ) {
 			$out['color'] = in_array( $row['color'] ?? null, self::STATUSES, true ) ? $row['color'] : 'none';
 			$out['flag']  = in_array( $row['flag'] ?? null, Nodes::FLAGS, true ) ? $row['flag'] : 'none';
+			// Календарь закрыт от клиентов целиком (№ 414, 439).
+			$out['due_on']       = empty( $row['due_on'] ) ? null : (string) $row['due_on'];
+			$out['category_id']  = null === ( $row['category_id'] ?? null ) ? null : (int) $row['category_id'];
+			$out['calendar_off'] = (bool) (int) ( $row['calendar_off'] ?? 0 );
 		}
 		return $out;
 	}

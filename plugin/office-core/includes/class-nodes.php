@@ -23,7 +23,10 @@ final class Nodes {
 
 	public const PURGE_WORD = 'удалить';
 
-	private const COLS = 'id, project_id, parent_id, depth, title, status, flag, color, group_id, position, board_position, has_board, client_hidden, is_pinned, is_archived, archived_at, created_at, updated_at';
+	public const ESTIMATE_MIN = 5;
+	public const ESTIMATE_MAX = 60000;
+
+	private const COLS = 'id, project_id, parent_id, depth, title, status, flag, color, group_id, category_id, due_on, estimate_min, calendar_off, position, board_position, has_board, client_hidden, is_pinned, is_archived, archived_at, created_at, updated_at';
 
 	/**
 	 * Строка узла из базы.
@@ -318,6 +321,7 @@ final class Nodes {
 	 *
 	 * @param int                 $id     Узел.
 	 * @param array<string,mixed> $fields title, status, flag ('none' — без метки), color, group_id, has_board, client_hidden; уже проверены схемой.
+	 *                                    Календарь (ключ есть — поле меняется, null — очистить): due_on, estimate_min, category_id; calendar_off (bool).
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function update( int $id, array $fields ) {
@@ -408,11 +412,20 @@ final class Nodes {
 				$formats[]        = '%d';
 			}
 		}
+		$plan = self::plan_fields( $node, $fields );
+		if ( is_wp_error( $plan ) ) {
+			return $plan;
+		}
+		foreach ( $plan as $key => $value ) {
+			$data[ $key ] = $value;
+			$formats[]    = in_array( $key, array( 'due_on' ), true ) ? '%s' : '%d';
+		}
 		if ( ! $data && ! isset( $fields['pinned'] ) ) {
 			return self::bad( 'office_nothing', 'Нечего сохранять.' );
 		}
 		// Видимость, закрепление, цвет и метка проекта правкой не считаются: время узла и активность проекта не меняются.
-		$quiet     = 0 === $node['depth'] ? array( 'client_hidden', 'color', 'flag' ) : array( 'client_hidden' );
+		// То же срок, оценка, категория и «не показывать в календаре» (ТЗ, 11.2).
+		$quiet     = array_merge( 0 === $node['depth'] ? array( 'client_hidden', 'color', 'flag' ) : array( 'client_hidden' ), array_keys( $plan ) );
 		$flag_only = ! array_diff( array_keys( $data ), $quiet );
 
 		global $wpdb;
@@ -438,7 +451,60 @@ final class Nodes {
 		if ( ! $flag_only ) {
 			self::touch( $node['project_id'] );
 		}
+		// «Готово» в любом месте приложения закрывает блоки календаря задачи (ТЗ, 11.3).
+		if ( 'done' === ( $data['status'] ?? '' ) && 'done' !== ( $node['status'] ?? 'none' ) ) {
+			Blocks::close_target( 'node', $id );
+		}
 		return self::get( $id ) ?? Rest\Base::db_error();
+	}
+
+	/**
+	 * Поля календаря из запроса: срок — у проекта, задачи и подзадачи; оценка — у задачи и подзадачи; категория и
+	 * «не показывать в календаре» — у проекта.
+	 *
+	 * @param array<string,mixed> $node   Узел.
+	 * @param array<string,mixed> $fields Поля запроса.
+	 * @return array<string,mixed>|\WP_Error Столбцы для записи.
+	 */
+	private static function plan_fields( array $node, array $fields ) {
+		$out = array();
+		if ( array_key_exists( 'due_on', $fields ) ) {
+			if ( 1 === $node['depth'] ) {
+				return self::bad( 'office_no_due', 'Срок есть у проекта, задач и подзадач.' );
+			}
+			$due = null === $fields['due_on'] || '' === $fields['due_on'] ? null : Calendar::date( $fields['due_on'] );
+			if ( null === $due && null !== $fields['due_on'] && '' !== $fields['due_on'] ) {
+				return self::bad( 'office_bad_date', 'Срок: нужна дата.' );
+			}
+			$out['due_on'] = $due;
+		}
+		if ( array_key_exists( 'estimate_min', $fields ) ) {
+			if ( $node['depth'] < 2 ) {
+				return self::bad( 'office_no_estimate', 'Оценка есть только у задач и подзадач.' );
+			}
+			$estimate = null === $fields['estimate_min'] ? null : (int) $fields['estimate_min'];
+			if ( null !== $estimate && ( $estimate < self::ESTIMATE_MIN || $estimate > self::ESTIMATE_MAX ) ) {
+				return self::bad( 'office_bad_estimate', sprintf( 'Оценка: от %d минут до %d часов.', self::ESTIMATE_MIN, self::ESTIMATE_MAX / 60 ) );
+			}
+			$out['estimate_min'] = $estimate;
+		}
+		if ( array_key_exists( 'category_id', $fields ) ) {
+			if ( 0 !== $node['depth'] ) {
+				return self::bad( 'office_no_category', 'Категория есть только у проекта: задачи берут её у него.' );
+			}
+			$category = null === $fields['category_id'] ? null : (int) $fields['category_id'];
+			if ( null !== $category && ! Categories::exists( $category ) ) {
+				return self::bad( 'office_bad_category', 'Такой категории нет. Обнови страницу.' );
+			}
+			$out['category_id'] = $category;
+		}
+		if ( isset( $fields['calendar_off'] ) ) {
+			if ( 0 !== $node['depth'] ) {
+				return self::bad( 'office_no_calendar_flag', '«Не показывать в календаре» есть только у проекта.' );
+			}
+			$out['calendar_off'] = $fields['calendar_off'] ? 1 : 0;
+		}
+		return $out;
 	}
 
 	/**
@@ -678,6 +744,7 @@ final class Nodes {
 				self::ok( $wpdb->query( "DELETE FROM {$t['lists']} WHERE node_id IN ($ids_sql)" ) );
 				self::ok( $wpdb->query( "DELETE FROM {$t['prompts']} WHERE node_id IN ($ids_sql)" ) );
 				Comments::delete_for_nodes( $ids_sql );
+				Blocks::delete_for( 'node_id', $subtree );
 
 				if ( $is_project ) {
 					self::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['members']} WHERE project_id = %d", $id ) ) );
@@ -1006,11 +1073,17 @@ final class Nodes {
 			$out['group_id'] = $row['group_id'];
 			if ( office_can_manage() ) {
 				$out['color'] = in_array( $row['color'] ?? null, Projects::STATUSES, true ) ? $row['color'] : 'none';
+				// Календарь закрыт от клиентов целиком: срок, оценка, категория и признак им не отдаются (№ 414, 439).
+				$out['due_on']       = $row['due_on'];
+				$out['category_id']  = $row['category_id'];
+				$out['calendar_off'] = $row['calendar_off'];
 			}
 		}
 		if ( $task && office_can_manage() ) {
-			$out['has_board'] = $row['has_board'];
-			$out['pinned']    = $row['is_pinned'];
+			$out['has_board']    = $row['has_board'];
+			$out['pinned']       = $row['is_pinned'];
+			$out['due_on']       = $row['due_on'];
+			$out['estimate_min'] = $row['estimate_min'];
 		}
 		if ( $row['depth'] >= 1 && office_can_manage() ) {
 			$out['client_hidden'] = $row['client_hidden'];
@@ -1243,9 +1316,11 @@ final class Nodes {
 		foreach ( array( 'id', 'project_id', 'depth', 'position', 'board_position' ) as $key ) {
 			$row[ $key ] = (int) $row[ $key ];
 		}
-		foreach ( array( 'parent_id', 'group_id' ) as $key ) {
-			$row[ $key ] = null === $row[ $key ] ? null : (int) $row[ $key ];
+		foreach ( array( 'parent_id', 'group_id', 'category_id', 'estimate_min' ) as $key ) {
+			$row[ $key ] = null === ( $row[ $key ] ?? null ) ? null : (int) $row[ $key ];
 		}
+		$row['due_on']        = empty( $row['due_on'] ) ? null : (string) $row['due_on'];
+		$row['calendar_off']  = (bool) (int) ( $row['calendar_off'] ?? 0 );
 		$row['title']         = (string) $row['title'];
 		$row['is_archived']   = (bool) (int) $row['is_archived'];
 		$row['has_board']     = (bool) (int) ( $row['has_board'] ?? 0 );

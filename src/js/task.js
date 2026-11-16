@@ -9,6 +9,7 @@ import { initChecklists } from './checklists.js';
 import { initFiles } from './files.js';
 import { initExchange } from './markdown/exchange.js';
 import { confirmDialog } from './dialog.js';
+import { initTaskPlan } from './task-plan.js';
 
 export function initTask() {
   const main = document.querySelector('[data-task]');
@@ -27,6 +28,7 @@ export function initTask() {
   });
 
   initChips(main, id);
+  initTaskPlan(main, id, title);
   initMove(main, id, title);
   initNotes(id);
   initChecklists(id);

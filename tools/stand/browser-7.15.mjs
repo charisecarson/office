@@ -73,8 +73,9 @@ await page.keyboard.press('Escape');
 
 console.log('Кнопки в строке заголовка');
 await page.goto(`${BASE}/task/${T['А'].id}/`);
-const order = await page.locator('.page-head__pills > *').evaluateAll((els) => els.map((e) => (e.matches('[data-when-menu]') ? 'when' : e.querySelector('[aria-label^="Фокус"]') ? 'focus' : e.dataset.chipMenu ?? e.tagName)));
-check('порядок: статус, метка, фокус, даты', order.join() === 'status,flag,focus,when');
+// С шага 9.2 между «Фокус» и датами стоят пилюли «Срок» и «Оценка».
+const order = await page.locator('.page-head__pills > *').evaluateAll((els) => els.map((e) => (e.matches('[data-when-menu]') ? 'when' : e.matches('[data-due-menu]') ? 'due' : e.matches('[data-estimate-menu]') ? 'estimate' : e.querySelector('[aria-label^="Фокус"]') ? 'focus' : e.dataset.chipMenu ?? e.tagName)));
+check('порядок: статус, метка, фокус, срок, оценка, даты', order.join() === 'status,flag,focus,due,estimate,when', order);
 await page.click('.page-head__pills [data-when-menu] > summary');
 check('окошко дат открывается и показывает «Создана»', (await page.locator('.when__pop').innerText()).includes('Создана'));
 await page.keyboard.press('Escape');
