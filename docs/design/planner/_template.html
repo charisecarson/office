@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="cold")document.documentElement.dataset.theme=t}catch{}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Название экрана</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<!-- <link rel="stylesheet" href="screen.css"> -->
+</head>
+<body data-page="home"><!-- ключ из nav.js: home | projects | calendar | ... -->
+
+<main class="main" id="main">
+  <div class="mbar">
+    <button class="ibtn" type="button" id="navOpen" aria-label="Открыть меню"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="logo" aria-hidden="true"><svg width="24" height="24"><use href="#i-logo"/></svg></span>
+    <span>Онлайн-офис</span>
+  </div>
+  <header class="top">
+    <div class="top__lead"><h1 class="period">Название</h1></div>
+    <div class="top__acts">
+      <button class="btn btn--ink" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Действие</button>
+    </div>
+  </header>
+
+  <!-- содержимое экрана: карточки .pc, списки .grp, чипы .chip, кнопки .btn -->
+</main>
+
+<script src="nav.js"></script>
+<!-- <script src="screen.js"></script> -->
+</body>
+</html>
