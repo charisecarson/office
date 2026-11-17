@@ -1,19 +1,105 @@
+/* Главная: статистика, быстрая запись, дела на сегодня, проекты в работе. Данные условные, «сейчас» — 18 ноября 2026, 20:40. */
 (() => {
 'use strict';
-const { $, $$, toast } = window.UI;
+const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot } = window.UI;
 const now = new Date(2026, 10, 18, 20, 40);
 const hr = now.getHours();
 $('#greet').textContent = hr < 6 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
+$('#dateLine').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
 
+/* ---- дела на сегодня ---- */
+const TODAY = [
+  { n: 'Страница контактов', s: 'in_progress', p: 'Сайт студии «Лён»', t: '10:00 · 1 ч 30 мин' },
+  { n: 'Блок «Работы»: сетка и подписи', s: 'in_progress', p: 'Сайт студии «Лён»', f: 'urgent', t: 'до конца дня' },
+  { n: 'Покормить кота', s: 'done', t: 'каждый день', rep: true },
+  { n: 'Заказать продукты', s: 'none', t: 'каждую неделю', rep: true },
+  { n: 'Презентация для клиента', s: 'none', p: 'Фирменный стиль кофейни', f: 'imp', t: '15:00 · 1 ч' }
+];
+function row(t) {
+  return h('li', { class: 'tr2', 'data-s': t.s }, stBtn(t.s),
+    h('a', { class: 'tr2__t', href: t.p === 'Сайт студии «Лён»' ? 'task.html' : null, 'data-stub': t.p === 'Сайт студии «Лён»' ? null : 'Задача в макете не открывается' }, t.n),
+    h('span', { class: 'tr2__m' },
+      t.p && h('span', { class: 'due' }, t.p),
+      t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'),
+      h('span', { class: 'due' }, t.rep ? ic('repeat') : ic('clock'), t.t)));
+}
+function renderToday() {
+  $('#tdList').replaceChildren(...TODAY.map(row));
+  const done = TODAY.filter(t => t.s === 'done').length, work = TODAY.filter(t => t.s === 'in_progress').length;
+  $('#tdN').textContent = done + ' из ' + TODAY.length + ' сделано';
+  renderStats(done, work);
+}
+document.addEventListener('statuschange', e => {
+  const li = e.target.closest('.tr2'); if (!li) return;
+  const t = TODAY[[...li.parentNode.children].indexOf(li)]; if (t) { t.s = e.detail; renderToday(); }
+});
+$('#tdAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { TODAY.push({ n: e.target.value.trim(), s: 'none', t: 'без времени' }); e.target.value = ''; renderToday(); } });
+
+/* ---- не сделано ---- */
+const MISS = [
+  { n: 'Меню и ценники: собрать тексты', m: 'Фирменный стиль кофейни · пн, 16 ноября · 1 ч' },
+  { n: 'Статья про сетки: план', m: 'Онлайн-офис · вт, 17 ноября · 1 ч' },
+  { n: 'Согласование макетов с клиентом', m: 'Сайт студии «Лён» · срок вчера', red: true }
+];
+function renderMiss() {
+  $('#msN').textContent = MISS.length; $('#missN').textContent = MISS.length;
+  $('#msList').replaceChildren(...(MISS.length ? MISS.map((x, i) => h('div', { class: 'mi' }, h('div', { class: 'mi__t' }, x.n), h('div', { class: 'mi__m' + (x.red ? ' is-red' : '') }, x.m),
+    h('div', { class: 'mi__a' }, h('button', { class: 'sbtn', type: 'button', onclick: () => { MISS.splice(i, 1); renderMiss(); toast('Перенесено на сегодня'); } }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', onclick: () => { MISS.splice(i, 1); renderMiss(); toast('Перенесено на завтра'); } }, 'Завтра')))) : [h('p', { class: 'rb__e' }, 'Всё сделано или перенесено.')]));
+  $('#missCard').querySelector('.pc__s').textContent = MISS.length ? 'Показать список' : 'Всё сделано';
+}
+$('#missCard').addEventListener('click', () => { const s = $('#rcol'); if (s.hidden) setSide(true); $('#miss').scrollIntoView({ block: 'start' }); });
+
+/* ---- карточка «Сегодня» ---- */
+function renderStats(done, work) {
+  const total = TODAY.length, left = total - done - work, R = 30, C = 2 * Math.PI * R, ns = 'http://www.w3.org/2000/svg';
+  const seg = [['var(--st-done)', done], ['var(--accent)', work]];
+  let off = 0, g = '<circle cx="38" cy="38" r="30" stroke="var(--lane-2)"/>';
+  seg.forEach(([c, n]) => { if (n) { const len = C * n / total; g += `<circle cx="38" cy="38" r="30" stroke="${c}" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}"/>`; off += len; } });
+  const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 76 76'); s.setAttribute('class', 'donut'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = `<g transform="rotate(-90 38 38)" fill="none" stroke-width="9">${g}</g><text x="38" y="43" text-anchor="middle" font-size="15" font-weight="500" fill="var(--ink)" font-family="Jost,sans-serif">${done}/${total}</text>`;
+  $('#todayCard').replaceChildren(s, h('ul', { class: 'lg' },
+    h('li', {}, sdot('done'), 'Сделано', h('b', {}, String(done))), h('li', {}, sdot('in_progress'), 'В работе', h('b', {}, String(work))), h('li', {}, sdot('none'), 'Осталось', h('b', {}, String(left)))));
+}
+
+/* ---- проекты в работе ---- */
+const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html'], ['Фирменный стиль кофейни', 'in_progress', 5, 12], ['Онлайн-офис', 'in_progress', 14, 31]];
+$('#prN').textContent = PR.length + ' проекта';
+$('#prList').replaceChildren(...PR.map(([n, s, d, t, href]) => h('li', { class: 'pgi' },
+  h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n)),
+  h('div', { class: 'pgi__p' }, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
+
+/* ---- быстрая запись ---- */
 $('.quick .chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('.quick .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
 $('#quick').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#qi').value.trim(); if (!v) return;
-  toast('Добавлено: ' + v + ' (в макете не сохраняется)'); $('#qi').value = '';
+  const when = $('.quick .chip[aria-pressed=true]').textContent;
+  if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', t: 'без времени' }); renderToday(); }
+  toast('Добавлено: ' + v + ' (' + when.toLowerCase() + ')'); $('#qi').value = '';
 });
 $('#qaf').addEventListener('submit', () => { const n = $('#qa-n').value.trim(); if (n) toast('Задача «' + n + '» создана (в макете не сохраняется)'); $('#qaf').reset(); });
 
-/* тепловая карта: 12 недель по дням, пн сверху; данные условные */
+/* ---- правая колонка ---- */
+const side = $('#rcol'), sb = $('#sideToggle');
+function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
+sb.addEventListener('click', () => setSide(side.hidden));
+setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
+const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
+$('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 'project.html' }, 'Сайт студии «Лён»')),
+  h('div', { class: 'rb__box' }, h('span', { class: 'rb__sub' }, 'Страница контактов'), ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false))));
+
+/* ---- статистика: сворачивается ---- */
+const sBtn = $('#statsBtn');
+function setStats(on) {
+  $('#stats').hidden = !on; sBtn.setAttribute('aria-expanded', String(on));
+  sBtn.querySelector('span').textContent = on ? 'Скрыть статистику' : 'Показать статистику';
+  sBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
+  store.set('planner.stats', on ? '1' : '0');
+}
+sBtn.addEventListener('click', () => setStats($('#stats').hidden));
+setStats(store.get('planner.stats') !== '0');
+
+/* ---- тепловая карта: 12 недель по дням, пн сверху; данные условные ---- */
 const grid = $('#heat'), W = 12;
 let seed = 7, total = 0, best = 0, streak = 0, wd = 0, wdn = 0;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -24,10 +110,10 @@ for (let i = 0; i < W * 7; i++) {
   const d = new Date(start); d.setDate(start.getDate() + i);
   const el = document.createElement('i');
   const future = d > now, wk = (d.getDay() + 6) % 7 >= 5;
-  let n = future ? 0 : Math.max(0, Math.round(rnd() * (wk ? 3 : 8) - (wk ? 1.2 : 1)));
+  const n = future ? 0 : Math.max(0, Math.round(rnd() * (wk ? 3 : 8) - (wk ? 1.2 : 1)));
   if (!future) { total += n; best = Math.max(best, n); streak = n ? streak + 1 : 0; if (!wk) { wd += n; wdn++; } }
   const l = n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
-  el.dataset.l = l; el.style.setProperty('--l', l);
+  el.dataset.l = l;
   el.title = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + (future ? '' : ': ' + n);
   if (future) el.className = 'is-future';
   if (d.toDateString() === now.toDateString()) el.className = 'is-today';
@@ -37,4 +123,6 @@ $('#heatSum').textContent = total + ' задач за 12 недель';
 $('#hAvg').textContent = (wd / wdn).toFixed(1).replace('.', ',');
 $('#hBest').textContent = best;
 $('#hStreak').textContent = streak;
+
+renderToday(); renderMiss();
 })();

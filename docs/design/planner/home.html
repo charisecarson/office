@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="cold")document.documentElement.dataset.theme=t}catch{}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Главная</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="parts.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body data-page="home">
+
+<main class="main" id="main">
+  <div class="mbar">
+    <button class="ibtn" type="button" id="navOpen" aria-label="Открыть меню"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="logo" aria-hidden="true"><svg width="24" height="24"><use href="#i-logo"/></svg></span>
+    <span>Онлайн-офис</span>
+  </div>
+
+  <div class="stats" id="stats" role="group" aria-label="Статистика">
+    <section class="pc" aria-label="Сегодня"><h2 class="pc__l">Сегодня</h2><div class="pc__row" id="todayCard"></div></section>
+    <section class="pc" aria-label="Активность за 12 недель"><h2 class="pc__l">Активность <span class="pc__sub" id="heatSum"></span></h2>
+      <div class="pc__row">
+        <div class="heatw"><div class="heat" id="heat" role="img" aria-label="Сделано задач по дням за 12 недель"></div></div>
+        <dl class="hnum"><div><dt>В среднем за будний день</dt><dd id="hAvg"></dd></div><div><dt>Лучший день</dt><dd id="hBest"></dd></div><div><dt>Дней подряд</dt><dd id="hStreak"></dd></div></dl>
+      </div>
+    </section>
+    <button class="pc pc--red" type="button" id="missCard"><span class="pc__l">Не сделано</span><span class="pc__big" id="missN">0</span><span class="pc__s">Показать список</span><span class="pc__go"><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></span></button>
+  </div>
+
+  <header class="top2">
+    <div class="top2__t">
+      <h1 class="period" id="greet">Добрый день</h1>
+      <p class="top2__m" id="dateLine"></p>
+    </div>
+    <div class="top2__a">
+      <button class="tgl" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Скрыть статистику</span></button>
+      <button class="btn btn--ink" type="button" data-dialog="qa"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Новая задача</button>
+      <button class="ibtn" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol" aria-label="Не сделано и чек-листы" title="Не сделано и чек-листы"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg></button>
+    </div>
+  </header>
+
+  <form class="quick" id="quick" role="search" aria-label="Быстро записать дело">
+    <label class="quick__f"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="qi" placeholder="Что нужно сделать? Например: позвонить клиенту" autocomplete="off" aria-label="Что нужно сделать"><kbd>Enter</kbd></label>
+    <div class="chips" role="group" aria-label="Куда записать">
+      <button class="chip" type="button" aria-pressed="true">На сегодня</button>
+      <button class="chip" type="button" aria-pressed="false">На завтра</button>
+      <button class="chip" type="button" aria-pressed="false">Без даты</button>
+    </div>
+  </form>
+
+  <section class="today" aria-labelledby="td-t">
+    <div class="today__h"><h2 id="td-t">На сегодня</h2><span id="tdN"></span><a class="today__all" href="calendar.html">Открыть календарь<svg class="ic ic--s" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+    <ul class="today__l" id="tdList"></ul>
+    <label class="addf"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="tdAdd" placeholder="Новое дело на сегодня" aria-label="Новое дело на сегодня"><kbd>Enter</kbd></label>
+  </section>
+
+  <section class="today" aria-labelledby="pr-t">
+    <div class="today__h"><h2 id="pr-t">Проекты в работе</h2><span id="prN"></span><a class="today__all" href="projects.html">Все проекты<svg class="ic ic--s" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+    <ul class="pgrid" id="prList"></ul>
+  </section>
+</main>
+
+<aside class="rcol" id="rcol" aria-label="Не сделано и чек-листы">
+  <div class="rcol__in">
+    <section aria-labelledby="ms-t" id="miss">
+      <div class="rb__h"><h2 id="ms-t">Не сделано</h2><span class="cnt cnt--red" id="msN"></span></div>
+      <div class="rb__list" id="msList"></div>
+    </section>
+    <section aria-labelledby="rc-t">
+      <div class="rb__h"><h2 id="rc-t">Чек-листы в работе</h2></div>
+      <div class="rb__list" id="rcl"></div>
+    </section>
+  </div>
+</aside>
+
+<dialog id="qa" aria-labelledby="qa-t">
+  <form method="dialog" id="qaf">
+    <div class="dlg">
+      <h2 id="qa-t">Новая задача</h2>
+      <div class="fld"><label for="qa-n">Название</label><input class="inp" id="qa-n" maxlength="255" required autocomplete="off"></div>
+      <div class="fld"><label for="qa-p">Проект</label><select class="sel" id="qa-p"><option>Без проекта</option><option>Сайт студии «Лён»</option><option>Онлайн-офис</option><option>Фирменный стиль кофейни</option></select></div>
+    </div>
+    <div class="dlg__f"><button class="btn btn--line" type="button" data-close>Отменить</button><button class="btn btn--primary" type="submit">Создать задачу</button></div>
+  </form>
+</dialog>
+
+<div class="menu" id="menu" hidden></div>
+<script src="nav.js"></script>
+<script src="parts.js"></script>
+<script src="home.js"></script>
+</body>
+</html>
