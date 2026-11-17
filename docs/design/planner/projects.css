@@ -7,7 +7,16 @@
 .setp__p{display:flex;flex-wrap:wrap;align-items:center;gap:12px clamp(20px,calc(20px + (100cqw - 1032px) * .08),44px)}
 .prop{display:grid;gap:2px}
 .prop__l{color:var(--ink-3);font-size:12px;white-space:nowrap}
-.prop__t{display:inline-flex;align-items:center;height:26px;font-size:15px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.prop__v{display:inline-flex;align-items:center;gap:6px;height:26px;margin:0 -6px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:15px;font-weight:500;white-space:nowrap;transition:background-color .15s}
+.prop__v:not(:disabled):hover,.prop__v[aria-pressed=true]{background:var(--lane)}
+.prop__v:disabled{color:var(--ink-3);cursor:default}
+.prop__v .ic{color:var(--ink-3)}
+.prop__v--late:not(:disabled){color:var(--red)}
+.prop__v--late:not(:disabled) .ic{color:var(--red)}
+.prop__v--soon:not(:disabled){color:var(--amber)}
+.prop__v--soon:not(:disabled) .ic{color:var(--amber)}
+.prop__v--new .ic{color:var(--accent)}
+.prop__s{color:var(--ink-3);font-size:13px;font-weight:400}
 .setp__b{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .setp .tgl{padding:0 12px;background:var(--lane);white-space:nowrap}
 .setp .tgl:hover{background:var(--lane-2)}
