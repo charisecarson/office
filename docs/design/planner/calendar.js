@@ -498,7 +498,7 @@ function renderSide() {
   const miss = tasks.filter(isMissed), missedCount = miss.length + overdue.length;
   if (missedCount) {
     const box = h('section', { class: 'blk miss-box', 'aria-labelledby': 'miss-t' }, h('div', { class: 'blk__head' }, h('h2', { id: 'miss-t' }, 'Не сделано'), h('span', { class: 'cnt cnt--red' }, missedCount), close));
-    const acts = drop => h('div', { class: 'mi__acts' }, h('span', { class: 'mi__l' }, 'Перенести:'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'today' }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'tomorrow' }, 'Завтра'), drop ? h('button', { class: 'sbtn mi__drop', type: 'button', 'data-mv': 'drop' }, 'Убрать из календаря') : null);
+    const acts = drop => h('div', { class: 'mi__acts' }, h('span', { class: 'mi__l' }, 'Перенести:'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'today' }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'tomorrow' }, 'Завтра'), drop ? h('button', { class: 'sbtn mi__drop', type: 'button', 'data-mv': 'drop', title: 'Убрать из календаря', 'aria-label': 'Убрать из календаря' }, 'Убрать') : null);
     miss.forEach(t => box.append(h('div', { class: 'mi', 'data-id': t.id },
       h('div', { class: 'mi__title' }, t.title),
       h('div', { class: 'mi__meta' }, [t.p ? PRJ[t.p] : 'Дело', weekdayAt(t.day, true) + ', ' + dateLabelAt(t.day), t.moved ? 'переносилась ' + t.moved + ' раза' : ''].filter(Boolean).join(' · ')),
@@ -512,6 +512,7 @@ function renderSide() {
   const sec = h('section', { class: 'blk', 'aria-labelledby': 'pool-t', id: 'pool' });
   sec.append(h('div', { class: 'blk__head' }, h('h2', { id: 'pool-t' }, 'Не распределено'), h('span', { class: 'cnt' }, pool.length),
     h('button', { class: 'ibtn', type: 'button', id: 'fltBtn', 'aria-pressed': String(flt.open), 'aria-label': 'Фильтр', title: 'Фильтр' }, ic('sliders')), missedCount ? null : close));
+  sec.append(h('p', { class: 'side__hint' }, 'Перетащи дело на день в календаре или нажми на значок календаря.'));
   sec.append(h('div', { class: 'flt', id: 'flt', hidden: !flt.open },
     h('select', { class: 'sel', id: 'fltP', 'aria-label': 'Проект' }, [['all', 'Все проекты и дела'], ...Object.entries(PRJ), ['none', 'Только дела']].map(([v, l]) => h('option', { value: v, selected: v === flt.p }, l))),
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Статус' }, [['in_progress', 'В работе'], ['none', 'Без статуса'], ['paused', 'Пауза']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'data-st': v, 'aria-pressed': String(flt.s[v]) }, l)))));
@@ -524,7 +525,7 @@ function renderSide() {
     if (g.single) { sec.append(h('div', { class: 'grp grp--flat' }, poolRow(items[0]))); return; }
     if (g.k === 'dela') { sec.append(h('div', { class: 'grp grp--flat' }, items.map(t => poolRow(t)), h('label', { class: 'addrow' }, ic('plus', 'ic--s'), h('input', { type: 'text', placeholder: 'Добавить дело', 'aria-label': 'Добавить дело', 'data-add': 'pool' })))); return; }
     sec.append(h('details', { class: 'grp', 'data-g': g.id, open: groupOpen[g.id] },
-      h('summary', {}, h('span', { class: 'grp__t' }, g.t), g.s ? h('span', { class: 'tag' }, g.s) : h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
+      h('summary', {}, h('span', { class: 'grp__t' }, g.t, g.s ? h('small', {}, g.s) : null), h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
       h('div', { class: 'grp__list' }, items.map(t => poolRow(t)))));
   });
   if (!pool.length) sec.append(h('p', { class: 'lbl' }, 'Под фильтр ничего не подошло'));
