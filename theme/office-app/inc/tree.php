@@ -31,6 +31,7 @@ function office_blank_node( int $depth ): array {
 		'url'           => '#',
 		'client_hidden' => false,
 		'pinned'        => false,
+		'due_on'        => null,
 		'comments'      => array(
 			'total'  => 0,
 			'unread' => 0,
@@ -62,8 +63,9 @@ function office_hide_mark(): string {
  * @param array<string,mixed> $node    Узел из Nodes::tree() или Nodes::branch().
  * @param bool                $nest    Выводить подзадачи.
  * @param bool                $to_list Кнопка «В чек-лист проекта» (экран проекта, только команде).
+ * @param bool                $due     Колонка срока (дерево на экране проекта; клиенту срок не приходит, колонка пуста).
  */
-function office_tree_row( array $node, bool $nest = true, bool $to_list = false ): void {
+function office_tree_row( array $node, bool $nest = true, bool $to_list = false, bool $due = false ): void {
 	$id       = (int) $node['id'];
 	$status   = (string) $node['status'];
 	$flag     = (string) $node['flag'];
@@ -103,6 +105,19 @@ function office_tree_row( array $node, bool $nest = true, bool $to_list = false 
 		);
 	}
 	echo '<span class="twist">' . ( $children ? office_icon( 'chev-right', 'icon--sm' ) : '' ) . '</span></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+	if ( $due ) {
+		$due_on = (string) ( $node['due_on'] ?? '' );
+		$past   = '' !== $due_on && $due_on < wp_date( 'Y-m-d' );
+		$day    = office_day_label( $due_on );
+		printf(
+			'<span class="row__sub row__sub--due" data-due%s%s>%s%s</span>',
+			$past ? ' data-past' : '',
+			'' !== $day ? ' title="' . esc_attr( ( $past && 'done' !== $status ? 'Срок прошёл: ' : 'Срок: ' ) . $day ) . '"' : '',
+			'' !== $day ? office_icon( 'calendar', 'icon--sm' ) : '', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			esc_html( $day )
+		);
+	}
 
 	echo '<span class="row__sub row__sub--check"';
 	if ( $check['total'] > 0 ) {
@@ -167,7 +182,7 @@ function office_tree_row( array $node, bool $nest = true, bool $to_list = false 
 	if ( $children ) {
 		printf( '<ul data-list data-parent="%d">', (int) $id );
 		foreach ( $children as $child ) {
-			office_tree_row( $child, true, $to_list );
+			office_tree_row( $child, true, $to_list, $due );
 		}
 		echo '</ul></details>';
 	}
@@ -211,7 +226,7 @@ function office_direction( array $dir ): void {
 		<ul class="tree" id="d<?php echo (int) $id; ?>-list" data-list data-parent="<?php echo (int) $id; ?>" data-sort-group="tasks">
 			<?php
 			foreach ( $tasks as $task ) {
-				office_tree_row( $task, true, true );
+				office_tree_row( $task, true, true, true );
 			}
 			?>
 		</ul>

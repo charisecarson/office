@@ -124,8 +124,8 @@ console.log('\nЗадача: «Запланировать» и окно «Ког
 await page.click('[data-cal-add]');
 await page.waitForSelector('dialog[open]');
 const dlg = 'dialog[open]';
-check('окно «Когда»: заголовок, название задачи, поля «День», «Время начала», «Длительность»', (await text(page, `${dlg} .dialog__title`)) === 'Когда' && (await text(page, `${dlg} .dialog__text`)) === T.title
-  && (await page.locator(`${dlg} .field__label`).allInnerTexts()).join('|') === 'День|Время начала|Длительность');
+check('окно «Когда»: заголовок, название задачи, поля «День», «По какой день», «Время начала», «Длительность», «Повтор»', (await text(page, `${dlg} .dialog__title`)) === 'Когда' && (await text(page, `${dlg} .dialog__text`)) === T.title
+  && (await page.locator(`${dlg} .field__label:visible`).allInnerTexts()).join('|') === 'День|По какой день|Время начала|Длительность|Повтор');
 check('день — сегодня, времени нет, длительность — остаток оценки', (await page.inputValue(`${dlg} [name="day"]`)) === today && (await page.inputValue(`${dlg} [name="start"]`)) === '' && (await page.inputValue(`${dlg} [name="duration"]`)) === '270');
 check('остаток не из списка подписан как остаток оценки', /4 ч 30 мин — остаток оценки/.test(await page.locator(`${dlg} [name="duration"] option:checked`).innerText()));
 check('у нового блока кнопки: «Отменить» и «Запланировать», «Убрать из календаря» нет', (await page.locator(`${dlg} .dialog__foot .btn`).allInnerTexts()).map((x) => x.trim()).join('|') === 'Отменить|Запланировать');
@@ -194,8 +194,8 @@ await s.api('/blocks', { method: 'POST', body: { node_id: T.id, day: add(today, 
 await open(page, `/task/${T.id}/`);
 const lineText = await text(page, '[data-cal-line]');
 check('прошедший блок без отметки подписан «не сделано» и открывается', /не сделано/.test(await page.locator('[data-cal-block]').first().innerText()), await page.locator('[data-cal-block]').allInnerTexts());
-check('сделанный блок в списке не стоит, а считается: «сделано блоков: 1»', /сделано блоков: 1/.test(lineText) && (await page.locator('[data-cal-block]').count()) === 2, lineText);
-check('повтор и многодневный блок показаны текстом (правка — шаг 9.2.1)', lineText.includes(`с ${human(add(today, 4))}, каждый день, 08:00`) && lineText.includes(`${human(add(today, 6))} – ${human(add(today, 8))}`), lineText);
+check('сделанный блок в списке не стоит, а считается: «сделано блоков: 1»', /сделано блоков: 1/.test(lineText) && (await page.locator('[data-cal-block]').count()) === 4, lineText);
+check('повтор и многодневный блок стоят в строке кнопками (их правка — browser-9.2.1)', (await page.locator('[data-cal-block]').count()) === 4 && lineText.includes(`с ${human(add(today, 4))}, каждый день, 08:00`) && lineText.includes(`${human(add(today, 6))} – ${human(add(today, 8))}`), lineText);
 check('«распределено» считает все блоки: 1 ч 30 мин', (await text(page, '[data-cal-sum]')) === 'распределено 1 ч 30 мин из 4 ч 30 мин', await text(page, '[data-cal-sum]'));
 check('шапка не прыгает: строка занимает место до скрипта', (await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-cal-line]')).minHeight))) >= 32);
 

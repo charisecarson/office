@@ -1724,6 +1724,18 @@ ul.plan-list .pitem__sector { display: none; }
 .cal-line__label, .cal-line__text, .cal-line__sum { color: var(--ink-2); font-size: var(--fz-sm); }
 .cal-line__list { display: contents; }
 .cal-line__sum { font-variant-numeric: tabular-nums; }
+/* Длинная подпись серии повтора переносится внутри кнопки, а не распирает шапку */
+.cal-line .btn--raised { max-width: 100%; height: auto; min-height: 28px; padding-block: 4px; border-radius: 14px; white-space: normal; text-align: left; }
+
+/* Окно «Когда»: два поля в ряд (на узком экране встают друг под другом), выключенное поле, скрытое поле */
+.field-pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.field-pair > .field { flex: 1 1 130px; }
+.field[hidden] { display: none; }
+.input:disabled { opacity: 0.45; cursor: default; }
+
+/* Срок в строке дерева проекта: своя колонка, как счётчик постов; прошедший срок незавершённой задачи — красный */
+.row__sub--due { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; width: 136px; font-size: var(--fz-sm); white-space: nowrap; }
+.trow:not([data-done]) .row__sub--due[data-past] { color: var(--urgent); }
 
 /* Действие слева в подвале окна: «Убрать из календаря», «Убрать срок» */
 .dialog__foot .dialog__aside { margin-right: auto; }

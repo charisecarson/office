@@ -168,7 +168,7 @@ final class Blocks {
 			$sum         += (int) $row['duration_min'];
 			$item         = self::shape( $row );
 			$item['open'] = self::is_open( $row, $today );
-			$item['next'] = null !== $row['repeat_kind'] ? Calendar::next_on_or_after( $row, $today ) : null;
+			$item['next'] = null !== $row['repeat_kind'] ? self::next_free( $row, $today ) : null;
 			$list[]       = $item;
 		}
 		return array(
@@ -179,6 +179,30 @@ final class Blocks {
 			'planned_min'  => $sum,
 			'blocks'       => $list,
 		);
+	}
+
+	/**
+	 * Ближайший повтор серии не раньше даты, у которого нет отметки: не сделан и не убран. С ним экран задачи открывает
+	 * окно «Когда», и «Только этот день» относится к нему (шаг 9.2.1). Нет такого среди ближайших 60 повторов — null.
+	 *
+	 * @param array<string,mixed> $row  Серия.
+	 * @param string              $date Дата.
+	 */
+	private static function next_free( array $row, string $date ): ?string {
+		$day = Calendar::next_on_or_after( $row, $date );
+		if ( null === $day ) {
+			return null;
+		}
+		global $wpdb;
+		$marks = Schema::table( 'block_marks' );
+		$taken = array_flip( (array) $wpdb->get_col( $wpdb->prepare( "SELECT day FROM $marks WHERE block_id = %d AND day >= %s", $row['id'], $day ) ) );
+		for ( $i = 0; $i < 60 && null !== $day; $i++ ) {
+			if ( ! isset( $taken[ $day ] ) ) {
+				return $day;
+			}
+			$day = Calendar::next_on_or_after( $row, Calendar::add( $day, 1 ) );
+		}
+		return null;
 	}
 
 	/**

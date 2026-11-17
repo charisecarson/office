@@ -76,7 +76,7 @@ office_view(
 	)
 );
 ?>
-<template data-row-template><?php office_tree_row( office_blank_node( 2 ), false, true ); ?></template>
+<template data-row-template><?php office_tree_row( office_blank_node( 2 ), false, true, true ); ?></template>
 <template data-dir-template>
 	<?php
 	office_direction(
