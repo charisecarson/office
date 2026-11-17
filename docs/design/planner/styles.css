@@ -229,7 +229,7 @@ dialog::backdrop{background:var(--backdrop)}
 }
 
 /* ---------- Тёмная тема ---------- */
-:root[data-theme=dark],:root:not([data-theme=dark]):not([data-theme=cold]) .side,:root[data-theme=cold] :is(.side,.rcol){
+:root[data-theme=dark],:root:not([data-theme=dark]):not([data-theme=cold]) .side,:root[data-theme=cold] .side{
   --pj-1:#E08A74;--pj-2:#7FA6E0;--pj-3:#8FBF8A;--pj-4:#E0B866;--pj-5:#BC92D6;--pj-6:#6FC4C4;
   color-scheme:dark;
   --canvas:#242529;
@@ -244,9 +244,9 @@ dialog::backdrop{background:var(--backdrop)}
   --ink:#F3F1EA;
   --ink-2:#CDCBC4;
   --ink-3:#A0A0A6;
-  --accent:#FEF27A;
-  --accent-h:#F2E45E;
-  --accent-bg:#46432A;
+  --accent:#d3ae75;
+  --accent-h:#e3c08b;
+  --accent-bg:#4A4130;
   --on-accent:#1E1B16;
   --green:#8FB580;
   --red: #e0a29c;
@@ -265,7 +265,7 @@ dialog::backdrop{background:var(--backdrop)}
   --nav-tip:#4A4C55;
   --toast-bg:#DCDCDC;
   --toast-fg:#1E1B16;
-  --toast-btn:#2B44D6;
+  --toast-btn:#6B4E1F;
   --task-ink:#ECE9E1;
   --done-bg:#2F3037;
   --past:#2B2C32;
@@ -314,6 +314,7 @@ dialog::backdrop{background:var(--backdrop)}
 :root:not([data-theme=dark]) :is(.side,.rcol) :is(.cnt--red){background:#D95C52;color:#fff}
 :root[data-theme=dark] .nav{border-right:1px solid #2E2F35}
 :root[data-theme=dark] .nav :focus-visible{outline-color:var(--accent)}
+:root[data-theme=dark] .navp .sdot[data-s=in_progress]{background:var(--accent)}
 :root[data-theme=dark] .ni[aria-current]{background:var(--surface);color:var(--ink)}
 :root[data-theme=dark] .cnt--red{background:#D95C52;color:#fff}
 :root[data-theme=dark] .seg,:root[data-theme=dark] .ibtn--seg{background:var(--surface)}
@@ -321,129 +322,136 @@ dialog::backdrop{background:var(--backdrop)}
 :root[data-theme=dark] .seg>[aria-pressed=true],:root[data-theme=dark] .pnav .pnav__today{background:var(--lane-2);box-shadow:none}
 :root[data-theme=dark] .sel,:root[data-theme=dark] .inp{color:var(--ink)}
 
-/* ---------- Холодная светлая тема ---------- */
+/* ---------- Холодная светлая тема: почти белые поверхности, серо-синие нейтрали ---------- */
 :root[data-theme=cold]{
   color-scheme:light;
-  --canvas:#E8F1F8;
-  --surface:#F7FBFE;
-  --day-bg:#F7FBFE;
-  --lane:#DEEAF4;
-  --lane-2:#CBDDEC;
-  --lane-3:#B7CEE2;
-  --track:#CBDDEC;
-  --line:#D6E4F0;
-  --line-2:#B7CEE2;
-  --ink:#10212F;
-  --ink-2:#30475B;
-  --ink-3:#46607A;
-  --accent:#0A66C2;
-  --accent-h:#08529D;
-  --accent-bg:#D9EAF9;
-  --accent-soft:#8FBDE8;
-  --green:#7DB7A4;
+  --canvas:#EEF1F4;
+  --surface:#FFFFFF;
+  --day-bg:#FFFFFF;
+  --lane:#E8ECF0;
+  --lane-2:#DAE0E6;
+  --lane-3:#C8D1DA;
+  --track:#DAE0E6;
+  --line:#E2E7EC;
+  --line-2:#CBD3DB;
+  --ink:#15202B;
+  --ink-2:#3B4957;
+  --ink-3:#5B6977;
+  --accent:#2A62B8;
+  --accent-h:#1F4F9A;
+  --accent-bg:#E4ECF8;
+  --accent-soft:#9DB7DE;
+  --green:#7FAE9C;
   --amber:#8A5200;
   --amber-fill:#EFA43A;
   --amber-bg:#FBEFD6;
   --red:#8F2D32;
-  --red-bg:#F2D6DA;
-  --red-bg-h:#E6BBC1;
-  --hover:rgba(16,33,47,.06);
+  --red-bg:#F3DCDD;
+  --red-bg-h:#E8C4C7;
+  --hover:rgba(21,32,43,.06);
   --ring-miss:#C25A4F;
-  --task-fill:#DEEAF4;
-  --task-line:#CBDDEC;
-  --axis-ink:#46607A;
-  --solid:#133A5E;
+  --task-fill:#E8ECF0;
+  --task-line:#DAE0E6;
+  --axis-ink:#5B6977;
+  --solid:#1F2F3F;
   --on-solid:#fff;
-  --solid-h:#1B507F;
+  --solid-h:#2E4357;
   --on-accent:#fff;
-  --nav-bg:#14263A;
-  --nav-tip:#2F4D6E;
-  --toast-bg:#14263A;
+  --st-pause:#B5BEC8;
+  --st-done:#8FAAD2;
+  --rcol-bg:#FFFFFF;
+  --rcol-blk:#F3F6F9;
+  --nav-bg:#1A2733;
+  --nav-tip:#34495C;
+  --toast-bg:#1A2733;
   --toast-fg:#fff;
-  --toast-btn:#8FBDE8;
-  --task-ink:#1B3347;
-  --done-bg:#EDF4FA;
-  --past:#F0F6FB;
-  --grid:#D2E1ED;
-  --link:#7B91A5;
-  --bar:#5F7D96;
-  --bar-2:#A9C2D8;
+  --toast-btn:#9DB7DE;
+  --task-ink:#1E2B38;
+  --done-bg:#F4F6F8;
+  --past:#F5F7F9;
+  --grid:#E1E6EB;
+  --link:#8593A0;
+  --bar:#66788A;
+  --bar-2:#B3BFCA;
   --over-fill:#DDB06A;
-  --dash:#C2D7E8;
+  --dash:#C5CED7;
   --over-dh:#EEE6CF;
-  --free-bg:#D3EDE6;
-  --free-fg:#1E5C52;
+  --free-bg:#DCEBE4;
+  --free-fg:#276050;
   --over-bg:#F3DFB0;
   --over-fg:#664104;
-  --hatch-c:rgba(16,33,47,.05);
-  --sh-hover:0 3px 10px #10212F16;
-  --backdrop:rgba(16,33,47,.4);
-  --sh-1:0 1px 2px rgba(16,33,47,.07),0 3px 10px rgba(16,33,47,.05);
-  --sh-2:0 2px 4px rgba(16,33,47,.07),0 10px 24px rgba(16,33,47,.1);
-  --sh-pop:0 18px 44px rgba(16,33,47,.2),0 2px 6px rgba(16,33,47,.07);
-  --pj-1:#C2593F;--pj-2:#0A66C2;--pj-3:#2E8B7A;--pj-4:#B8892F;--pj-5:#7A5BB0;--pj-6:#1E8CA8;
+  --hatch-c:rgba(21,32,43,.05);
+  --sh-hover:0 3px 10px #15202B16;
+  --backdrop:rgba(21,32,43,.4);
+  --sh-1:0 1px 2px rgba(21,32,43,.07),0 3px 10px rgba(21,32,43,.05);
+  --sh-2:0 2px 4px rgba(21,32,43,.07),0 10px 24px rgba(21,32,43,.1);
+  --sh-pop:0 18px 44px rgba(21,32,43,.2),0 2px 6px rgba(21,32,43,.07);
+  --pj-1:#C2593F;--pj-2:#2A62B8;--pj-3:#2E8B7A;--pj-4:#B8892F;--pj-5:#7A5BB0;--pj-6:#1E8CA8;
 }
-/* правая колонка в холодной теме — тёмно-синяя */
-:root[data-theme=cold] :is(.side,.rcol){
+/* календарная колонка в холодной теме — тёмный графит с холодным оттенком */
+:root[data-theme=cold] .side{
   color-scheme:dark;
-  --pj-1:#F0997F;--pj-2:#7CC4FF;--pj-3:#7DD3BD;--pj-4:#E8C06E;--pj-5:#C3A4EA;--pj-6:#6FD0E6;
-  --rcol-bg:#14263A;
-  --rcol-blk:#1E3550;
-  --canvas:#14263A;
-  --surface:#1E3550;
-  --day-bg:#1E3550;
-  --lane:#26405C;
-  --lane-2:#2F4D6E;
-  --lane-3:#3B5B7F;
-  --track:#2F4D6E;
-  --line:#33506E;
-  --line-2:#3E5D7E;
-  --ink:#EAF3FA;
-  --ink-2:#BFD0DF;
-  --ink-3:#93AABF;
-  --accent:#7CC4FF;
-  --accent-h:#5DB1F5;
-  --accent-bg:#1F4468;
-  --on-accent:#0E1D2C;
+  --pj-1:#F0997F;--pj-2:#8DB8EC;--pj-3:#7DD3BD;--pj-4:#E8C06E;--pj-5:#C3A4EA;--pj-6:#6FD0E6;
+  --rcol-bg:#1A2733;
+  --rcol-blk:#243545;
+  --canvas:#1A2733;
+  --surface:#243545;
+  --day-bg:#243545;
+  --lane:#2C4054;
+  --lane-2:#36506A;
+  --lane-3:#435C74;
+  --track:#36506A;
+  --line:#34475A;
+  --line-2:#41576C;
+  --ink:#ECF1F5;
+  --ink-2:#C3CED9;
+  --ink-3:#98A8B8;
+  --accent:#8DB8EC;
+  --accent-h:#74A6E2;
+  --accent-bg:#2A425C;
+  --on-accent:#10202F;
   --red:#F0A9A9;
   --red-bg:#6A3640;
   --red-bg-h:#84444F;
   --amber:#ECCA87;
   --amber-bg:#5F5440;
   --hover:rgba(255,255,255,.08);
-  --solid:#7CC4FF;
-  --on-solid:#0E1D2C;
-  --solid-h:#9AD3FF;
-  --task-ink:#E3EEF7;
-  --done-bg:#1B3049;
-  --past:#182C42;
-  --grid:#2B4561;
-  --link:#7C93A9;
-  --bar:#7C93A9;
-  --bar-2:#6A8299;
-  --dash:#37557A;
+  --solid:#8DB8EC;
+  --on-solid:#10202F;
+  --solid-h:#A8CAF2;
+  --task-ink:#E3EBF2;
+  --done-bg:#1F2E3D;
+  --past:#1D2B39;
+  --grid:#2D4156;
+  --link:#7D8FA1;
+  --bar:#7D8FA1;
+  --bar-2:#687C8F;
+  --dash:#3B5269;
   --free-bg:#1F4A47;
   --free-fg:#A8E3D4;
   --over-bg:#5E5438;
   --over-fg:#F4D58F;
-  --load-fill:#7C93A9;
-  --task-fill:#2F4D6E;
-  --task-line:#3E5D7E;
-  --axis-ink:#8DA5BA;
+  --load-fill:#7D8FA1;
+  --task-fill:#36506A;
+  --task-line:#41576C;
+  --axis-ink:#8DA0B2;
   --hatch-c:rgba(255,255,255,.045);
   --sh-hover:0 3px 10px rgba(0,0,0,.4);
   --sh-1:0 1px 2px rgba(0,0,0,.3),0 3px 10px rgba(0,0,0,.2);
   --sh-2:0 2px 4px rgba(0,0,0,.3),0 10px 24px rgba(0,0,0,.35);
   color:var(--ink);
 }
-:root[data-theme=cold] .nav{border-right:1px solid #0F1D2D}
+:root[data-theme=cold] .nav{border-right:1px solid #121D28}
 :root[data-theme=cold] .nav :focus-visible{outline-color:#fff}
+:root[data-theme=cold] .navp .sdot[data-s=in_progress]{background:#8DB8EC}
 
 /* ---------- Панель проектов рядом с рельсой ---------- */
 .nav{--pj-1:#E08A74;--pj-2:#7FA6E0;--pj-3:#8FBF8A;--pj-4:#E0B866;--pj-5:#BC92D6;--pj-6:#6FC4C4}
 .ic--logo{width:26px;height:26px;stroke:none}
 .navp{position:fixed;z-index:38;left:var(--nav-w);top:0;bottom:0;width:304px;display:flex;flex-direction:column;gap:2px;padding:18px 12px 14px;overflow:hidden;background:var(--nav-bg);color:#fff;border-left:1px solid rgba(255,255,255,.08);box-shadow:var(--sh-pop);opacity:0;transform:translateX(-14px);transition:opacity .2s var(--ease),transform .26s var(--ease)}
-.navp__list{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.navp__list{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:none}
+.navp__list::-webkit-scrollbar,.nav::-webkit-scrollbar{display:none}
+.nav{scrollbar-width:none}
 .navp[data-open]{opacity:1;transform:none}
 .navp :focus-visible{outline-color:#fff;outline-offset:-2px}
 .navp__h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;padding:0 0 0 2px}

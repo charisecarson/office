@@ -78,7 +78,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button.flb'); if (!b) return;
   menu(b, FLAGS.map(([k, n]) => ({ label: n, current: b.dataset.f === k, fn: () => setFlag(b, k) })));
 });
-const newBadge = n => h('span', { class: 'newc', title: 'Непрочитанных комментариев клиента: ' + n }, n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'новый' : 'новых'));
+const newBadge = n => h('span', { class: 'newc', title: 'Новых комментариев клиента: ' + n }, ic('message'), n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'новый' : 'новых'));
 const hidIcon = () => h('span', { class: 'hid', role: 'img', title: 'Скрыто от клиентов', 'aria-label': 'Скрыто от клиентов' }, ic('eye-off'));
 /* Шапка чек-листа задачи в правой колонке: направление, статус, название-ссылка, счётчик, переход к задаче */
 const taskHead = (s, dir, name, done, total, href) => h('div', { class: 'rb__th' }, h('span', { class: 'rb__sub' }, dir),
