@@ -75,11 +75,10 @@
 .today__all:hover{text-decoration:underline;text-underline-offset:3px}
 .today__l{display:grid;--tw:116px}
 .pgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.pgi{position:relative;display:grid;gap:8px;padding:12px 14px;border-radius:var(--r);background:var(--lane)}
+.pgi{position:relative;display:grid;gap:8px;padding:12px 14px;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line-2)}
 .pgi__t{display:flex;align-items:center;gap:8px}
 .pgi__n{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;text-align:left;font-size:15.5px;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .pgi__n::after{content:"";position:absolute;inset:0;border-radius:inherit}
-.pgi .bar{background:var(--surface)}
 .pgi__p{display:flex;align-items:center;gap:10px;color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
 .pgi__p .bar{flex:1}
 .pgi .st{position:relative;z-index:1}

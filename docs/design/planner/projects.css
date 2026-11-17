@@ -31,8 +31,8 @@
 .navg__s .chip:hover,.navg__s .chip[aria-expanded=true]{background:var(--hover);color:var(--ink)}
 .navg__f .chip{background:none;color:var(--ink-2)}
 .navg__f .chip:hover{background:var(--hover);color:var(--ink)}
-.navg__f .chip[aria-pressed=true]{background:var(--accent-bg);color:var(--accent)}
-.navg__f .chip[aria-pressed=true]:hover{background:color-mix(in srgb,var(--accent) 16%,var(--accent-bg))}
+.navg__f .chip[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:500;box-shadow:var(--sh-1)}
+.navg__f .chip[aria-pressed=true]:hover{background:var(--surface)}
 .navg__f .seg{margin-left:auto;background:var(--surface)}
 .navg__f .seg>[aria-pressed=true]{background:var(--lane-2);box-shadow:none}
 .seg .ic{margin-right:6px;vertical-align:-2px}
