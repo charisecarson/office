@@ -469,7 +469,8 @@ function renderLoad() {
             : free ? h('span', { class: 'badge badge--free' }, 'Свободно ' + fmtDur(free)) : null),
         loadChart(days))),
     h('section', { class: 'pc pc--tasks', 'aria-label': 'Задачи' },
-      h('h2', { class: 'pc__l' }, 'Задачи'),
+      h('div', { class: 'pc__hd' }, h('h2', { class: 'pc__l' }, 'Задачи'),
+        h('button', { class: 'btn btn--quiet btn--s', type: 'button', 'data-stats': true, 'aria-haspopup': 'dialog', title: 'Статистика недели' }, ic('chart'), 'Статистика')),
       h('div', { class: 'tsets' },
         taskSet('Сегодня', { done: dayDone, miss: missed, total: day.length + missed }),
         taskSet('За неделю', { done, miss: late, total: count }))),
@@ -837,7 +838,7 @@ const loadBtn = $('#loadToggle');
 function setLoad(on) {
   loadOn = on; $('#load').hidden = !on || view === 'month';
   const t = on ? 'Скрыть статистику' : 'Показать статистику';
-  loadBtn.setAttribute('aria-expanded', String(on)); loadBtn.setAttribute('aria-label', t); loadBtn.title = t;
+  loadBtn.querySelector('span').textContent = t;
   loadBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   store.set('planner.stats', on ? '1' : '0');
 }
@@ -936,7 +937,7 @@ function fillStats() {
       h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Скрыть', title: 'Скрыть', onclick: () => { dismissed.add(t.id); fillStats(); } }, ic('x', 'ic--s'))))) : empty('Повторных переносов нет');
   b.append(h('div', { class: 'st__range' }, ic('calendar'), weekLabel(), h('small', {}, 'Сроки до ' + dateLabelAt(viewStart + 13))),
     h('div', { class: 'st__cols' },
-      h('div', { class: 'st__col' }, card('check', 'Завершено', done.length, rows(done.map(t => ({ t: t.title, d: t.day })))), card('flag', 'Ближайшие сроки', dls.length, rows(dls))),
+      h('div', { class: 'st__col' }, card('check', 'Завершено', done.length, rows(done.map(t => ({ t: t.title, d: t.day })))), card('calendar', 'Ближайшие сроки', dls.length, rows(dls))),
       h('div', { class: 'st__col' }, card('repeat', 'Повторные переносы', again.length, againEl, again.length > 0), card('link', 'Проекты ждут', WAIT.length, WAIT.map(w => h('p', {}, h('a', { href: '#', onclick: e => { e.preventDefault(); toast('Откроется проект'); } }, PRJ[w.p]), h('br'), w.t))))));
 }
 function copyStats() {
@@ -944,7 +945,7 @@ function copyStats() {
   const md = ['# Статистика недели, ' + weekLabel(), '', `## Завершено (${done.length})`, ...done.map(t => `- ${t.title}, ${dateLabelAt(t.day)}`), '', `## Повторные переносы (${again.length})`, ...again.map(t => `- ${t.title} ×${t.moved}`), '', `## Ближайшие сроки (${dls.length})`, ...dls.map(x => `- ${x.t}, ${dateLabelAt(x.d)}`)].join('\n');
   try { navigator.clipboard.writeText(md).then(() => toast('Скопировано как текст'), () => toast('Не удалось скопировать')); } catch { toast('Не удалось скопировать'); }
 }
-$('#statsBtn').addEventListener('click', () => { fillStats(); stats.showModal(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-stats]')) { fillStats(); stats.showModal(); } });
 $('#stClose').addEventListener('click', () => stats.close());
 $('#stCopy').addEventListener('click', copyStats);
 stats.addEventListener('click', e => { if (e.target === stats) stats.close(); });
