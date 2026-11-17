@@ -93,8 +93,6 @@ function renderStats(done, work) {
 /* ---- проекты в работе ---- */
 const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html', 2, 'urgent'], ['Фирменный стиль кофейни', 'in_progress', 5, 12, null, 1], ['Онлайн-офис', 'in_progress', 14, 31],
 ];
-const pw = n => n + (n % 10 === 1 && n % 100 !== 11 ? ' проект' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' проекта' : ' проектов');
-$('#prN').textContent = pw(PR.length);
 $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { class: 'pgi' },
   h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n), flagBtn(f || 'none')),
   h('div', { class: 'pgi__p' }, nw ? newBadge(nw) : null, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));

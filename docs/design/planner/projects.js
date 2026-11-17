@@ -24,7 +24,7 @@ const TREES = {
   'Личный блог': [['Тексты', [['Первая запись', 'done'], ['Страница «Обо мне»', 'done']]]]
 };
 const ALL = GROUPS.flatMap(g => g[1]);
-const SORTS = [['manual', 'Как в меню'], ['name', 'По названию'], ['due', 'По сроку'], ['ready', 'По готовности'], ['status', 'По статусу']];
+const SORTS = [['manual', 'По умолчанию'], ['name', 'По названию'], ['due', 'По сроку'], ['ready', 'По готовности'], ['status', 'По статусу']];
 const ORDER = { in_progress: 0, paused: 1, none: 2, done: 3 };
 const CMP = {
   name: (a, b) => a.n.localeCompare(b.n, 'ru'),
@@ -106,15 +106,12 @@ function donut() {
   return s;
 }
 function stats() {
-  const late = ALL.reduce((a, p) => a + (p.late || 0), 0), near = ALL.filter(p => p.left != null && p.s !== 'done').sort((a, b) => a.left - b.left).slice(0, 3);
+  const near = ALL.filter(p => p.left != null && p.s !== 'done').sort((a, b) => a.left - b.left).slice(0, 3);
   $('#stats').replaceChildren(
     h('section', { class: 'pc', 'aria-label': 'Проекты по статусам' }, h('h2', { class: 'pc__l' }, 'Проекты'),
       h('div', { class: 'pc__row' }, donut(), h('ul', { class: 'lg' }, ['in_progress', 'paused', 'none', 'done'].map(k => h('li', {}, sdot(k), STATUSES.find(x => x[0] === k)[1], h('b', {}, String(ALL.filter(p => p.s === k).length))))))),
     h('section', { class: 'pc', 'aria-label': 'Ближайшие сроки' }, h('h2', { class: 'pc__l' }, 'Ближайшие сроки'),
-      h('ul', { class: 'near' }, near.map(p => h('li', {}, sdot(p.s), h('span', {}, p.n), h('b', {}, 'через ' + word(p.left, 'день', 'дня', 'дней')), h('small', {}, p.due))))),
-    h(late ? 'button' : 'div', { class: 'pc pc--red', type: late ? 'button' : null, 'data-stub': late ? 'Список просроченных задач — в макете не открывается' : null },
-      h('span', { class: 'pc__l' }, 'Просрочено'), h('span', { class: 'pc__big' }, String(late)),
-      h('span', { class: 'pc__s' }, late ? 'Показать список' : 'Просрочек нет'), late ? h('span', { class: 'pc__go' }, ic('arrow')) : null));
+      h('ul', { class: 'near' }, near.map(p => h('li', {}, sdot(p.s), h('span', {}, p.n), h('b', {}, 'через ' + word(p.left, 'день', 'дня', 'дней')), h('small', {}, p.due))))));
 }
 
 const sBtn = $('#statsBtn');
