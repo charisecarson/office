@@ -79,8 +79,9 @@
 .navg__a[aria-current]::before,.navg__a[aria-current]::after{content:"";position:absolute;bottom:0;width:14px;height:14px;pointer-events:none}
 .navg__a[aria-current]::before{left:-14px;background:radial-gradient(circle at 0 0,transparent 13.5px,var(--lane) 14px)}
 .navg__a[aria-current]::after{right:-14px;background:radial-gradient(circle at 100% 0,transparent 13.5px,var(--lane) 14px)}
-.navg__f .seg{margin-left:10px;background:var(--surface)}
-.navg__f .seg>[aria-pressed=true]{background:var(--lane-2);box-shadow:none}
+.navg__top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.navg__s{display:flex;align-items:center;gap:8px;padding:0 14px 6px}
+.navg__s .seg{background:var(--lane)}
 .seg .ic{margin-right:6px;vertical-align:-2px}
 .navg__f .chip{height:32px;background:none;color:var(--ink-2)}
 .navg__f .chip:hover{background:var(--hover);color:var(--ink)}
@@ -102,5 +103,6 @@
   .navg__f .swt{margin-left:0}
   .navg__f .chips{flex:1 1 100%;flex-wrap:nowrap;min-width:0;margin:0 -14px;padding:0 14px;overflow-x:auto;scrollbar-width:none}
   .navg__f .chips::-webkit-scrollbar{display:none}
-  .navg__f .seg{margin-left:0}
+  .navg__top{grid-template-columns:minmax(0,1fr)}
+  .navg__s{order:-1;padding:8px 14px}
 }
