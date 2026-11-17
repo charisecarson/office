@@ -20,7 +20,7 @@
 .bcol .addf:focus-within{background:var(--surface);box-shadow:none}
 .bcol .addf kbd{opacity:0;transition:opacity .15s}
 .bcol .addf:focus-within kbd{opacity:1}
-:root[data-theme=dark] .bc,:root[data-theme=dark] .navg__f .chip[aria-pressed=true]{box-shadow:none}
+:root[data-theme=cold] .bc,:root[data-theme=dark] .bc,:root[data-theme=dark] .navg__f .chip[aria-pressed=true]{box-shadow:none}
 :root[data-theme=cold] .bcol{background:var(--lane-2);box-shadow:inset 0 0 0 1px var(--lane-3)}
 :root[data-theme=cold] .bcol.is-over{box-shadow:inset 0 0 0 2px var(--ink-3)}
 .bc{position:relative;display:grid;gap:2px;min-width:0;padding:10px 8px 10px 12px;border-radius:var(--r);background:var(--surface);box-shadow:var(--sh-1);cursor:grab;transition:background-color .15s}
