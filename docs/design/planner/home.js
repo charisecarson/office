@@ -165,7 +165,7 @@ $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 
 const sBtn = $('#statsBtn');
 function setStats(on) {
   $('#stats').hidden = !on; sBtn.setAttribute('aria-expanded', String(on));
-  const t = on ? 'Скрыть статистику' : 'Показать статистику'; sBtn.title = t; sBtn.setAttribute('aria-label', t);
+  sBtn.querySelector('span').textContent = on ? 'Скрыть статистику' : 'Показать статистику';
   sBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   store.set('planner.stats', on ? '1' : '0');
 }
