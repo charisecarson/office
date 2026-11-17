@@ -56,7 +56,7 @@ function renderStats(done, work) {
   let off = 0, g = '<circle cx="38" cy="38" r="30" stroke="var(--lane-2)"/>';
   seg.forEach(([c, n]) => { if (n) { const len = C * n / all; g += `<circle cx="38" cy="38" r="30" stroke="${c}" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}"/>`; off += len; } });
   const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 76 76'); s.setAttribute('class', 'donut'); s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = `<g transform="rotate(-90 38 38)" fill="none" stroke-width="9">${g}</g><text x="38" y="43" text-anchor="middle" font-size="15" font-weight="500" fill="var(--ink)" font-family="Jost,sans-serif">${done}/${total}</text>`;
+  s.innerHTML = `<g transform="rotate(-90 38 38)" fill="none" stroke-width="9">${g}</g>`;
   const li = (dot, name, n) => h('li', {}, dot, name, h('b', {}, String(n)));
   $('#todayCard').replaceChildren(s, h('ul', { class: 'lg' },
     li(sdot('done'), 'Сделано', done), li(sdot('in_progress'), 'В работе', work), li(sdot('none'), 'Осталось', left),

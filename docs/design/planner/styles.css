@@ -317,6 +317,8 @@ dialog::backdrop{background:var(--backdrop)}
 :root[data-theme=dark] .navp .sdot[data-s=in_progress]{background:var(--accent)}
 :root[data-theme=dark] .ni[aria-current]{background:var(--surface);color:var(--ink)}
 :root[data-theme=dark] .cnt--red{background:#D95C52;color:#fff}
+:root[data-theme=dark] :is(.flag--urgent,.flb[data-f=urgent],.prop__v[data-f=urgent] .mchip__t){background:#D95C52;color:#fff}
+:root[data-theme=dark] :is(.flag--imp,.flb[data-f=imp],.prop__v[data-f=imp] .mchip__t){background:var(--solid);color:var(--on-solid)}
 :root[data-theme=dark] .seg,:root[data-theme=dark] .ibtn--seg{background:var(--surface)}
 :root[data-theme=dark] .ibtn--seg:hover{background:var(--lane-2)}
 :root[data-theme=dark] .seg>[aria-pressed=true],:root[data-theme=dark] .pnav .pnav__today{background:var(--lane-2);box-shadow:none}

@@ -26,8 +26,8 @@
 .hnum div{display:flex;align-items:baseline;gap:8px;font-size:13.5px;color:var(--ink-2)}
 .hnum dt{flex:none;white-space:nowrap}
 .hnum dd{margin:0;color:var(--ink);font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
-.duo{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);gap:16px;align-items:start}
-.quick{display:grid;gap:12px;padding:8px 10px 14px;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1)}
+.duo{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);gap:16px;align-items:stretch}
+.quick{display:grid;align-content:start;gap:12px;padding:8px 10px 14px;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1)}
 .quick__h{padding:6px 6px 0;font-size:19px;font-weight:600}
 .quick .chips{padding:0 4px}
 .quick .chip--menu{justify-self:start;margin:0 4px}
@@ -47,6 +47,7 @@
 .today__cal{display:inline-flex;align-items:center;gap:8px;align-self:center;height:36px;margin-left:auto;padding:0 16px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:14.5px;font-weight:500;text-decoration:none;transition:background-color .15s}
 .today__cal:hover{background:var(--accent-h)}
 .today__cal .ic{width:17px;height:17px}
+.today__acts .sbtn{color:inherit;text-decoration:none}
 .today__all{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--accent);font-size:14px;font-weight:500;text-decoration:none}
 .today__all:hover{text-decoration:underline;text-underline-offset:3px}
 .today__l{display:grid;--tw:116px}

@@ -50,18 +50,18 @@
     </section>
     <form class="quick" id="quick" role="search" aria-labelledby="qh">
       <h2 class="quick__h" id="qh">Добавить задачу</h2>
+      <button class="chip chip--menu" type="button" id="qpBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Проект: без проекта. Изменить"><svg class="ic ic--s" aria-hidden="true"><use href="#i-projects"/></svg><span id="qpT">Без проекта</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
       <label class="quick__f"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="qi" placeholder="Что нужно сделать?" autocomplete="off" aria-label="Что нужно сделать"><kbd>Enter</kbd></label>
       <div class="chips" role="group" aria-label="Куда записать">
         <button class="chip" type="button" aria-pressed="true">На сегодня</button>
         <button class="chip" type="button" aria-pressed="false">На завтра</button>
         <button class="chip" type="button" aria-pressed="false">Без даты</button>
       </div>
-      <button class="chip chip--menu" type="button" id="qpBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Проект: без проекта. Изменить"><svg class="ic ic--s" aria-hidden="true"><use href="#i-projects"/></svg><span id="qpT">Без проекта</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
     </form>
   </div>
 
   <section class="today" aria-labelledby="pr-t">
-    <div class="today__h"><h2 id="pr-t">Проекты в работе</h2><span id="prN"></span><div class="today__acts"><button class="sbtn" type="button" data-dialog="np"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Создать проект</button><a class="today__all" href="projects.html">Все проекты<svg class="ic ic--s" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+    <div class="today__h"><h2 id="pr-t">Проекты в работе</h2><span id="prN"></span><div class="today__acts"><button class="sbtn" type="button" data-dialog="np"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Создать проект</button><a class="sbtn" href="projects.html"><svg class="ic ic--s" aria-hidden="true"><use href="#i-grid"/></svg>Все проекты</a></div></div>
     <ul class="pgrid" id="prList"></ul>
   </section>
 </main>
