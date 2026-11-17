@@ -12,7 +12,6 @@
 .sdot--late{background:var(--ring-miss)}
 .stats[hidden]{display:none}
 .top2{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 20px;padding-top:8px}
-.top2__m{margin-top:4px;color:var(--ink-3);font-size:14.5px}
 .top2__a{display:flex;align-items:center;gap:8px;margin-left:auto}
 .pc__sub{margin-left:6px;color:var(--ink-3);font-weight:400;font-size:13.5px}
 .heatw{flex:none}

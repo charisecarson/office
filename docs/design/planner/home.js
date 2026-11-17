@@ -3,9 +3,17 @@
 'use strict';
 const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead } = window.UI;
 const now = new Date(2026, 10, 18, 20, 40);
-const hr = now.getHours(), NAME = 'Иван';
-$('#greet').textContent = (hr < 6 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер') + ', ' + NAME;
-$('#dateLine').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
+/* Приветствие по времени суток; для просмотра макета час можно задать в адресе: home.html?h=3 */
+const GREET = {
+  morning: ['Доброе утро! Сегодня получится', 'Новый день, новые галочки', 'С добрым утром! Начнём с лёгкого', 'Утро доброе, самое время для дел'],
+  day: ['Добрый день! Всё идёт как надо', 'Хороший день, чтобы закрыть пару дел', 'Добрый день! Самое продуктивное время', 'Полдня позади, а силы остались'],
+  evening: ['Добрый вечер', 'Вечер: можно подвести итоги', 'Добрый вечер. Чай уже заварен?', 'Вечер на дворе, дела подождут чуть-чуть'],
+  night: ['Не спится? Дела подождут до утра', 'Ночь на дворе: может, всё-таки спать?', 'Тсс, город спит. Дела тоже', 'Поздно уже. Завтра дела никуда не денутся']
+};
+const qh = parseInt(new URLSearchParams(location.search).get('h'), 10);
+const hr = qh >= 0 && qh < 24 ? qh : now.getHours();
+const part = hr < 6 || hr >= 23 ? 'night' : hr < 12 ? 'morning' : hr < 18 ? 'day' : 'evening';
+$('#greet').textContent = GREET[part][Math.floor(Math.random() * GREET[part].length)];
 
 /* ---- дела на сегодня ---- */
 const TODAY = [
@@ -74,7 +82,8 @@ $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { 
 
 /* ---- быстрая запись ---- */
 let qProject = null;
-const qch = $('.quick .chips'), qpBtn = $('#qpBtn');
+const qch = $('#qWhen'), qpBtn = $('#qpBtn'), qimp = $('#qImp');
+qimp.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { const on = b.getAttribute('aria-pressed') !== 'true'; $$('.chip', qimp).forEach(x => x.setAttribute('aria-pressed', String(x === b && on))); } });
 const qdBtn = $('#qdBtn');
 let qDate = null;
 const fmtDate = (d, t) => new Date(d + 'T00:00').toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()) + (t ? ' · ' + t : '');
@@ -107,9 +116,10 @@ qpBtn.addEventListener('click', () => window.UI.pop.menu(qpBtn,
 $('#quick').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#qi').value.trim(); if (!v) return;
+  const imp = $('.chip[aria-pressed=true]', qimp)?.dataset.f;
   const when = qDate ? fmtDate(qDate.d, qDate.t) : $('.chip[aria-pressed=true]', qch).textContent;
-  if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', p: qProject || undefined, t: 'без времени' }); renderToday(); }
-  toast('Добавлено: ' + v + ' (' + when.toLowerCase() + (qProject ? ', ' + qProject : '') + ')'); $('#qi').value = '';
+  if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', p: qProject || undefined, f: imp || undefined, t: 'без времени' }); renderToday(); }
+  toast('Добавлено: ' + v + ' (' + when.toLowerCase() + (qProject ? ', ' + qProject : '') + (imp ? ', ' + $('.chip[aria-pressed=true]', qimp).textContent.toLowerCase() : '') + ')'); $('#qi').value = ''; $$('.chip', qimp).forEach(x => x.setAttribute('aria-pressed', 'false'));
 });
 
 /* новый проект */

@@ -35,7 +35,6 @@
   <header class="top2">
     <div class="top2__t">
       <h1 class="period" id="greet">Добрый день</h1>
-      <p class="top2__m" id="dateLine"></p>
     </div>
     <div class="top2__a">
       <button class="ibtn ibtn--seg" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats" aria-label="Скрыть статистику" title="Скрыть статистику"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></button>
@@ -52,11 +51,15 @@
       <h2 class="quick__h" id="qh">Добавить задачу</h2>
       <button class="chip chip--menu" type="button" id="qpBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Проект: без проекта. Изменить"><svg class="ic ic--s" aria-hidden="true"><use href="#i-projects"/></svg><span id="qpT">Без проекта</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
       <label class="quick__f"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="qi" placeholder="Что нужно сделать?" autocomplete="off" aria-label="Что нужно сделать"><kbd>Enter</kbd></label>
-      <div class="chips" role="group" aria-label="Куда записать">
+      <div class="chips" role="group" aria-label="Когда" id="qWhen">
         <button class="chip" type="button" aria-pressed="true">На сегодня</button>
         <button class="chip" type="button" aria-pressed="false">На завтра</button>
         <button class="chip" type="button" aria-pressed="false">Без даты</button>
         <button class="chip" type="button" id="qdBtn" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-calendar"/></svg><span id="qdT">Дата и время</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+      </div>
+      <div class="chips" role="group" aria-label="Важность" id="qImp">
+        <button class="chip" type="button" data-f="imp" aria-pressed="false">Важное</button>
+        <button class="chip" type="button" data-f="urgent" aria-pressed="false">Важное и срочное</button>
       </div>
       <button class="btn btn--ink quick__go" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button>
     </form>
