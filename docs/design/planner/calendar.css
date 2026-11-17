@@ -87,7 +87,6 @@ button.pc:hover .pc__go{}
 .lb.is-today .lb__track i{background:var(--solid)}
 .lb.is-over{color:var(--amber);font-weight:600}
 .lb.is-over .lb__track i{background:var(--over-fill)}
-.lb.is-off .lb__track{background-image:var(--hatch)}
 .lb:hover .lb__track{box-shadow:0 0 0 1.5px var(--ink)}
 @container load-card (max-width:520px){.pc__layout{flex-wrap:wrap;gap:10px}.pc--week .lchart{flex:1 1 100%;max-width:none}}
 .tbar{height:5px;border-radius:5px;background:var(--track);overflow:hidden}
@@ -108,7 +107,6 @@ button.pc:hover .pc__go{}
 .sw--over{border-radius:999px;background: var(--over-dh);color:#1E1B16}
 .sw--free{align-content:center;padding:0 3px}
 .sw--free::after{content:"";width:100%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--green) 40%,var(--track) 0)}
-.sw--off{background:var(--lane) var(--hatch)}
 .sw--miss{background:var(--red-bg);color:var(--red)}
 .sw--urgent{border-radius:999px;background:var(--red);color:#fff}
 .sw--important{border-radius:999px;background:var(--solid);color:var(--on-solid)}
@@ -124,7 +122,6 @@ button.pc:hover .pc__go{}
 .week[data-mode=day]{grid-template-columns:var(--axis-w) minmax(0,720px);justify-content:start}
 .day{min-width:0;position:relative;border-radius:var(--r-l);background:var(--day-bg);transition:background-color .2s}
 .day.is-drop{background:var(--accent-bg);outline:2px solid var(--accent);outline-offset:-2px}
-.day.is-off{background-image:var(--hatch)}
 .day.is-past{background:var(--past)}
 .day.is-past .dh,.day.is-past .time-grid,.day.is-past .gap,.day.is-past .flexible h3,.day.is-past .add{opacity:.4}
 .day.is-past .add:focus-within{opacity:1}

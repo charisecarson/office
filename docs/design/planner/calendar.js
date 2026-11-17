@@ -347,7 +347,7 @@ function renderWeek() {
   wk.replaceChildren(axis, links);
   days.forEach((i, column) => {
     const state = dayState(i), past = i < actualToday, today = i === actualToday, off = !state.limit;
-    const day = h('section', { class: ['day', past && 'is-past', today && 'is-today', off && 'is-off', state.over && 'is-over'].filter(Boolean).join(' '), 'data-day': i, 'aria-label': `${DOWF[weekdayIndex(i)]}, ${dateLabelAt(i)}` });
+    const day = h('section', { class: ['day', past && 'is-past', today && 'is-today', state.over && 'is-over'].filter(Boolean).join(' '), 'data-day': i, 'aria-label': `${DOWF[weekdayIndex(i)]}, ${dateLabelAt(i)}` });
     const progress = Math.min(state.used, state.limit);
     const free = !past && state.free > state.limit / 2;
     const notes = [
