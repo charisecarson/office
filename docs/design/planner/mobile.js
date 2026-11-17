@@ -25,4 +25,12 @@ if (sb && bar && ['home', 'projects', 'project', 'board', 'wall'].includes(page)
   put();
   mq.addEventListener('change', put);
 }
+
+const rc = $('#rcol');
+if (rc && sb && ['home', 'projects', 'project', 'board', 'wall'].includes(page)) {
+  const x = h('button', { class: 'ibtn rcol__x', type: 'button', 'aria-label': 'Закрыть колонку', title: 'Закрыть колонку' }, ic('x'));
+  x.addEventListener('click', () => { if (!rc.hidden) sb.click(); });
+  rc.prepend(h('div', { class: 'rcol__xw' }, x));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && mq.matches && !rc.hidden && !document.querySelector('dialog[open],.menu:not([hidden])')) sb.click(); });
+}
 })();
