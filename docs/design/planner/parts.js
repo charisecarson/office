@@ -68,5 +68,21 @@ document.addEventListener('click', e => {
   if (d.tagName === 'DIALOG' && d.open) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); }
 });
 
-Object.assign(window.UI, { pop: { open: openPop, close: closePop, menu }, STATUSES, setStatus, stBtn, stIcon });
+/* Метка: кнопка-флажок с меню «Без метки / Важное / Важное и срочное» */
+const FLAGS = [['none', 'Без метки'], ['imp', 'Важное'], ['urgent', 'Важное и срочное']];
+const flagOf = f => FLAGS.find(x => x[0] === f)[1];
+const flagLabel = f => 'Метка: ' + flagOf(f) + '. Изменить';
+const flagBtn = (f = 'none') => h('button', { class: 'flb', type: 'button', 'data-f': f, 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Метка: ' + flagOf(f), 'aria-label': flagLabel(f) }, ic('flag'));
+document.addEventListener('click', e => {
+  const b = e.target.closest('button.flb'); if (!b) return;
+  menu(b, FLAGS.map(([k, n]) => ({ label: n, icon: 'flag', current: b.dataset.f === k, fn: () => { b.dataset.f = k; b.title = 'Метка: ' + n; b.setAttribute('aria-label', flagLabel(k)); } })));
+});
+const newBadge = n => h('span', { class: 'newc', title: 'Непрочитанных комментариев клиента: ' + n }, n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'новый' : 'новых'));
+const hidIcon = () => h('span', { class: 'hid', role: 'img', title: 'Скрыто от клиентов', 'aria-label': 'Скрыто от клиентов' }, ic('eye-off'));
+/* Шапка чек-листа задачи в правой колонке: направление, статус, название-ссылка, счётчик, переход к задаче */
+const taskHead = (s, dir, name, done, total, href) => h('div', { class: 'rb__th' }, h('span', { class: 'rb__sub' }, dir),
+  h('div', { class: 'rb__tr' }, stIcon(s), h('a', { class: 'rb__tn', href }, name), h('span', { class: 'rb__c', title: 'Чек-лист: ' + done + ' из ' + total }, done + '/' + total),
+    h('a', { class: 'ibtn', href, 'aria-label': 'Открыть задачу «' + name + '»', title: 'Открыть задачу' }, ic('open'))));
+
+Object.assign(window.UI, { pop: { open: openPop, close: closePop, menu }, STATUSES, setStatus, stBtn, stIcon, flagBtn, newBadge, hidIcon, taskHead });
 })();

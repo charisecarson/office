@@ -846,10 +846,10 @@ function setLoad(on) {
   const t = on ? 'Скрыть статистику' : 'Показать статистику';
   loadBtn.setAttribute('aria-expanded', String(on)); loadBtn.setAttribute('aria-label', t); loadBtn.title = t;
   loadBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
-  store.set('loadShown', on ? '1' : '0');
+  store.set('planner.stats', on ? '1' : '0');
 }
 loadBtn.addEventListener('click', () => setLoad($('#load').hidden));
-setLoad(store.get('loadShown') !== '0');
+{ const sv = store.get('planner.stats'); setLoad(sv == null ? !matchMedia('(max-width:760px)').matches : sv !== '0'); }
 function setView(v) {
   if (v === view) return;
   if (v === 'month') monthAt = view === 'day' ? dayAt : actualToday >= viewStart && actualToday <= viewStart + 6 ? actualToday : viewStart + 3;

@@ -1,7 +1,7 @@
 /* Главная: статистика, быстрая запись, дела на сегодня, проекты в работе. Данные условные, «сейчас» — 18 ноября 2026, 20:40. */
 (() => {
 'use strict';
-const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot } = window.UI;
+const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead } = window.UI;
 const now = new Date(2026, 10, 18, 20, 40);
 const hr = now.getHours();
 $('#greet').textContent = hr < 6 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
@@ -62,10 +62,10 @@ function renderStats(done, work) {
 }
 
 /* ---- проекты в работе ---- */
-const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html'], ['Фирменный стиль кофейни', 'in_progress', 5, 12], ['Онлайн-офис', 'in_progress', 14, 31]];
+const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html', 2, 'urgent'], ['Фирменный стиль кофейни', 'in_progress', 5, 12, null, 1], ['Онлайн-офис', 'in_progress', 14, 31]];
 $('#prN').textContent = PR.length + ' проекта';
-$('#prList').replaceChildren(...PR.map(([n, s, d, t, href]) => h('li', { class: 'pgi' },
-  h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n)),
+$('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { class: 'pgi' },
+  h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n), nw ? newBadge(nw) : null, flagBtn(f || 'none')),
   h('div', { class: 'pgi__p' }, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
 
 /* ---- быстрая запись ---- */
@@ -77,7 +77,12 @@ $('#quick').addEventListener('submit', e => {
   if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', t: 'без времени' }); renderToday(); }
   toast('Добавлено: ' + v + ' (' + when.toLowerCase() + ')'); $('#qi').value = '';
 });
-$('#qaf').addEventListener('submit', () => { const n = $('#qa-n').value.trim(); if (n) toast('Задача «' + n + '» создана (в макете не сохраняется)'); $('#qaf').reset(); });
+$('#qaf').addEventListener('submit', () => { const n = $('#qa-n').value.trim(); if (n) toast('Дело «' + n + '» создано (в макете не сохраняется)'); $('#qaf').reset(); });
+
+/* новый проект */
+$('#np-g').replaceChildren(...window.UI.PROJECTS.map(([g], i) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(i === 0) }, g)));
+$('#np-g').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('#np-g .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+$('#npf').addEventListener('submit', () => { const n = $('#np-n').value.trim(); if (n) toast('Проект «' + n + '» создан (в макете не сохраняется)'); $('#npf').reset(); });
 
 /* ---- правая колонка ---- */
 const side = $('#rcol'), sb = $('#sideToggle');
@@ -86,7 +91,7 @@ sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
 $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 'project.html' }, 'Сайт студии «Лён»')),
-  h('div', { class: 'rb__box' }, h('span', { class: 'rb__sub' }, 'Страница контактов'), ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false))));
+  h('div', { class: 'rb__box' }, taskHead('in_progress', 'Вёрстка', 'Страница контактов', 1, 3, 'task.html'), ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false))));
 
 /* ---- статистика: сворачивается ---- */
 const sBtn = $('#statsBtn');

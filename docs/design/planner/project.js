@@ -1,18 +1,18 @@
 /* Проект: статистика и настройки сверху, навигация, направления в две колонки. Раскладка запоминается (localStorage, на каждый проект). */
 (() => {
 'use strict';
-const { $, $$, h, ic, store, toast, pop, STATUSES, stBtn, sdot, plural } = window.UI;
+const { $, $$, h, ic, store, toast, pop, STATUSES, stBtn, sdot, plural, hidIcon } = window.UI;
 const PROJECT = 'len';
 const KEY = 'planner.layout.' + PROJECT;
 const LAUNCH_LEFT = 12;
 
-/* d: срок, dc: late / soon; subs: [готово, всего] */
+/* d: срок, dc: late / soon; subs: [готово, всего]; hid: скрыто от клиентов (у направления — вместе со всеми задачами внутри) */
 const DIRS = [
   { id: 'd-markup', name: 'Вёрстка', tasks: [
     { n: 'Главная страница', s: 'in_progress', subs: [2, 5], d: '21 нояб.' },
     { n: 'Шапка и меню', s: 'done' },
     { n: 'Блок «Работы»: сетка и подписи', s: 'in_progress', f: 'urgent', d: 'сегодня', dc: 'soon' },
-    { n: 'Адаптив для телефона', s: 'none', f: 'imp', subs: [0, 3] },
+    { n: 'Адаптив для телефона', s: 'none', f: 'imp', subs: [0, 3], hid: true },
     { n: 'Страница контактов', s: 'in_progress', subs: [1, 3], d: '24 нояб.' },
     { n: 'Страница услуг', s: 'none' } ] },
   { id: 'd-content', name: 'Контент', tasks: [
@@ -29,7 +29,7 @@ const DIRS = [
     { n: 'Подключить домен', s: 'in_progress', subs: [1, 3], d: '28 нояб.' },
     { n: 'Проверка на телефонах и в разных браузерах', s: 'none' },
     { n: 'Перенос на боевой хостинг', s: 'none', d: '30 нояб.' } ] },
-  { id: 'd-stat', name: 'Аналитика', tasks: [
+  { id: 'd-stat', name: 'Аналитика', hid: true, tasks: [
     { n: 'Подключить счётчик посещений', s: 'paused' },
     { n: 'Цели: заявка и звонок', s: 'none' } ] },
   { id: 'd-fix', name: 'Правки клиента', tasks: [
@@ -67,10 +67,11 @@ const count = s => all().filter(t => s === 'all' || t.s === s).length;
 
 /* ---- отрисовка ---- */
 const dueEl = t => h('span', { class: 'due' + (t.dc ? ' is-' + t.dc : '') }, ic('clock'), t.d);
-function row(t) {
+function row(t, dirHid) {
   return h('li', { class: 'tr', 'data-id': t.id, 'data-s': t.s },
     stBtn(t.s),
     h('a', { class: 'tr__t', href: 'task.html', title: t.n }, t.n),
+    (t.hid || dirHid) && hidIcon(),
     h('span', { class: 'tr__m' },
       t.subs && h('span', { class: 'due', title: 'Подзадачи: готово ' + t.subs[0] + ' из ' + t.subs[1] }, ic('subs'), t.subs[0] + '/' + t.subs[1]),
       t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'),
@@ -83,9 +84,10 @@ function dirCard(d) {
   const head = h('div', { class: 'dir__h' },
     grip,
     h('button', { class: 'dir__tog', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Свернуть или развернуть «' + d.name + '»' }, ic('chev-d', 'ic--s'), h('span', { class: 'dir__n' }, d.name)),
+    d.hid && hidIcon(),
     h('span', { class: 'dir__p', title: 'Готово ' + done + ' из ' + d.tasks.length }, h('span', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' })), h('b', {}, done + '/' + d.tasks.length)),
     h('button', { class: 'ibtn', type: 'button', 'data-dmenu': d.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с направлением «' + d.name + '»', title: 'Действия' }, ic('more')));
-  const list = h('ul', { class: 'dir__l' }, shown.map(row), !shown.length && h('li', { class: 'dir__e' }, 'Нет задач по фильтру'));
+  const list = h('ul', { class: 'dir__l' }, shown.map(t => row(t, d.hid)),!shown.length && h('li', { class: 'dir__e' }, 'Нет задач по фильтру'));
   const add = h('label', { class: 'addf' }, ic('plus'), h('input', { placeholder: 'Новая задача', 'aria-label': 'Новая задача в «' + d.name + '»' }), h('kbd', {}, 'Enter'));
   return h('section', { class: 'dir', 'data-dir': d.id, 'aria-label': d.name }, head, h('div', { class: 'dir__b' }, list, add));
 }
@@ -126,7 +128,7 @@ function stats() {
       h('div', { class: 'pc__row' }, donut([[colors.done, done], [colors.in_progress, count('in_progress')], [colors.paused, count('paused')]], total), h('ul', { class: 'lg' }, legend))),
     h('section', { class: 'pc', 'aria-label': 'Закрыто по неделям' }, h('h2', { class: 'pc__l' }, 'Закрыто по неделям'),
       h('div', { class: 'pc__row' },
-        h('div', { class: 'pc__sum' }, h('div', { class: 'pc__big' }, String(week), h('i', {}, 'за эту неделю')), h('span', { class: 'badge badge--free' }, 'До запуска ' + LAUNCH_LEFT + ' дней')),
+        h('div', { class: 'pc__sum' }, h('div', { class: 'pc__big' }, String(week), h('i', {}, 'за эту неделю')), h('span', { class: 'badge badge--free' }, 'До дедлайна: ' + LAUNCH_LEFT + ' дней')),
         chart())),
     h(late ? 'button' : 'div', { class: 'pc pc--red', type: late ? 'button' : null, 'data-stub': late ? 'Список просроченных — в макете не открывается' : null },
       h('span', { class: 'pc__l' }, 'Просрочено'), h('span', { class: 'pc__big' }, String(late)),

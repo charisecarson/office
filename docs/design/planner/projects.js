@@ -1,18 +1,18 @@
 /* Проекты: группы, фильтр по статусу, вид «карточки / список». Данные условные. */
 (() => {
 'use strict';
-const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot } = window.UI;
+const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead } = window.UI;
 const word = (n, a, b, c) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? a : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? b : c);
 /* t — задач всего, d — сделано; due: срок, left — дней до срока, late — просрочено задач */
 const GROUPS = [
   ['Клиентские', [
-    { n: 'Фирменный стиль кофейни', s: 'in_progress', t: 12, d: 5, due: '5 дек.', left: 17 },
-    { n: 'Сайт студии «Лён»', s: 'in_progress', t: 25, d: 6, due: '30 нояб.', left: 12, late: 1, href: 'project.html' }]],
+    { n: 'Фирменный стиль кофейни', s: 'in_progress', t: 12, d: 5, due: '5 дек.', left: 17, nw: 1 },
+    { n: 'Сайт студии «Лён»', s: 'in_progress', t: 25, d: 6, due: '30 нояб.', left: 12, late: 1, href: 'project.html', nw: 2, f: 'urgent' }]],
   ['Свои', [
     { n: 'Онлайн-офис', s: 'in_progress', t: 31, d: 14, late: 2 },
     { n: 'Шаблоны для заметок', s: 'paused', t: 9, d: 2 }]],
   ['Обучение', [{ n: 'Курс по типографике', s: 'none', t: 14, d: 0, due: '20 янв.', left: 63 }]],
-  ['Другое', [{ n: 'Личный блог', s: 'done', t: 6, d: 6 }]]
+  ['Другое', [{ n: 'Личный блог', s: 'done', t: 6, d: 6, f: 'imp' }]]
 ];
 const ALL = GROUPS.flatMap(g => g[1]);
 const st = { g: 'all', s: 'all', view: store.get('pj-view') === 'list' ? 'list' : 'cards' };
@@ -22,7 +22,8 @@ function card(p) {
   const pct = p.t ? Math.round(p.d / p.t * 100) : 0;
   return h('li', { class: 'pj', 'data-s': p.s },
     h('div', { class: 'pj__t' }, stBtn(p.s, { 'aria-label': 'Статус проекта: ' + STATUSES.find(x => x[0] === p.s)[1] + '. Изменить' }),
-      h(p.href ? 'a' : 'button', { class: 'pj__n', type: p.href ? null : 'button', href: p.href || null, 'data-stub': p.href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, p.n)),
+      h(p.href ? 'a' : 'button', { class: 'pj__n', type: p.href ? null : 'button', href: p.href || null, 'data-stub': p.href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, p.n),
+      p.nw ? newBadge(p.nw) : null, flagBtn(p.f || 'none')),
     h('div', { class: 'pj__p', title: 'Сделано ' + p.d + ' из ' + p.t }, h('span', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' })), p.d + '/' + p.t),
     h('div', { class: 'pj__m' },
       p.late && h('span', { class: 'due is-late', title: 'Просроченные задачи' }, ic('clock'), word(p.late, 'просрочена', 'просрочены', 'просрочено')),
@@ -87,10 +88,10 @@ function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
-const RC = [['Сайт студии «Лён»', 'project.html', [['Главная страница', [['Проверить заголовки', false], ['Подписи к фото', false]]], ['Подключить домен', [['Купить домен', true], ['Настроить DNS', false]]]]],
-  ['Онлайн-офис', null, [['Экран «Проекты»', [['Сверить статусы с сайтом', true], ['Проверить телефон', false]]]]]];
+const RC = [['Сайт студии «Лён»', 'project.html', [['Вёрстка', 'Главная страница', [['Проверить заголовки', false], ['Подписи к фото', false]]], ['Запуск', 'Подключить домен', [['Купить домен', true], ['Настроить DNS', false]]]]],
+  ['Онлайн-офис', null, [['Макеты', 'Экран «Проекты»', [['Сверить статусы с сайтом', true], ['Проверить телефон', false]]]]]];
 $('#rcl').replaceChildren(...RC.map(([p, href, tasks]) => h('div', { class: 'rcg' }, h('h3', {}, href ? h('a', { href }, p) : p),
-  ...tasks.map(([t, items]) => h('div', { class: 'rb__box' }, h('span', { class: 'rb__sub' }, t), ...items.map(([x, on]) => ck(x, on)))))));
+  ...tasks.map(([dir, t, items]) => h('div', { class: 'rb__box' }, taskHead('in_progress', dir, t, items.filter(x => x[1]).length, items.length, 'task.html'), ...items.map(([x, on]) => ck(x, on)))))));
 
 render(); stats();
 })();
