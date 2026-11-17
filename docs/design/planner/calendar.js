@@ -550,7 +550,7 @@ function renderMonth() {
         .sort((x, y) => (x.m || 1e4) - (y.m || 1e4) || Number(x.t.done) - Number(y.t.done) || x.t.id - y.t.id);
       row.append(h('div', { class: ['md', today && 'is-today', i < actualToday && 'is-past', monthOf(i) !== mk && 'is-out'].filter(Boolean).join(' '), 'data-day': i, style: `grid-column:${c + 1}`, role: 'group', 'aria-label': `${DOWF[c]}, ${dateLabelAt(i)}` },
         h('button', { class: 'md__n', type: 'button', 'data-open-day': i, 'aria-label': 'Открыть неделю: ' + dateLabelAt(i) }, date.getUTCDate() === 1 ? shortDate.format(date) : String(date.getUTCDate())),
-        h('div', { class: 'md__list' }, day.map(x => monthChip(x.t, i)))));
+        h('div', { class: 'md__list' }, day.filter(x => x.m).map(x => monthChip(x.t, i)), day.some(x => x.m) && day.some(x => !x.m) ? h('div', { class: 'md__sep', 'aria-hidden': 'true' }) : null, day.filter(x => !x.m).map(x => monthChip(x.t, i)))));
     }
     out.push(row);
   }

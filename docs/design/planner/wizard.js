@@ -22,6 +22,7 @@ const TASKS = {
   'Личный блог': [{ n: 'Новая запись', s: 'none', on: 1 }, { n: 'Рубрики', s: 'none' }],
   'Курс по типографике': [{ n: 'План занятий', s: 'none', on: 1 }, { n: 'Список литературы', s: 'none' }]
 };
+const SNAME = { none: 'без статуса', in_progress: 'в работе', paused: 'пауза', done: 'готово' };
 const clone = o => JSON.parse(JSON.stringify(o));
 const fresh = () => ({
   step: 'prev', i: 0, back: 'list', applied: false,
@@ -85,7 +86,7 @@ function show({ label, title, lead, body = [], left = [], right = [] }) {
 const btn = (label, cls, fn, extra = {}) => h('button', { class: 'btn ' + cls, type: 'button', onclick: fn, ...extra }, label);
 const go = (step, i) => { S.step = step; if (i != null) S.i = i; render(); };
 const chip = (label, on, fn, cls = '') => h('button', { class: 'chip ' + cls, type: 'button', 'aria-pressed': String(on), onclick: fn }, label);
-const wck = (text, on, fn, meta) => { const c = h('input', { type: 'checkbox', checked: on }); c.addEventListener('change', () => fn(c.checked)); return h('label', { class: 'wck' }, c, h('i', {}, ic('check')), h('span', {}, meta ? h('b', {}, text) : text)); };
+const wck = (text, on, fn, meta, lead) => { const c = h('input', { type: 'checkbox', checked: on }); c.addEventListener('change', () => fn(c.checked)); return h('label', { class: 'wck' }, c, h('i', {}, ic('check')), lead || null, h('span', {}, meta ? h('b', {}, text) : text)); };
 
 /* ---- экран «Что из прежнего ещё актуально» ---- */
 function screenPrev() {
@@ -165,7 +166,7 @@ function screenRate(i) {
     };
     const draw = () => {
       tasks.replaceChildren(...a.tasks.map(t => h('div', { class: 'wz__task' },
-        h('div', { class: 'wz__tr' }, wck(t.n, !!t.on, v => { t.on = v; draw(); persist(); }), sdot(t.s), h('span', { class: 'wz__tm' }, [t.due ? 'срок ' + dShort(t.due) : '', t.cal ? 'в календаре: ' + t.cal : ''].filter(Boolean).join(' · '))),
+        h('div', { class: 'wz__tr' }, wck(t.n, !!t.on, v => { t.on = v; draw(); persist(); }, false, h('span', { class: 'wz__st', title: SNAME[t.s], role: 'img', 'aria-label': 'Статус: ' + SNAME[t.s] }, sdot(t.s))), h('span', { class: 'wz__tm' }, [SNAME[t.s], t.due ? 'срок ' + dShort(t.due) : '', t.cal ? 'в календаре: ' + t.cal : ''].filter(Boolean).join(' · '))),
         t.on ? h('div', { class: 'wz__est', role: 'group', 'aria-label': 'Оценка: ' + t.n }, EST.map(([m, l]) => chip(l, t.est === m, () => { t.est = t.est === m ? null : m; draw(); persist(); }, 'chip--s'))) : null)),
         newTask());
       hint();

@@ -44,9 +44,6 @@ textarea.inp{height:auto;min-height:112px;padding:10px 12px;resize:vertical}
 .wz__tm{flex:none;color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
 .wz__est{display:flex;flex-wrap:wrap;gap:6px;margin-left:30px}
 .wz .chip--s{height:30px;padding:0 12px;font-size:13.5px}
-.wz__est .chip{background:var(--surface)}
-.wz__est .chip:hover{background:var(--lane-3)}
-.wz__est .chip[aria-pressed=true]{background:var(--solid)}
 .wz__new{display:flex;align-items:center;gap:10px;min-height:38px;margin:2px 6px 0;padding:0;border:0;background:none;color:var(--ink-3);font-size:14.5px;text-align:left}
 .wz__new:hover{color:var(--ink)}
 .wz__new .ic{width:16px;height:16px}
@@ -86,3 +83,13 @@ textarea.inp{height:auto;min-height:112px;padding:10px 12px;resize:vertical}
 .wz .btn--line{box-shadow:inset 0 0 0 1px var(--line-2)}
 .wz .btn--line:hover{background:var(--lane)}
 .wz .btn[disabled]{opacity:.4;pointer-events:none}
+
+/* без синей рамки при фокусе окна и полей; кнопки выбора светлые: контур, выбранная — голубая заливка, не чёрная */
+dialog.wz:focus,dialog.wz:focus-visible,.wz__t:focus,.wz__t:focus-visible{outline:0}
+.wz .inp:focus,.wz .sel:focus{outline:0;border-color:transparent;background:var(--field);box-shadow:inset 0 0 0 1px var(--line-2)}
+.wz .chip{background:none;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+.wz .chip:hover{background:var(--hover);color:var(--ink)}
+.wz .chip[aria-pressed=true]{background:var(--accent-bg);box-shadow:none;color:var(--accent);font-weight:500}
+.wz .chip[aria-pressed=true]:hover{background:var(--accent-bg)}
+.wz .chip:disabled{opacity:.4;pointer-events:none}
+.wz__st{display:inline-grid;place-items:center;flex:none;width:14px}
