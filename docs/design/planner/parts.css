@@ -160,7 +160,8 @@ button.pc.pc--red:hover{background:var(--red-bg-h)}
 .navg__a:hover{color:var(--ink)}
 .navg__a[aria-current]{border-bottom-color:var(--ink);color:var(--ink);font-weight:500}
 .navg__a .ic{width:17px;height:17px}
-.navg__f{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 14px;background:var(--lane)}
+.navg__f{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 14px;background:var(--navl,var(--lane))}
+:root[data-theme=cold] .navg{--navl:var(--lane-2)}
 .navg__l{margin-right:4px;color:var(--ink-3);font-size:13px}
 .navg__f .chip{height:32px;background:var(--surface)}
 .navg__f .chip:hover{background:var(--lane-3)}

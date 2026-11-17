@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="cold")document.documentElement.dataset.theme=t}catch{}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Канбан · Сайт студии «Лён»</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="parts.css">
+<link rel="stylesheet" href="project.css">
+<link rel="stylesheet" href="board.css">
+</head>
+<body data-page="board" data-section="project">
+
+<main class="main" id="main">
+  <div class="mbar">
+    <button class="ibtn" type="button" id="navOpen" aria-label="Открыть меню"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="logo" aria-hidden="true"><svg width="24" height="24"><use href="#i-logo"/></svg></span>
+    <span>Онлайн-офис</span>
+  </div>
+
+  <div class="info" id="info">
+    <section class="setp" aria-label="Настройки проекта">
+      <div class="setp__p">
+      <div class="prop"><span class="prop__l">Группа</span><button class="prop__v" type="button" id="pGroup" aria-haspopup="menu" aria-expanded="false"><span>Клиентские</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+      <div class="prop"><span class="prop__l">Категория</span><button class="prop__v" type="button" id="pCat" aria-haspopup="menu" aria-expanded="false"><span>Работа</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+      <div class="prop"><span class="prop__l">Срок</span><button class="prop__v" type="button" id="pDue" data-stub="Выбор даты — вне макета"><svg class="ic ic--s" aria-hidden="true"><use href="#i-clock"/></svg><span>30 нояб.</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+      <div class="prop"><span class="prop__l">В календаре</span><button class="swt swt--v" type="button" id="pCal" role="switch" aria-checked="true"><i></i><span>Показывать</span></button></div>
+      <div class="prop"><span class="prop__l">Импорт и экспорт</span><button class="prop__v" type="button" id="projMenu" aria-haspopup="menu" aria-expanded="false" aria-label="Импорт, экспорт и архив проекта"><svg class="ic ic--s" aria-hidden="true"><use href="#i-copy"/></svg><span>Markdown</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+      </div>
+      <div class="setp__b">
+        <button class="tgl" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg><span>Заметки и чек-листы</span></button>      </div>
+    </section>
+  </div>
+
+  <div class="crumbs">
+    <nav aria-label="Путь"><a href="projects.html">Проекты</a></nav>
+    <button class="qb" type="button" id="qnav" aria-haspopup="true" aria-expanded="false" aria-label="Быстрый переход к другому проекту" title="Перейти к другому проекту"><svg class="ic" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+  </div>
+
+  <header class="ttl"><h1 class="period" id="title">Сайт студии «Лён»</h1></header>
+
+  <div class="navg" role="group" aria-label="Разделы и фильтры">
+    <div class="navg__top">
+      <div class="navg__t" role="group" aria-label="Разделы проекта">
+        <a class="navg__a" href="project.html">Задачи</a>
+        <a class="navg__a" href="board.html" aria-current="page">Канбан</a>
+        <a class="navg__a" href="wall.html">Информация</a>
+      </div>
+    </div>
+    <div class="navg__f">
+      <div class="chips" id="flt" role="group" aria-label="Направление"></div>
+      <button class="sbtn" type="button" id="resetLayout" hidden>Вернуть раскладку</button>
+      <button class="swt" type="button" id="hideDone" role="switch" aria-checked="false"><i></i><span>Скрыть сделанные</span></button>
+    </div>
+  </div>
+
+  <div class="board" id="board" role="group" aria-label="Канбан"></div>
+  <p class="sr" id="live" aria-live="polite"></p>
+</main>
+
+<aside class="rcol" id="rcol" aria-label="Заметки и чек-листы проекта">
+  <div class="rcol__in">
+    <section aria-labelledby="rc-p">
+      <div class="rb__h"><h2 id="rc-p">Чек-лист проекта</h2></div>
+      <div class="rb__list">
+        <div class="rck__l" id="pcl"></div>
+        <label class="addf"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="pclAdd" placeholder="Новый пункт" aria-label="Новый пункт чек-листа проекта"><kbd>Enter</kbd></label>
+      </div>
+    </section>
+    <section aria-labelledby="rc-n">
+      <div class="rb__h"><h2 id="rc-n">Заметки</h2><button class="ibtn" type="button" data-stub="Новая заметка — вне макета" aria-label="Новая заметка" title="Новая заметка"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+      <div class="rb__list rb__list--n">
+        <article class="note"><h3>Пожелания клиента</h3><p>Светлый фон, крупные фото, без слайдера на главной.</p></article>
+        <article class="note"><h3>Доступы</h3><p>Хостинг и домен — в справочнике.</p></article>
+      </div>
+    </section>
+    <section aria-labelledby="rc-t">
+      <div class="rb__h"><h2 id="rc-t">Чек-листы задач</h2></div>
+      <div class="rb__list" id="tcl"></div>
+    </section>
+  </div>
+</aside>
+
+<div class="menu" id="menu" hidden></div>
+<script src="nav.js"></script>
+<script src="parts.js"></script>
+<script src="pframe.js"></script>
+<script src="pframe.js"></script>
+<script src="board.js"></script>
+</body>
+</html>

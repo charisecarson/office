@@ -1,0 +1,45 @@
+/* Канбан: каркас, плашка и статистика те же, что у «Проекта» (project.css); здесь только колонки и карточки. */
+.navg__top{grid-template-columns:minmax(0,1fr)}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:16px;align-items:start;overflow-x:auto;scrollbar-width:thin}
+.bcol{display:flex;flex-direction:column;min-width:0;padding:8px;border-radius:var(--r-l);background:var(--lane);transition:box-shadow .15s}
+.bcol.is-over{box-shadow:0 0 0 2px var(--line-2) inset}
+.bcol__h{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px 0 8px}
+.bcol__n{font-size:16px;font-weight:600}
+.bcol__c{color:var(--ink-3);font-size:14px;font-variant-numeric:tabular-nums}
+.bcol__tog{width:28px;height:28px;margin-left:auto;color:var(--ink-3)}
+.bcol__tog .ic{transition:transform .2s var(--ease);transform:rotate(180deg)}
+.bcol.is-closed .bcol__tog .ic{transform:none}
+.bcol.is-closed .bcol__b{display:none}
+.bcol__b{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.bcol__l{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;min-height:56px}
+.bcol__e{padding:12px 8px;color:var(--ink-3);font-size:14px;text-align:center}
+.bcol__l:has(.bc) .bcol__e{display:none}
+.bcol__all{height:34px;border:0;border-radius:var(--r-s);background:none;color:var(--ink-2);font-size:14px;font-weight:500;transition:background-color .15s,color .15s}
+.bcol__all:hover{background:var(--hover);color:var(--ink)}
+.bcol .addf{margin-top:0;background:none}
+.bcol .addf:focus-within{background:var(--surface);box-shadow:none}
+.bcol .addf kbd{opacity:0;transition:opacity .15s}
+.bcol .addf:focus-within kbd{opacity:1}
+:root[data-theme=cold] .bc,:root[data-theme=dark] .bc,:root[data-theme=dark] .navg__f .chip[aria-pressed=true]{box-shadow:none}
+:root[data-theme=cold] .bcol{background:var(--lane-2);box-shadow:inset 0 0 0 1px var(--lane-3)}
+:root[data-theme=cold] .bcol.is-over{box-shadow:inset 0 0 0 2px var(--ink-3)}
+.bc{position:relative;display:grid;gap:2px;min-width:0;padding:10px 8px 10px 12px;border-radius:var(--r);background:var(--surface);box-shadow:var(--sh-1);cursor:grab;transition:background-color .15s}
+.bc:hover{background:color-mix(in srgb,var(--surface) 93%,var(--ink))}
+.bc.is-drag{opacity:.4}
+.bc.is-landed{animation:landed 1.2s var(--ease)}
+@keyframes landed{from{background:var(--accent-bg)}to{background:var(--surface)}}
+.bc__top{display:flex;align-items:flex-start;gap:4px}
+.bc__t{flex:1;min-width:0;padding-top:1px;color:var(--ink);font-size:14.5px;line-height:1.3;text-decoration:none;overflow-wrap:anywhere}
+.bc[data-s=done] .bc__t{color:var(--ink-3)}
+.bc__top .tr__pin{margin-top:3px}
+.bc__more{width:26px;height:26px;margin:-2px 0 -2px 0;color:var(--ink-3);opacity:0;transition:opacity .15s,background-color .15s,color .15s}
+.bc:is(:hover,:focus-within) .bc__more,.bc__more:focus-visible,.bc__more[aria-expanded=true]{opacity:1}
+.bc__grip{width:22px;height:26px;margin:-2px -2px -2px -2px;color:var(--ink-3);cursor:grab}
+.bc__dir{color:var(--ink-3);font-size:12.5px}
+.bc__m{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.bc__f{margin-left:auto}
+.bc__h{opacity:0;transition:opacity .15s}
+.bc:is(:hover,:focus-within) .bc__h{opacity:1}
+@media (hover:none){.bc__more,.bc__h{opacity:1}}
+@container main (max-width:900px){.board{grid-auto-columns:minmax(250px,82%);scroll-snap-type:x proximity}.bcol{scroll-snap-align:start}}
+@media (max-width:760px){.navg__t{overflow-x:auto}}

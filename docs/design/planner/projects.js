@@ -36,11 +36,11 @@ const jget = k => { try { const v = JSON.parse(store.get(k) || '[]'); return new
 const jset = (k, set) => store.set(k, JSON.stringify([...set]));
 const sortSaved = store.get('pj-sort');
 const st = {
-  g: 'all', s: 'all', q: '', view: store.get('pj-view') === 'list' ? 'list' : 'cards',
+  g: 'all', s: 'all', att: null, view: store.get('pj-view') === 'list' ? 'list' : 'cards',
   sort: SORTS.some(x => x[0] === sortSaved) ? sortSaved : 'manual',
   fold: jget('pj-fold'), open: jget('pj-open'), dirs: jget('pj-dirs')
 };
-const visible = () => GROUPS.map(([g, l]) => [g, l.filter(p => (st.g === 'all' || st.g === g) && (st.s === 'all' || p.s === st.s) && (!st.q || p.n.toLowerCase().includes(st.q)))
+const visible = () => GROUPS.map(([g, l]) => [g, l.filter(p => (st.g === 'all' || st.g === g) && (st.s === 'all' || p.s === st.s) && (!st.att || ATT.find(a => a[0] === st.att)[3](p)))
   .sort(CMP[st.sort] || (() => 0))]).filter(x => x[1].length);
 
 const FLAGN = { imp: 'Важное', urgent: 'Важное и срочное' };
@@ -80,13 +80,13 @@ function render() {
   $('#pjs').dataset.view = st.view;
   const vis = visible();
   $('#pjs').replaceChildren(...(vis.length ? vis.map(([g, l]) => {
-    const fold = !st.q && st.fold.has(g), lid = 'pg-' + GROUPS.findIndex(x => x[0] === g);
+    const fold = st.fold.has(g), lid = 'pg-' + GROUPS.findIndex(x => x[0] === g);
     return h('section', { class: 'pjg', 'data-g': g, 'data-folded': fold ? '' : null },
       h('div', { class: 'pjg__hd' },
         h('h2', { class: 'pjg__h' }, h('button', { class: 'pjg__tg', type: 'button', 'aria-expanded': String(!fold), 'aria-controls': lid }, ic('chev-d', 'ic--s'), h('span', {}, g), h('span', { class: 'pjg__n', title: word(l.length, 'проект', 'проекта', 'проектов') }, String(l.length)))),
         h('button', { class: 'pjg__add', type: 'button', 'data-g': g, 'aria-label': 'Создать проект в группе «' + g + '»' }, ic('plus', 'ic--s'), 'Новый проект')),
-      h('ul', { class: 'pjg__l', id: lid, hidden: fold }, l.map(card), st.view === 'cards' && st.s === 'all' && !st.q && addCard(g)));
-  }) : [h('p', { class: 'empty' }, st.q ? 'Ничего не найдено по запросу «' + $('#q').value.trim() + '»' : 'Нет проектов по фильтру')]));
+      h('ul', { class: 'pjg__l', id: lid, hidden: fold }, l.map(card), st.view === 'cards' && st.s === 'all' && !st.att && addCard(g)));
+  }) : [h('p', { class: 'empty' }, 'Нет проектов по фильтру')]));
   $('#grpFilter').replaceChildren(...[['all', 'Все'], ...GROUPS.map(([g]) => [g, g])].map(([k, n]) =>
     h('button', { class: 'navg__a', type: 'button', 'data-g': k, 'aria-current': st.g === k ? 'true' : null }, n)));
   $('#flt').replaceChildren(...[['all', 'Все'], ...STATUSES].map(([k, n]) => h('button', { class: 'chip', type: 'button', 'data-s': k, 'aria-pressed': String(st.s === k) }, k !== 'all' && sdot(k), n)));
@@ -94,8 +94,24 @@ function render() {
   const sn = SORTS.find(x => x[0] === st.sort)[1];
   $('#sortT').textContent = st.sort === 'manual' ? 'Сортировка' : 'Сортировка: ' + sn.replace(/^По /, 'по '); $('#sortBtn').setAttribute('aria-label', 'Сортировка: ' + sn + '. Изменить');
   updMore();
-  $('#meta').textContent = word(ALL.length, 'проект', 'проекта', 'проектов') + ', ' + word(ALL.reduce((a, p) => a + p.t, 0), 'задача', 'задачи', 'задач');
+  att();
 }
+
+/* «Требует внимания»: три быстрых фильтра по всем группам сразу, повторное нажатие снимает */
+const ATT = [
+  ['late', 'Просрочено', 'clock', p => p.late, ps => word(ps.reduce((a, p) => a + p.late, 0), 'задача', 'задачи', 'задач')],
+  ['new', 'Новые сообщения', 'message', p => p.nw, ps => String(ps.reduce((a, p) => a + p.nw, 0))],
+  ['soon', 'Срок в ближайшие 2 недели', 'calendar', p => p.left != null && p.left <= 14 && p.s !== 'done', ps => word(ps.length, 'проект', 'проекта', 'проектов')]
+];
+function att() {
+  $('#att').replaceChildren(...ATT.map(([k, label, icon, test, val]) => {
+    const ps = ALL.filter(test), on = st.att === k;
+    return h('div', { class: 'prop' }, h('span', { class: 'prop__l' }, label),
+      h('button', { class: 'prop__v prop__v--' + k, type: 'button', 'data-att': k, 'aria-pressed': String(on), disabled: !ps.length, title: ps.length ? (on ? 'Показать все проекты' : 'Показать только: ' + ps.map(p => p.n).join(', ')) : 'Нет' },
+        ic(icon, 'ic--s'), ps.length ? val(ps) : 'нет', ps.length && k !== 'soon' ? h('span', { class: 'prop__s' }, 'в ' + word(ps.length, 'проекте', 'проектах', 'проектах')) : null));
+  }));
+}
+$('#att').addEventListener('click', e => { const b = e.target.closest('[data-att]'); if (b) { st.att = st.att === b.dataset.att ? null : b.dataset.att; render(); } });
 
 function donut() {
   const R = 30, C = 2 * Math.PI * R, ns = 'http://www.w3.org/2000/svg', col = { done: 'var(--st-done)', in_progress: 'var(--accent)', paused: 'var(--st-pause)' };
@@ -114,15 +130,6 @@ function stats() {
       h('ul', { class: 'near' }, near.map(p => h('li', {}, sdot(p.s), h('span', {}, p.n), h('b', {}, 'через ' + word(p.left, 'день', 'дня', 'дней')), h('small', {}, p.due))))));
 }
 
-const sBtn = $('#statsBtn');
-function setStats(on) {
-  $('#stats').hidden = !on; sBtn.setAttribute('aria-expanded', String(on));
-  sBtn.querySelector('span').textContent = on ? 'Скрыть статистику' : 'Показать статистику';
-  sBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
-  store.set('planner.stats', on ? '1' : '0');
-}
-sBtn.addEventListener('click', () => setStats($('#stats').hidden));
-{ const sv = store.get('planner.stats'); setStats(sv == null ? !matchMedia('(max-width:760px)').matches : sv !== '0'); }
 
 const gt = $('#grpFilter');
 const updMore = () => gt.toggleAttribute('data-more', gt.scrollLeft + gt.clientWidth < gt.scrollWidth - 2);
@@ -130,8 +137,6 @@ gt.addEventListener('scroll', updMore, { passive: true }); addEventListener('res
 gt.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { st.g = b.dataset.g; render(); } });
 $('#flt').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { st.s = b.dataset.s; render(); } });
 $('#viewSeg').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { st.view = b.dataset.view; store.set('pj-view', st.view); render(); } });
-$('#q').addEventListener('input', e => { st.q = e.target.value.trim().toLowerCase(); $('#qx').hidden = !e.target.value; render(); });
-$('#qx').addEventListener('click', () => { $('#q').value = ''; st.q = ''; $('#qx').hidden = true; render(); $('#q').focus(); });
 const sortBtn = $('#sortBtn');
 sortBtn.addEventListener('click', () => pop.menu(sortBtn, SORTS.map(([k, n]) => ({ label: n, current: st.sort === k, fn: () => { st.sort = k; store.set('pj-sort', k); render(); } })), { align: 'end' }));
 

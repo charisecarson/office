@@ -21,35 +21,38 @@
     <span>Онлайн-офис</span>
   </div>
 
-  <div class="stats" id="stats" role="group" aria-label="Статистика проектов"></div>
+  <section class="setp" aria-label="Требует внимания">
+    <div class="setp__p" id="att" role="group" aria-label="Требует внимания"></div>
+    <div class="setp__b">
+      <button class="tgl" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg><span>Боковая колонка</span></button>
+    </div>
+  </section>
 
-  <header class="top2">
-    <div class="top2__t">
-      <h1 class="period">Все проекты</h1>
-      <p class="top2__m" id="meta"></p>
-    </div>
-    <div class="top2__a">
-      <button class="tgl" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Скрыть статистику</span></button>
-      <button class="btn btn--ink" type="button" id="newBtn" data-dialog="np"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Создать проект</button>
-      <button class="ibtn" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol" aria-label="Чек-листы в работе" title="Чек-листы в работе"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg></button>
-    </div>
+  <div class="crumbs">
+    <nav aria-label="Путь"><a href="home.html">Главная</a></nav>
+  </div>
+
+  <header class="ttl">
+    <h1 class="period">Все проекты</h1>
+    <div class="ttl__a"><button class="btn btn--ink" type="button" id="newBtn" data-dialog="np"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Новый проект</button></div>
   </header>
 
   <div class="navg" role="group" aria-label="Группы и фильтры">
     <div class="navg__top">
       <div class="navg__t" id="grpFilter" role="group" aria-label="Группы"></div>
       <div class="navg__s">
-        <label class="srch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Поиск по проектам" aria-label="Поиск по проектам" autocomplete="off" maxlength="100"><button class="srch__x" type="button" id="qx" aria-label="Очистить поиск" hidden><svg class="ic ic--s" aria-hidden="true"><use href="#i-x"/></svg></button></label>
         <button class="chip" type="button" id="sortBtn" aria-haspopup="menu" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-sort"/></svg><span id="sortT">Сортировка</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+        <div class="seg" role="group" aria-label="Вид" id="viewSeg"><button type="button" data-view="cards" aria-pressed="true"><svg class="ic ic--s" aria-hidden="true"><use href="#i-grid"/></svg>Карточки</button><button type="button" data-view="list" aria-pressed="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-list"/></svg>Список</button></div>
       </div>
     </div>
     <div class="navg__f">
       <div class="chips" id="flt" role="group" aria-label="Статус"></div>
-      <div class="seg" role="group" aria-label="Вид" id="viewSeg"><button type="button" data-view="cards" aria-pressed="true"><svg class="ic ic--s" aria-hidden="true"><use href="#i-grid"/></svg>Карточки</button><button type="button" data-view="list" aria-pressed="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-list"/></svg>Список</button></div>
     </div>
   </div>
 
   <div class="pjs" id="pjs" data-view="cards"></div>
+
+  <div class="stats" id="stats" role="group" aria-label="Статистика проектов"></div>
 </main>
 
 <aside class="rcol" id="rcol" aria-label="Чек-листы задач в работе">
