@@ -97,7 +97,7 @@ const DUES = { 4: [{ t: 'Главная страница', category: 'work' }, {
 const GROUPS = [
   { id: 'g1', n: 1, t: PRJ.len, s: 'Делать сейчас', open: true, k: 'razbor' },
   { id: 'g2', n: 2, single: true, k: 'razbor' },
-  { id: 'g3', n: 3, t: PRJ.kof, s: 'Запланировать', k: 'razbor' },
+  { id: 'g3', n: 3, t: PRJ.kof, s: 'Запланировать', open: true, k: 'razbor' },
   { id: 'g4', t: 'Дела', k: 'dela' },
   { id: 'g5', t: PRJ.blog, k: 'other' }, { id: 'g6', t: PRJ.kurs, k: 'other' },
 ];
@@ -508,11 +508,8 @@ function renderSide() {
   $('#poolN').textContent = all.length;
   const sec = h('section', { class: 'blk', 'aria-labelledby': 'pool-t', id: 'pool' });
   sec.append(h('div', { class: 'blk__head' }, h('h2', { id: 'pool-t' }, 'Не распределено'), h('span', { class: 'cnt' }, pool.length),
-    h('button', { class: 'ibtn', type: 'button', id: 'fltBtn', 'aria-pressed': String(flt.open), 'aria-label': 'Фильтр', title: 'Фильтр' }, ic('sliders')), missedCount ? null : close));
+    missedCount ? null : close));
   sec.append(h('p', { class: 'side__hint' }, 'Перетащи дело на день в календаре или нажми на значок календаря.'));
-  sec.append(h('div', { class: 'flt', id: 'flt', hidden: !flt.open },
-    h('select', { class: 'sel', id: 'fltP', 'aria-label': 'Проект' }, [['all', 'Все проекты и дела'], ...Object.entries(PRJ), ['none', 'Только дела']].map(([v, l]) => h('option', { value: v, selected: v === flt.p }, l))),
-    h('div', { class: 'chips', role: 'group', 'aria-label': 'Статус' }, [['in_progress', 'В работе'], ['none', 'Без статуса'], ['paused', 'Пауза']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'data-st': v, 'aria-pressed': String(flt.s[v]) }, l)))));
   const kinds = { razbor: 'Из разбора ' + dateLabelAt(0), dela: 'Дела', other: 'Остальные проекты' };
   let lastK = null, tl = null;
   GROUPS.forEach(g => {
@@ -562,19 +559,41 @@ function closeAdd() { if (!madd) return; madd.f.remove(); madd.b.setAttribute('a
 function openAdd(b) {
   if (madd && madd.b === b) return closeAdd();
   closeAdd(); hidePeek();
-  const day = +b.dataset.addDay;
+  const day = +b.dataset.addDay; let mode = 'new', pick = null;
   const input = h('input', { class: 'inp', type: 'text', maxlength: 200, placeholder: 'Что сделать?', 'aria-label': 'Название дела, ' + dateLabelAt(day) });
-  const f = h('form', { class: 'madd', role: 'dialog', 'aria-label': 'Новое дело' }, h('p', {}, dateLabelAt(day)), input, h('button', { class: 'btn btn--ink', type: 'submit' }, 'Добавить'));
-  f.addEventListener('submit', e => { e.preventDefault(); const v = input.value; closeAdd(); addTask(v, day); });
+  const find = h('input', { class: 'inp', type: 'search', placeholder: 'Найти задачу', 'aria-label': 'Найти существующую задачу' });
+  const list = h('div', { class: 'madd__list', role: 'listbox', 'aria-label': 'Существующие задачи' });
+  const ok = h('button', { class: 'btn btn--ink', type: 'submit' }, 'Добавить');
+  const seg = h('div', { class: 'seg madd__seg', role: 'group', 'aria-label': 'Что добавить' });
+  const pool = () => tasks.filter(t => t.day == null);
+  const drawList = () => {
+    const q = find.value.trim().toLowerCase(), rows = pool().filter(t => !q || t.title.toLowerCase().includes(q) || (t.p && PRJ[t.p].toLowerCase().includes(q)));
+    list.replaceChildren(...(rows.length ? rows.map(t => h('button', { class: 'madd__o', type: 'button', role: 'option', 'aria-selected': String(pick === t.id), onclick: () => { pick = t.id; drawList(); sync(); } }, t.p ? h('small', {}, PRJ[t.p]) : null, h('span', {}, t.title))) : [h('p', { class: 'madd__e' }, 'Ничего не нашлось')]));
+  };
+  const sync = () => {
+    $$('button', seg).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === mode)));
+    input.hidden = mode !== 'new'; find.hidden = list.hidden = mode !== 'link';
+    ok.textContent = mode === 'new' ? 'Добавить' : 'Поставить в этот день'; ok.disabled = mode === 'link' && pick == null;
+    place();
+  };
+  [['new', 'Новое дело'], ['link', 'Из задач']].forEach(([m, l]) => seg.append(h('button', { type: 'button', 'data-m': m, onclick: () => { mode = m; sync(); (m === 'new' ? input : find).focus(); } }, l)));
+  const f = h('form', { class: 'madd', role: 'dialog', 'aria-label': 'Добавить в день' }, h('p', {}, dateLabelAt(day)), seg, input, find, list, ok);
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    if (mode === 'new') { const v = input.value; closeAdd(); addTask(v, day); return; }
+    const t = byId(pick); if (!t) return; closeAdd(); moveTo(t, day); render(); toast('«' + t.title + '» · ' + dateLabelAt(day));
+  });
   f.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); const bb = madd.b; closeAdd(); bb.focus(); } });
   const out = e => { if (!f.contains(e.target) && !b.contains(e.target)) closeAdd(); };
+  const place = () => {
+    const r = b.getBoundingClientRect(), w = f.offsetWidth, hh = f.offsetHeight;
+    f.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    f.style.top = (r.bottom + 6 + hh > innerHeight - 8 ? Math.max(8, r.top - 6 - hh) : r.bottom + 6) + 'px';
+  };
   document.addEventListener('pointerdown', out, true);
   document.body.append(f); madd = { f, b, out };
   b.setAttribute('aria-expanded', 'true');
-  const r = b.getBoundingClientRect(), w = f.offsetWidth, hh = f.offsetHeight;
-  f.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
-  f.style.top = (r.bottom + 6 + hh > innerHeight - 8 ? Math.max(8, r.top - 6 - hh) : r.bottom + 6) + 'px';
-  input.focus();
+  drawList(); find.addEventListener('input', drawList); sync(); input.focus();
 }
 monthEl.addEventListener('click', e => {
   const ad = e.target.closest('[data-add-day]'); if (ad) { openAdd(ad); return; }
