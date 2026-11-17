@@ -23,8 +23,8 @@ function card(p) {
   return h('li', { class: 'pj', 'data-s': p.s },
     h('div', { class: 'pj__t' }, stBtn(p.s, { 'aria-label': 'Статус проекта: ' + STATUSES.find(x => x[0] === p.s)[1] + '. Изменить' }),
       h(p.href ? 'a' : 'button', { class: 'pj__n', type: p.href ? null : 'button', href: p.href || null, 'data-stub': p.href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, p.n),
-      p.nw ? newBadge(p.nw) : null, flagBtn(p.f || 'none')),
-    h('div', { class: 'pj__p', title: 'Сделано ' + p.d + ' из ' + p.t }, h('span', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' })), p.d + '/' + p.t),
+      flagBtn(p.f || 'none')),
+    h('div', { class: 'pj__p', title: 'Сделано ' + p.d + ' из ' + p.t }, p.nw ? newBadge(p.nw) : null, h('span', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' })), p.d + '/' + p.t),
     h('div', { class: 'pj__m' },
       p.late && h('span', { class: 'due is-late', title: 'Просроченные задачи' }, ic('clock'), word(p.late, 'просрочена', 'просрочены', 'просрочено')),
       p.due && h('span', { class: 'due' + (p.left <= 14 ? ' is-soon' : '') }, ic('clock'), 'срок ' + p.due)));

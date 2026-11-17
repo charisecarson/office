@@ -72,10 +72,11 @@ document.addEventListener('click', e => {
 const FLAGS = [['none', 'Без метки'], ['imp', 'Важное'], ['urgent', 'Важное и срочное']];
 const flagOf = f => FLAGS.find(x => x[0] === f)[1];
 const flagLabel = f => 'Метка: ' + flagOf(f) + '. Изменить';
-const flagBtn = (f = 'none') => h('button', { class: 'flb', type: 'button', 'data-f': f, 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Метка: ' + flagOf(f), 'aria-label': flagLabel(f) }, ic('flag'));
+const setFlag = (b, f) => { b.dataset.f = f; b.textContent = f === 'none' ? 'Метка' : flagOf(f); b.title = 'Метка: ' + flagOf(f); b.setAttribute('aria-label', flagLabel(f)); };
+const flagBtn = (f = 'none') => { const b = h('button', { class: 'flb', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }); setFlag(b, f); return b; };
 document.addEventListener('click', e => {
   const b = e.target.closest('button.flb'); if (!b) return;
-  menu(b, FLAGS.map(([k, n]) => ({ label: n, icon: 'flag', current: b.dataset.f === k, fn: () => { b.dataset.f = k; b.title = 'Метка: ' + n; b.setAttribute('aria-label', flagLabel(k)); } })));
+  menu(b, FLAGS.map(([k, n]) => ({ label: n, current: b.dataset.f === k, fn: () => setFlag(b, k) })));
 });
 const newBadge = n => h('span', { class: 'newc', title: 'Непрочитанных комментариев клиента: ' + n }, n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'новый' : 'новых'));
 const hidIcon = () => h('span', { class: 'hid', role: 'img', title: 'Скрыто от клиентов', 'aria-label': 'Скрыто от клиентов' }, ic('eye-off'));

@@ -16,12 +16,12 @@ const TODAY = [
   { n: 'Презентация для клиента', s: 'none', p: 'Фирменный стиль кофейни', f: 'imp', t: '15:00 · 1 ч' }
 ];
 function row(t) {
+  const len = t.p === 'Сайт студии «Лён»';
   return h('li', { class: 'tr2', 'data-s': t.s }, stBtn(t.s),
-    h('a', { class: 'tr2__t', href: t.p === 'Сайт студии «Лён»' ? 'task.html' : null, 'data-stub': t.p === 'Сайт студии «Лён»' ? null : 'Задача в макете не открывается' }, t.n),
-    h('span', { class: 'tr2__m' },
-      t.p && h('span', { class: 'due' }, t.p),
-      h('span', { class: 'due' }, t.rep ? ic('repeat') : ic('clock'), t.t),
-      t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное')));
+    h('span', { class: 'due tr2__time' }, t.rep ? ic('repeat') : ic('clock'), t.t),
+    h('div', { class: 'tr2__b' }, t.p && h('span', { class: 'tr2__p' }, t.p),
+      h('a', { class: 'tr2__t', href: len ? 'task.html' : null, 'data-stub': len ? null : 'Задача в макете не открывается' }, t.n)),
+    t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'));
 }
 function renderToday() {
   $('#tdList').replaceChildren(...TODAY.map(row));
@@ -33,7 +33,6 @@ document.addEventListener('statuschange', e => {
   const li = e.target.closest('.tr2'); if (!li) return;
   const t = TODAY[[...li.parentNode.children].indexOf(li)]; if (t) { t.s = e.detail; renderToday(); }
 });
-$('#tdAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { TODAY.push({ n: e.target.value.trim(), s: 'none', t: 'без времени' }); e.target.value = ''; renderToday(); } });
 
 /* ---- не сделано ---- */
 const MISS = [
@@ -44,21 +43,24 @@ const MISS = [
 function renderMiss() {
   $('#msN').textContent = MISS.length; $('#missN').textContent = MISS.length;
   $('#msList').replaceChildren(...(MISS.length ? MISS.map((x, i) => h('div', { class: 'mi' }, h('div', { class: 'mi__t' }, x.n), h('div', { class: 'mi__m' + (x.red ? ' is-red' : '') }, x.m),
-    h('div', { class: 'mi__a' }, h('button', { class: 'sbtn', type: 'button', onclick: () => { MISS.splice(i, 1); renderMiss(); toast('Перенесено на сегодня'); } }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', onclick: () => { MISS.splice(i, 1); renderMiss(); toast('Перенесено на завтра'); } }, 'Завтра')))) : [h('p', { class: 'rb__e' }, 'Всё сделано или перенесено.')]));
+    h('div', { class: 'mi__a' }, h('span', { class: 'mi__l' }, 'Перенести:'), h('button', { class: 'sbtn', type: 'button', onclick: () => { MISS.splice(i, 1); renderMiss(); toast('Перенесено на сегодня'); } }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', onclick: () => { MISS.splice(i, 1); renderMiss(); toast('Перенесено на завтра'); } }, 'Завтра')))) : [h('p', { class: 'rb__e' }, 'Всё сделано или перенесено.')]));
   $('#missCard').querySelector('.pc__s').textContent = MISS.length ? 'Показать список' : 'Всё сделано';
+  renderToday();
 }
 $('#missCard').addEventListener('click', () => { const s = $('#rcol'); if (s.hidden) setSide(true); $('#miss').scrollIntoView({ block: 'start' }); });
 
 /* ---- карточка «Сегодня» ---- */
 function renderStats(done, work) {
-  const total = TODAY.length, left = total - done - work, R = 30, C = 2 * Math.PI * R, ns = 'http://www.w3.org/2000/svg';
-  const seg = [['var(--st-done)', done], ['var(--accent)', work]];
+  const late = MISS.length, total = TODAY.length, left = total - done - work, all = total + late, R = 30, C = 2 * Math.PI * R, ns = 'http://www.w3.org/2000/svg';
+  const seg = [['var(--st-done)', done], ['var(--accent)', work], ['var(--ring-miss)', late]];
   let off = 0, g = '<circle cx="38" cy="38" r="30" stroke="var(--lane-2)"/>';
-  seg.forEach(([c, n]) => { if (n) { const len = C * n / total; g += `<circle cx="38" cy="38" r="30" stroke="${c}" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}"/>`; off += len; } });
+  seg.forEach(([c, n]) => { if (n) { const len = C * n / all; g += `<circle cx="38" cy="38" r="30" stroke="${c}" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}"/>`; off += len; } });
   const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 76 76'); s.setAttribute('class', 'donut'); s.setAttribute('aria-hidden', 'true');
   s.innerHTML = `<g transform="rotate(-90 38 38)" fill="none" stroke-width="9">${g}</g><text x="38" y="43" text-anchor="middle" font-size="15" font-weight="500" fill="var(--ink)" font-family="Jost,sans-serif">${done}/${total}</text>`;
+  const li = (dot, name, n) => h('li', {}, dot, name, h('b', {}, String(n)));
   $('#todayCard').replaceChildren(s, h('ul', { class: 'lg' },
-    h('li', {}, sdot('done'), 'Сделано', h('b', {}, String(done))), h('li', {}, sdot('in_progress'), 'В работе', h('b', {}, String(work))), h('li', {}, sdot('none'), 'Осталось', h('b', {}, String(left)))));
+    li(sdot('done'), 'Сделано', done), li(sdot('in_progress'), 'В работе', work), li(sdot('none'), 'Осталось', left),
+    li(h('span', { class: 'sdot sdot--late', 'aria-hidden': 'true' }), 'Просрочено', late)));
 }
 
 /* ---- проекты в работе ---- */
@@ -70,15 +72,23 @@ $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { 
   h('div', { class: 'pgi__p' }, nw ? newBadge(nw) : null, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
 
 /* ---- быстрая запись ---- */
-$('.quick .chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('.quick .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+let qProject = null;
+const qch = $('.quick .chips'), qpBtn = $('#qpBtn');
+qch.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('.chip', qch).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+function setQProject(name) {
+  qProject = name; $('#qpT').textContent = name || 'Без проекта';
+  qpBtn.setAttribute('aria-label', 'Проект: ' + (name || 'без проекта') + '. Изменить');
+}
+qpBtn.addEventListener('click', () => window.UI.pop.menu(qpBtn,
+  [{ label: 'Без проекта', current: !qProject, fn: () => setQProject(null) }, '-',
+   ...window.UI.PROJECTS.flatMap(([g, list]) => [{ head: g }, ...list.map(([n]) => ({ label: n, current: qProject === n, fn: () => setQProject(n) }))])]));
 $('#quick').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#qi').value.trim(); if (!v) return;
-  const when = $('.quick .chip[aria-pressed=true]').textContent;
-  if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', t: 'без времени' }); renderToday(); }
-  toast('Добавлено: ' + v + ' (' + when.toLowerCase() + ')'); $('#qi').value = '';
+  const when = $('.chip[aria-pressed=true]', qch).textContent;
+  if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', p: qProject || undefined, t: 'без времени' }); renderToday(); }
+  toast('Добавлено: ' + v + ' (' + when.toLowerCase() + (qProject ? ', ' + qProject : '') + ')'); $('#qi').value = '';
 });
-$('#qaf').addEventListener('submit', () => { const n = $('#qa-n').value.trim(); if (n) toast('Дело «' + n + '» создано (в макете не сохраняется)'); $('#qaf').reset(); });
 
 /* новый проект */
 $('#np-g').replaceChildren(...window.UI.PROJECTS.map(([g], i) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(i === 0) }, g)));
@@ -104,7 +114,7 @@ $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 
 const sBtn = $('#statsBtn');
 function setStats(on) {
   $('#stats').hidden = !on; sBtn.setAttribute('aria-expanded', String(on));
-  sBtn.querySelector('span').textContent = on ? 'Скрыть статистику' : 'Показать статистику';
+  const t = on ? 'Скрыть статистику' : 'Показать статистику'; sBtn.title = t; sBtn.setAttribute('aria-label', t);
   sBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   store.set('planner.stats', on ? '1' : '0');
 }
@@ -136,5 +146,5 @@ $('#hAvg').textContent = (wd / wdn).toFixed(1).replace('.', ',');
 $('#hBest').textContent = best;
 $('#hStreak').textContent = streak;
 
-renderToday(); renderMiss();
+renderMiss();
 })();
