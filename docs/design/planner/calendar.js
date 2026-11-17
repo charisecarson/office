@@ -551,8 +551,8 @@ function renderMonth() {
       const i = ws + c, st = dayState(i), date = dateAt(i), today = i === actualToday;
       const singles = list.filter(t => t.endDay == null && t.day === i).sort((a, b) => (a.time ? toMin(a.time) : 1e4) - (b.time ? toMin(b.time) : 1e4) || Number(a.done) - Number(b.done));
       const shown = singles.slice(0, singles.length > MONTH_MAX ? MONTH_MAX - 1 : MONTH_MAX), more = singles.length - shown.length;
-      row.append(h('div', { class: ['md', today && 'is-today', i < actualToday && 'is-past', monthOf(i) !== mk && 'is-out', !st.limit && 'is-off'].filter(Boolean).join(' '), 'data-day': i, style: `grid-column:${c + 1}`, role: 'group', 'aria-label': `${DOWF[c]}, ${dateLabelAt(i)}` },
-        h('button', { class: 'md__n', type: 'button', 'data-open-day': i, 'aria-label': 'Открыть неделю: ' + dateLabelAt(i) }, date.getUTCDate() === 1 ? shortDate.format(date) : String(date.getUTCDate()), st.over ? h('i', { class: 'md__over', title: 'Перегружен' }) : null),
+      row.append(h('div', { class: ['md', today && 'is-today', i < actualToday && 'is-past', monthOf(i) !== mk && 'is-out'].filter(Boolean).join(' '), 'data-day': i, style: `grid-column:${c + 1}`, role: 'group', 'aria-label': `${DOWF[c]}, ${dateLabelAt(i)}` },
+        h('button', { class: 'md__n', type: 'button', 'data-open-day': i, 'aria-label': 'Открыть неделю: ' + dateLabelAt(i) }, date.getUTCDate() === 1 ? shortDate.format(date) : String(date.getUTCDate())),
         h('div', { class: 'md__list' }, shown.map(monthChip), more ? h('button', { class: 'md__more', type: 'button', 'data-open-day': i }, 'ещё ' + more) : null)));
     }
     placed.forEach(({ t, c1, c2, lane }) => row.append(h('button', { class: 'ms' + (t.day < ws ? ' is-cl' : '') + (t.endDay > we ? ' is-cr' : ''), type: 'button', 'data-id': t.id, 'data-span': t.id, 'data-from': Math.max(t.day, ws), 'data-st': stateOf(t), 'data-priority': t.flag, draggable: 'true', 'aria-haspopup': 'dialog', title: t.title, style: `grid-row:${lane + 2};grid-column:${c1 + 1}/${c2 + 2}` },
@@ -827,7 +827,6 @@ $('#weekFilter').addEventListener('click', e => {
   hidePeek();
   renderView();
 });
-$('#wizard').addEventListener('click', () => toast('Откроется мастер «Определить приоритеты»'));
 $('#prev').addEventListener('click', () => { if (view === 'month') monthAt = monthFirst(monthAt) - 1; else if (view === 'day') setDay(dayAt - 1); else viewStart -= 7; render(); });
 $('#next').addEventListener('click', () => { if (view === 'month') monthAt = monthLast(monthAt) + 1; else if (view === 'day') setDay(dayAt + 1); else viewStart += 7; render(); });
 $('#today').addEventListener('click', () => { if (view === 'month') monthAt = actualToday; else if (view === 'day') setDay(actualToday); else viewStart = startOfWeek(actualToday); render(); });
