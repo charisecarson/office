@@ -53,6 +53,8 @@
 .today__cal{align-self:center;margin-left:auto;color:inherit;text-decoration:none}
 .today__cal,.today__acts .sbtn{gap:8px;height:38px;padding:0 18px;font-size:15px}
 .today__cal .ic,.today__acts .sbtn .ic{width:17px;height:17px}
+:root:not([data-theme=dark]) :is(.today__cal,.today__acts .sbtn){background:var(--accent-bg);color:var(--accent)}
+:root:not([data-theme=dark]) :is(.today__cal,.today__acts .sbtn):hover{background:color-mix(in srgb,var(--accent) 16%,var(--accent-bg))}
 .today__acts .sbtn{color:inherit;text-decoration:none}
 .today__all{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--accent);font-size:14px;font-weight:500;text-decoration:none}
 .today__all:hover{text-decoration:underline;text-underline-offset:3px}
