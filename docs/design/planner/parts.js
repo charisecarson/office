@@ -173,3 +173,42 @@ if (rc) new MutationObserver(place).observe(rc, { attributes: true, attributeFil
 new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 render();
 })();
+
+/* Блок «Сегодня» в правой колонке проекта и задачи (ТЗ 11.4): сейчас, далее, план дня с отметками, просрочено. Подключается вызовом UI.mountToday(). */
+(() => {
+'use strict';
+const { $, h, ic, toast } = window.UI;
+const LIMIT = 360;
+const hm = m => (m >= 60 ? Math.floor(m / 60) + ' ч' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + ' мин' : '') || '0 ч';
+const ITEMS = [
+  { t: '10:00', e: '11:30', n: 'Страница контактов', p: 'Сайт студии «Лён»', m: 90, now: true },
+  { t: '15:00', e: '16:00', n: 'Презентация для клиента', p: 'Фирменный стиль кофейни', m: 60 },
+  { n: 'Блок «Работы»: сетка и подписи', p: 'Сайт студии «Лён»', day: true },
+  { n: 'Покормить кота', rep: true, done: true },
+  { n: 'Заказать продукты', rep: true }
+];
+const LATE = 3, MISSED = 2;
+function mountToday() {
+  const inner = $('#rcol .rcol__in'); if (!inner || $('.tdy', inner)) return;
+  const root = h('section', { class: 'tdy', 'aria-labelledby': 'td-t' });
+  const render = () => {
+    const open = ITEMS.filter(i => !i.done), cur = open.find(i => i.now), nxt = open.find(i => i.t && !i.now);
+    const plan = ITEMS.filter(i => i.m && !i.done).reduce((a, i) => a + i.m, 0), over = plan > LIMIT;
+    const line = (lab, i) => i ? h('div', { class: 'tdy__r' }, h('span', { class: 'tdy__k' }, lab),
+      h('div', { class: 'tdy__b' }, h('span', { class: 'tdy__t' }, i.t + (i.e ? '–' + i.e : '')), h('span', { class: 'tdy__n' }, i.n)),
+      lab === 'Сейчас' ? h('button', { class: 'fbtn', type: 'button', onclick: () => window.UI.focus.start(25, i.n, 'task.html') }, ic('play', 'ic--s'), 'Фокус') : null)
+      : h('div', { class: 'tdy__r' }, h('span', { class: 'tdy__k' }, lab), h('span', { class: 'tdy__e' }, lab === 'Сейчас' ? 'Сейчас блоков нет' : 'Дальше блоков нет'));
+    root.replaceChildren(
+      h('div', { class: 'tdy__h' }, h('h2', { id: 'td-t' }, 'Сегодня'), h('span', { class: 'tdy__d' }, 'вт, 17 нояб.'),
+        h('a', { class: 'ibtn', href: 'calendar.html', 'aria-label': 'Открыть календарь', title: 'Открыть календарь' }, ic('calendar'))),
+      h('div', { class: 'tdy__ld' }, h('span', {}, 'Загрузка: ' + hm(plan) + ' из ' + hm(LIMIT)), over ? h('span', { class: 'tdy__ov' }, 'сверх нормы') : null),
+      h('span', { class: 'bar' + (over ? ' bar--over' : ''), role: 'img', 'aria-label': 'Загрузка дня: ' + hm(plan) + ' из ' + hm(LIMIT) }, h('i', { style: 'width:' + Math.min(100, Math.round(plan / LIMIT * 100)) + '%' })),
+      line('Сейчас', cur), line('Далее', nxt),
+      h('ul', { class: 'tdy__l', 'aria-label': 'План дня' }, ITEMS.map((i, k) => h('li', {}, h('label', { class: 'ck' }, (() => { const c = h('input', { type: 'checkbox', checked: !!i.done, 'aria-label': 'Отметить: ' + i.n }); c.addEventListener('change', () => { i.done = c.checked; render(); }); return c; })(), h('i', {}, ic('check')),
+        h('span', {}, i.t ? h('time', {}, i.t + ' ') : null, i.n, i.rep ? h('em', {}, ' · повтор') : null))))),
+      h('p', { class: 'tdy__f' }, h('a', { class: 'tdy__late', href: 'calendar.html' }, 'Просрочено: ' + LATE), h('a', { href: 'calendar.html' }, 'Не сделано блоков: ' + MISSED)));
+  };
+  render(); const f = $('.focus', inner); if (f) f.after(root); else inner.prepend(root);
+}
+window.UI.mountToday = mountToday;
+})();

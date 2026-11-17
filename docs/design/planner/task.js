@@ -3,6 +3,11 @@
 'use strict';
 const { $, $$, h, ic, store, toast, pop, STATUSES, stBtn, stIcon, sdot } = window.UI;
 
+/* ---- автор: имя в макете условное, на сайте берётся из профиля ---- */
+const ME = 'Имя Фамилия';
+$$('[data-me]').forEach(e => { e.textContent = ME; });
+$$('[data-me-a]').forEach(e => { e.textContent = ME[0]; });
+
 /* ---- данные ---- */
 const SUBS = [
   { n: 'Сетка карточек на десктопе', s: 'done', d: 'вчера' },
@@ -23,7 +28,7 @@ const ask = (title, text, ok) => new Promise(res => {
 });
 
 /* ---- разделы: на узком экране сюда же переезжают чек-лист, подзадачи и файлы ---- */
-const SIDE = ['check', 'subs'], wide = matchMedia('(min-width:1101px)');
+const SIDE = ['check', 'subs', 'cal'], wide = matchMedia('(min-width:1101px)');
 let tkTimer = 0;
 function setView(v) {
   if (wide.matches && SIDE.includes(v)) v = 'posts';
@@ -115,7 +120,7 @@ $('#tkJump').addEventListener('click', () => $('#tkSep')?.scrollIntoView({ block
 const send = () => {
   const v = $('#cm').value.trim(); if (!v) return;
   $('#tkSep')?.remove();
-  tk.append(h('div', { class: 'msg msg--me' }, h('span', { class: 'av' }, 'Я'), h('div', {}, h('div', { class: 'msg__h' }, h('b', {}, 'Ты'), h('span', {}, 'сейчас'), h('button', { class: 'ibtn msg__m', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с комментарием', title: 'Действия с комментарием' }, ic('more'))), h('p', {}, v))));
+  tk.append(h('div', { class: 'msg msg--me' }, h('span', { class: 'av' }, ME[0]), h('div', {}, h('div', { class: 'msg__h' }, h('b', {}, ME), h('span', {}, 'сейчас'), h('button', { class: 'ibtn msg__m', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с комментарием', title: 'Действия с комментарием' }, ic('more'))), h('p', {}, v))));
   $('#cm').value = ''; syncTalk(); toast('Комментарий отправлен (в макете не сохраняется)');
 };
 $('#cm').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
@@ -173,21 +178,30 @@ function rename(li) {
   inp.addEventListener('blur', () => end(true));
 }
 
-/* ---- подзадачи ---- */
+/* ---- подзадачи: строка «статус, название, …»; закрепить, порядок, запланировать и архив — в меню ---- */
+function sortSubs() { SUBS.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0)); }
+function moveSub(i, d) {
+  const j = i + d; if (j < 0 || j >= SUBS.length || !!SUBS[j].pin !== !!SUBS[i].pin) return;
+  [SUBS[i], SUBS[j]] = [SUBS[j], SUBS[i]]; renderSubs();
+  const a = $$('.sub__t', $('#subs'))[j]; if (a) a.focus();
+}
 function renderSubs() {
-  $('#subs').replaceChildren(...SUBS.map(x => h('div', { class: 'sub', 'data-s': x.s },
-    stBtn(x.s),
-    h('div', {}, h('a', { class: 'sub__t', href: 'task.html' }, x.n),
-      h('div', { class: 'sub__acts' },
-        x.f && h('span', { class: 'flag flag--imp' }, 'Важное'),
-        x.d && h('span', { class: 'due' }, ic('clock'), x.d),
-        h('span', { class: 'sub__sp' }),
-        h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Запланировать «' + x.n + '»', title: 'Запланировать' }, ic('calplus')))))));
+  $('#subs').replaceChildren(...SUBS.map((x, i) => {
+    const more = h('button', { class: 'ibtn sub__m', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с подзадачей «' + x.n + '»', title: 'Действия' }, ic('more'));
+    more.addEventListener('click', () => pop.menu(more, [
+      { icon: 'pin', label: x.pin ? 'Открепить' : 'Закрепить', fn: () => { x.pin = !x.pin; sortSubs(); renderSubs(); } },
+      { icon: 'calplus', label: 'Запланировать', fn: () => toast('Окно «Когда» — как в календаре') },
+      { icon: 'chev-u', label: 'Выше', small: 'Alt + ↑', fn: () => moveSub(i, -1) },
+      { icon: 'chev-d', label: 'Ниже', small: 'Alt + ↓', fn: () => moveSub(i, 1) },
+      '-', { icon: 'archive', label: 'В архив', danger: true, fn: async () => { if (await ask('Отправить в архив?', '«' + x.n + '» скроется из списков. Вернуть можно из архива.', 'В архив')) { SUBS.splice(i, 1); renderSubs(); toast('В архив (в макете не сохраняется)'); } } }], { align: 'end' }));
+    const a = h('a', { class: 'sub__t', href: 'task.html' }, x.n);
+    a.addEventListener('keydown', e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveSub(i, e.key === 'ArrowUp' ? -1 : 1); } });
+    return h('div', { class: 'sub', 'data-s': x.s }, stBtn(x.s), h('span', { class: 'sub__x' }, a, x.pin ? h('span', { class: 'tr__pin', role: 'img', title: 'Закреплена', 'aria-label': 'Закреплена' }, ic('pin', 'ic--s')) : null), more);
+  }));
   const d = SUBS.filter(x => x.s === 'done').length;
   $('#nSubs').textContent = d + '/' + SUBS.length; $('#subsC').textContent = d + ' из ' + SUBS.length;
 }
 $('#subs').addEventListener('statuschange', e => { const i = [...$('#subs').children].indexOf(e.target.closest('.sub')); if (i >= 0) { SUBS[i].s = e.detail; renderSubs(); } });
-$('#subs').addEventListener('click', e => { if (e.target.closest('[aria-label^="Запланировать"]')) toast('Окно «Когда» — как в календаре'); });
 $('#subAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { SUBS.push({ n: e.target.value.trim(), s: 'none' }); e.target.value = ''; renderSubs(); } });
 
 /* ---- файлы ---- */
@@ -290,6 +304,7 @@ function setSide(on) { side.hidden = !on; const t = sb.querySelector('span'); if
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 
+window.UI.mountToday();
 renderCl(); renderSubs(); renderFiles(); syncPosts(); syncTalk(); setView('posts');
 document.fonts?.ready.then(clamp); clamp();
 })();

@@ -58,6 +58,7 @@
         <button class="navg__a" type="button" data-v="posts" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Посты<em id="nPosts">4</em></button>
         <button class="navg__a" type="button" data-v="talk"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>Обсуждение<em id="nTalk">3</em><span class="newc" id="tabNew" title="Новых комментариев клиента: 1"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>1 новый</span></button>
         <button class="navg__a" type="button" data-v="files"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>Файлы<em id="nFiles">2</em></button>
+        <button class="navg__a tab-side" type="button" data-v="cal"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>Календарь</button>
         <button class="navg__a tab-side" type="button" data-v="check"><svg class="ic" aria-hidden="true"><use href="#i-checks"/></svg>Чек-лист<em id="nCheck">2/7</em></button>
         <button class="navg__a tab-side" type="button" data-v="subs"><svg class="ic" aria-hidden="true"><use href="#i-subs"/></svg>Подзадачи<em id="nSubs">1/3</em></button>
         
@@ -77,13 +78,6 @@
     </div>
   </div>
 
-  <section class="calp" data-pane="cal" aria-label="Календарь">
-    <span class="calp__l"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>В календаре</span>
-    <button class="calp__b" type="button" data-stub="Окно «Когда» — в календаре">завтра, 10:00 · 2 ч</button>
-    <span class="calp__s">сделано блоков: 1 · распределено 3 из 3 ч</span>
-    <button class="sbtn" type="button" data-stub="Окно «Когда» — в календаре"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Запланировать</button>
-  </section>
-
   <section class="pins" id="pins" data-pane="posts" aria-label="Закреплённые посты"></section>
 
   <section class="feed" id="feed" data-pane="posts" aria-label="Посты">
@@ -93,7 +87,7 @@
       <div class="post__b"><p>Нравится, как сделано здесь: <a href="#" data-stub="Внешняя ссылка — вне макета">пример на портфолио-сайте</a>. Только фото покрупнее.</p></div>
     </article>
     <article class="post" id="post-2" data-vis="0">
-      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">вчера, 18:40</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Промт для подписей»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+      <div class="post__h"><span class="av" data-me-a>Я</span><span class="post__a" data-me>Ты</span><span class="post__d">вчера, 18:40</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Промт для подписей»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
       <h3 class="post__t">Промт для подписей</h3>
       <div class="post__b"><p>Беру за основу, правлю под тон студии.</p>
         <div class="prompt"><div class="prompt__h"><span>Промт</span><button class="sbtn" type="button" data-copy><svg class="ic ic--s" aria-hidden="true"><use href="#i-copy"/></svg>Скопировать</button></div>
@@ -101,7 +95,7 @@
 Тон: спокойный, без превосходных степеней. До 140 знаков.</pre></div></div>
     </article>
     <article class="post" id="post-3" data-vis="1">
-      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">вчера, 20:05</span><span class="flag post__fl"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Видно клиенту</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Порядок согласования»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+      <div class="post__h"><span class="av" data-me-a>Я</span><span class="post__a" data-me>Ты</span><span class="post__d">вчера, 20:05</span><span class="flag post__fl"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Видно клиенту</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Порядок согласования»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
       <h3 class="post__t">Порядок согласования</h3>
       <div class="post__b"><p>Чтобы уложиться в срок, предлагаю такой порядок. Каждый шаг заканчивается ссылкой на тестовую страницу.</p>
         <ol class="bul bul--n"><li>Сетка на десктопе: показываю в четверг, правки клиента до пятницы.</li><li>Подписи под фото: короткий вариант и вариант на два предложения, клиент выбирает.</li><li>Адаптив: проверяю на трёх размерах экрана, скриншоты прикладываю к посту.</li><li>Финальная проверка в Safari и на телефоне.</li><li>Передача на боевой сайт после письменного «ок».</li></ol>
@@ -109,7 +103,7 @@
         <p>Что понадобится от клиента: итоговые фотографии в хорошем качестве, названия и годы проектов, один абзац текста для каждой работы. Без этого подписи делать нельзя.</p></div>
     </article>
     <article class="post" id="post-4" data-vis="0" data-pinned="1">
-      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">сегодня, 09:12</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Что нужно сделать»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+      <div class="post__h"><span class="av" data-me-a>Я</span><span class="post__a" data-me>Ты</span><span class="post__d">сегодня, 09:12</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Что нужно сделать»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
       <h3 class="post__t">Что нужно сделать</h3>
       <div class="post__b"><ul class="bul"><li>Сетка 3 × 2 на ширине от 1100 px, две колонки до 760 px, одна на телефоне.</li><li>Подписи под фото: название проекта и год, один абзац мелким шрифтом.</li><li>Наведение на карточку: только смена фона, без сдвигов.</li></ul></div>
     </article>
@@ -119,7 +113,7 @@
   <section class="talk" id="talk" data-pane="talk" aria-label="Обсуждение">
     <div class="talk__list" id="tkList">
       <div class="msg"><span class="av av--c">А</span><div><div class="msg__h"><b>Анна, клиент</b><span>вчера, 12:20</span></div><p>Можно ли показать три работы в первой строке и шесть ниже?</p></div></div>
-      <div class="msg msg--me"><span class="av">Я</span><div><div class="msg__h"><b>Ты</b><span>вчера, 13:02</span><button class="ibtn msg__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с комментарием" title="Действия с комментарием"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div><p>Да, сделаю до пятницы. Пришлю ссылку на тест.</p></div></div>
+      <div class="msg msg--me"><span class="av" data-me-a>Я</span><div><div class="msg__h"><b data-me>Ты</b><span>вчера, 13:02</span><button class="ibtn msg__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с комментарием" title="Действия с комментарием"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div><p>Да, сделаю до пятницы. Пришлю ссылку на тест.</p></div></div>
       <div class="msgsep" id="tkSep"><span>Новые</span></div>
       <div class="msg"><span class="av av--c">А</span><div><div class="msg__h"><b>Анна, клиент</b><span>сегодня, 10:15</span></div><p>Спасибо! Жду ссылку.</p></div></div>
     </div>
@@ -135,6 +129,12 @@
 
 <aside class="rcol" id="rcol" aria-label="Чек-лист и подзадачи">
   <div class="rcol__in">
+    <section class="cal" data-pane="cal" aria-labelledby="cal-t">
+      <div class="rb__h"><h2 id="cal-t">В календаре</h2></div>
+      <button class="cal__b" type="button" data-stub="Окно «Когда» — в календаре"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span>завтра, 10:00 · 2 ч</span></button>
+      <p class="cal__s">Сделано блоков: 1 · распределено 3 из 3 ч</p>
+      <button class="addb" type="button" data-stub="Окно «Когда» — в календаре"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Запланировать</button>
+    </section>
     <div class="cls" id="cls" data-pane="check"></div>
     <section aria-labelledby="sb-t" data-pane="subs">
       <div class="rb__h"><h2 id="sb-t">Подзадачи</h2><span class="rb__c" id="subsC"></span></div>

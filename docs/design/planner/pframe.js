@@ -92,6 +92,7 @@ function setSide(on) { side.hidden = !on; const t = sb.querySelector('span'); if
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 
+window.UI.mountToday();
 const PCL = [['Согласовать бриф', true], ['Получить доступ к хостингу', false], ['Собрать логотипы клиента', false]];
 $('#pcl').replaceChildren(...PCL.map(([t, on]) => ck(t, on)));
 $('#pclAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { $('#pcl').append(ck(e.target.value.trim(), false)); e.target.value = ''; } });
