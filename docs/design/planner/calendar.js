@@ -531,32 +531,26 @@ function renderSide() {
 }
 
 /* ---------- Месяц ---------- */
-const MONTH_MAX = 4;
-const monthChip = t => h('button', { class: 'mt', type: 'button', 'data-id': t.id, 'data-st': stateOf(t), 'data-priority': t.flag, draggable: 'true', 'aria-haspopup': 'dialog', title: t.title },
-  t.time ? h('span', { class: 'mt__t' }, t.time) : null, h('span', { class: 'mt__x' }, t.title), t.flag ? ic('flag') : null);
+const timeAt = (t, i) => t.dayTimes ? (t.dayTimes[i]?.time ?? null) : t.endDay != null ? (i === t.day ? t.time : null) : t.time;
+const monthChip = (t, i) => {
+  const multi = t.endDay != null, time = timeAt(t, i);
+  return h('button', { class: 'mt', type: 'button', 'data-id': t.id, 'data-from': i, 'data-st': stateOf(t), 'data-span': multi ? t.id : null, draggable: 'true', 'aria-haspopup': 'dialog', title: t.title },
+    time ? h('span', { class: 'mt__t' }, time) : null, h('span', { class: 'mt__x' }, t.title), multi ? h('span', { class: 'mt__n' }, (i - t.day + 1) + '/' + (t.endDay - t.day + 1)) : null);
+};
 function renderMonth() {
   const first = monthFirst(monthAt), last = monthLast(monthAt), gs = startOfWeek(first), ge = startOfWeek(last) + 6, mk = monthOf(monthAt);
   const list = tasks.filter(t => t.day != null && t.day <= ge && (t.endDay ?? t.day) >= gs && matchesWeekCategory(taskCategory(t)));
-  const spans = list.filter(t => t.endDay != null).sort((a, b) => a.day - b.day || (b.endDay - b.day) - (a.endDay - a.day) || a.id - b.id);
   const out = [h('div', { class: 'mhd', 'aria-hidden': 'true' }, DOW.map(d => h('span', {}, d)))];
   for (let ws = gs; ws <= ge; ws += 7) {
-    const we = ws + 6, laneEnds = [];
-    const placed = spans.filter(t => t.endDay >= ws && t.day <= we).map(t => {
-      const c1 = Math.max(t.day, ws) - ws, c2 = Math.min(t.endDay, we) - ws;
-      let lane = laneEnds.findIndex(e => e < c1); if (lane < 0) lane = laneEnds.length; laneEnds[lane] = c2;
-      return { t, c1, c2, lane };
-    });
-    const row = h('div', { class: 'mw', style: `--lanes:${laneEnds.length}` });
+    const row = h('div', { class: 'mw' });
     for (let c = 0; c < 7; c++) {
-      const i = ws + c, st = dayState(i), date = dateAt(i), today = i === actualToday;
-      const singles = list.filter(t => t.endDay == null && t.day === i).sort((a, b) => (a.time ? toMin(a.time) : 1e4) - (b.time ? toMin(b.time) : 1e4) || Number(a.done) - Number(b.done));
-      const shown = singles.slice(0, singles.length > MONTH_MAX ? MONTH_MAX - 1 : MONTH_MAX), more = singles.length - shown.length;
+      const i = ws + c, date = dateAt(i), today = i === actualToday;
+      const day = list.filter(t => t.day <= i && (t.endDay ?? t.day) >= i).map(t => ({ t, m: timeAt(t, i) ? toMin(timeAt(t, i)) : 0 }))
+        .sort((x, y) => (x.m || 1e4) - (y.m || 1e4) || Number(x.t.done) - Number(y.t.done) || x.t.id - y.t.id);
       row.append(h('div', { class: ['md', today && 'is-today', i < actualToday && 'is-past', monthOf(i) !== mk && 'is-out'].filter(Boolean).join(' '), 'data-day': i, style: `grid-column:${c + 1}`, role: 'group', 'aria-label': `${DOWF[c]}, ${dateLabelAt(i)}` },
         h('button', { class: 'md__n', type: 'button', 'data-open-day': i, 'aria-label': 'Открыть неделю: ' + dateLabelAt(i) }, date.getUTCDate() === 1 ? shortDate.format(date) : String(date.getUTCDate())),
-        h('div', { class: 'md__list' }, shown.map(monthChip), more ? h('button', { class: 'md__more', type: 'button', 'data-open-day': i }, 'ещё ' + more) : null)));
+        h('div', { class: 'md__list' }, day.map(x => monthChip(x.t, i)))));
     }
-    placed.forEach(({ t, c1, c2, lane }) => row.append(h('button', { class: 'ms' + (t.day < ws ? ' is-cl' : '') + (t.endDay > we ? ' is-cr' : ''), type: 'button', 'data-id': t.id, 'data-span': t.id, 'data-from': Math.max(t.day, ws), 'data-st': stateOf(t), 'data-priority': t.flag, draggable: 'true', 'aria-haspopup': 'dialog', title: t.title, style: `grid-row:${lane + 2};grid-column:${c1 + 1}/${c2 + 2}` },
-      h('span', { class: 'mt__x' }, t.title), t.flag ? ic('flag') : null)));
     out.push(row);
   }
   $('#month').replaceChildren(...out);
@@ -566,15 +560,15 @@ monthEl.addEventListener('click', e => {
   const go = e.target.closest('[data-open-day]');
   const cell = e.target.closest('.md');
   if (go || (narrow.matches && cell)) { viewStart = startOfWeek(+(go ? go.dataset.openDay : cell.dataset.day)); setView('week'); return; }
-  const el = e.target.closest('.mt, .ms'); if (!el) return;
+  const el = e.target.closest('.mt'); if (!el) return;
   const t = byId(el.dataset.id);
   if (peekId === t.id) hidePeek(); else { showPeek(t, el); el.classList.add('is-open'); }
 });
-const linkMonth = id => $$('.ms', monthEl).forEach(x => x.classList.toggle('is-linked', id != null && x.dataset.span === id));
-monthEl.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') linkMonth(e.target.closest('.ms')?.dataset.span ?? null); });
+const linkMonth = id => $$('.mt[data-span]', monthEl).forEach(x => x.classList.toggle('is-linked', id != null && x.dataset.span === id));
+monthEl.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') linkMonth(e.target.closest('.mt')?.dataset.span ?? null); });
 monthEl.addEventListener('pointerleave', () => linkMonth(null));
 monthEl.addEventListener('dragstart', e => {
-  const el = e.target.closest?.('.mt, .ms'); if (!el) return;
+  const el = e.target.closest?.('.mt'); if (!el) return;
   dragging = { id: el.dataset.id, from: el.dataset.from != null ? +el.dataset.from : null };
   e.dataTransfer.setData('text/plain', 'task'); e.dataTransfer.effectAllowed = 'move'; el.classList.add('is-drag'); hidePeek();
 });
