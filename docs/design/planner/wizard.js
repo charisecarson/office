@@ -27,10 +27,10 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const fresh = () => ({
   step: 'prev', i: 0, back: 'list', applied: false,
   prev: [
-    { k: 'p:Сайт студии «Лён»', t: 'Сайт студии «Лён»', kind: 'p', meta: 'Проект · 3 задачи в разборе, 2 уже в календаре', on: true },
-    { k: 'd:Оплатить хостинг', t: 'Оплатить хостинг', kind: 'd', meta: 'Дело · срок 20 ноября', on: true },
-    { k: 'd:Разобрать фотоархив', t: 'Разобрать фотоархив', kind: 'd', meta: 'Дело · снятое дело удалится вместе со своими блоками', on: false },
-    { k: 'p:Фирменный стиль кофейни', t: 'Фирменный стиль кофейни', kind: 'p', meta: 'Проект · снятый проект уходит только из разбора', on: true }],
+    { k: 'p:Сайт студии «Лён»', t: 'Сайт студии «Лён»', kind: 'p', meta: 'Проект', on: true },
+    { k: 'd:Оплатить хостинг', t: 'Оплатить хостинг', kind: 'd', meta: 'Дело', on: true },
+    { k: 'd:Разобрать фотоархив', t: 'Разобрать фотоархив', kind: 'd', meta: 'Дело', on: false },
+    { k: 'p:Фирменный стиль кофейни', t: 'Фирменный стиль кофейни', kind: 'p', meta: 'Проект', on: true }],
   lines: 'записаться на техосмотр\nподарок маме', projs: [], ans: {
     'p:Сайт студии «Лён»': { when: null, date: '2026-11-20', im: ['Потеря времени/денег'], own: '', tasks: clone(TASKS['Сайт студии «Лён»']), dep: [] },
     'p:Фирменный стиль кофейни': { when: 'w2', date: '', im: ['Буду нервничать'], own: '', tasks: clone(TASKS['Фирменный стиль кофейни']), dep: [] },
@@ -95,7 +95,7 @@ function screenPrev() {
   const toggle = btn('', 'btn--quiet', () => { const all = S.prev.every(p => p.on); S.prev.forEach(p => { p.on = !all; }); draw(); sw(); persist(); });
   const sw = () => { toggle.textContent = S.prev.every(p => !p.on) ? 'Выбрать все' : 'Снять все'; };
   draw(); sw();
-  show({ label: 'прежнее', title: 'Что из прежнего ещё актуально', lead: 'Это неразобранное с прошлого раза, 12 ноября. Сними отметку с того, что больше не нужно. Блоки в календаре от этого не меняются.',
+  show({ label: 'прежнее', title: 'Что из прежнего ещё актуально', lead: 'Это неразобранное с прошлого раза, 12 ноября. Сними отметку с того, что больше не нужно.',
     body: [list], left: [toggle], right: [btn('Дальше', 'btn--ink', () => { applyPrev(); go('list'); })] });
 }
 function applyPrev() {
@@ -161,14 +161,16 @@ function screenRate(i) {
   if (it.kind === 'p') {
     const sum = h('p', { class: 'wz__hint' }), tasks = h('div', { class: 'wz__tasks' });
     const hint = () => {
-      const imp = a.tasks.filter(t => t.f).length, m = taskMin(a), ne = noEst(a);
-      sum.textContent = (imp ? imp + ' ' + plural(imp, 'задача', 'задачи', 'задач') + ' с меткой «Важное». ' : '') + 'Время по выбранным: ' + (m ? '≈ ' + fmt(m) : 'не оценено') + (ne ? ', у ' + ne + ' ' + plural(ne, 'задачи', 'задач', 'задач') + ' оценки нет' : '') + '.';
+      const on = a.tasks.filter(t => t.on).length, m = taskMin(a);
+      sum.textContent = 'Выбрано ' + on + ' из ' + a.tasks.length + (m ? ' · примерно ' + fmt(m) : '');
     };
     const draw = () => {
-      tasks.replaceChildren(...a.tasks.map(t => h('div', { class: 'wz__task' },
-        h('div', { class: 'wz__tr' }, wck(t.n, !!t.on, v => { t.on = v; draw(); persist(); }, false, h('span', { class: 'wz__st', title: SNAME[t.s], role: 'img', 'aria-label': 'Статус: ' + SNAME[t.s] }, sdot(t.s))), h('span', { class: 'wz__tm' }, [SNAME[t.s], t.due ? 'срок ' + dShort(t.due) : '', t.cal ? 'в календаре: ' + t.cal : ''].filter(Boolean).join(' · '))),
-        t.on ? h('div', { class: 'wz__est', role: 'group', 'aria-label': 'Оценка: ' + t.n }, EST.map(([m, l]) => chip(l, t.est === m, () => { t.est = t.est === m ? null : m; draw(); persist(); }, 'chip--s'))) : null)),
-        newTask());
+      tasks.replaceChildren(...a.tasks.map(t => {
+        const sel = h('select', { class: 'sel wz__sel', 'aria-label': 'Оценка: ' + t.n }, h('option', { value: '' }, 'Без оценки'), EST.map(([m, l]) => h('option', { value: String(m) }, l)));
+        sel.value = t.est ? String(t.est) : '';
+        sel.addEventListener('change', () => { t.est = sel.value ? Number(sel.value) : null; hint(); persist(); });
+        return h('div', { class: 'wz__task' + (t.on ? ' is-on' : '') }, h('div', { class: 'wz__tr' }, wck(t.n, !!t.on, v => { t.on = v; draw(); persist(); }), t.on ? sel : null));
+      }), newTask());
       hint();
     };
     const newTask = () => {
@@ -182,8 +184,7 @@ function screenRate(i) {
       return b;
     };
     draw();
-    const ds = a.tasks.filter(t => t.on && t.due).map(t => t.due).sort();
-    body.push(h('div', { class: 'wz__sec' }, h('h3', {}, 'Какие задачи берёшь?'), sum, tasks), whenSec(a, ds.length ? 'Подставлен ближайший срок из задач: ' + dText(ds[0]) + '. Можно изменить.' : null), impactSec(a));
+    body.push(h('div', { class: 'wz__sec wz__sec--main' }, h('h3', {}, 'Какие задачи берёшь?'), sum, tasks), whenSec(a), impactSec(a));
   } else {
     const sel = (label, val, fn, from) => {
       const s = h('select', { class: 'sel', 'aria-label': label }, h('option', { value: '' }, 'Выбери'), EST.map(([m, l]) => h('option', { value: String(m) }, l)));
@@ -195,7 +196,7 @@ function screenRate(i) {
       h('div', { class: 'wz__sec' }, h('h3', {}, 'Сколько времени займёт?'), h('div', { class: 'chips' }, sel('От', a.f, v => { a.f = v; if (!a.t || a.t < v) a.t = v; }), sel('До', a.t, v => { a.t = v; }))),
       h('div', { class: 'wz__sec' }, h('h3', {}, 'Шаги ', h('span', { class: 'wz__hint' }, 'необязательно')), steps));
   }
-  show({ label: 'оценка ' + (i + 1) + ' из ' + n, title: it.title, lead: 'Дело ' + (i + 1) + ' из ' + n + ' · ' + (it.kind === 'p' ? 'проект' : 'дело'), body,
+  show({ label: 'оценка ' + (i + 1) + ' из ' + n, title: it.title, body,
     left: [btn('Назад', 'btn--quiet', back)], right: [btn(nextLabel, 'btn--ink', nextFn)] });
 }
 
@@ -231,17 +232,31 @@ function calc(it) {
   const due = a.date ? 'срок ' + dText(a.date) : w ? (w[0] === 'none' ? 'без срока' : 'срок ' + w[1].toLowerCase()) : 'без срока';
   const time = t ? (it.kind === 'p' ? '≈ ' : '') + (it.kind === 'd' && a.f && a.t && a.f !== a.t ? fmt(a.f) + '–' + fmt(a.t) : fmt(t)) : '';
   const steps = it.kind === 'p' ? a.tasks.filter(x => x.on).map(x => x.n) : (a.steps || '').split('\n').map(x => x.trim()).filter(Boolean);
-  return { it, label, rank, dd: dd == null ? 1e9 : dd, meta: [label, due, time].filter(Boolean).join(' · '), steps };
+  return { it, label, rank, t, dd: dd == null ? 1e9 : dd, meta: [due, time].filter(Boolean).join(' · '), steps };
 }
+const PHASES = [
+  ['Делать сейчас', 'Сначала', 'Срочное и важное: начни с него'],
+  ['Быстро закрыть', 'Затем', 'Мелочи до получаса: закрой между делом'],
+  ['Запланировать', 'Потом', 'Важное, но не горит: отведи время'],
+  ['Можно отложить', 'Можно отложить', 'Нет срока и последствий: смело оставь на потом или не делай']
+];
 function screenResult() {
   const list = items(), n = list.length, rows = list.map(calc).sort((a, b) => a.rank - b.rank || a.dd - b.dd);
-  const pj = list.filter(i => i.kind === 'p').length, dl = n - pj;
   const idx = it => list.findIndex(x => x.key === it.key);
+  let num = 0;
+  const phases = PHASES.map(([label, head, sub], k) => {
+    const rs = rows.filter(r => r.label === label); if (!rs.length) return null;
+    const tm = rs.reduce((x, r) => x + r.t, 0), later = k === 3;
+    return h('section', { class: 'wz__ph' + (later ? ' is-later' : ''), 'data-k': k, 'aria-label': head },
+      h('div', { class: 'wz__phh' }, h('h3', {}, head), h('span', {}, later ? sub : label + (tm ? ' · ≈ ' + fmt(tm) : '')), later ? null : h('small', {}, sub)),
+      h('ol', { class: 'wz__nodes' }, rs.map(r => h('li', { class: 'wz__node' },
+        h('span', { class: 'wz__num', 'aria-hidden': 'true' }, later ? '' : String(++num)),
+        h('div', { class: 'wz__nb' }, h('div', { class: 'wz__rt' }, r.it.title), r.meta ? h('div', { class: 'wz__rm' }, r.meta) : null,
+          r.steps.length ? h('details', { class: 'wz__rs' }, h('summary', {}, (r.it.kind === 'p' ? 'Задачи: ' : 'Шаги: ') + r.steps.length), h('ul', {}, r.steps.map(x => h('li', {}, x)))) : null),
+        btn('Изменить', 'btn--quiet', () => { S.back = 'result'; go('rate', idx(r.it)); })))));
+  }).filter(Boolean);
   show({ label: 'итог', title: 'План из хаоса',
-    body: [h('div', { class: 'wz__sum' }, h('b', {}, n + ' ' + plural(n, 'дело', 'дела', 'дел') + ': ' + pj + ' ' + plural(pj, 'проект', 'проекта', 'проектов') + ' и ' + dl + ' ' + plural(dl, 'дело', 'дела', 'дел') + ' без проекта'), 'Сохранится: порядок, важность и срочность, сроки, оценки задач. Блоки календаря не меняются.'),
-      h('ol', { class: 'wz__res' }, rows.map((r, k) => h('li', { class: 'wz__ri' }, h('span', { class: 'wz__rn' }, (k + 1) + '.'), h('div', {}, h('div', { class: 'wz__rt' }, r.it.title), h('div', { class: 'wz__rm' }, r.meta), r.steps.length ? h('ul', { class: 'wz__rs' }, r.steps.map(s => h('li', {}, s))) : null),
-        btn('Изменить', 'btn--quiet', () => { S.back = 'result'; go('rate', idx(r.it)); })))),
-      h('p', { class: 'wz__note' }, 'Метки порядка в макете условные; матрица и «Можно отложить» остаются как на сайте.')],
+    body: [h('p', { class: 'wz__lead' }, n + ' ' + plural(n, 'дело', 'дела', 'дел') + ' по порядку: за что браться сначала, что потом и что можно отложить.'), h('div', { class: 'wz__tl' }, phases)],
     left: [btn('Назад', 'btn--quiet', () => { if (n > 1) go('deps'); else { S.back = 'list'; go('rate', 0); } })],
     right: [btn('Сохранить', 'btn--line', () => finish(false)), btn('Сохранить и разложить по дням', 'btn--ink', () => finish(true))] });
 }
