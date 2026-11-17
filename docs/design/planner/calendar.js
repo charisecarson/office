@@ -249,7 +249,7 @@ function renderPeriod() {
   }
   if (view === 'day') {
     const d = dateAt(dayAt);
-    $('.period').replaceChildren(document.createTextNode(dateLabelAt(dayAt)), h('small', {}, d.getUTCFullYear() + ', ' + DOWF[weekdayIndex(dayAt)].toLowerCase()));
+    $('.period').replaceChildren(document.createTextNode(month(d)), h('small', {}, d.getUTCFullYear()));
     $('.period').title = dateLabelAt(dayAt) + ' ' + d.getUTCFullYear(); $('#week').setAttribute('aria-label', 'День: ' + dateLabelAt(dayAt));
     return;
   }
@@ -356,8 +356,8 @@ function renderWeek() {
     ].filter(Boolean);
     day.classList.toggle('is-free', free);
     day.append(h('header', { class: 'dh' },
-      h('div', { class: 'dh__top' }, h('span', { class: 'dw' }, weekdayAt(i)), notes.length ? h('span', { class: 'dh__pills' }, notes) : null),
-      h('div', { class: 'dh__mid' }, h('span', { class: 'dn' }, dateAt(i).getUTCDate()), h('span', { class: 'ld' }, off ? (state.used ? fmtDur(state.used) : '') : fmtH(state.used) + ' / ' + state.limit / 60 + ' ч')),
+      h('div', { class: 'dh__top' }, h('span', { class: 'dw' }, view === 'day' ? DOWF[weekdayIndex(i)] : weekdayAt(i)), notes.length ? h('span', { class: 'dh__pills' }, notes) : null),
+      h('div', { class: 'dh__mid' }, h('span', { class: 'dn' }, view === 'day' ? dateLabelAt(i) : dateAt(i).getUTCDate()), h('span', { class: 'ld' }, off ? (state.used ? fmtDur(state.used) : '') : fmtH(state.used) + ' / ' + state.limit / 60 + ' ч')),
       state.limit ? h('div', { class: 'day-bar', role: 'progressbar', 'aria-label': 'Загрузка дня', 'aria-valuemin': 0, 'aria-valuemax': state.limit, 'aria-valuenow': progress, style: `--load:${progress / state.limit * 100}%` }) : h('div', { class: 'day-bar' })));
     const { segments, rows } = prelude[column];
     const multi = h('div', { class: 'multi', style: `grid-template-rows:${rows.map(size => size + 'px').join(' ')}` });
