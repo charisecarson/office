@@ -96,3 +96,6 @@ dialog.wz:focus,dialog.wz:focus-visible,.wz__t:focus,.wz__t:focus-visible{outlin
 .wz .chip[aria-pressed=true]:hover,.wz__tasks .chip[aria-pressed=true]:hover{background:var(--accent-bg)}
 .wz .chip:disabled{opacity:.4;pointer-events:none}
 .wz__st{display:inline-grid;place-items:center;flex:none;width:14px}
+
+/* тёмная тема: выбранные кнопки на том же фоне, что главная кнопка */
+:root[data-theme=dark] .wz .chip[aria-pressed=true],:root[data-theme=dark] .wz .chip[aria-pressed=true]:hover,:root[data-theme=dark] .wz__tasks .chip[aria-pressed=true],:root[data-theme=dark] .wz__tasks .chip[aria-pressed=true]:hover{background:var(--solid);color:var(--on-solid)}

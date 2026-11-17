@@ -446,3 +446,5 @@ button.pc:hover .pc__go{}
 
 .pc__hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 0}
 .btn--s{height:32px;padding:0 10px;font-size:14px}
+
+:root[data-theme=dark] .md.is-today .md__n,:root[data-theme=dark] .md.is-today .md__n:hover{background:var(--solid);color:var(--on-solid)}
