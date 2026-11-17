@@ -30,6 +30,7 @@
       <div class="prop"><span class="prop__l">Срок</span><button class="prop__v" type="button" data-stub="Выбор даты — вне макета"><svg class="ic ic--s" aria-hidden="true"><use href="#i-clock"/></svg><span>сегодня</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
       <div class="prop"><span class="prop__l">Оценка</span><button class="prop__v" type="button" id="pEst" aria-haspopup="menu" aria-expanded="false"><span>3 ч</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
       <div class="prop"><span class="prop__l">Клиентам</span><button class="swt swt--v" type="button" id="hideBtn" role="switch" aria-checked="true"><i></i><span>Видна</span></button></div>
+      <a class="fpill" id="fpill" href="#files" aria-label="Файлы: 2. Перейти к списку"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>Файлы<em>2</em></a>
       <button class="tgl" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Скрыть статистику</span></button>
     </section>
   </div>
@@ -41,7 +42,7 @@
       <button class="btn btn--ink" type="button" id="focusGo"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="focusT">Фокус</span></button>
       <button class="btn btn--line" type="button" id="focusDur" aria-haspopup="menu" aria-expanded="false" aria-label="Длительность фокуса: 25 минут" title="Длительность: 25 минут"><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg><span id="focusMin">25 мин</span></button>
       <button class="ibtn" type="button" id="nextT" aria-label="Следующая задача" title="Следующая задача (Alt + →)"><svg class="ic" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
-      <button class="ibtn" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol" aria-label="Чек-лист, подзадачи и файлы" title="Чек-лист, подзадачи и файлы"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg></button>
+      <button class="ibtn" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol" aria-label="Чек-лист и подзадачи" title="Чек-лист и подзадачи"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg></button>
       <button class="ibtn" type="button" id="moreBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с задачей" title="Действия с задачей"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
     </div>
   </div>
@@ -74,7 +75,6 @@
       <button class="navg__a" type="button" data-v="talk"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>Обсуждение<em>2</em></button>
       <button class="navg__a tab-side" type="button" data-v="check"><svg class="ic" aria-hidden="true"><use href="#i-checks"/></svg>Чек-лист<em>2/5</em></button>
       <button class="navg__a tab-side" type="button" data-v="subs"><svg class="ic" aria-hidden="true"><use href="#i-subs"/></svg>Подзадачи<em>1/3</em></button>
-      <button class="navg__a tab-side" type="button" data-v="files"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>Файлы<em>2</em></button>
     </div>
     <div class="navg__f" data-pane="posts">
       <span class="navg__l" id="pfL">Показать:</span>
@@ -112,9 +112,20 @@
     <div class="talk__new"><label class="sr" for="cm">Комментарий</label><textarea class="inp" id="cm" rows="3" placeholder="Написать комментарий"></textarea>
       <div class="talk__f"><span>Ctrl + Enter — отправить. Клиент увидит комментарий.</span><button class="btn btn--primary" type="button" id="cmSend">Отправить</button></div></div>
   </section>
+
+  <details class="fbl" id="files" data-pane="files" open>
+    <summary><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-r"/></svg><span class="fbl__t">Файлы</span><em>2</em></summary>
+    <div class="fbl__b">
+      <div class="files">
+        <div class="file"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span class="file__n">grid-референс.pdf</span><span class="file__s">1,2 МБ</span><button class="ibtn" type="button" data-stub="Скачивание — вне макета" aria-label="Открыть файл"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button></div>
+        <div class="file"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg><span class="file__n">фото-для-карточек.zip</span><span class="file__s">18 МБ</span><button class="ibtn" type="button" data-stub="Скачивание — вне макета" aria-label="Открыть файл"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button></div>
+      </div>
+      <div class="drop"><span>Перетащи файлы сюда</span><small>или выбери на компьютере</small><button class="sbtn" type="button" data-stub="Выбор файла — вне макета">Выбрать файлы</button></div>
+    </div>
+  </details>
 </main>
 
-<aside class="rcol" id="rcol" aria-label="Чек-лист, подзадачи и файлы">
+<aside class="rcol" id="rcol" aria-label="Чек-лист и подзадачи">
   <div class="rcol__in">
     <section aria-labelledby="ck-t" data-pane="check">
       <div class="rb__h"><h2 id="ck-t">Чек-лист</h2></div>
@@ -125,14 +136,6 @@
       <div class="rb__h"><h2 id="sb-t">Подзадачи</h2></div>
       <div class="subs" id="subs"></div>
       <label class="addf"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="subAdd" placeholder="Новая подзадача" aria-label="Новая подзадача"><kbd>Enter</kbd></label>
-    </section>
-    <section aria-labelledby="fl-t" data-pane="files">
-      <div class="rb__h"><h2 id="fl-t">Файлы</h2></div>
-      <div class="files">
-        <div class="file"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span class="file__n">grid-референс.pdf</span><span class="file__s">1,2 МБ</span><button class="ibtn" type="button" data-stub="Скачивание — вне макета" aria-label="Открыть файл"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button></div>
-        <div class="file"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg><span class="file__n">фото-для-карточек.zip</span><span class="file__s">18 МБ</span><button class="ibtn" type="button" data-stub="Скачивание — вне макета" aria-label="Открыть файл"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button></div>
-      </div>
-      <div class="drop"><span>Перетащи файлы сюда</span><small>или выбери на компьютере</small><button class="sbtn" type="button" data-stub="Выбор файла — вне макета">Выбрать файлы</button></div>
     </section>
   </div>
 </aside>

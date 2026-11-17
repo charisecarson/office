@@ -62,8 +62,19 @@ $('#subs').addEventListener('statuschange', e => { const i = [...$('#subs').chil
 $('#subs').addEventListener('click', e => { if (e.target.closest('[aria-label^="Запланировать"]')) toast('Окно «Когда» — как в календаре'); });
 $('#subAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { SUBS.push({ n: e.target.value.trim(), s: 'none' }); e.target.value = ''; renderSubs(); stats(); } });
 
-/* ---- разделы: на узком экране сюда же переезжают чек-лист, подзадачи и файлы ---- */
-const SIDE = ['check', 'subs', 'files'], wide = matchMedia('(min-width:1101px)');
+/* ---- файлы: блок под постами и обсуждением, открыт по умолчанию, состояние помнится; пилюля в шапке открывает его ---- */
+const fbl = $('#files'), FKEY = 'planner.files';
+fbl.open = store.get(FKEY) !== '0';
+fbl.addEventListener('toggle', () => store.set(FKEY, fbl.open ? '1' : '0'));
+{ const n = $$('.file', fbl).length; $('summary em', fbl).textContent = n; $('#fpill em').textContent = n; $('#fpill').setAttribute('aria-label', 'Файлы: ' + n + '. Перейти к списку'); }
+$('#fpill').addEventListener('click', e => {
+  e.preventDefault(); fbl.open = true;
+  if (document.body.dataset.view !== 'posts' && document.body.dataset.view !== 'talk') setView('posts');
+  fbl.scrollIntoView({ block: 'start' }); $('summary', fbl).focus({ preventScroll: true });
+});
+
+/* ---- разделы: на узком экране сюда же переезжают чек-лист и подзадачи ---- */
+const SIDE = ['check', 'subs'], wide = matchMedia('(min-width:1101px)');
 function setView(v) {
   if (wide.matches && SIDE.includes(v)) v = 'posts';
   document.body.dataset.view = v;
