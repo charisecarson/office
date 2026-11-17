@@ -644,6 +644,16 @@ function showPeek(t, anchor) {
       const c = $(`.day[data-day="${day}"] .t[data-id="${t.id}"]`);
       if (c) { showPeek(t, c); c.classList.add('is-open'); }
     } }, l))));
+  const finish = (done, stopRepeat = false) => {
+    t.done = done; if (stopRepeat) t.rep = null;
+    hidePeek(); render();
+    toast(done ? 'Отмечено выполненным: «' + t.title + '»' : 'Возвращено в работу: «' + t.title + '»');
+  };
+  const doneBtn = h('button', { class: 'sbtn ' + (t.done ? '' : 'sbtn--ink'), type: 'button' }, ic('check', 'ic--s'), t.done ? 'Вернуть в работу' : 'Отметить выполненной');
+  doneBtn.addEventListener('click', () => {
+    if (t.rep && !t.done) showMenu(doneBtn, [['Сделано сегодня', 'только этот день', () => finish(true)], ['Задача готова', 'больше не повторять', () => finish(true, true)]]);
+    else finish(!t.done);
+  });
   peek.replaceChildren(
     h('div', { class: 'peek__t' }, t.title),
     h('div', { class: 'peek__p' }, t.p ? [h('span', { class: 'dot', 'data-s': t.s }), PRJ[t.p]] : 'Дело без проекта'),
@@ -651,6 +661,7 @@ function showPeek(t, anchor) {
     editBox,
     catBox,
     h('div', { class: 'peek__a' },
+      doneBtn,
       t.p ? h('button', { class: 'sbtn', type: 'button', onclick: () => toast('Откроется задача «' + t.title + '»') }, 'Открыть') : null,
       t.p ? h('button', { class: 'sbtn', type: 'button', onclick: () => toast('Фокус-сессия: ' + t.title) }, 'Фокус') : null,
       h('button', { class: 'sbtn sbtn--danger', type: 'button', onclick: () => removeTask(t) }, 'Убрать из календаря')));
