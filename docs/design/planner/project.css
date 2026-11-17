@@ -51,19 +51,6 @@
 .dcols[data-view=list]{grid-template-columns:minmax(0,1fr)}
 .dcols[data-view=list] .dcol{min-height:0}
 .dcols[data-view=list] .dcol.is-empty{display:none}
-@media (min-width:761px){
-  .dcols[data-view=list] .tr__r{display:grid;grid-template-columns:18px 24px minmax(0,1fr) 64px 22px 104px 142px 28px;gap:8px;align-items:center}
-  .dcols[data-view=list] .tr__m{display:contents}
-  .dcols[data-view=list] .tr__r>*,.dcols[data-view=list] .tr__m>*{grid-row:1;justify-self:start}
-  .dcols[data-view=list] .tr__sp{display:none}
-  .dcols[data-view=list] .tr__grip{grid-column:1}
-  .dcols[data-view=list] .tr__r>.st{grid-column:2}
-  .dcols[data-view=list] .tr__tt{grid-column:3}
-  .dcols[data-view=list] .tr__s{grid-column:4}
-  .dcols[data-view=list] .tr__m>.hid{grid-column:5}
-  .dcols[data-view=list] .tr__d{grid-column:6}
-  .dcols[data-view=list] .tr__m>.flag{grid-column:7;justify-self:end}
-  .dcols[data-view=list] .tr__more{grid-column:8;justify-self:end}
 }
 .dir__l{display:grid;grid-template-columns:minmax(0,1fr)}
 .dcol{grid-template-columns:minmax(0,1fr)}
@@ -95,9 +82,9 @@ button.tr__s{border:0;cursor:pointer}
 .tr__h,.tr__more,.tr__grip{opacity:0}
 .tr__r:is(:hover,:focus-within) :is(.tr__h,.tr__more,.tr__grip),.tr__d.is-soon,.tr__grip:focus-visible,.tr__more[aria-expanded=true]{opacity:1}
 .tr__h{transition:opacity .15s}
-.dcols[data-view=cards] .tr__h:not(.is-soon){display:none}
-.dcols[data-view=cards] .tr__r:is(:hover,:focus-within) .tr__h{display:inline-flex}
-@media (hover:none){.tr__h,.tr__more,.tr__grip{opacity:1}.dcols[data-view=cards] .tr__h{display:inline-flex}}
+.tr__h:not(.is-soon){display:none}
+.tr__r:is(:hover,:focus-within) .tr__h{display:inline-flex}
+@media (hover:none){.tr__h,.tr__more,.tr__grip{opacity:1}.tr__h{display:inline-flex}}
 .tr__sub{margin:0 0 6px 40px;padding-left:10px;border-left:1.5px solid var(--line)}
 .tr--s>.tr__r{min-height:34px}
 .tr--s .tr__t{font-size:14px;color:var(--ink-2)}
