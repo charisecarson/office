@@ -69,7 +69,7 @@ function setStats(on) {
   store.set('planner.stats', on ? '1' : '0');
 }
 sBtn.addEventListener('click', () => setStats($('#stats').hidden));
-setStats(store.get('planner.stats') !== '0');
+{ const sv = store.get('planner.stats'); setStats(sv == null ? !matchMedia('(max-width:760px)').matches : sv !== '0'); }
 
 $('#grpFilter').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { st.g = b.dataset.g; render(); } });
 $('#flt').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { st.s = b.dataset.s; render(); } });

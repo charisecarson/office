@@ -97,7 +97,7 @@ function setStats(on) {
   store.set('planner.stats', on ? '1' : '0');
 }
 sBtn.addEventListener('click', () => setStats($('#stats').hidden));
-setStats(store.get('planner.stats') !== '0');
+{ const sv = store.get('planner.stats'); setStats(sv == null ? !matchMedia('(max-width:760px)').matches : sv !== '0'); }
 
 /* ---- тепловая карта: 12 недель по дням, пн сверху; данные условные ---- */
 const grid = $('#heat'), W = 12;
