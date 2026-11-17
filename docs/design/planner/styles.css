@@ -3,6 +3,7 @@
   color-scheme:light;
   --canvas:#F4EFE6;
   --surface:#FDFBF7;
+  --field:#FFFFFF;
   --day-bg:#FDFBF7;
   --lane:#EFE9DD;
   --lane-2:#E1D9C9;
@@ -234,6 +235,7 @@ dialog::backdrop{background:var(--backdrop)}
   color-scheme:dark;
   --canvas:#242529;
   --surface:#35353D;
+  --field:#2B2C32;
   --day-bg:#35353D;
   --lane:#3E3F47;
   --lane-2:#4A4C55;

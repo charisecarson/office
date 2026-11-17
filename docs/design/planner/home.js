@@ -21,6 +21,9 @@ const part = hr < 6 || hr >= 23 ? 'night' : hr < 12 ? 'morning' : hr < 18 ? 'day
 $('#greet').textContent = GREET[part][Math.floor(Math.random() * GREET[part].length)];
 
 /* ---- дела на сегодня ---- */
+const DAY_H = 8;
+const mins = t => { const m = /(?:(\d+) ч)?\s*(?:(\d+) мин)?\s*$/.exec(t.t.split('·')[1] || ''); return (+m[1] || 0) * 60 + (+m[2] || 0); };
+const hm = m => (m >= 60 ? Math.floor(m / 60) + ' ч' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + ' мин' : '') || '0 ч';
 const TODAY = [
   { n: 'Страница контактов', s: 'in_progress', p: 'Сайт студии «Лён»', t: '10:00 · 1 ч 30 мин' },
   { n: 'Блок «Работы»: сетка и подписи', s: 'in_progress', p: 'Сайт студии «Лён»', f: 'urgent', t: 'до конца дня' },
@@ -71,9 +74,13 @@ function renderStats(done, work) {
   const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 76 76'); s.setAttribute('class', 'donut'); s.setAttribute('aria-hidden', 'true');
   s.innerHTML = `<g transform="rotate(-90 38 38)" fill="none" stroke-width="9">${g}</g>`;
   const li = (dot, name, n) => h('li', {}, dot, name, h('b', {}, String(n)));
-  $('#todayCard').replaceChildren(s, h('ul', { class: 'lg' },
+  const plan = TODAY.reduce((a, t) => a + mins(t), 0), free = TODAY.filter(t => !mins(t)).length, over = plan > DAY_H * 60;
+  const load = h('div', { class: 'load' + (over ? ' is-over' : ''), title: free ? 'Без указанной длительности: ' + free + ' из ' + total : null },
+    h('div', { class: 'load__h' }, h('span', {}, over ? 'Перегрузка' : 'Загрузка дня'), h('b', {}, hm(plan) + ' из ' + DAY_H + ' ч')),
+    h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.min(100, Math.round(plan / (DAY_H * 60) * 100)) + '%' })));
+  $('#todayCard').replaceChildren(s, h('div', { class: 'tdr' }, h('ul', { class: 'lg' },
     li(sdot('done'), 'Сделано', done), li(sdot('in_progress'), 'В работе', work), li(sdot('none'), 'Осталось', left),
-    li(h('span', { class: 'sdot sdot--late', 'aria-hidden': 'true' }), 'Просрочено', late)));
+    li(h('span', { class: 'sdot sdot--late', 'aria-hidden': 'true' }), 'Просрочено', late)), load));
 }
 
 /* ---- проекты в работе ---- */
