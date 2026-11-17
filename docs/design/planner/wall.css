@@ -10,11 +10,11 @@
 .wc.is-ins::before{left:-10px}
 .wc.is-ins-after::after{right:-10px}
 .wc__h{display:flex;align-items:center;gap:6px;min-height:32px}
-.wc__grip{display:grid;place-items:center;flex:none;width:22px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-3);cursor:grab;opacity:0;transition:opacity .15s,background-color .15s}
+.wc__grip{display:grid;place-items:center;flex:none;width:22px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-3);cursor:grab;transition:background-color .15s}
 .wc__grip:hover{background:var(--hover)}
 .wc__more{width:28px;height:28px;color:var(--ink-3);opacity:0;transition:opacity .15s,background-color .15s,color .15s}
-.wc:is(:hover,:focus-within) :is(.wc__grip,.wc__more),.wc__grip:focus-visible,.wc__more[aria-expanded=true]{opacity:1}
-@media (hover:none){.wc__grip,.wc__more{opacity:1}}
+.wc:is(:hover,:focus-within) .wc__more,.wc__more:focus-visible,.wc__more[aria-expanded=true]{opacity:1}
+@media (hover:none){.wc__more{opacity:1}}
 .wc__k{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:999px;background:var(--lane);color:var(--ink-2);font-size:12.5px;font-weight:500;white-space:nowrap}
 .wc__k .ic{width:14px;height:14px}
 .wc__sp{flex:1}

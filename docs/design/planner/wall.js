@@ -39,10 +39,10 @@ function card(c) {
   const [label, icon] = TYPES[c.k];
   const grip = h('button', { class: 'wc__grip', type: 'button', 'data-grip': '', 'aria-label': 'Порядок карточки «' + c.t + '»: перетащить; стрелки ↑ ↓ ← → меняют место', title: 'Перетащить; с клавиатуры Alt + стрелки' }, ic('grip'));
   return h('article', { class: 'wc', role: 'listitem', 'data-id': c.id, 'data-k': c.k, 'aria-label': c.t },
-    h('div', { class: 'wc__h' }, grip,
+    h('div', { class: 'wc__h' },
       h('span', { class: 'wc__k' }, ic(icon), label), h('span', { class: 'wc__sp' }),
       c.k === 'prompt' && h('button', { class: 'sbtn wc__copy', type: 'button', 'data-copy': '' }, ic('copy', 'ic--s'), 'Копировать'),
-      h('button', { class: 'ibtn wc__more', type: 'button', 'data-cmenu': c.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с карточкой «' + c.t + '»', title: 'Действия' }, ic('more'))),
+      h('button', { class: 'ibtn wc__more', type: 'button', 'data-cmenu': c.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с карточкой «' + c.t + '»', title: 'Действия' }, ic('more')), grip),
     h('h3', { class: 'wc__t' }, c.t),
     c.b.length > 0 && h('div', { class: 'wc__b', 'data-body': '' }, c.b.map(line)),
     h('button', { class: 'wc__more2', type: 'button', 'data-expand': '', 'aria-expanded': 'false', hidden: true }, 'Показать целиком'));
@@ -66,7 +66,6 @@ function render() {
   const em = $('#empty');
   em.hidden = list.length > 0;
   em.textContent = cards.length ? 'Карточек этого типа нет.' : 'В информации проекта пока нет карточек: доступы, ссылки, контакты и промты. Добавь первую кнопкой «Новая карточка». Короткие заметки — в правой колонке.';
-  window.PF.stats(window.PF.DIRS.flatMap(d => d.tasks));
   $('#resetLayout').hidden = same();
   fitAll();
 }

@@ -58,7 +58,8 @@ function card(t) {
     h('div', { class: 'bc__top' },
       h('a', { class: 'bc__t', href: 'task.html', draggable: 'false' }, t.n),
       pin && h('span', { class: 'tr__pin', role: 'img', title: 'Закреплено', 'aria-label': 'Закреплено' }, ic('pin', 'ic--s')),
-      h('button', { class: 'ibtn bc__more', type: 'button', 'data-cmenu': t.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с задачей «' + t.n + '». Alt + стрелки — переместить', title: 'Действия; Alt + стрелки — переместить' }, ic('more'))),
+      h('button', { class: 'ibtn bc__more', type: 'button', 'data-cmenu': t.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с задачей «' + t.n + '». Alt + стрелки — переместить', title: 'Действия; Alt + стрелки — переместить' }, ic('more')),
+      h('button', { class: 'ibtn bc__grip', type: 'button', 'aria-label': 'Порядок «' + t.n + '»: перетащить; стрелки меняют место', title: 'Перетащить; с клавиатуры Alt + стрелки' }, ic('grip'))),
     h('p', { class: 'bc__dir' }, t.dir),
     meta.length > 0 && h('div', { class: 'bc__m' }, meta));
 }
@@ -79,7 +80,6 @@ function render() {
   $('#board').replaceChildren(...cols.map(column));
   $('#board').style.setProperty('--n', cols.length);
   $('#flt').replaceChildren(...[['all', 'Все'], ...DIRS.map(d => [d.id, d.name])].map(([k, n]) => h('button', { class: 'chip', type: 'button', 'data-d': k, 'aria-pressed': String(S.f === k) }, n)));
-  window.PF.stats(ALL);
   $('#resetLayout').hidden = isDefault();
   if (landed) { const l = landed; landed = null; $(`.bc[data-id="${l}"] .bc__more`)?.focus({ preventScroll: true }); }
 }
@@ -145,7 +145,7 @@ function end() { drag = null; line.remove(); $$('.bc.is-drag').forEach(x => x.cl
 bd.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches('.addf input') && e.target.value.trim()) { toast('Добавлено: ' + e.target.value.trim()); e.target.value = ''; return; }
   const li = e.target.closest?.('li.bc');
-  if (!li || !e.altKey || !e.key.startsWith('Arrow')) return;
+  if (!li || !e.key.startsWith('Arrow') || (!e.altKey && !e.target.closest('.bc__grip'))) return;
   e.preventDefault();
   const id = li.dataset.id;
   if (e.key === 'ArrowUp') step(id, -1); else if (e.key === 'ArrowDown') step(id, 1);

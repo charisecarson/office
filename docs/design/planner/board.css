@@ -30,6 +30,7 @@
 .bc__top .tr__pin{margin-top:3px}
 .bc__more{width:26px;height:26px;margin:-2px 0 -2px 0;color:var(--ink-3);opacity:0;transition:opacity .15s,background-color .15s,color .15s}
 .bc:is(:hover,:focus-within) .bc__more,.bc__more:focus-visible,.bc__more[aria-expanded=true]{opacity:1}
+.bc__grip{width:22px;height:26px;margin:-2px -2px -2px -2px;color:var(--ink-3);cursor:grab}
 .bc__dir{color:var(--ink-3);font-size:12.5px}
 .bc__m{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .bc__f{margin-left:auto}
