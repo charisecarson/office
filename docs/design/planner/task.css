@@ -37,7 +37,7 @@
 .post{padding:14px 18px 16px;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1);scroll-margin-top:16px;transition:background-color .3s}
 .post.is-hl{background:var(--lane)}
 .post__h{display:flex;align-items:center;gap:10px;min-height:30px}
-.post__a{font-weight:500}
+.post__a{color:var(--ink-3);font-size:13.5px}
 .post__d{color:var(--ink-3);font-size:13px}
 .post__h .tr__pin{display:inline-grid}
 .post__h .flag .ic{width:12px;height:12px}

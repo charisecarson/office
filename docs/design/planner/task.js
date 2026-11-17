@@ -6,6 +6,7 @@ const { $, $$, h, ic, store, toast, pop, STATUSES, stBtn, stIcon, sdot } = windo
 /* ---- автор: имя в макете условное, на сайте берётся из профиля ---- */
 const ME = 'Имя Фамилия';
 $$('[data-me]').forEach(e => { e.textContent = ME; });
+$$('[data-me-first]').forEach(e => { e.textContent = ME.split(' ')[0]; });
 $$('[data-me-a]').forEach(e => { e.textContent = ME[0]; });
 
 /* ---- данные ---- */
@@ -82,7 +83,7 @@ function setPin(p, on) {
 function setVis(p, on) {
   p.dataset.vis = on ? '1' : '0';
   $('.post__fl', p)?.remove();
-  if (on) $('.post__m', p).before(h('span', { class: 'flag post__fl' }, ic('user'), 'Видно клиенту'));
+  if (!on) $('.post__m', p).before(h('span', { class: 'flag post__fl' }, ic('eye-off'), 'Скрыт от клиентов'));
   syncPosts(); toast(on ? 'Пост виден клиентам' : 'Пост скрыт от клиентов');
 }
 feed.addEventListener('click', e => {
