@@ -74,8 +74,8 @@ function row(t, dirHid) {
     (t.hid || dirHid) && hidIcon(),
     h('span', { class: 'tr__m' },
       t.subs && h('span', { class: 'due tr__h tr__s', title: 'Подзадачи: готово ' + t.subs[0] + ' из ' + t.subs[1] }, ic('subs'), t.subs[0] + '/' + t.subs[1]),
-      t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'),
-      t.d && dueEl(t)));
+      t.d && dueEl(t),
+      t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное')));
 }
 function dirCard(d) {
   const done = d.tasks.filter(t => t.s === 'done').length, pct = Math.round(done / d.tasks.length * 100);
@@ -125,16 +125,17 @@ function stats() {
   const total = all().length, done = count('done'), late = all().filter(x => x.dc === 'late').length, week = WEEKS[WEEKS.length - 1][1];
   const legend = ['done', 'in_progress', 'paused', 'none'].map(k => h('li', {}, sdot(k), STATUSES.find(x => x[0] === k)[1], h('b', {}, String(count(k)))));
   const colors = { done: 'var(--st-done)', in_progress: 'var(--accent)', paused: 'var(--st-pause)' };
-  $('#stats').replaceChildren(
+  $('#stats').classList.toggle('stats--2', !late);
+  $('#stats').replaceChildren(...[
     h('section', { class: 'pc', 'aria-label': 'Задачи' }, h('h2', { class: 'pc__l' }, 'Задачи'),
       h('div', { class: 'pc__row' }, donut([[colors.done, done], [colors.in_progress, count('in_progress')], [colors.paused, count('paused')]], total), h('ul', { class: 'lg' }, legend))),
     h('section', { class: 'pc', 'aria-label': 'Закрыто по неделям' }, h('h2', { class: 'pc__l' }, 'Закрыто по неделям'),
       h('div', { class: 'pc__row' },
         h('div', { class: 'pc__sum' }, h('div', { class: 'pc__big' }, String(week), h('i', {}, 'за эту неделю')), h('span', { class: 'badge badge--free' }, 'До дедлайна: ' + LAUNCH_LEFT + ' дней')),
         chart())),
-    h(late ? 'button' : 'div', { class: 'pc pc--red', type: late ? 'button' : null, 'data-stub': late ? 'Список просроченных — в макете не открывается' : null },
+    late ? h('button', { class: 'pc pc--red', type: 'button', 'data-stub': 'Список просроченных — в макете не открывается' },
       h('span', { class: 'pc__l' }, 'Просрочено'), h('span', { class: 'pc__big' }, String(late)),
-      h('span', { class: 'pc__s' }, late ? 'Показать список' : 'Просрочек нет'), late ? h('span', { class: 'pc__go' }, ic('arrow')) : null));
+      h('span', { class: 'pc__s' }, 'Показать список'), h('span', { class: 'pc__go' }, ic('arrow'))) : null].filter(Boolean));
 }
 
 /* ---- перемещение ---- */
