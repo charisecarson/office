@@ -68,6 +68,10 @@
 .dir__l{display:grid;grid-template-columns:minmax(0,1fr)}
 .dcol{grid-template-columns:minmax(0,1fr)}
 .dir,.tr{min-width:0}
+.dir .addf{background:none}
+.dir .addf:focus-within{background:var(--lane);box-shadow:none}
+.dir .addf kbd{opacity:0;transition:opacity .15s}
+.dir .addf:focus-within kbd{opacity:1}
 .dir__e{padding:10px;color:var(--ink-3);font-size:14px}
 .tr{position:relative}
 .tr.is-drag{opacity:.4}
