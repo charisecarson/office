@@ -461,9 +461,9 @@ dialog::backdrop{background:var(--backdrop)}
 .navp__i[aria-current]{background:var(--nav-tip);color:#fff;font-weight:500}
 .navp__tx{flex:1;min-width:0}
 .navp__n{flex:none;color:rgba(255,255,255,.5);font-size:12.5px;font-variant-numeric:tabular-nums}
-.navp__f{display:grid;gap:8px;flex:none;margin-top:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
-.navp__all,.navp__add{min-height:40px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-weight:500}
-.navp__all:hover,.navp__add:hover{background:rgba(255,255,255,.18)}
+.navp__f{display:grid;justify-items:start;gap:4px;flex:none;margin-top:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
+.navp__all,.navp__add{width:auto;min-height:40px;padding:0 16px;border-radius:999px;background:none;color:rgba(255,255,255,.8);font-weight:500}
+.navp__all:hover,.navp__add:hover{background:rgba(255,255,255,.14);color:#fff}
 .navp .sdot[data-s=none]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.62)}
 .navp .sdot[data-s=in_progress]{background:#8FA0F5}
 @media (max-width:760px){.navp{left:0;width:min(320px,92vw);z-index:45}}

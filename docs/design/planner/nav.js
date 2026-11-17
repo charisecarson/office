@@ -105,7 +105,7 @@ const panel = h('aside', { class: 'navp', id: 'navp', 'aria-label': 'Проек�
     h('div', { class: 'navp__l' }, list.map(([name, st, n, live]) => h(live ? 'a' : 'button', { class: 'navp__i', type: live ? null : 'button', href: live ? 'project.html' : null, 'aria-current': live && page === 'project' ? 'page' : null, 'data-stub': live ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»', title: plural(n) },
       sdot(st), h('span', { class: 'navp__tx' }, name), h('span', { class: 'navp__n' }, String(n)))))))),
   h('div', { class: 'navp__f' },
-    h('a', { class: 'navp__all', href: 'projects.html' }, 'Все проекты', ic('arrow', 'ic--s')),
+    h('a', { class: 'navp__all', href: 'projects.html' }, ic('grid', 'ic--s'), 'Все проекты'),
     h('button', { class: 'navp__add', type: 'button', 'data-stub': 'Форма создания проекта — на экране «Проекты»' }, ic('plus', 'ic--s'), 'Создать проект')));
 
 const nav = h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Разделы' },
