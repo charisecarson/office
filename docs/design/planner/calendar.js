@@ -549,6 +549,7 @@ function renderMonth() {
         .sort((x, y) => (x.m || 1e4) - (y.m || 1e4) || Number(x.t.done) - Number(y.t.done) || x.t.id - y.t.id);
       row.append(h('div', { class: ['md', today && 'is-today', i < actualToday && 'is-past', monthOf(i) !== mk && 'is-out'].filter(Boolean).join(' '), 'data-day': i, style: `grid-column:${c + 1}`, role: 'group', 'aria-label': `${DOWF[c]}, ${dateLabelAt(i)}` },
         h('button', { class: 'md__n', type: 'button', 'data-open-day': i, 'aria-label': 'Открыть неделю: ' + dateLabelAt(i) }, date.getUTCDate() === 1 ? shortDate.format(date) : String(date.getUTCDate())),
+        i >= actualToday ? h('button', { class: 'md__add', type: 'button', 'data-add-day': i, 'aria-label': 'Добавить дело: ' + dateLabelAt(i), title: 'Добавить дело' }, ic('plus', 'ic--s')) : null,
         h('div', { class: 'md__list' }, day.filter(x => x.m).map(x => monthChip(x.t, i)), day.some(x => x.m) && day.some(x => !x.m) ? h('div', { class: 'md__sep', 'aria-hidden': 'true' }) : null, day.filter(x => !x.m).map(x => monthChip(x.t, i)))));
     }
     out.push(row);
@@ -556,7 +557,27 @@ function renderMonth() {
   $('#month').replaceChildren(...out);
 }
 const monthEl = $('#month');
+let madd = null;
+function closeAdd() { if (!madd) return; madd.f.remove(); madd.b.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', madd.out, true); madd = null; }
+function openAdd(b) {
+  if (madd && madd.b === b) return closeAdd();
+  closeAdd(); hidePeek();
+  const day = +b.dataset.addDay;
+  const input = h('input', { class: 'inp', type: 'text', maxlength: 200, placeholder: 'Что сделать?', 'aria-label': 'Название дела, ' + dateLabelAt(day) });
+  const f = h('form', { class: 'madd', role: 'dialog', 'aria-label': 'Новое дело' }, h('p', {}, dateLabelAt(day)), input, h('button', { class: 'btn btn--ink', type: 'submit' }, 'Добавить'));
+  f.addEventListener('submit', e => { e.preventDefault(); const v = input.value; closeAdd(); addTask(v, day); });
+  f.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); const bb = madd.b; closeAdd(); bb.focus(); } });
+  const out = e => { if (!f.contains(e.target) && !b.contains(e.target)) closeAdd(); };
+  document.addEventListener('pointerdown', out, true);
+  document.body.append(f); madd = { f, b, out };
+  b.setAttribute('aria-expanded', 'true');
+  const r = b.getBoundingClientRect(), w = f.offsetWidth, hh = f.offsetHeight;
+  f.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  f.style.top = (r.bottom + 6 + hh > innerHeight - 8 ? Math.max(8, r.top - 6 - hh) : r.bottom + 6) + 'px';
+  input.focus();
+}
 monthEl.addEventListener('click', e => {
+  const ad = e.target.closest('[data-add-day]'); if (ad) { openAdd(ad); return; }
   const go = e.target.closest('[data-open-day]');
   const cell = e.target.closest('.md');
   if (go || (narrow.matches && cell)) { viewStart = startOfWeek(+(go ? go.dataset.openDay : cell.dataset.day)); setView('week'); return; }

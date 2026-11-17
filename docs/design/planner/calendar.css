@@ -486,3 +486,12 @@ button.pc:hover .pc__go{}
 .ptl .grp--flat{padding-top:2px;padding-bottom:2px}
 .ptl .grp--n .grp__n{top:12px}
 .ptl .addrow{margin-left:0}
+
+.md:not(.is-past){padding-bottom:36px}
+.md__add{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:var(--lane-2);color:var(--ink-2);transition:background-color .15s,color .15s}
+.md__add:hover,.md__add[aria-expanded=true]{background:var(--lane-3);color:var(--ink)}
+.madd{position:fixed;z-index:70;display:grid;gap:10px;width:272px;padding:14px;border-radius:var(--r);background:var(--surface);box-shadow:var(--sh-pop);animation:pop .18s var(--ease)}
+.madd p{margin:0;color:var(--ink-3);font-size:13.5px}
+.madd .inp:focus{outline:0;border-color:transparent;background:var(--field);box-shadow:inset 0 0 0 1px var(--line-2)}
+.madd .btn{height:38px;justify-content:center}
+@media (max-width:760px){.md__add{display:none}.md:not(.is-past){padding-bottom:6px}}
