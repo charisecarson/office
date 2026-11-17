@@ -45,7 +45,7 @@
 
   <div class="duo">
     <section class="today" aria-labelledby="td-t">
-      <div class="today__h"><h2 id="td-t">На сегодня</h2><span id="tdN"></span><a class="today__cal" href="calendar.html"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>Открыть календарь</a></div>
+      <div class="today__h"><h2 id="td-t">На сегодня</h2><span id="tdN"></span><a class="sbtn today__cal" href="calendar.html"><svg class="ic ic--s" aria-hidden="true"><use href="#i-calendar"/></svg>Открыть календарь</a></div>
       <ul class="today__l" id="tdList"></ul>
     </section>
     <form class="quick" id="quick" role="search" aria-labelledby="qh">
@@ -56,7 +56,9 @@
         <button class="chip" type="button" aria-pressed="true">На сегодня</button>
         <button class="chip" type="button" aria-pressed="false">На завтра</button>
         <button class="chip" type="button" aria-pressed="false">Без даты</button>
+        <button class="chip" type="button" id="qdBtn" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-calendar"/></svg><span id="qdT">Дата и время</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
       </div>
+      <button class="btn btn--ink quick__go" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button>
     </form>
   </div>
 

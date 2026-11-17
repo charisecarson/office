@@ -65,8 +65,9 @@ function renderStats(done, work) {
 
 /* ---- проекты в работе ---- */
 const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html', 2, 'urgent'], ['Фирменный стиль кофейни', 'in_progress', 5, 12, null, 1], ['Онлайн-офис', 'in_progress', 14, 31],
-  ['Шаблоны для заметок', 'paused', 2, 9], ['Курс по типографике', 'none', 0, 14], ['Личный блог', 'done', 6, 6, null, 0, 'imp']];
-$('#prN').textContent = PR.length + ' проектов';
+];
+const pw = n => n + (n % 10 === 1 && n % 100 !== 11 ? ' проект' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' проекта' : ' проектов');
+$('#prN').textContent = pw(PR.length);
 $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { class: 'pgi' },
   h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n), flagBtn(f || 'none')),
   h('div', { class: 'pgi__p' }, nw ? newBadge(nw) : null, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
@@ -74,7 +75,28 @@ $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { 
 /* ---- быстрая запись ---- */
 let qProject = null;
 const qch = $('.quick .chips'), qpBtn = $('#qpBtn');
-qch.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('.chip', qch).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+const qdBtn = $('#qdBtn');
+let qDate = null;
+const fmtDate = (d, t) => new Date(d + 'T00:00').toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()) + (t ? ' · ' + t : '');
+function setQDate(v) {
+  qDate = v; $('#qdT').textContent = v ? fmtDate(v.d, v.t) : 'Дата и время';
+  qdBtn.setAttribute('aria-pressed', String(!!v));
+  if (v) $$('.chip', qch).forEach(x => { if (x !== qdBtn) x.setAttribute('aria-pressed', 'false'); });
+}
+function openQDate() {
+  const f = h('form', { class: 'qd', role: 'dialog', 'aria-label': 'Дата и время' },
+    h('div', { class: 'fld' }, h('label', { for: 'qd-d' }, 'Дата'), h('input', { class: 'inp', id: 'qd-d', type: 'date', required: true, value: qDate ? qDate.d : '2026-11-19' })),
+    h('div', { class: 'fld' }, h('label', { for: 'qd-t' }, 'Время (необязательно)'), h('input', { class: 'inp', id: 'qd-t', type: 'time', value: qDate ? qDate.t : '' })),
+    h('div', { class: 'qd__f' }, h('button', { class: 'btn btn--line', type: 'button', onclick: () => { setQDate(null); $$('.chip', qch)[0].setAttribute('aria-pressed', 'true'); window.UI.pop.close(); } }, 'Сбросить'), h('button', { class: 'btn btn--ink', type: 'submit' }, 'Готово')));
+  f.addEventListener('submit', e => { e.preventDefault(); setQDate({ d: $('#qd-d', f).value, t: $('#qd-t', f).value }); window.UI.pop.close(); });
+  window.UI.pop.open(qdBtn, f);
+  $('#qd-d', f).focus();
+}
+qch.addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  if (b === qdBtn) { openQDate(); return; }
+  setQDate(null); $$('.chip', qch).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
 function setQProject(name) {
   qProject = name; $('#qpT').textContent = name || 'Без проекта';
   qpBtn.setAttribute('aria-label', 'Проект: ' + (name || 'без проекта') + '. Изменить');
@@ -85,7 +107,7 @@ qpBtn.addEventListener('click', () => window.UI.pop.menu(qpBtn,
 $('#quick').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#qi').value.trim(); if (!v) return;
-  const when = $('.chip[aria-pressed=true]', qch).textContent;
+  const when = qDate ? fmtDate(qDate.d, qDate.t) : $('.chip[aria-pressed=true]', qch).textContent;
   if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', p: qProject || undefined, t: 'без времени' }); renderToday(); }
   toast('Добавлено: ' + v + ' (' + when.toLowerCase() + (qProject ? ', ' + qProject : '') + ')'); $('#qi').value = '';
 });
