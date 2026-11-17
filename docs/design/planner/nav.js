@@ -77,10 +77,10 @@ const SPRITE = `  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8h-6v
 const LIVE = { home: 'home.html', projects: 'projects.html', calendar: 'calendar.html' };
 /* проект: [название, статус, число задач, есть ли макет] */
 const PROJECTS = [
-  ['Клиентские', [['Фирменный стиль кофейни', 'in_progress', 2, false], ['Сайт студии «Лён»', 'in_progress', 7, true]]],
-  ['Свои', [['Онлайн-офис', 'in_progress', 9, false], ['Шаблоны для заметок', 'paused', 3, false]]],
-  ['Обучение', [['Курс по типографике', 'none', 4, false]]],
-  ['Другое', [['Личный блог', 'done', 1, false]]]
+  ['Клиентские', [['Фирменный стиль кофейни', 'in_progress', 12, false], ['Сайт студии «Лён»', 'in_progress', 25, true]]],
+  ['Свои', [['Онлайн-офис', 'in_progress', 31, false], ['Шаблоны для заметок', 'paused', 9, false]]],
+  ['Обучение', [['Курс по типографике', 'none', 14, false]]],
+  ['Другое', [['Личный блог', 'done', 6, false]]]
 ];
 const page = document.body.dataset.section || document.body.dataset.page;
 const item = (key, label, icon) => {

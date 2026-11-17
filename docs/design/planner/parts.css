@@ -116,3 +116,21 @@ button.pc.pc--red:hover{background:var(--red-bg-h)}
 .fld>label,.fld>legend{padding:0;color:var(--ink-2);font-size:13.5px}
 .dlg__f{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:18px 24px 22px}
 .dlg__f .btn--line{margin-left:auto}
+
+/* ---------- Плашка навигации: разделы сверху, фильтры снизу ---------- */
+.navg{overflow:hidden;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1)}
+.navg__t{display:flex;gap:6px;padding:4px 14px 0;border-bottom:1px solid var(--line)}
+.navg__a{display:inline-flex;align-items:center;gap:8px;margin-bottom:-1px;padding:11px 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--ink-2);font-size:15px;text-decoration:none;transition:color .15s}
+.navg__a:hover{color:var(--ink)}
+.navg__a[aria-current]{border-bottom-color:var(--ink);color:var(--ink);font-weight:500}
+.navg__a .ic{width:17px;height:17px}
+.navg__f{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 14px;background:var(--lane)}
+.navg__l{margin-right:4px;color:var(--ink-3);font-size:13px}
+.navg__f .chip{height:32px;background:var(--surface)}
+.navg__f .chip:hover{background:var(--lane-3)}
+.navg__f .chip[aria-pressed=true]{background:var(--solid)}
+.chip__n{color:inherit;opacity:.7;font-size:12.5px;font-variant-numeric:tabular-nums}
+.navg__f .swt{margin-left:auto}
+.tgl{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--lane-2);color:var(--ink-2);font-size:14px;transition:background-color .15s}
+.tgl:hover{background:var(--lane-3);color:var(--ink)}
+.tgl .ic{width:17px;height:17px}
