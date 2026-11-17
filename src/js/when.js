@@ -1,7 +1,7 @@
 import { api } from './api.js';
-import { customDialog, button } from './dialog.js';
+import { choose, customDialog, button } from './dialog.js';
 import { el } from './text.js';
-import { DURATIONS, clockLabel, clockMinutes, isDate, minutesLabel } from './calendar-text.js';
+import { DURATIONS, REPEATS, WEEKDAYS, blockFields, blockLabel, clockLabel, dateText, minutesLabel, seriesChange, weekdayName, weekdayOf } from './calendar-text.js';
 
 function field(label, input) {
   const wrap = el('label', 'field');
@@ -9,25 +9,32 @@ function field(label, input) {
   return wrap;
 }
 
-// Окно «Когда»: день, время начала, длительность. Новый блок или правка существующего (тогда есть «Убрать из календаря»).
-// «По какой день» и повтор — шаг 9.2.1. Возвращает { action: 'created' | 'saved' | 'removed', block } или null.
-export function whenDialog({ title, target, block = null, today, suggest = null }) {
+function input(type, name, value = '') {
+  const node = el('input', 'input');
+  node.type = type;
+  node.name = name;
+  node.value = value ?? '';
+  return node;
+}
+
+// Окно «Когда»: день, «по какой день», время начала, длительность, повтор, «повторять до». Новый блок или правка
+// существующего (тогда есть «Убрать из календаря»). У серии повтора date — день повтора, с которым открыто окно:
+// правка дня, времени и длительности и удаление спрашивают «Только этот день» или «Вся серия».
+// Возвращает { action: 'created' | 'saved' | 'removed' | 'skipped', block, date } или null.
+export function whenDialog({ title, target, block = null, date = null, today, suggest = null }) {
   return new Promise((resolve) => {
     const { dialog, form, body, foot } = customDialog('Когда');
     form.noValidate = true;
     if (title) body.append(el('p', 'dialog__text', title));
+    const series = Boolean(block?.repeat_kind);
+    if (series) body.append(el('p', 'field__hint', `Повтор: ${blockLabel(block, today)}.${date ? ' В поле «День» — ближайший повтор.' : ''}`));
 
-    const day = el('input', 'input');
-    day.type = 'date';
-    day.name = 'day';
+    const day = input('date', 'day', (series && date) || block?.day || today);
     day.required = true;
-    day.value = block?.day ?? today;
+    const dayEnd = input('date', 'day_end', block?.day_end);
 
-    const start = el('input', 'input');
-    start.type = 'time';
-    start.name = 'start';
+    const start = input('time', 'start', block && block.start_min !== null ? clockLabel(block.start_min) : '');
     start.step = '300';
-    start.value = block && block.start_min !== null ? clockLabel(block.start_min) : '';
 
     const duration = el('select', 'input');
     duration.name = 'duration';
@@ -37,6 +44,42 @@ export function whenDialog({ title, target, block = null, today, suggest = null 
     values.forEach((n) => duration.append(new Option(!block && n === suggest && !DURATIONS.includes(n) ? `${minutesLabel(n)} — остаток оценки` : minutesLabel(n), String(n))));
     duration.value = current ? String(current) : '';
 
+    const kind = el('select', 'input');
+    kind.name = 'repeat_kind';
+    REPEATS.forEach(([value, label]) => kind.append(new Option(label, value)));
+    kind.value = block?.repeat_kind ?? '';
+
+    const every = input('number', 'repeat_n', block?.repeat_n ?? 2);
+    every.min = '1';
+    every.max = '365';
+    every.step = '1';
+    every.inputMode = 'numeric';
+    every.classList.add('input--num');
+    const everyLabel = el('span', 'field__label');
+    const everyField = el('label', 'field');
+    everyField.append(everyLabel, every);
+
+    const week = el('fieldset', 'field');
+    const picks = el('div', 'picks');
+    const mask = block?.repeat_days ?? 0;
+    const boxes = WEEKDAYS.map((name, i) => {
+      const label = el('label', 'chip chip--pick');
+      const box = el('input', 'sr');
+      box.type = 'checkbox';
+      box.name = 'repeat_days';
+      box.value = String(i);
+      box.checked = Boolean(mask & (1 << i));
+      box.setAttribute('aria-label', weekdayName(i));
+      label.append(box, document.createTextNode(name));
+      picks.append(label);
+      return box;
+    });
+    week.append(el('legend', 'field__label', 'Дни недели'), picks);
+
+    const until = input('date', 'repeat_until', block?.repeat_until);
+    const untilField = field('Повторять до', until);
+
+    const hint = el('p', 'field__hint');
     const msg = el('p', 'form-msg');
     msg.setAttribute('role', 'alert');
     msg.hidden = true;
@@ -45,7 +88,45 @@ export function whenDialog({ title, target, block = null, today, suggest = null 
       msg.hidden = !text;
     };
 
-    body.append(field('День', day), field('Время начала', start), field('Длительность', duration), msg);
+    const pair = (...fields) => {
+      const row = el('div', 'field-pair');
+      row.append(...fields);
+      return row;
+    };
+    body.append(
+      pair(field('День', day), field('По какой день', dayEnd)),
+      pair(field('Время начала', start), field('Длительность', duration)),
+      field('Повтор', kind),
+      everyField,
+      week,
+      untilField,
+      hint,
+      msg,
+    );
+
+    // Блок на несколько дней не повторяется и идёт без длительности, а у повтора нет «по какой день»: лишние поля
+    // выключаются, строка под полями говорит почему.
+    const sync = () => {
+      const many = Boolean(dayEnd.value);
+      const repeat = many ? '' : kind.value;
+      duration.disabled = many;
+      kind.disabled = many;
+      dayEnd.disabled = !many && Boolean(repeat);
+      everyField.hidden = repeat !== 'days' && repeat !== 'weeks';
+      everyLabel.textContent = repeat === 'weeks' ? 'Число недель' : 'Число дней';
+      week.hidden = repeat !== 'weekdays';
+      untilField.hidden = !repeat;
+      if (!week.hidden && !boxes.some((b) => b.checked) && day.value) boxes[weekdayOf(day.value)].checked = true;
+      const notes = [];
+      if (many) notes.push('Блок на несколько дней идёт без длительности и без повтора.');
+      if (dayEnd.disabled) notes.push('У повтора «по какой день» не ставится: каждый повтор занимает один день.');
+      if (repeat === 'monthly' && Number(day.value.slice(8)) > 28) notes.push(`В месяце, где нет ${Number(day.value.slice(8))}-го числа, повтор встанет на последний день.`);
+      hint.textContent = notes.join(' ');
+      hint.hidden = !notes.length;
+    };
+    [day, dayEnd, kind].forEach((node) => node.addEventListener('change', sync));
+    form.addEventListener('input', () => show(''));
+    sync();
 
     const cancel = button('Отменить');
     const submit = button(block ? 'Сохранить' : 'Запланировать', 'primary', 'submit');
@@ -69,32 +150,76 @@ export function whenDialog({ title, target, block = null, today, suggest = null 
         busy(false);
       }
     };
+    const patch = (fields) => api(`/blocks/${block.id}`, { method: 'PATCH', body: fields });
+    const scope = (heading, text) => choose({
+      title: heading,
+      text,
+      choices: [
+        { label: 'Отменить', value: null },
+        { label: 'Только этот день', value: 'one' },
+        { label: 'Вся серия', value: 'series' },
+      ],
+    });
 
     cancel.addEventListener('click', () => dialog.close());
-    remove?.addEventListener('click', () => run(async () => {
-      await api(`/blocks/${block.id}`, { method: 'DELETE' });
-      return { action: 'removed', block };
-    }));
-    form.addEventListener('submit', (e) => {
+    remove?.addEventListener('click', async () => {
+      const pick = series && date ? await scope('Убрать из календаря', `Убрать только ${dateText(date, today)} или всю серию повтора?`) : 'series';
+      if (!pick) return;
+      run(async () => {
+        await api(`/blocks/${block.id}`, { method: 'DELETE', body: series ? { scope: pick, date: date ?? undefined } : undefined });
+        return pick === 'one' ? { action: 'skipped', block, date } : { action: 'removed', block };
+      });
+    });
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!isDate(day.value)) {
-        show('Выбери день.');
-        day.focus();
-        return;
-      }
-      if (start.value && clockMinutes(start.value) === null) {
-        show('Время начала: часы и минуты, например 10:00.');
-        start.focus();
-        return;
-      }
-      const fields = {
+      const read = blockFields({
         day: day.value,
-        start_min: start.value ? clockMinutes(start.value) : null,
-        duration_min: duration.value ? Number(duration.value) : null,
-      };
-      run(async () => (block
-        ? { action: 'saved', block: await api(`/blocks/${block.id}`, { method: 'PATCH', body: fields }) }
-        : { action: 'created', block: await api('/blocks', { method: 'POST', body: { ...target, ...fields } }) }));
+        dayEnd: dayEnd.disabled ? '' : dayEnd.value,
+        start: start.value,
+        duration: duration.value,
+        kind: kind.disabled ? '' : kind.value,
+        n: every.value,
+        days: boxes.reduce((sum, b, i) => sum + (b.checked ? 1 << i : 0), 0),
+        until: until.value,
+      });
+      if (read.error) {
+        show(read.error);
+        ({ day, dayEnd, start, n: every, days: boxes[0], until })[read.field]?.focus();
+        return;
+      }
+      const { fields } = read;
+      if (!block) {
+        run(async () => ({ action: 'created', block: await api('/blocks', { method: 'POST', body: { ...target, ...fields } }) }));
+        return;
+      }
+      if (!series) {
+        run(async () => ({ action: 'saved', block: await patch(fields) }));
+        return;
+      }
+      // Серия: день в окне — один из повторов, а не начало серии, поэтому в правку серии он уходит, только если его сменили.
+      const changed = seriesChange(block, date ?? block.day, fields);
+      if (!changed.rule && !changed.when) {
+        dialog.close();
+        return;
+      }
+      const moved = fields.day !== (date ?? block.day);
+      const { day: newDay, ...rest } = fields;
+      const whole = () => run(async () => ({ action: 'saved', block: await patch({ ...rest, ...(moved || !fields.repeat_kind ? { day: newDay } : {}), scope: 'series' }) }));
+      if (changed.rule || !date) {
+        whole();
+        return;
+      }
+      const pick = await scope('Изменить повтор', [
+        `«Только этот день» — изменится один повтор, ${dateText(date, today)}${moved ? `: он переедет на ${dateText(newDay, today)}` : ''}; остальные останутся как есть.`,
+        `«Вся серия» — изменятся все повторы${moved ? `, серия начнётся с ${dateText(newDay, today)}` : ''}.`,
+      ].join(' '));
+      if (pick === 'series') whole();
+      if (pick === 'one') {
+        run(async () => ({
+          action: 'saved',
+          block: await patch({ day: newDay, start_min: fields.start_min, duration_min: fields.duration_min, scope: 'one', date }),
+        }));
+      }
     });
     dialog.addEventListener('close', () => resolve(result));
     dialog.showModal();

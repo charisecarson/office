@@ -19,6 +19,8 @@ export function applyRow(li, { status, flag, pinned }) {
     btn.querySelector('.st-dot').dataset.status = status;
     btn.setAttribute('aria-label', `Статус: ${STATUSES[status]}. Изменить`);
     btn.title = STATUSES[status];
+    const due = row.querySelector('[data-due][data-past]');
+    if (due) due.title = `${status === 'done' ? 'Срок' : 'Срок прошёл'}: ${due.textContent.trim()}`;
   }
   if (flag) {
     li.dataset.flag = flag;

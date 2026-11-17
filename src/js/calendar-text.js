@@ -2,7 +2,21 @@
 // Те же записи даты и длительности на сервере — office_day_label() и office_minutes_label() в inc/view.php.
 
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+export const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+const WEEKDAYS_FULL = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+export const weekdayName = (i) => WEEKDAYS_FULL[i];
+
+// Виды повтора в окне «Когда»; пустое значение — без повтора.
+export const REPEATS = [
+  ['', 'Не повторять'],
+  ['daily', 'Каждый день'],
+  ['weekdays', 'По дням недели'],
+  ['days', 'Раз в N дней'],
+  ['weeks', 'Раз в N недель'],
+  ['monthly', 'Каждый месяц'],
+  ['yearly', 'Каждый год'],
+];
+export const SPAN_MAX = 366;
 
 export const ESTIMATE_MIN = 5;
 export const ESTIMATE_MAX = 60000;
@@ -16,6 +30,11 @@ export function isDate(value) {
 
 export function addDays(date, n) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+}
+
+// День недели: 0 — понедельник, 6 — воскресенье
+export function weekdayOf(date) {
+  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 }
 
 // «18 ноября», в другом году — «3 марта 2027». today — сегодняшняя дата сайта (её отдаёт сервер).
@@ -98,4 +117,53 @@ export function blockLabel(block, today) {
 export function leftMinutes(estimate, planned) {
   const left = (Number(estimate) || 0) - (Number(planned) || 0);
   return left >= 5 ? Math.min(left, 1440) : null;
+}
+
+// Поля окна «Когда» → поля блока для REST либо отказ: { error, field } — что сказать и какое поле показать.
+// Блок на несколько дней идёт без длительности и повтора; у повтора нет «по какой день» (ТЗ, 3.11).
+export function blockFields({ day, dayEnd = '', start = '', duration = '', kind = '', n = '', days = 0, until = '' }) {
+  const bad = (error, field) => ({ error, field });
+  if (!isDate(day)) return bad('Выбери день.', 'day');
+  if (dayEnd) {
+    if (!isDate(dayEnd) || dayEnd <= day) return bad('«По какой день»: дата позже дня начала.', 'dayEnd');
+    if (dayEnd > addDays(day, SPAN_MAX)) return bad(`«По какой день»: не дальше ${SPAN_MAX} дней от дня начала.`, 'dayEnd');
+  }
+  if (start && clockMinutes(start) === null) return bad('Время начала: часы и минуты, например 10:00.', 'start');
+  const fields = {
+    day,
+    day_end: dayEnd || null,
+    start_min: start ? clockMinutes(start) : null,
+    duration_min: !dayEnd && duration ? Number(duration) : null,
+    repeat_kind: null,
+    repeat_n: null,
+    repeat_days: null,
+    repeat_until: null,
+  };
+  if (dayEnd || !kind) return { fields };
+  fields.repeat_kind = kind;
+  if (kind === 'days' || kind === 'weeks') {
+    if (!/^\d{1,3}$/.test(String(n).trim()) || Number(n) < 1 || Number(n) > 365) {
+      return bad(`${kind === 'days' ? 'Число дней' : 'Число недель'}: целое от 1 до 365.`, 'n');
+    }
+    fields.repeat_n = Number(n);
+  }
+  if (kind === 'weekdays') {
+    if (!(Number(days) >= 1 && Number(days) <= 127)) return bad('Отметь хотя бы один день недели.', 'days');
+    fields.repeat_days = Number(days);
+  }
+  if (until) {
+    if (!isDate(until) || until < day) return bad('«Повторять до»: дата не раньше дня начала.', 'until');
+    fields.repeat_until = until;
+  }
+  return { fields };
+}
+
+// Что изменилось у серии повтора: rule — само правило (тогда правится вся серия), when — день, время или длительность
+// (тогда окно спрашивает «Только этот день» или «Вся серия»). date — день повтора, открытый в окне.
+export function seriesChange(block, date, fields) {
+  const same = (a, b) => (a ?? null) === (b ?? null);
+  return {
+    rule: fields.day_end !== null || !['repeat_kind', 'repeat_n', 'repeat_days', 'repeat_until'].every((k) => same(fields[k], block[k])),
+    when: fields.day !== date || !same(fields.start_min, block.start_min) || !same(fields.duration_min, block.duration_min),
+  };
 }

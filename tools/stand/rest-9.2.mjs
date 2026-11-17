@@ -294,6 +294,18 @@ await patch(T.id, { estimate_min: 300, due_on: add(today, 7) });
 r = await s.api(`/nodes/${T.id}/blocks`);
 check('блоки задачи: оценка, распределено, срок, сегодня', r.status === 200 && r.data.estimate_min === 300 && r.data.planned_min === 120 && r.data.due_on === add(today, 7) && r.data.today === today && r.data.blocks.length === 2, r.data);
 check('блоки по дням, у каждого «open»', r.data.blocks.map((b) => b.id).join() === `${b2.id},${b1.id}` && r.data.blocks.every((b) => b.open === true), r.data.blocks);
+// Шаг 9.2.1: «next» у серии — ближайший повтор без отметки: с ним экран задачи открывает окно «Когда».
+const nx = (await block({ node_id: T.id, day: add(today, -1), repeat_kind: 'daily' })).data;
+const nextOf = async () => (await s.api(`/nodes/${T.id}/blocks`)).data.blocks.find((b) => b.id === nx.id).next;
+check('«next» серии — сегодня', (await nextOf()) === today, await nextOf());
+await s.api(`/blocks/${nx.id}`, { method: 'DELETE', body: { scope: 'one', date: today } });
+check('убранный повтор в «next» не попадает — завтра', (await nextOf()) === add(today, 1), await nextOf());
+await s.api(`/blocks/${nx.id}/done`, { method: 'POST', body: { date: add(today, 1) } });
+check('сделанный повтор тоже — послезавтра', (await nextOf()) === add(today, 2), await nextOf());
+await s.api(`/blocks/${nx.id}`, { method: 'PATCH', body: { scope: 'series', repeat_until: add(today, 1) } });
+r = (await s.api(`/nodes/${T.id}/blocks`)).data.blocks.find((b) => b.id === nx.id);
+check('свободных повторов не осталось — «next» пуст', r.next === null, r);
+await s.api(`/blocks/${nx.id}`, { method: 'DELETE', body: { scope: 'series' } });
 check('блоки проекта не отдаются — 400', (await s.api(`/nodes/${P.id}/blocks`)).status === 400);
 check('несуществующая задача — 404', (await s.api('/nodes/987654321/blocks')).status === 404);
 

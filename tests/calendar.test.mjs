@@ -75,3 +75,48 @@ test('остаток оценки для нового блока', () => {
   assert.equal(C.leftMinutes(null, 0), null);
   assert.equal(C.leftMinutes(6000, 0), 1440);
 });
+
+test('окно «Когда»: поля блока', () => {
+  assert.equal(C.weekdayOf('2026-11-16'), 0);
+  assert.equal(C.weekdayOf('2026-11-22'), 6);
+  assert.deepEqual(C.blockFields({ day: '2026-11-18', start: '10:00', duration: '120' }).fields, {
+    day: '2026-11-18', day_end: null, start_min: 600, duration_min: 120, repeat_kind: null, repeat_n: null, repeat_days: null, repeat_until: null,
+  });
+  assert.equal(C.blockFields({ day: '' }).field, 'day');
+  assert.equal(C.blockFields({ day: '2026-11-18', start: '25:00' }).field, 'start');
+});
+
+test('окно «Когда»: блок на несколько дней идёт без длительности и повтора', () => {
+  const { fields } = C.blockFields({ day: '2026-11-18', dayEnd: '2026-11-20', start: '09:00', duration: '60', kind: 'daily', until: '2026-12-01' });
+  assert.deepEqual([fields.day_end, fields.start_min, fields.duration_min, fields.repeat_kind, fields.repeat_until], ['2026-11-20', 540, null, null, null]);
+  assert.equal(C.blockFields({ day: '2026-11-18', dayEnd: '2026-11-18' }).field, 'dayEnd');
+  assert.equal(C.blockFields({ day: '2026-11-18', dayEnd: '2026-11-17' }).field, 'dayEnd');
+  assert.equal(C.blockFields({ day: '2026-11-18', dayEnd: '2027-11-19' }).fields.day_end, '2027-11-19');
+  assert.equal(C.blockFields({ day: '2026-11-18', dayEnd: '2027-11-20' }).field, 'dayEnd');
+});
+
+test('окно «Когда»: повтор', () => {
+  const day = '2026-11-18';
+  assert.equal(C.blockFields({ day, kind: 'daily' }).fields.repeat_kind, 'daily');
+  assert.deepEqual(C.blockFields({ day, kind: 'days', n: '3' }).fields.repeat_n, 3);
+  assert.equal(C.blockFields({ day, kind: 'daily', n: '3', days: 5 }).fields.repeat_n, null);
+  assert.equal(C.blockFields({ day, kind: 'daily', n: '3', days: 5 }).fields.repeat_days, null);
+  for (const n of ['', '0', '366', '1.5', 'два']) assert.equal(C.blockFields({ day, kind: 'weeks', n }).field, 'n', n);
+  assert.equal(C.blockFields({ day, kind: 'weekdays', days: 0 }).field, 'days');
+  assert.equal(C.blockFields({ day, kind: 'weekdays', days: 21 }).fields.repeat_days, 21);
+  assert.equal(C.blockFields({ day, kind: 'monthly', until: '2026-11-17' }).field, 'until');
+  assert.equal(C.blockFields({ day, kind: 'yearly', until: '2026-11-18' }).fields.repeat_until, '2026-11-18');
+  assert.equal(C.blockFields({ day, until: '2026-12-01' }).fields.repeat_until, null);
+});
+
+test('серия повтора: что изменилось', () => {
+  const block = { day: '2026-11-02', start_min: 600, duration_min: 60, repeat_kind: 'weeks', repeat_n: 2, repeat_days: null, repeat_until: null };
+  const fields = (extra) => C.blockFields({ day: '2026-11-16', start: '10:00', duration: '60', kind: 'weeks', n: '2', ...extra }).fields;
+  assert.deepEqual(C.seriesChange(block, '2026-11-16', fields({})), { rule: false, when: false });
+  assert.deepEqual(C.seriesChange(block, '2026-11-16', fields({ day: '2026-11-17' })), { rule: false, when: true });
+  assert.deepEqual(C.seriesChange(block, '2026-11-16', fields({ start: '' })), { rule: false, when: true });
+  assert.deepEqual(C.seriesChange(block, '2026-11-16', fields({ n: '3' })), { rule: true, when: false });
+  assert.deepEqual(C.seriesChange(block, '2026-11-16', fields({ until: '2026-12-31' })), { rule: true, when: false });
+  assert.deepEqual(C.seriesChange(block, '2026-11-16', fields({ kind: '' })), { rule: true, when: false });
+  assert.deepEqual(C.seriesChange(block, '2026-11-16', fields({ kind: '', dayEnd: '2026-11-18' })), { rule: true, when: true });
+});

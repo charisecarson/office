@@ -3,9 +3,9 @@ import { toast } from './toast.js';
 import { el } from './text.js';
 import { inputDialog } from './dialog.js';
 import { whenDialog } from './when.js';
-import { blockLabel, dayLabel, hoursToMinutes, isDate, leftMinutes, minutesLabel, minutesToHours } from './calendar-text.js';
+import { blockLabel, dateText, dayLabel, hoursToMinutes, isDate, leftMinutes, minutesLabel, minutesToHours } from './calendar-text.js';
 
-// Экран задачи: пилюли «Срок» и «Оценка», строка «В календаре» с кнопкой «Запланировать» (шаг 9.2).
+// Экран задачи: пилюли «Срок» и «Оценка», строка «В календаре» с кнопкой «Запланировать» (шаги 9.2 и 9.2.1).
 export function initTaskPlan(main, id, title) {
   const line = main.querySelector('[data-cal-line]');
   if (!line) return;
@@ -26,6 +26,7 @@ export function initTaskPlan(main, id, title) {
       title: title.textContent,
       target: { node_id: id },
       block,
+      date: block?.next ?? null,
       today: plan.today,
       suggest: leftMinutes(plan.estimate_min, plan.planned_min),
     });
@@ -34,6 +35,7 @@ export function initTaskPlan(main, id, title) {
       created: `Запланировано: ${blockLabel(result.block, plan.today)}.`,
       saved: `Сохранено: ${blockLabel(result.block, plan.today)}.`,
       removed: 'Убрано из календаря.',
+      skipped: `Убрано из календаря: ${dateText(result.date, plan.today)}.`,
     }[result.action]);
     await reload();
   };
@@ -44,13 +46,11 @@ export function initTaskPlan(main, id, title) {
     const done = plan.blocks.filter((b) => !b.repeat_kind && b.done).length;
     const items = todo.map((b) => {
       const text = blockLabel(b, plan.today);
-      // Повтор и многодневный блок правятся окном «Когда» с шага 9.2.1; пока они показаны текстом.
-      if (b.repeat_kind || b.day_end) return el('span', 'cal-line__text', text);
-      const missed = !b.open;
+      const missed = !b.repeat_kind && !b.open;
       const item = el('button', 'btn btn--raised btn--sm', missed ? `${text} · не сделано` : text);
       item.type = 'button';
       item.dataset.calBlock = String(b.id);
-      item.setAttribute('aria-label', `Блок: ${text}${missed ? ', не сделано' : ''}. Изменить`);
+      item.setAttribute('aria-label', `${b.repeat_kind ? 'Повтор' : 'Блок'}: ${text}${missed ? ', не сделано' : ''}. Изменить`);
       item.addEventListener('click', () => open(b));
       return item;
     });

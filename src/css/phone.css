@@ -137,6 +137,9 @@
 .row__pin, .row__tolist { opacity: 1; }
 .row__sub--check { width: auto; min-width: 30px; }
 .row__sub--tree { width: auto; min-width: 40px; }
+/* Срок на телефоне — отдельной строкой под названием: в одну строку с кнопками названию не остаётся места */
+.trow:has(> .row__sub--due:not(:empty)) { flex-wrap: wrap; row-gap: 0; }
+.row__sub--due { order: 20; flex-basis: 100%; width: auto; justify-content: flex-start; padding: 0 0 8px 54px; }
 .st-btn { width: 32px; height: 32px; }
 .grip--btn { width: 28px; height: 32px; }
 .page-head__title-row .menu { max-width: 100%; }
