@@ -1,7 +1,7 @@
 /* Проект: статистика и настройки сверху, навигация, направления в две колонки. Раскладка запоминается (localStorage, на каждый проект). */
 (() => {
 'use strict';
-const { $, $$, h, ic, store, toast, pop, STATUSES, stBtn, sdot, plural, hidIcon } = window.UI;
+const { $, $$, h, ic, store, toast, pop, STATUSES, stBtn, sdot, plural, hidIcon, ck, rck, taskHead } = window.UI;
 const PROJECT = 'len';
 const KEY = 'planner.layout.' + PROJECT;
 const LAUNCH_LEFT = 12;
@@ -217,7 +217,7 @@ $('#addDir').addEventListener('click', () => toast('Новое направле�
 $('#projMenu').addEventListener('click', e => pop.menu(e.currentTarget, [
   { icon: 'copy', label: 'Скопировать как Markdown', small: 'Структура или полностью', fn: () => toast('Скопировано (в макете не копируется)') },
   { icon: 'upload', label: 'Импорт из Markdown', fn: () => toast('Вне макета') },
-  '-', { icon: 'archive', label: 'Отправить в архив', danger: true, fn: () => toast('Вне макета') }], { align: 'end' }));
+  '-', { icon: 'archive', label: 'Отправить в архив', danger: true, fn: () => toast('Вне макета') }]));
 
 /* настройки проекта */
 const pick = (btn, items, cur) => pop.menu(btn, items.map(n => ({ label: n, current: n === cur(), fn: () => { btn.querySelector('span').textContent = n; } })));
@@ -243,13 +243,10 @@ sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 
 const PCL = [['Согласовать бриф', true], ['Получить доступ к хостингу', false], ['Собрать логотипы клиента', false]];
-const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
 $('#pcl').replaceChildren(...PCL.map(([t, on]) => ck(t, on)));
 $('#pclAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { $('#pcl').append(ck(e.target.value.trim(), false)); e.target.value = ''; } });
-$('#tcl').replaceChildren(
-  h('details', { open: true }, h('summary', {}, h('span', {}, 'Главная страница'), h('small', {}, '0/2'), ic('chev-d', 'ic--s')), h('div', {}, ck('Проверить заголовки', false), ck('Подписи к фото', false))),
-  h('details', {}, h('summary', {}, h('span', {}, 'Подключить домен'), h('small', {}, '1/3'), ic('chev-d', 'ic--s')), h('div', {}, ck('Купить домен', true), ck('Настроить DNS', false), ck('Выпустить сертификат', false))));
-$('#rcN').textContent = '4';
+const TCL = [['Вёрстка', 'Главная страница', [['Проверить заголовки', false], ['Подписи к фото', false]]], ['Запуск', 'Подключить домен', [['Купить домен', true], ['Настроить DNS', false], ['Выпустить сертификат', false]]]];
+$('#tcl').replaceChildren(...TCL.map(([dir, t, items]) => rck(taskHead('in_progress', dir, t, items.filter(x => x[1]).length, items.length, 'task.html'), t, items.map(([x, on]) => ck(x, on)))));
 
 /* быстрый переход по проектам из хлебных крошек */
 $('#qnav').addEventListener('click', e => {
