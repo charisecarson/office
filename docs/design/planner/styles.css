@@ -230,7 +230,7 @@ dialog::backdrop{background:var(--backdrop)}
 }
 
 /* ---------- Тёмная тема ---------- */
-:root[data-theme=dark],:root:not([data-theme=dark]):not([data-theme=cold]) .side,:root[data-theme=cold] .side{
+:root[data-theme=dark]{
   --pj-1:#E08A74;--pj-2:#7FA6E0;--pj-3:#8FBF8A;--pj-4:#E0B866;--pj-5:#BC92D6;--pj-6:#6FC4C4;
   color-scheme:dark;
   --canvas:#242529;
@@ -312,7 +312,6 @@ dialog::backdrop{background:var(--backdrop)}
   --pk-red-bg:#D9B5B2;
   --pk-red-bg-h:#CE9F9B;
 }
-:root:not([data-theme=dark]):not([data-theme=cold]) .side{color:var(--ink)}
 :root:not([data-theme=dark]) :is(.side,.rcol) :is(.cnt--red){background:#D95C52;color:#fff}
 :root[data-theme=dark] .nav{border-right:1px solid #2E2F35}
 :root[data-theme=dark] .nav :focus-visible{outline-color:var(--accent)}
@@ -391,59 +390,6 @@ dialog::backdrop{background:var(--backdrop)}
   --sh-2:0 2px 4px rgba(21,32,43,.07),0 10px 24px rgba(21,32,43,.1);
   --sh-pop:0 18px 44px rgba(21,32,43,.2),0 2px 6px rgba(21,32,43,.07);
   --pj-1:#C2593F;--pj-2:#2A62B8;--pj-3:#2E8B7A;--pj-4:#B8892F;--pj-5:#7A5BB0;--pj-6:#1E8CA8;
-}
-/* календарная колонка в холодной теме — тёмный графит с холодным оттенком */
-:root[data-theme=cold] .side{
-  color-scheme:dark;
-  --pj-1:#F0997F;--pj-2:#8DB8EC;--pj-3:#7DD3BD;--pj-4:#E8C06E;--pj-5:#C3A4EA;--pj-6:#6FD0E6;
-  --rcol-bg:#1A2733;
-  --rcol-blk:#243545;
-  --canvas:#1A2733;
-  --surface:#243545;
-  --day-bg:#243545;
-  --lane:#2C4054;
-  --lane-2:#36506A;
-  --lane-3:#435C74;
-  --track:#36506A;
-  --line:#34475A;
-  --line-2:#41576C;
-  --ink:#ECF1F5;
-  --ink-2:#C3CED9;
-  --ink-3:#98A8B8;
-  --accent:#8DB8EC;
-  --accent-h:#74A6E2;
-  --accent-bg:#2A425C;
-  --on-accent:#10202F;
-  --red:#F0A9A9;
-  --red-bg:#6A3640;
-  --red-bg-h:#84444F;
-  --amber:#ECCA87;
-  --amber-bg:#5F5440;
-  --hover:rgba(255,255,255,.08);
-  --solid:#8DB8EC;
-  --on-solid:#10202F;
-  --solid-h:#A8CAF2;
-  --task-ink:#E3EBF2;
-  --done-bg:#1F2E3D;
-  --past:#1D2B39;
-  --grid:#2D4156;
-  --link:#7D8FA1;
-  --bar:#7D8FA1;
-  --bar-2:#687C8F;
-  --dash:#3B5269;
-  --free-bg:#1F4A47;
-  --free-fg:#A8E3D4;
-  --over-bg:#5E5438;
-  --over-fg:#F4D58F;
-  --load-fill:#7D8FA1;
-  --task-fill:#36506A;
-  --task-line:#41576C;
-  --axis-ink:#8DA0B2;
-  --hatch-c:rgba(255,255,255,.045);
-  --sh-hover:0 3px 10px rgba(0,0,0,.4);
-  --sh-1:0 1px 2px rgba(0,0,0,.3),0 3px 10px rgba(0,0,0,.2);
-  --sh-2:0 2px 4px rgba(0,0,0,.3),0 10px 24px rgba(0,0,0,.35);
-  color:var(--ink);
 }
 :root[data-theme=cold] .nav{border-right:1px solid #121D28}
 :root[data-theme=cold] .nav :focus-visible{outline-color:#fff}

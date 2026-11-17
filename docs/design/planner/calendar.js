@@ -621,7 +621,8 @@ function showPeek(t, anchor) {
   if (t.rep) facts.push(h('li', {}, ic('repeat', 'ic--s'), 'Повтор: ' + t.rep));
   if (t.flag) facts.push(h('li', { class: t.flag === 'urgent' ? 'is-red' : 'is-ink' }, h('span', { class: 'flag flag--' + (t.flag === 'urgent' ? 'urgent' : 'imp') }, PRIORITY_LABELS[t.flag])));
   if (isMissed(t)) facts.push(h('li', { class: 'is-red' }, ic('x', 'ic--s'), 'Не сделано' + (t.moved ? ', переносилась ' + t.moved + ' раза' : '')));
-  const day = Number(anchor.closest?.('.day')?.dataset.day ?? t.day), slot = slotOf(t, day);
+  const day = Number(anchor.closest?.('.day')?.dataset.day ?? anchor.dataset?.from ?? t.day), slot = slotOf(t, day);
+  const reopen = () => { const c = $(`.day[data-day="${day}"] .t[data-id="${t.id}"]`) || $(`.mt[data-id="${t.id}"][data-from="${day}"]`) || $(`.mt[data-id="${t.id}"]`); if (c) { showPeek(t, c); c.classList.add('is-open'); } };
   const durs = [15, 30, 45, 60, 90, 120, 180, 240]; if (slot.dur && !durs.includes(slot.dur)) durs.push(slot.dur); durs.sort((a, b) => a - b);
   const timeIn = h('input', { class: 'inp', type: 'time', value: slot.time || '', 'aria-label': 'Время начала' });
   const durSel = h('select', { class: 'sel', 'aria-label': 'Длительность' }, h('option', { value: '', selected: slot.dur == null }, 'Не задана'), durs.map(m => h('option', { value: m, selected: slot.dur === m }, fmtDur(m))));
@@ -639,29 +640,30 @@ function showPeek(t, anchor) {
   const editBox = h('div', { class: 'peek__edit' }, h('label', {}, 'Время', timeIn), h('label', {}, 'Длительность', durSel), h('button', { class: 'ibtn peek__cfg', type: 'button', 'aria-label': 'Подробные настройки', title: 'Подробные настройки', onclick: () => openWhen(t) }, ic('timeset')));
   const cat = taskCategory(t);
   const catBox = h('div', { class: 'peek__grp' }, h('span', {}, 'Группа'), h('div', { class: 'chips', role: 'group', 'aria-label': 'Группа' },
-    [['work', 'Работа'], ['sport', 'Спорт'], ['other', 'Другое']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(cat === v), onclick: () => {
-      t.category = v; render();
-      const c = $(`.day[data-day="${day}"] .t[data-id="${t.id}"]`);
-      if (c) { showPeek(t, c); c.classList.add('is-open'); }
+    [['work', 'Работа'], ['sport', 'Спорт'], ['other', 'Другое']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'data-g': v, 'aria-pressed': String(cat === v), onclick: () => {
+      t.category = v; render(); reopen();
     } }, l))));
-  const finish = (done, stopRepeat = false) => {
-    t.done = done; if (stopRepeat) t.rep = null;
-    hidePeek(); render();
-    toast(done ? 'Отмечено выполненным: «' + t.title + '»' : 'Возвращено в работу: «' + t.title + '»');
-  };
-  const doneBtn = h('button', { class: 'sbtn ' + (t.done ? '' : 'sbtn--ink'), type: 'button' }, ic('check', 'ic--s'), t.done ? 'Вернуть в работу' : 'Отметить выполненной');
-  doneBtn.addEventListener('click', () => {
-    if (t.rep && !t.done) showMenu(doneBtn, [['Сделано сегодня', 'только этот день', () => finish(true)], ['Задача готова', 'больше не повторять', () => finish(true, true)]]);
-    else finish(!t.done);
-  });
+  const SD = [['none', 'Без статуса'], ['in_progress', 'В работе'], ['paused', 'Пауза'], ['done', 'Готово']];
+  const curSt = () => t.done ? 'done' : (t.s || 'none');
+  const stBox = h('div', { class: 'peek__grp' }, h('span', {}, 'Статус'), h('div', { class: 'chips', role: 'group', 'aria-label': 'Статус' },
+    SD.map(([k, l]) => h('button', { class: 'chip', type: 'button', 'data-k': k, 'aria-pressed': String(curSt() === k), onclick: ev => {
+      const apply = (stop = false) => {
+        t.done = k === 'done'; if (k !== 'done') t.s = k; else if (stop) t.rep = null;
+        render(); reopen();
+        toast(k === 'done' ? 'Отмечено выполненным: «' + t.title + '»' : 'Статус: ' + l.toLowerCase() + ' · «' + t.title + '»');
+      };
+      if (curSt() === k) return;
+      if (k === 'done' && t.rep) showMenu(ev.currentTarget, [['Сделано сегодня', 'только этот день', () => apply()], ['Задача готова', 'больше не повторять', () => apply(true)]]);
+      else apply();
+    } }, h('span', { class: 'dot', 'data-s': k }), l))));
   peek.replaceChildren(
     h('div', { class: 'peek__t' }, t.title),
     h('div', { class: 'peek__p' }, t.p ? [h('span', { class: 'dot', 'data-s': t.s }), PRJ[t.p]] : 'Дело без проекта'),
     h('ul', {}, facts),
     editBox,
+    stBox,
     catBox,
     h('div', { class: 'peek__a' },
-      doneBtn,
       t.p ? h('button', { class: 'sbtn', type: 'button', onclick: () => toast('Откроется задача «' + t.title + '»') }, 'Открыть') : null,
       t.p ? h('button', { class: 'sbtn', type: 'button', onclick: () => toast('Фокус-сессия: ' + t.title) }, 'Фокус') : null,
       h('button', { class: 'sbtn sbtn--danger', type: 'button', onclick: () => removeTask(t) }, 'Убрать из календаря')));
