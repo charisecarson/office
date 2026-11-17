@@ -45,6 +45,13 @@
 .tr__t:hover{text-decoration:underline;text-decoration-color:var(--lane-3);text-underline-offset:3px}
 .tr[data-s=done] .tr__t{color:var(--ink-3)}
 .tr__m{display:flex;align-items:center;flex:none;gap:6px}
+.tr__h{opacity:0;transition:opacity .15s}
+.tr:is(:hover,:focus-within) .tr__h{opacity:1}
+@media (hover:none){.tr__h{opacity:1}}
+.navg__f .chip{height:32px;background:none;color:var(--ink-2)}
+.navg__f .chip:hover{background:var(--hover);color:var(--ink)}
+.navg__f .chip[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:500;box-shadow:var(--sh-1)}
+.navg__f .chip[aria-pressed=true]:hover{background:var(--surface)}
 .adddir{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;height:40px;padding:0 16px;border:1.5px dashed var(--line-2);border-radius:999px;background:none;color:var(--ink-2);font-weight:500;transition:background-color .15s,border-color .15s}
 .adddir:hover{background:var(--surface);border-color:var(--ink-3);color:var(--ink)}
 @container main (max-width:900px){.dcols{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:1fr 1fr}.stats>:last-child{grid-column:1/-1}}

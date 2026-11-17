@@ -66,14 +66,14 @@ const all = () => DIRS.flatMap(d => d.tasks);
 const count = s => all().filter(t => s === 'all' || t.s === s).length;
 
 /* ---- отрисовка ---- */
-const dueEl = t => h('span', { class: 'due' + (t.dc ? ' is-' + t.dc : '') }, ic('clock'), t.d);
+const dueEl = t => h('span', { class: 'due tr__h' + (t.dc ? ' is-' + t.dc : '') }, ic('clock'), t.d);
 function row(t, dirHid) {
   return h('li', { class: 'tr', 'data-id': t.id, 'data-s': t.s },
     stBtn(t.s),
     h('a', { class: 'tr__t', href: 'task.html', title: t.n }, t.n),
     (t.hid || dirHid) && hidIcon(),
     h('span', { class: 'tr__m' },
-      t.subs && h('span', { class: 'due', title: 'Подзадачи: готово ' + t.subs[0] + ' из ' + t.subs[1] }, ic('subs'), t.subs[0] + '/' + t.subs[1]),
+      t.subs && h('span', { class: 'due tr__h', title: 'Подзадачи: готово ' + t.subs[0] + ' из ' + t.subs[1] }, ic('subs'), t.subs[0] + '/' + t.subs[1]),
       t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'),
       t.d && dueEl(t)));
 }
@@ -82,11 +82,11 @@ function dirCard(d) {
   const shown = d.tasks.filter(match);
   const grip = h('button', { class: 'dir__grip', type: 'button', 'aria-label': 'Переместить направление «' + d.name + '»: стрелки меняют место', title: 'Перетащить; стрелки — переместить' }, ic('grip'));
   const head = h('div', { class: 'dir__h' },
-    grip,
     h('button', { class: 'dir__tog', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Свернуть или развернуть «' + d.name + '»' }, h('span', { class: 'dir__n' }, d.name), ic('chev-d', 'ic--s')),
     d.hid && hidIcon(),
     h('span', { class: 'dir__p', title: 'Готово ' + done + ' из ' + d.tasks.length }, h('span', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' })), h('b', {}, done + '/' + d.tasks.length)),
-    h('button', { class: 'ibtn', type: 'button', 'data-dmenu': d.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с направлением «' + d.name + '»', title: 'Действия' }, ic('more')));
+    h('button', { class: 'ibtn', type: 'button', 'data-dmenu': d.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с направлением «' + d.name + '»', title: 'Действия' }, ic('more')),
+    grip);
   const list = h('ul', { class: 'dir__l' }, shown.map(t => row(t, d.hid)),!shown.length && h('li', { class: 'dir__e' }, 'Нет задач по фильтру'));
   const add = h('label', { class: 'addf' }, ic('plus'), h('input', { placeholder: 'Новая задача', 'aria-label': 'Новая задача в «' + d.name + '»' }), h('kbd', {}, 'Enter'));
   return h('section', { class: 'dir', 'data-dir': d.id, 'aria-label': d.name }, head, h('div', { class: 'dir__b' }, list, add));
@@ -96,7 +96,7 @@ function render() {
     col.replaceChildren(...layout[i].map(id => dirCard(byId[id])));
     col.classList.toggle('is-empty', !layout[i].length);
   });
-  $('#flt').replaceChildren(...[['all', 'Все'], ...STATUSES].map(([k, n]) => h('button', { class: 'chip', type: 'button', 'data-s': k, 'aria-pressed': String(flt.s === k) }, k !== 'all' && sdot(k), n, h('span', { class: 'chip__n' }, count(k)))));
+  $('#flt').replaceChildren(...[['all', 'Все'], ...STATUSES].map(([k, n]) => h('button', { class: 'chip', type: 'button', 'data-s': k, 'aria-pressed': String(flt.s === k) }, k !== 'all' && sdot(k), n)));
   stats();
   $('#resetLayout').hidden = isDefault();
 }
