@@ -1,7 +1,8 @@
 /* Общее для новых экранов: правая колонка, статус, метки, карточки, крошки, всплывающие, поля. Подключается после styles.css. */
 
 /* ---------- Каркас с правой колонкой ---------- */
-.rcol{flex:none;position:sticky;top:0;align-self:flex-start;width:var(--rcol-w,344px);height:100vh;height:100dvh;overflow:hidden auto;background:var(--rcol-bg);color:var(--ink);border-left:1px solid var(--line);scrollbar-width:thin}
+.rcol{flex:none;position:sticky;top:0;align-self:flex-start;width:var(--rcol-w,344px);height:100vh;height:100dvh;overflow:hidden auto;background:var(--rcol-bg);color:var(--ink);scrollbar-width:none}
+.rcol::-webkit-scrollbar{display:none}
 .rcol__in{display:grid;gap:22px;padding:20px 18px 36px}
 .rcol[hidden]{display:none}
 .rcol h2{font-size:17px;font-weight:600}
@@ -28,7 +29,7 @@
 .rcol summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;list-style:none;cursor:pointer;font-weight:500}
 .rcol summary::-webkit-details-marker{display:none}
 .rcol summary .ic{color:var(--ink-3);transition:transform .2s var(--ease)}
-.rcol details[open]>summary .ic{transform:rotate(90deg)}
+.rcol details[open]>summary .ic{transform:rotate(180deg)}
 .rcol summary span{flex:1;min-width:0}
 .rcol summary small{color:var(--ink-3);font-size:12.5px;font-weight:400}
 .rcol details>div{display:grid;gap:8px;padding:0 14px 12px}
@@ -42,19 +43,20 @@
 .due{font-weight:400}
 .due .ic{width:11px;height:11px}
 .flag--urgent{background:var(--red-bg);color:var(--red)}
-.flag--imp{color:var(--accent)}
+.flag--imp{background:var(--accent-bg);color:var(--accent)}
 .due.is-late{background:var(--red-bg);color:var(--red)}
 .due.is-soon{background:var(--amber-bg);color:var(--amber)}
 .bar{display:block;height:5px;border-radius:5px;background:var(--lane-2);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:inherit;background:var(--st-done)}
 
-.flb{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:8px;background:none;color:var(--ink-3);opacity:.55;transition:background-color .15s,color .15s,opacity .15s}
-.flb:hover,.flb[aria-expanded=true]{background:var(--hover);color:var(--ink);opacity:1}
-.flb[data-f=imp]{color:var(--accent);opacity:1}
-.flb[data-f=urgent]{color:var(--red);opacity:1}
-.flb[data-f=imp] .ic,.flb[data-f=urgent] .ic{fill:currentColor}
-.flb .ic{width:16px;height:16px}
-.newc{display:inline-flex;align-items:center;flex:none;height:22px;padding:0 9px;border-radius:999px;background:var(--solid);color:var(--on-solid);font-size:12.5px;font-weight:500;white-space:nowrap}
+.flb{display:inline-flex;align-items:center;flex:none;height:22px;padding:0 9px;border:0;border-radius:999px;background:var(--lane-2);color:var(--ink-2);font-size:12.5px;font-weight:500;white-space:nowrap;transition:background-color .15s,color .15s,opacity .15s}
+.flb[data-f=imp]{background:var(--accent-bg);color:var(--accent)}
+.flb[data-f=urgent]{background:var(--red-bg);color:var(--red)}
+.flb:hover,.flb[aria-expanded=true]{box-shadow:inset 0 0 0 1px currentColor}
+.flb[data-f=none]{opacity:0}
+:is(.pgi,.pj):is(:hover,:focus-within) .flb[data-f=none],.flb[data-f=none]:focus-visible,.flb[data-f=none][aria-expanded=true]{opacity:.85}
+.newc{display:inline-flex;align-items:center;flex:none;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:999px;background:var(--lane-2);color:var(--ink);font-size:12.5px;font-weight:500;white-space:nowrap}
+.newc .ic{width:13px;height:13px;color:var(--accent)}
 .hid{display:inline-grid;place-items:center;flex:none;color:var(--ink-3)}
 .hid .ic{width:15px;height:15px}
 .rb__th{display:grid;gap:2px}

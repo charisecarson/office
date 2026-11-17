@@ -83,7 +83,7 @@ function dirCard(d) {
   const grip = h('button', { class: 'dir__grip', type: 'button', 'aria-label': 'Переместить направление «' + d.name + '»: стрелки меняют место', title: 'Перетащить; стрелки — переместить' }, ic('grip'));
   const head = h('div', { class: 'dir__h' },
     grip,
-    h('button', { class: 'dir__tog', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Свернуть или развернуть «' + d.name + '»' }, ic('chev-d', 'ic--s'), h('span', { class: 'dir__n' }, d.name)),
+    h('button', { class: 'dir__tog', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Свернуть или развернуть «' + d.name + '»' }, h('span', { class: 'dir__n' }, d.name), ic('chev-d', 'ic--s')),
     d.hid && hidIcon(),
     h('span', { class: 'dir__p', title: 'Готово ' + done + ' из ' + d.tasks.length }, h('span', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' })), h('b', {}, done + '/' + d.tasks.length)),
     h('button', { class: 'ibtn', type: 'button', 'data-dmenu': d.id, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Действия с направлением «' + d.name + '»', title: 'Действия' }, ic('more')));
@@ -247,8 +247,8 @@ const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox',
 $('#pcl').replaceChildren(...PCL.map(([t, on]) => ck(t, on)));
 $('#pclAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { $('#pcl').append(ck(e.target.value.trim(), false)); e.target.value = ''; } });
 $('#tcl').replaceChildren(
-  h('details', { open: true }, h('summary', {}, ic('chev-r', 'ic--s'), h('span', {}, 'Главная страница'), h('small', {}, '0/2')), h('div', {}, ck('Проверить заголовки', false), ck('Подписи к фото', false))),
-  h('details', {}, h('summary', {}, ic('chev-r', 'ic--s'), h('span', {}, 'Подключить домен'), h('small', {}, '1/3')), h('div', {}, ck('Купить домен', true), ck('Настроить DNS', false), ck('Выпустить сертификат', false))));
+  h('details', { open: true }, h('summary', {}, h('span', {}, 'Главная страница'), h('small', {}, '0/2'), ic('chev-d', 'ic--s')), h('div', {}, ck('Проверить заголовки', false), ck('Подписи к фото', false))),
+  h('details', {}, h('summary', {}, h('span', {}, 'Подключить домен'), h('small', {}, '1/3'), ic('chev-d', 'ic--s')), h('div', {}, ck('Купить домен', true), ck('Настроить DNS', false), ck('Выпустить сертификат', false))));
 $('#rcN').textContent = '4';
 
 /* быстрый переход по проектам из хлебных крошек */

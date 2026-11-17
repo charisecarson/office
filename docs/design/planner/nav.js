@@ -98,13 +98,15 @@ const sdot = s => h('span', { class: 'sdot', 'data-s': s, 'aria-hidden': 'true' 
 const plural = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'задача' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'задачи' : 'задач');
 const panel = h('aside', { class: 'navp', id: 'navp', 'aria-label': 'Проекты', hidden: true },
   h('div', { class: 'navp__h' },
-    h('a', { class: 'navp__all', href: 'projects.html' }, 'Все проекты', ic('arrow', 'ic--s')),
+    h('h2', { class: 'navp__t' }, 'Проекты'),
     h('button', { class: 'navp__x', type: 'button', id: 'projClose', 'aria-label': 'Закрыть список проектов', title: 'Закрыть' }, ic('x'))),
-  PROJECTS.map(([g, list]) => h('div', { class: 'navp__g' },
-    h('button', { class: 'navp__gh', type: 'button', 'aria-expanded': 'true' }, ic('chev-d', 'ic--s'), h('span', {}, g), h('b', {}, String(list.length))),
+  h('div', { class: 'navp__list' }, PROJECTS.map(([g, list]) => h('div', { class: 'navp__g' },
+    h('button', { class: 'navp__gh', type: 'button', 'aria-expanded': 'true' }, h('span', {}, g), ic('chev-d', 'ic--s')),
     h('div', { class: 'navp__l' }, list.map(([name, st, n, live]) => h(live ? 'a' : 'button', { class: 'navp__i', type: live ? null : 'button', href: live ? 'project.html' : null, 'aria-current': live && page === 'project' ? 'page' : null, 'data-stub': live ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»', title: plural(n) },
-      sdot(st), h('span', { class: 'navp__t' }, name), h('span', { class: 'navp__n' }, String(n))))))),
-  h('button', { class: 'navp__add', type: 'button', 'data-stub': 'Форма создания проекта — на экране «Проекты»' }, ic('plus', 'ic--s'), 'Создать проект'));
+      sdot(st), h('span', { class: 'navp__tx' }, name), h('span', { class: 'navp__n' }, String(n)))))))),
+  h('div', { class: 'navp__f' },
+    h('a', { class: 'navp__all', href: 'projects.html' }, ic('grid', 'ic--s'), 'Все проекты'),
+    h('button', { class: 'navp__add', type: 'button', 'data-stub': 'Форма создания проекта — на экране «Проекты»' }, ic('plus', 'ic--s'), 'Создать проект')));
 
 const nav = h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Разделы' },
   item('home', 'Главная', 'home'), projBtn, item('calendar', 'Календарь', 'calendar'), item('reference', 'Справочник', 'reference'),
@@ -127,7 +129,7 @@ function setProj(on, focus = true) {
   requestAnimationFrame(() => panel.toggleAttribute('data-open', on));
   projBtn.setAttribute('aria-expanded', String(on));
   document.body.classList.toggle('has-navp', on && narrow.matches);
-  if (on && focus) (panel.querySelector('[aria-current]') || panel.querySelector('.navp__all')).focus({ preventScroll: true });
+  if (on && focus) (panel.querySelector('[aria-current]') || panel.querySelector('.navp__x')).focus({ preventScroll: true });
   if (!on) { setTimeout(() => { if (!panel.hasAttribute('data-open')) panel.hidden = true; }, 280); if (focus) projBtn.focus({ preventScroll: true }); }
 }
 projBtn.addEventListener('click', () => setProj(panel.hidden || !panel.hasAttribute('data-open')));

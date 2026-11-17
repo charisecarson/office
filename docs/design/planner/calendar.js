@@ -182,7 +182,7 @@ function taskEl(t, i, placement = {}) {
     when: range ? h('span', { class: 't__when' }, range) : null,
     meta: details.length ? h('span', { class: 't__meta' }, details.join(' · ')) : null,
     rep: t.rep ? h('span', { class: 't__rep' }, ic('repeat'), h('span', { class: 'sr' }, 'Повтор: '), t.rep) : null,
-    flag: t.flag ? h('span', { class: 't__priority', title: PRIORITY_LABELS[t.flag] }, ic('flag'), flagText[t.flag]) : null,
+    flag: t.flag ? h('span', { class: 't__priority', title: PRIORITY_LABELS[t.flag] }, PRIORITY_LABELS[t.flag]) : null,
   };
   const room = !timed ? 99 : tiny ? 0 : compact ? 1 : Math.max(0, Math.floor((height - 12 - 18) / 17));
   const keep = new Set(['when', 'meta', 'flag', 'rep'].filter(k => parts[k]).slice(0, room));
@@ -523,7 +523,7 @@ function renderSide() {
     if (g.single) { sec.append(h('div', { class: 'grp grp--flat' }, poolRow(items[0]))); return; }
     if (g.k === 'dela') { sec.append(h('div', { class: 'grp grp--flat' }, items.map(t => poolRow(t)), h('label', { class: 'addrow' }, ic('plus', 'ic--s'), h('input', { type: 'text', placeholder: 'Добавить дело', 'aria-label': 'Добавить дело', 'data-add': 'pool' })))); return; }
     sec.append(h('details', { class: 'grp', 'data-g': g.id, open: groupOpen[g.id] },
-      h('summary', {}, h('span', { class: 'grp__t' }, g.t), g.s ? h('span', { class: 'tag' }, g.s) : h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-r', 'ic--s')),
+      h('summary', {}, h('span', { class: 'grp__t' }, g.t), g.s ? h('span', { class: 'tag' }, g.s) : h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
       h('div', { class: 'grp__list' }, items.map(t => poolRow(t)))));
   });
   if (!pool.length) sec.append(h('p', { class: 'lbl' }, 'Под фильтр ничего не подошло'));
@@ -624,7 +624,7 @@ function showPeek(t, anchor) {
   facts.push(h('li', {}, ic('clock', 'ic--s'), dateLabel + (!spanned && t.time ? ' · ' + t.time + (t.dur ? '–' + endTime(t.time, t.dur) : '') : '') + (!spanned && t.dur ? ' · ' + fmtDur(t.dur) : '')));
   if (spanned) for (let d = t.day; d <= t.endDay; d++) { const r = slotRange(t, d); if (r) facts.push(h('li', {}, ic('clock', 'ic--s'), weekdayAt(d) + ', ' + shortDate.format(dateAt(d)) + ' · ' + r)); }
   if (t.rep) facts.push(h('li', {}, ic('repeat', 'ic--s'), 'Повтор: ' + t.rep));
-  if (t.flag) facts.push(h('li', { class: t.flag === 'urgent' ? 'is-red' : 'is-ink' }, ic('flag', 'ic--s'), PRIORITY_LABELS[t.flag]));
+  if (t.flag) facts.push(h('li', { class: t.flag === 'urgent' ? 'is-red' : 'is-ink' }, h('span', { class: 'flag flag--' + (t.flag === 'urgent' ? 'urgent' : 'imp') }, PRIORITY_LABELS[t.flag])));
   if (isMissed(t)) facts.push(h('li', { class: 'is-red' }, ic('x', 'ic--s'), 'Не сделано' + (t.moved ? ', переносилась ' + t.moved + ' раза' : '')));
   const day = Number(anchor.closest?.('.day')?.dataset.day ?? t.day), slot = slotOf(t, day);
   const durs = [15, 30, 45, 60, 90, 120, 180, 240]; if (slot.dur && !durs.includes(slot.dur)) durs.push(slot.dur); durs.sort((a, b) => a - b);
