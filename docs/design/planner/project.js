@@ -60,20 +60,20 @@ const isDefault = () => JSON.stringify(layout) === JSON.stringify(DEFAULT);
 function save() { store.set(KEY, JSON.stringify(layout)); $('#resetLayout').hidden = isDefault(); }
 
 /* ---- фильтр ---- */
-const flt = { s: 'all', hideDone: false };
+const flt = { s: 'all', hideDone: false, view: store.get('proj-view') === 'list' ? 'list' : 'cards' };
 const match = t => (flt.s === 'all' || t.s === flt.s) && !(flt.hideDone && t.s === 'done');
 const all = () => DIRS.flatMap(d => d.tasks);
 const count = s => all().filter(t => s === 'all' || t.s === s).length;
 
 /* ---- отрисовка ---- */
-const dueEl = t => h('span', { class: 'due tr__h' + (t.dc ? ' is-' + t.dc : '') }, ic('clock'), t.d);
+const dueEl = t => h('span', { class: 'due tr__h tr__d' + (t.dc ? ' is-' + t.dc : '') }, ic('clock'), t.d);
 function row(t, dirHid) {
   return h('li', { class: 'tr', 'data-id': t.id, 'data-s': t.s },
     stBtn(t.s),
     h('a', { class: 'tr__t', href: 'task.html', title: t.n }, t.n),
     (t.hid || dirHid) && hidIcon(),
     h('span', { class: 'tr__m' },
-      t.subs && h('span', { class: 'due tr__h', title: 'Подзадачи: готово ' + t.subs[0] + ' из ' + t.subs[1] }, ic('subs'), t.subs[0] + '/' + t.subs[1]),
+      t.subs && h('span', { class: 'due tr__h tr__s', title: 'Подзадачи: готово ' + t.subs[0] + ' из ' + t.subs[1] }, ic('subs'), t.subs[0] + '/' + t.subs[1]),
       t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'),
       t.d && dueEl(t)));
 }
@@ -92,6 +92,8 @@ function dirCard(d) {
   return h('section', { class: 'dir', 'data-dir': d.id, 'aria-label': d.name }, head, h('div', { class: 'dir__b' }, list, add));
 }
 function render() {
+  $('#dcols').dataset.view = flt.view;
+  $$('#viewSeg [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === flt.view)));
   $$('.dcol').forEach((col, i) => {
     col.replaceChildren(...layout[i].map(id => dirCard(byId[id])));
     col.classList.toggle('is-empty', !layout[i].length);
@@ -203,7 +205,7 @@ dc.addEventListener('click', e => {
       { icon: 'plus', label: 'Новая задача', fn: () => toast('Новая задача в «' + name + '»') },
       { icon: 'edit', label: 'Переименовать', fn: () => toast('Переименование — вне макета') },
       '-', { head: 'Расположение' },
-      { icon: c === 0 ? 'chev-r' : 'chev-l', label: c === 0 ? 'В правую колонку' : 'В левую колонку', fn: () => move(id, 1 - c, layout[1 - c].length) },
+      ...(flt.view === 'cards' ? [{ icon: c === 0 ? 'chev-r' : 'chev-l', label: c === 0 ? 'В правую колонку' : 'В левую колонку', fn: () => move(id, 1 - c, layout[1 - c].length) }] : []),
       ...(i > 0 ? [{ icon: 'chev-u', label: 'Выше', fn: () => move(id, c, i - 1) }] : []),
       ...(i < layout[c].length - 1 ? [{ icon: 'chev-d', label: 'Ниже', fn: () => move(id, c, i + 1) }] : []),
       '-', { icon: 'archive', label: 'Отправить в архив', danger: true, fn: () => toast('В архив (в макете не сохраняется)') }], { align: 'end' });
@@ -211,6 +213,7 @@ dc.addEventListener('click', e => {
 });
 dc.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.addf input') && e.target.value.trim()) { toast('Добавлено: ' + e.target.value.trim()); e.target.value = ''; } });
 $('#flt').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { flt.s = b.dataset.s; render(); } });
+$('#viewSeg').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { flt.view = b.dataset.view; store.set('proj-view', flt.view); render(); } });
 $('#hideDone').addEventListener('click', e => { flt.hideDone = !flt.hideDone; e.currentTarget.setAttribute('aria-checked', String(flt.hideDone)); render(); });
 $('#resetLayout').addEventListener('click', () => { layout = DEFAULT.map(c => [...c]); save(); render(); toast('Раскладка возвращена'); });
 $('#addDir').addEventListener('click', () => toast('Новое направление — в макете не сохраняется'));

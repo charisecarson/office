@@ -44,19 +44,20 @@
   <header class="ttl"><h1 class="period" id="title">Сайт студии «Лён»</h1></header>
 
   <div class="navg" role="group" aria-label="Разделы и фильтры">
-    <div class="navg__t">
-      <a class="navg__a" href="project.html" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Задачи</a>
-      <button class="navg__a" type="button" data-stub="Канбан — отдельный макет"><svg class="ic" aria-hidden="true"><use href="#i-board"/></svg>Канбан</button>
-      <button class="navg__a" type="button" data-stub="Информация — отдельный макет"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Информация</button>
+    <div class="navg__t" role="group" aria-label="Разделы проекта">
+      <a class="navg__a" href="project.html" aria-current="page">Задачи</a>
+      <button class="navg__a" type="button" data-stub="Канбан — отдельный макет">Канбан</button>
+      <button class="navg__a" type="button" data-stub="Информация — отдельный макет">Информация</button>
     </div>
     <div class="navg__f">
       <div class="chips" id="flt" role="group" aria-label="Статус"></div>
-      <button class="swt" type="button" id="hideDone" role="switch" aria-checked="false"><i></i><span>Скрыть сделанные</span></button>
       <button class="sbtn" type="button" id="resetLayout" hidden>Вернуть раскладку</button>
+      <button class="swt" type="button" id="hideDone" role="switch" aria-checked="false"><i></i><span>Скрыть сделанные</span></button>
+      <div class="seg" role="group" aria-label="Вид" id="viewSeg"><button type="button" data-view="cards" aria-pressed="true"><svg class="ic ic--s" aria-hidden="true"><use href="#i-grid"/></svg>Карточки</button><button type="button" data-view="list" aria-pressed="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-list"/></svg>Список</button></div>
     </div>
   </div>
 
-  <div class="dcols" id="dcols">
+  <div class="dcols" id="dcols" data-view="cards">
     <div class="dcol" data-col="0"></div>
     <div class="dcol" data-col="1"></div>
   </div>
