@@ -1,0 +1,66 @@
+/* Телефон (до 760 px): общее и правки расстановки по экранам. Подключается последним, после экранного css. */
+.setp__tg{display:none}
+@media (max-width:760px){
+  /* общее: плашка настроек в строку, кнопка колонки в верхней строке */
+  .setp:has(>.setp__tg){display:block;padding:0 14px}
+  .setp>.setp__tg{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left}
+  .setp__tg b{flex:none;font-weight:500}
+  .setp__tg small{flex:1;min-width:0;overflow:hidden;color:var(--ink-3);font-size:13.5px;text-overflow:ellipsis;white-space:nowrap}
+  .setp__tg .ic{flex:none;margin-left:auto;color:var(--ink-3);transition:transform .2s var(--ease)}
+  .setp__tg[aria-expanded=true] .ic{transform:rotate(180deg)}
+  .setp__tg[aria-expanded=true] small{visibility:hidden}
+  .setp[data-fold]>.setp__p{display:none}
+  .setp:not([data-fold])>.setp__p{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px;padding:2px 0 14px}
+  .setp:not([data-fold])>.setp__p .prop__v--w,.setp:not([data-fold])>.setp__p .swt--w{width:100%}
+  .setp>.setp__b{display:none}
+  .mbar>#sideToggle{width:40px;height:40px;margin-left:auto;padding:0;justify-content:center;background:none}
+  .mbar>#sideToggle:hover{background:var(--hover)}
+  .mbar>#sideToggle span{display:none}
+  .mbar>#sideToggle .ic{width:20px;height:20px}
+
+  /* Главная: статистика внизу, всегда видна */
+  body[data-page=home] .main{gap:14px}
+  body[data-page=home] .stats,body[data-page=home] .stats[hidden]{display:grid;order:9;margin-top:6px}
+  body[data-page=home] .stats .pc--red{order:-1}
+  body[data-page=home] #statsBtn{display:none}
+  body[data-page=home] .top2{padding:6px 0 0}
+  body[data-page=home] .top2__a{margin:0}
+
+  /* Все проекты: «Требует внимания» одной прокручиваемой строкой, заголовок и кнопка в одну строку */
+  body[data-page=projects] .setp{padding:12px 14px}
+  body[data-page=projects] #att{display:flex;flex-wrap:nowrap;gap:8px;margin:0 -14px;padding:0 14px;overflow-x:auto;scrollbar-width:none}
+  body[data-page=projects] #att::-webkit-scrollbar{display:none}
+  body[data-page=projects] #att .prop{flex:none;padding:8px 12px;border-radius:var(--r);background:var(--lane)}
+  body[data-page=projects] #att .prop__v{margin:0 -6px}
+  body[data-page=projects] .ttl{flex-wrap:nowrap}
+  body[data-page=projects] .ttl .period{font-size:26px;white-space:nowrap}
+  body[data-page=projects] .ttl__a{width:auto;margin-left:auto}
+  body[data-page=projects] .ttl__a .btn{width:auto;height:38px;padding:0 14px}
+
+  /* Проект, Канбан, Информация */
+  body[data-page=project] .stats .pc__row{flex-wrap:wrap}
+  body[data-page=project] .stats .lchart{flex:1 1 100%;min-width:0;max-width:none}
+  body[data-page=project] .navg__s{display:none}
+  .tr__r{flex-wrap:wrap}
+  .tr__more{order:2;margin-left:auto}
+  .tr__m{order:3}
+  .tr__m:not(:has(*)){display:none}
+  body[data-page=board] .bcol__b{max-height:calc(100dvh - 190px);overflow-y:auto;scrollbar-width:none}
+  body[data-page=board] .bcol__b::-webkit-scrollbar{display:none}
+
+  /* Календарь: одна неделя — один выбранный день, остальные через полосу дней */
+  body[data-page=calendar] #week .day:not(.is-m){display:none}
+  body[data-page=calendar] .week__links{display:none}
+  body[data-page=calendar] .day{margin-top:2px}
+  body[data-page=calendar] .top{gap:10px}
+  body[data-page=calendar] .top__acts{flex-wrap:nowrap;gap:8px}
+  body[data-page=calendar] .top__acts .btn{flex:1 1 0;min-width:0;padding:0 8px;font-size:14px;white-space:nowrap}
+  body[data-page=calendar] .top__acts .btn .ic{display:none}
+  body[data-page=calendar] .bar2{flex-wrap:nowrap;gap:4px;padding:10px 0 4px}
+  body[data-page=calendar] .bar2 .week-filter{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  body[data-page=calendar] .bar2 .week-filter::-webkit-scrollbar{display:none}
+  body[data-page=calendar] .bar2__end{margin-left:0}
+  body[data-page=calendar] #loadToggle{display:none}
+  body[data-page=calendar] .main>.pulse{order:9;margin-top:10px}
+  body[data-page=calendar] .main>.pulse[hidden]{display:none}
+}

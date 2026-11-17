@@ -401,10 +401,19 @@ function renderWeek() {
   drawWeekLinks();
   clockPosition(clock());
   $('#strip').replaceChildren(...all.map((i, column) => h('button', { type: 'button', class: 'sd' + (view === 'day' && i === dayAt ? ' is-sel' : '') + (i < actualToday ? ' is-past' : '') + (i === actualToday ? ' is-today' : '') + (dayState(i).over ? ' is-over' : ''), 'data-go': i, 'aria-current': view === 'day' && i === dayAt ? 'date' : null, 'aria-label': 'Перейти к дню · ' + dateLabelAt(i) }, DOW[column], h('b', {}, dateAt(i).getUTCDate()))));
+  markMobileDay(all);
 }
 
+let mDay = null;
+function markMobileDay(all) {
+  if (!all.includes(mDay)) mDay = all.includes(actualToday) ? actualToday : all[0];
+  $$('#week .day').forEach(d => d.classList.toggle('is-m', +d.dataset.day === mDay));
+  if (view === 'day') return;
+  $$('#strip .sd').forEach(b => { const on = +b.dataset.go === mDay; b.classList.toggle('is-sel', on); if (on) b.setAttribute('aria-current', 'date'); else b.removeAttribute('aria-current'); });
+}
 function goDay(i) {
   if (view === 'day') { setDay(+i); render(); return; }
+  if (narrow.matches) { mDay = +i; markMobileDay(weekAll()); return; }
   const day = $(`.day[data-day="${i}"]`), dl = $('.dl', day);
   (narrow.matches ? day : $('.dh', day)).scrollIntoView({ inline: 'center', block: narrow.matches ? 'start' : 'nearest', behavior: 'smooth' });
   dl.classList.remove('flash'); void dl.offsetWidth; dl.classList.add('flash');
@@ -895,7 +904,7 @@ function setLoad(on) {
   store.set('planner.stats', on ? '1' : '0');
 }
 loadBtn.addEventListener('click', () => setLoad($('#load').hidden));
-{ const sv = store.get('planner.stats'); setLoad(sv == null ? !matchMedia('(max-width:760px)').matches : sv !== '0'); }
+{ const sv = store.get('planner.stats'); setLoad(matchMedia('(max-width:760px)').matches || sv !== '0'); }
 function setView(v) {
   if (v === view) return;
   if (v === 'month') monthAt = view === 'day' ? dayAt : actualToday >= viewStart && actualToday <= viewStart + 6 ? actualToday : viewStart + 3;

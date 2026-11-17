@@ -91,7 +91,13 @@
 .pjs[data-view=cards] .pj__p{grid-column:1/-1;grid-row:2}
 .pjs[data-view=cards] .pj__m{grid-column:1/-1;grid-row:3}
 .pjs[data-view=cards] .pj :is(.due,.newc,.flb){height:24px;font-size:13px}
-.pjs[data-view=cards] .pj .flb{grid-column:2;grid-row:1;align-self:start}
+.pjs[data-view=cards] .pj__t{grid-column:1/-1}
+.pjs[data-view=cards] .pj .flb{grid-column:1/-1;grid-row:2;justify-self:start}
+.pjs[data-view=cards] .pj:has(.flb:not([data-f=none])){grid-template-rows:auto auto auto 1fr}
+.pjs[data-view=cards] .pj:has(.flb:not([data-f=none])) .pj__p{grid-row:3}
+.pjs[data-view=cards] .pj:has(.flb:not([data-f=none])) .pj__m{grid-row:4}
+.pj .flb:hover,.pj .flb[aria-expanded=true]{box-shadow:none}
+.pj .flb:hover,.pj .flb[aria-expanded=true]{filter:brightness(.95)}
 .pjs[data-view=cards] .pj .flb[data-f=none]{position:absolute;right:22px;bottom:20px;margin:0}
 .due--none{background:none;padding:0;color:var(--ink-3)}
 .pj--add{min-height:0;padding:0;border:1.5px dashed var(--line-2);background:none;box-shadow:none}
