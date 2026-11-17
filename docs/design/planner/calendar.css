@@ -465,3 +465,24 @@ button.pc:hover .pc__go{}
 .pr:is(:hover,:focus-within) .ibtn[data-stub],.pr .ibtn[data-stub]:focus-visible{opacity:1}
 @media (hover:none){.pr .ibtn[data-stub]{opacity:1}}
 .miss-box .mi__acts .mi__drop{margin-left:auto;margin-right:-10px;color:var(--ink-2)}
+
+.mi__p{color:var(--ink-3);font-size:13px;line-height:1.3}
+.mi__title{margin-top:1px}
+.flt .sel#fltP{appearance:none;-webkit-appearance:none;padding:0 38px 0 12px;background:var(--rcol-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23857d6e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;text-overflow:ellipsis}
+.flt .sel#fltP:focus{outline:0;border-color:transparent;box-shadow:none}
+
+/* список для распределения: таймлайн */
+.ptl{position:relative;display:grid;gap:0}
+.ptl::before{content:"";position:absolute;left:9px;top:20px;bottom:20px;width:2px;border-radius:2px;background:var(--line-2)}
+.ptl>.grp{position:relative;margin:0;padding:0 0 0 30px;border-radius:0;background:none}
+.ptl>.grp>summary{min-height:40px;padding:4px 4px 4px 0;border-radius:var(--r-s)}
+.ptl>.grp>summary:hover{background:var(--lane)}
+.ptl .grp__list{padding:0 0 6px}
+.ptl .grp__n{position:absolute;left:0;top:10px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--solid);color:var(--on-solid);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.ptl .grp__n:empty{left:4px;top:15px;width:12px;height:12px;background:var(--rcol-bg);box-shadow:inset 0 0 0 2px var(--ink-3)}
+.ptl .grp--flat .pr{position:relative;min-height:36px}
+.ptl .grp--flat:not(.grp--n) .pr::before{content:"";position:absolute;left:-26px;top:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:var(--rcol-bg);box-shadow:inset 0 0 0 2px var(--ink-3)}
+.ptl .pr{min-height:34px;padding:3px 4px 3px 0}
+.ptl .grp--flat{padding-top:2px;padding-bottom:2px}
+.ptl .grp--n .grp__n{top:12px}
+.ptl .addrow{margin-left:0}

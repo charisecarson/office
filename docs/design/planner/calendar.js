@@ -499,11 +499,8 @@ function renderSide() {
   if (missedCount) {
     const box = h('section', { class: 'blk miss-box', 'aria-labelledby': 'miss-t' }, h('div', { class: 'blk__head' }, h('h2', { id: 'miss-t' }, 'Не сделано'), h('span', { class: 'cnt cnt--red' }, missedCount), close));
     const acts = drop => h('div', { class: 'mi__acts' }, h('span', { class: 'mi__l' }, 'Перенести:'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'today' }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'tomorrow' }, 'Завтра'), drop ? h('button', { class: 'sbtn mi__drop', type: 'button', 'data-mv': 'drop', title: 'Убрать из календаря', 'aria-label': 'Убрать из календаря' }, 'Убрать') : null);
-    miss.forEach(t => box.append(h('div', { class: 'mi', 'data-id': t.id },
-      h('div', { class: 'mi__title' }, t.title),
-      h('div', { class: 'mi__meta' }, [t.p ? PRJ[t.p] : 'Дело', weekdayAt(t.day, true) + ', ' + dateLabelAt(t.day), t.moved ? 'переносилась ' + t.moved + ' раза' : ''].filter(Boolean).join(' · ')),
-      acts(true))));
-    overdue.forEach(o => box.append(h('div', { class: 'mi', 'data-oid': o.id }, h('div', { class: 'mi__title' }, o.title), h('div', { class: 'mi__meta is-red' }, o.meta), acts(false))));
+    miss.forEach(t => box.append(h('div', { class: 'mi', 'data-id': t.id }, t.p ? h('div', { class: 'mi__p' }, PRJ[t.p]) : null, h('div', { class: 'mi__title' }, t.title), acts(true))));
+    overdue.forEach(o => box.append(h('div', { class: 'mi', 'data-oid': o.id }, h('div', { class: 'mi__title' }, o.title), acts(false))));
     root.append(box);
   }
   const all = tasks.filter(t => t.day == null);
@@ -517,15 +514,16 @@ function renderSide() {
     h('select', { class: 'sel', id: 'fltP', 'aria-label': 'Проект' }, [['all', 'Все проекты и дела'], ...Object.entries(PRJ), ['none', 'Только дела']].map(([v, l]) => h('option', { value: v, selected: v === flt.p }, l))),
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Статус' }, [['in_progress', 'В работе'], ['none', 'Без статуса'], ['paused', 'Пауза']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'data-st': v, 'aria-pressed': String(flt.s[v]) }, l)))));
   const kinds = { razbor: 'Из разбора ' + dateLabelAt(0), dela: 'Дела', other: 'Остальные проекты' };
-  let lastK = null;
+  let lastK = null, tl = null;
   GROUPS.forEach(g => {
     const items = pool.filter(t => t.g === g.id); if (!items.length) return;
-    if (g.k !== lastK) sec.append(h('p', { class: 'lbl' }, kinds[g.k]));
+    if (g.k !== lastK) { sec.append(h('p', { class: 'lbl' }, kinds[g.k])); tl = h('div', { class: 'ptl' }); sec.append(tl); }
     lastK = g.k;
-    if (g.single) { sec.append(h('div', { class: 'grp grp--flat' }, poolRow(items[0]))); return; }
-    if (g.k === 'dela') { sec.append(h('div', { class: 'grp grp--flat' }, items.map(t => poolRow(t)), h('label', { class: 'addrow' }, ic('plus', 'ic--s'), h('input', { type: 'text', placeholder: 'Добавить дело', 'aria-label': 'Добавить дело', 'data-add': 'pool' })))); return; }
-    sec.append(h('details', { class: 'grp', 'data-g': g.id, open: groupOpen[g.id] },
-      h('summary', {}, h('span', { class: 'grp__t' }, g.t, g.s ? h('small', {}, g.s) : null), h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
+    const node = h('span', { class: 'grp__n', 'aria-hidden': 'true' }, g.n ? String(g.n) : '');
+    if (g.single) { tl.append(h('div', { class: 'grp grp--flat grp--n' }, node, poolRow(items[0]))); return; }
+    if (g.k === 'dela') { tl.append(h('div', { class: 'grp grp--flat' }, items.map(t => poolRow(t)), h('label', { class: 'addrow' }, ic('plus', 'ic--s'), h('input', { type: 'text', placeholder: 'Добавить дело', 'aria-label': 'Добавить дело', 'data-add': 'pool' })))); return; }
+    tl.append(h('details', { class: 'grp', 'data-g': g.id, open: groupOpen[g.id] },
+      h('summary', {}, node, h('span', { class: 'grp__t' }, g.t, g.s ? h('small', {}, g.s) : null), h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
       h('div', { class: 'grp__list' }, items.map(t => poolRow(t)))));
   });
   if (!pool.length) sec.append(h('p', { class: 'lbl' }, 'Под фильтр ничего не подошло'));
