@@ -149,16 +149,9 @@ button.pc.pc--red:hover{background:var(--red-bg-h)}
 .dlg__f{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:18px 24px 22px}
 .dlg__f .btn--line{margin-left:auto}
 #np .inp:focus{border-color:transparent;background:var(--field);box-shadow:inset 0 0 0 1px var(--line-2)}
-#np-g .chip{gap:8px;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--ink)}
-#np-g .chip::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
-#np-g .chip:hover{background:color-mix(in srgb,var(--c) 27%,var(--surface))}
-#np-g .chip[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--c)}
-#np-g .chip:nth-child(6n+1){--c:var(--pj-2)}
-#np-g .chip:nth-child(6n+2){--c:var(--pj-3)}
-#np-g .chip:nth-child(6n+3){--c:var(--pj-4)}
-#np-g .chip:nth-child(6n+4){--c:var(--pj-5)}
-#np-g .chip:nth-child(6n+5){--c:var(--pj-6)}
-#np-g .chip:nth-child(6n){--c:var(--pj-1)}
+#np-g .chip{background:none;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+#np-g .chip:hover{background:var(--hover);color:var(--ink)}
+#np-g .chip[aria-pressed=true]{background:var(--accent-bg);box-shadow:none;color:var(--accent)}
 
 /* ---------- Плашка навигации: разделы сверху, фильтры снизу ---------- */
 .navg{overflow:hidden;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1)}
@@ -177,8 +170,4 @@ button.pc.pc--red:hover{background:var(--red-bg-h)}
 .tgl{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--lane-2);color:var(--ink-2);font-size:14px;transition:background-color .15s}
 .tgl:hover{background:var(--lane-3);color:var(--ink)}
 .tgl .ic{width:17px;height:17px}
-.top2__a :is(.tgl,.sbtn--soft){gap:8px;height:38px;padding:0 18px;font-size:15px}
-.sbtn--soft{color:inherit;text-decoration:none}
-.sbtn--soft .ic{width:17px;height:17px}
-:root:not([data-theme=dark]) .sbtn--soft{background:var(--accent-bg);color:var(--accent)}
-:root:not([data-theme=dark]) .sbtn--soft:hover{background:color-mix(in srgb,var(--accent) 16%,var(--accent-bg))}
+.top2__a :is(.tgl,.btn){gap:8px;height:38px;padding:0 18px;font-size:15px}

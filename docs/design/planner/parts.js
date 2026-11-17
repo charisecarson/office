@@ -23,7 +23,7 @@ function openPop(anchor, el, { align = 'start', width } = {}) {
   if (cur && cur.anchor === anchor) { closePop(); return null; }
   closePop(false);
   el.classList.add('pop'); if (width) el.style.width = typeof width === 'number' ? width + 'px' : width;
-  document.body.append(el); place(anchor, el, align); anchor.setAttribute('aria-expanded', 'true');
+  (document.querySelector('dialog[open]') || document.body).append(el); place(anchor, el, align); anchor.setAttribute('aria-expanded', 'true');
   const onDoc = e => { if (!el.contains(e.target) && !anchor.contains(e.target)) closePop(false); };
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); closePop(); }

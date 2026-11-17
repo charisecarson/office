@@ -138,13 +138,9 @@ $('#quick').addEventListener('submit', e => {
   const imp = $('.chip[aria-pressed=true]', qimp)?.dataset.f;
   const when = qDate ? fmtDate(qDate.d, qDate.t) : $('.chip[aria-pressed=true]', qch).textContent;
   if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', p: qProject || undefined, f: imp || undefined, t: 'без времени' }); renderToday(); }
+  $('#qdlg').close();
   toast('Добавлено: ' + v + ' (' + when.toLowerCase() + (qProject ? ', ' + qProject : '') + (imp ? ', ' + $('.chip[aria-pressed=true]', qimp).textContent.toLowerCase() : '') + ')'); $('#qi').value = ''; $$('.chip', qimp).forEach(x => x.setAttribute('aria-pressed', 'false'));
 });
-
-/* новый проект */
-$('#np-g').replaceChildren(...window.UI.PROJECTS.map(([g], i) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(i === 0) }, g)));
-$('#np-g').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('#np-g .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-$('#npf').addEventListener('submit', () => { const n = $('#np-n').value.trim(); if (n) toast('Проект «' + n + '» создан (в макете не сохраняется)'); $('#npf').reset(); });
 
 /* ---- правая колонка ---- */
 const side = $('#rcol'), sb = $('#sideToggle');

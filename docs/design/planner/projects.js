@@ -16,8 +16,8 @@ const GROUPS = [
 ];
 /* Направления и задачи для раскрытия строки в списке (условные): [направление, [[задача, статус, метка]]] */
 const TREES = {
-  'Фирменный стиль кофейни': [['Логотип', [['Эскизы', 'done'], ['Выбор варианта', 'in_progress'], ['Правки по логотипу', 'none']]], ['Айдентика', [['Палитра и шрифты', 'in_progress'], ['Меню и ценники: собрать тексты', 'none', 'imp']]]],
-  'Сайт студии «Лён»': [['Вёрстка', [['Главная страница', 'in_progress'], ['Шапка и меню', 'done'], ['Блок «Работы»: сетка и подписи', 'in_progress', 'urgent'], ['Страница контактов', 'in_progress']]], ['Контент', [['Тексты о студии', 'in_progress', 'imp'], ['Фотографии проектов', 'paused']]], ['Запуск', [['Подключить домен', 'in_progress'], ['Перенос на боевой хостинг', 'none']]]],
+  'Фирменный стиль кофейни': [['Логотип', [['Эскизы', 'done'], ['Выбор варианта', 'in_progress'], ['Правки по логотипу', 'none']]], ['Айдентика', [['Палитра и шрифты', 'in_progress'], ['Меню и ценники: собрать тексты', 'none', 'imp', 1]]]],
+  'Сайт студии «Лён»': [['Вёрстка', [['Главная страница', 'in_progress', null, 1], ['Шапка и меню', 'done'], ['Блок «Работы»: сетка и подписи', 'in_progress', 'urgent', 1], ['Страница контактов', 'in_progress']]], ['Контент', [['Тексты о студии', 'in_progress', 'imp'], ['Фотографии проектов', 'paused']]], ['Запуск', [['Подключить домен', 'in_progress'], ['Перенос на боевой хостинг', 'none']]]],
   'Онлайн-офис': [['Макеты', [['Главная страница', 'done'], ['Экран «Проекты»', 'in_progress']]], ['Контент', [['Статья про сетки: план', 'none']]]],
   'Шаблоны для заметок': [['Шаблоны', [['Конспект встречи', 'done'], ['Ежедневник', 'paused']]]],
   'Курс по типографике': [['Программа', [['План занятий', 'none'], ['Список литературы', 'none']]]],
@@ -47,12 +47,12 @@ const FLAGN = { imp: 'Важное', urgent: 'Важное и срочное' };
 function tree(p, id, open) {
   const dirs = TREES[p.n] || [];
   return h('div', { class: 'ptree', id, hidden: !open }, dirs.length ? dirs.map(([dn, items]) => {
-    const fold = st.dirs.has(p.n + '/' + dn);
+    const fold = st.dirs.has(p.n + '/' + dn), nws = items.reduce((a, i) => a + (i[3] || 0), 0);
     return h('section', { class: 'ptree__d', 'data-k': p.n + '/' + dn, 'data-folded': fold ? '' : null },
       h('div', { class: 'ptree__h' },
         h('button', { class: 'ptree__f', type: 'button', 'aria-expanded': String(!fold), 'aria-label': (fold ? 'Развернуть' : 'Свернуть') + ' направление «' + dn + '»', title: fold ? 'Развернуть' : 'Свернуть' }, ic('chev-d', 'ic--s')),
-        h('span', { class: 'ptree__t' }, dn), h('span', { class: 'ptree__n' }, String(items.length))),
-      h('ul', { class: 'ptree__l' }, items.map(([n, s, f]) => h('li', { class: 'ptree__i' }, sdot(s), h('span', { class: 'ptree__x' }, n), f && h('span', { class: 'flag flag--' + f }, FLAGN[f])))));
+        h('span', { class: 'ptree__t' }, dn), h('span', { class: 'ptree__n' }, String(items.length)), nws ? h('span', { class: 'ptree__nw' }, newBadge(nws)) : null),
+      h('ul', { class: 'ptree__l' }, items.map(([n, s, f, nw]) => h('li', { class: 'ptree__i' }, sdot(s), h('span', { class: 'ptree__x' }, n), nw ? newBadge(nw) : null, f && h('span', { class: 'flag flag--' + f }, FLAGN[f])))));
   }) : h('p', { class: 'ptree__e' }, 'Задач пока нет.'));
 }
 function card(p) {
@@ -71,8 +71,8 @@ function card(p) {
         h('span', { class: 'pj__d' },
           p.late && h('span', { class: 'due is-late', title: 'Просроченные задачи' }, ic('clock'), word(p.late, 'просрочена', 'просрочены', 'просрочено')),
           p.due && h('span', { class: 'due' + (p.left <= 14 ? ' is-soon' : '') }, ic('clock'), 'срок ' + p.due),
-          !p.due && !p.late && h('span', { class: 'due due--none' }, 'без срока')),
-        flagBtn(p.f || 'none'))),
+          !p.due && !p.late && h('span', { class: 'due due--none' }, 'без срока'))),
+      flagBtn(p.f || 'none')),
     list && tree(p, id, open));
 }
 const addCard = g => h('li', { class: 'pj pj--add' }, h('button', { class: 'pj__add', type: 'button', 'data-g': g, 'aria-label': 'Создать проект в группе «' + g + '»' }, ic('plus'), 'Новый проект'));
@@ -82,15 +82,17 @@ function render() {
   $('#pjs').replaceChildren(...(vis.length ? vis.map(([g, l]) => {
     const fold = !st.q && st.fold.has(g), lid = 'pg-' + GROUPS.findIndex(x => x[0] === g);
     return h('section', { class: 'pjg', 'data-g': g, 'data-folded': fold ? '' : null },
-      h('h2', { class: 'pjg__h' }, h('button', { class: 'pjg__tg', type: 'button', 'aria-expanded': String(!fold), 'aria-controls': lid }, ic('chev-d', 'ic--s'), h('span', {}, g), h('span', { class: 'pjg__n', title: word(l.length, 'проект', 'проекта', 'проектов') }, String(l.length)))),
-      h('ul', { class: 'pjg__l', id: lid, hidden: fold }, l.map(card), st.s === 'all' && !st.q && addCard(g)));
+      h('div', { class: 'pjg__hd' },
+        h('h2', { class: 'pjg__h' }, h('button', { class: 'pjg__tg', type: 'button', 'aria-expanded': String(!fold), 'aria-controls': lid }, ic('chev-d', 'ic--s'), h('span', {}, g), h('span', { class: 'pjg__n', title: word(l.length, 'проект', 'проекта', 'проектов') }, String(l.length)))),
+        h('button', { class: 'pjg__add', type: 'button', 'data-g': g, 'aria-label': 'Создать проект в группе «' + g + '»' }, ic('plus', 'ic--s'), 'Новый проект')),
+      h('ul', { class: 'pjg__l', id: lid, hidden: fold }, l.map(card), st.view === 'cards' && st.s === 'all' && !st.q && addCard(g)));
   }) : [h('p', { class: 'empty' }, st.q ? 'Ничего не найдено по запросу «' + $('#q').value.trim() + '»' : 'Нет проектов по фильтру')]));
-  $('#grpFilter').replaceChildren(...[['all', 'Все', ALL.length], ...GROUPS.map(([g, l]) => [g, g, l.length])].map(([k, n, c]) =>
-    h('button', { class: 'navg__a', type: 'button', 'data-g': k, 'aria-current': st.g === k ? 'true' : null }, n, h('em', {}, c))));
-  $('#flt').replaceChildren(...[['all', 'Все'], ...STATUSES].map(([k, n]) => h('button', { class: 'chip', type: 'button', 'data-s': k, 'aria-pressed': String(st.s === k) }, k !== 'all' && sdot(k), n, h('span', { class: 'chip__n' }, k === 'all' ? ALL.length : ALL.filter(p => p.s === k).length))));
+  $('#grpFilter').replaceChildren(...[['all', 'Все'], ...GROUPS.map(([g]) => [g, g])].map(([k, n]) =>
+    h('button', { class: 'navg__a', type: 'button', 'data-g': k, 'aria-current': st.g === k ? 'true' : null }, n)));
+  $('#flt').replaceChildren(...[['all', 'Все'], ...STATUSES].map(([k, n]) => h('button', { class: 'chip', type: 'button', 'data-s': k, 'aria-pressed': String(st.s === k) }, k !== 'all' && sdot(k), n)));
   $$('#viewSeg [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
   const sn = SORTS.find(x => x[0] === st.sort)[1];
-  $('#sortT').textContent = sn; $('#sortBtn').setAttribute('aria-label', 'Сортировка: ' + sn + '. Изменить');
+  $('#sortT').textContent = st.sort === 'manual' ? 'Сортировка' : 'Сортировка: ' + sn.replace(/^По /, 'по '); $('#sortBtn').setAttribute('aria-label', 'Сортировка: ' + sn + '. Изменить');
   updMore();
   $('#meta').textContent = word(ALL.length, 'проект', 'проекта', 'проектов') + ', ' + word(ALL.reduce((a, p) => a + p.t, 0), 'задача', 'задачи', 'задач');
 }
@@ -157,7 +159,7 @@ $('#pjs').addEventListener('click', e => {
     f.setAttribute('aria-label', (on ? 'Развернуть' : 'Свернуть') + ' направление «' + dn + '»');
     flip(st.dirs, sec.dataset.k, on); jset('pj-dirs', st.dirs); return;
   }
-  const a = e.target.closest('.pj__add');
+  const a = e.target.closest('.pj__add,.pjg__add');
   if (a) { $$('#np-g .chip').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === a.dataset.g))); $('#np').showModal(); $('#np-n').focus(); }
 });
 $('#pjs').addEventListener('statuschange', e => { const li = e.target.closest('.pj'); if (li) { const p = ALL.find(x => x.n === li.querySelector('.pj__n').textContent); if (p) { p.s = e.detail; stats(); render(); } } });
