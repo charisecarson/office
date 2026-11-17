@@ -1,7 +1,7 @@
 /* Главная: статистика, быстрая запись, дела на сегодня, проекты в работе. Данные условные, «сейчас» — 18 ноября 2026, 20:40. */
 (() => {
 'use strict';
-const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead } = window.UI;
+const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead, ck, rck } = window.UI;
 const now = new Date(2026, 10, 18, 20, 40);
 /* Приветствие по времени суток; для просмотра макета час можно задать в адресе: home.html?h=3 */
 const NAME = 'Имя';
@@ -151,13 +151,6 @@ const side = $('#rcol'), sb = $('#sideToggle');
 function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
-const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
-const rck = (head, name, items) => {
-  const b = h('button', { class: 'rck__b', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Чек-лист «' + name + '»: свернуть', title: 'Свернуть' }, ic('chev-d', 'ic--s'));
-  const l = h('div', { class: 'rck__l' }, items);
-  b.addEventListener('click', () => { const on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(on)); l.hidden = !on; b.title = on ? 'Свернуть' : 'Развернуть'; b.setAttribute('aria-label', 'Чек-лист «' + name + '»: ' + (on ? 'свернуть' : 'развернуть')); });
-  return h('div', { class: 'rck' }, h('div', { class: 'rck__h' }, head, b), l);
-};
 $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 'project.html' }, 'Сайт студии «Лён»')),
   rck(taskHead('in_progress', 'Вёрстка', 'Страница контактов', 1, 3, 'task.html'), 'Страница контактов', [ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false)])));
 

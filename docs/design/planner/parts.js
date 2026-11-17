@@ -85,5 +85,14 @@ const taskHead = (s, dir, name, done, total, href) => h('div', { class: 'rb__th'
   h('div', { class: 'rb__tr' }, stIcon(s), h('a', { class: 'rb__tn', href }, name), h('span', { class: 'rb__c', title: 'Чек-лист: ' + done + ' из ' + total }, done + '/' + total),
     h('a', { class: 'ibtn', href, 'aria-label': 'Открыть задачу «' + name + '»', title: 'Открыть задачу' }, ic('open'))));
 
-Object.assign(window.UI, { pop: { open: openPop, close: closePop, menu }, STATUSES, setStatus, stBtn, stIcon, flagBtn, newBadge, hidIcon, taskHead });
+/* Чек-лист задачи в правой колонке: чекбокс и сворачиваемый блок «шапка задачи + пункты» */
+const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
+const rck = (head, name, items) => {
+  const b = h('button', { class: 'rck__b', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Чек-лист «' + name + '»: свернуть', title: 'Свернуть' }, ic('chev-d', 'ic--s'));
+  const l = h('div', { class: 'rck__l' }, items);
+  b.addEventListener('click', () => { const on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(on)); l.hidden = !on; b.title = on ? 'Свернуть' : 'Развернуть'; b.setAttribute('aria-label', 'Чек-лист «' + name + '»: ' + (on ? 'свернуть' : 'развернуть')); });
+  return h('div', { class: 'rck' }, h('div', { class: 'rck__h' }, head, b), l);
+};
+
+Object.assign(window.UI, { pop: { open: openPop, close: closePop, menu }, STATUSES, setStatus, stBtn, stIcon, flagBtn, newBadge, hidIcon, taskHead, ck, rck });
 })();

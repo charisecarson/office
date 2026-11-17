@@ -36,7 +36,13 @@
   </header>
 
   <div class="navg" role="group" aria-label="Группы и фильтры">
-    <div class="navg__t" id="grpFilter" role="group" aria-label="Группы"></div>
+    <div class="navg__top">
+      <div class="navg__t" id="grpFilter" role="group" aria-label="Группы"></div>
+      <div class="navg__s">
+        <label class="srch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Поиск по проектам" aria-label="Поиск по проектам" autocomplete="off" maxlength="100"><button class="srch__x" type="button" id="qx" aria-label="Очистить поиск" hidden><svg class="ic ic--s" aria-hidden="true"><use href="#i-x"/></svg></button></label>
+        <button class="chip" type="button" id="sortBtn" aria-haspopup="menu" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-sort"/></svg><span id="sortT">Как в меню</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+      </div>
+    </div>
     <div class="navg__f">
       <span class="navg__l" id="fltL">Показать:</span>
       <div class="chips" id="flt" role="group" aria-labelledby="fltL"></div>

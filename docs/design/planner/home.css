@@ -105,19 +105,6 @@
 .mi__l{margin-right:4px;padding-left:10px;color:var(--ink-2);font-size:12.5px}
 .mi .sbtn{height:30px;padding:0 10px;background:none;color:var(--ink);text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
 .mi .sbtn:hover{background:color-mix(in srgb,var(--surface) 55%,transparent)}
-.rcg{display:grid;gap:6px}
-.rcg h3{padding:0;font-size:14px;font-weight:500}
-.rcg h3 a{color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--lane-3);text-underline-offset:3px}
-.rck__h{display:flex;align-items:flex-end;gap:2px}
-.rck__h .rb__th{flex:1;min-width:0}
-.rck__b{display:grid;place-items:center;flex:none;width:26px;height:26px;margin-bottom:1px;padding:0;border:0;border-radius:8px;background:none;color:var(--ink-3);transition:background-color .15s,color .15s}
-.rck__b:hover{background:var(--hover);color:var(--ink)}
-.rck__b .ic{transition:transform .2s var(--ease)}
-.rck__b[aria-expanded=true] .ic{transform:rotate(180deg)}
-.rck__l{display:grid;gap:0;padding:2px 0 0;font-size:14.5px}
-.rck__l .ck{padding:3px 0}
-.rck__l .ck:has(input:checked){opacity:.6}
-.rck__l .ck input:checked~span{color:var(--ink-2)}
 @container main (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.quick{order:-1}}
 @container main (max-width:720px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container main (max-width:1059px){.stats{grid-template-columns:1fr 1fr}}
