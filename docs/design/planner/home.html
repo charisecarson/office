@@ -43,20 +43,22 @@
     </div>
   </header>
 
-  <form class="quick" id="quick" role="search" aria-label="Быстро записать дело">
-    <label class="quick__f"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="qi" placeholder="Что нужно сделать? Например: позвонить клиенту" autocomplete="off" aria-label="Что нужно сделать"><kbd>Enter</kbd></label>
-    <div class="chips" role="group" aria-label="Куда записать">
-      <button class="chip" type="button" aria-pressed="true">На сегодня</button>
-      <button class="chip" type="button" aria-pressed="false">На завтра</button>
-      <button class="chip" type="button" aria-pressed="false">Без даты</button>
-    </div>
-    <button class="chip chip--menu" type="button" id="qpBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Проект: без проекта. Изменить"><svg class="ic ic--s" aria-hidden="true"><use href="#i-projects"/></svg><span id="qpT">Без проекта</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
-  </form>
-
-  <section class="today" aria-labelledby="td-t">
-    <div class="today__h"><h2 id="td-t">На сегодня</h2><span id="tdN"></span><a class="today__all" href="calendar.html">Открыть календарь<svg class="ic ic--s" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-    <ul class="today__l" id="tdList"></ul>
-  </section>
+  <div class="duo">
+    <section class="today" aria-labelledby="td-t">
+      <div class="today__h"><h2 id="td-t">На сегодня</h2><span id="tdN"></span><a class="today__cal" href="calendar.html"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>Открыть календарь</a></div>
+      <ul class="today__l" id="tdList"></ul>
+    </section>
+    <form class="quick" id="quick" role="search" aria-labelledby="qh">
+      <h2 class="quick__h" id="qh">Добавить задачу</h2>
+      <label class="quick__f"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="qi" placeholder="Что нужно сделать?" autocomplete="off" aria-label="Что нужно сделать"><kbd>Enter</kbd></label>
+      <div class="chips" role="group" aria-label="Куда записать">
+        <button class="chip" type="button" aria-pressed="true">На сегодня</button>
+        <button class="chip" type="button" aria-pressed="false">На завтра</button>
+        <button class="chip" type="button" aria-pressed="false">Без даты</button>
+      </div>
+      <button class="chip chip--menu" type="button" id="qpBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Проект: без проекта. Изменить"><svg class="ic ic--s" aria-hidden="true"><use href="#i-projects"/></svg><span id="qpT">Без проекта</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+    </form>
+  </div>
 
   <section class="today" aria-labelledby="pr-t">
     <div class="today__h"><h2 id="pr-t">Проекты в работе</h2><span id="prN"></span><div class="today__acts"><button class="sbtn" type="button" data-dialog="np"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Создать проект</button><a class="today__all" href="projects.html">Все проекты<svg class="ic ic--s" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>

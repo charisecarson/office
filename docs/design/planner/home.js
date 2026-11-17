@@ -20,8 +20,8 @@ function row(t) {
   return h('li', { class: 'tr2', 'data-s': t.s }, stBtn(t.s),
     h('span', { class: 'due tr2__time' }, t.rep ? ic('repeat') : ic('clock'), t.t),
     h('div', { class: 'tr2__b' }, t.p && h('span', { class: 'tr2__p' }, t.p),
-      h('a', { class: 'tr2__t', href: len ? 'task.html' : null, 'data-stub': len ? null : 'Задача в макете не открывается' }, t.n)),
-    t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'));
+      h('div', { class: 'tr2__l' }, h('a', { class: 'tr2__t', href: len ? 'task.html' : null, 'data-stub': len ? null : 'Задача в макете не открывается' }, t.n),
+        t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'))));
 }
 function renderToday() {
   $('#tdList').replaceChildren(...TODAY.map(row));
