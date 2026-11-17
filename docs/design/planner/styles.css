@@ -442,12 +442,12 @@ dialog::backdrop{background:var(--backdrop)}
 /* ---------- Панель проектов рядом с рельсой ---------- */
 .nav{--pj-1:#E08A74;--pj-2:#7FA6E0;--pj-3:#8FBF8A;--pj-4:#E0B866;--pj-5:#BC92D6;--pj-6:#6FC4C4}
 .ic--logo{width:26px;height:26px;stroke:none}
-.navp{position:fixed;z-index:38;left:var(--nav-w);top:0;bottom:0;width:304px;display:flex;flex-direction:column;gap:2px;padding:18px 12px 14px;overflow:hidden auto;background:var(--nav-bg);color:#fff;border-left:1px solid rgba(255,255,255,.08);box-shadow:var(--sh-pop);opacity:0;transform:translateX(-14px);transition:opacity .2s var(--ease),transform .26s var(--ease);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.navp{position:fixed;z-index:38;left:var(--nav-w);top:0;bottom:0;width:304px;display:flex;flex-direction:column;gap:2px;padding:18px 12px 14px;overflow:hidden;background:var(--nav-bg);color:#fff;border-left:1px solid rgba(255,255,255,.08);box-shadow:var(--sh-pop);opacity:0;transform:translateX(-14px);transition:opacity .2s var(--ease),transform .26s var(--ease)}
+.navp__list{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
 .navp[data-open]{opacity:1;transform:none}
 .navp :focus-visible{outline-color:#fff;outline-offset:-2px}
 .navp__h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;padding:0 0 0 2px}
-.navp__all{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-size:17px;font-weight:600;text-decoration:none;transition:background-color .15s}
-.navp__all:hover{background:rgba(255,255,255,.18)}
+.navp__t{padding:0 10px;font-size:17px;font-weight:600}
 .navp__x{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:10px;background:none;color:rgba(255,255,255,.66);transition:background-color .15s,color .15s}
 .navp__x:hover{background:rgba(255,255,255,.1);color:#fff}
 .navp__gh{display:flex;align-items:center;gap:8px;width:100%;height:32px;margin-top:10px;padding:0 10px;border:0;border-radius:8px;background:none;color:rgba(255,255,255,.52);font-size:12px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;text-align:left}
@@ -456,12 +456,14 @@ dialog::backdrop{background:var(--backdrop)}
 .navp__gh b{font-weight:400;letter-spacing:0}
 .navp__gh .ic{transition:transform .2s var(--ease)}
 .navp__gh[aria-expanded=true] .ic{transform:rotate(180deg)}
-.navp__i,.navp__add{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 10px;border:0;border-radius:10px;background:none;color:rgba(255,255,255,.8);font-size:14.5px;line-height:1.25;text-align:left;text-decoration:none;transition:background-color .15s,color .15s}
-.navp__i:hover,.navp__add:hover{background:rgba(255,255,255,.1);color:#fff}
+.navp__i,.navp__add,.navp__all{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 10px;border:0;border-radius:10px;background:none;color:rgba(255,255,255,.8);font-size:14.5px;line-height:1.25;text-align:left;text-decoration:none;transition:background-color .15s,color .15s}
+.navp__i:hover,.navp__add:hover,.navp__all:hover{background:rgba(255,255,255,.1);color:#fff}
 .navp__i[aria-current]{background:var(--nav-tip);color:#fff;font-weight:500}
-.navp__t{flex:1;min-width:0}
+.navp__tx{flex:1;min-width:0}
 .navp__n{flex:none;color:rgba(255,255,255,.5);font-size:12.5px;font-variant-numeric:tabular-nums}
-.navp__add{margin-top:auto;color:rgba(255,255,255,.66)}
+.navp__f{display:grid;gap:8px;flex:none;margin-top:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
+.navp__all,.navp__add{min-height:40px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-weight:500}
+.navp__all:hover,.navp__add:hover{background:rgba(255,255,255,.18)}
 .navp .sdot[data-s=none]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.62)}
 .navp .sdot[data-s=in_progress]{background:#8FA0F5}
 @media (max-width:760px){.navp{left:0;width:min(320px,92vw);z-index:45}}
