@@ -3,7 +3,6 @@
 'use strict';
 const { $, $$, h, ic, NS } = window.UI;
 const STATUSES = [['none', 'Без статуса'], ['in_progress', 'В работе'], ['paused', 'Пауза'], ['done', 'Готово']];
-const SYM = { none: 'st-none', in_progress: 'st-progress', paused: 'st-paused', done: 'st-done' };
 const nameOf = s => STATUSES.find(x => x[0] === s)[1];
 let cur = null;
 
@@ -48,17 +47,17 @@ function menu(anchor, items, opts) {
       onclick: () => { closePop(); it.fn?.(); } }, it.lead, it.icon && ic(it.icon), h('span', {}, it.label, it.small && h('small', {}, it.small)))));
   return openPop(anchor, el, opts);
 }
-const stIcon = s => { const v = document.createElementNS(NS, 'svg'); v.setAttribute('aria-hidden', 'true'); v.setAttribute('viewBox', '0 0 20 20'); const u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + SYM[s]); v.appendChild(u); return v; };
+const stIcon = s => h('span', { class: 'sdot', 'data-s': s, 'aria-hidden': 'true' });
 const stBtn = (s, extra = {}) => h('button', { class: 'st', type: 'button', 'data-s': s, 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: nameOf(s), 'aria-label': 'Статус: ' + nameOf(s) + '. Изменить', ...extra }, stIcon(s));
 function setStatus(btn, s) {
   btn.dataset.s = s;
-  btn.querySelector('use')?.setAttribute('href', '#i-' + SYM[s]);
+  btn.replaceChildren(stIcon(s));
   btn.setAttribute('aria-label', 'Статус: ' + nameOf(s) + '. Изменить'); btn.title = nameOf(s);
   btn.dispatchEvent(new CustomEvent('statuschange', { bubbles: true, detail: s }));
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button.st'); if (!b) return;
-  menu(b, STATUSES.map(([k, n]) => ({ label: n, lead: (() => { const s = h('span', { class: 'st', 'data-s': k }, stIcon(k)); return s; })(), current: b.dataset.s === k, fn: () => setStatus(b, k) })));
+  menu(b, STATUSES.map(([k, n]) => ({ label: n, lead: h('span', { class: 'st', 'data-s': k }, stIcon(k)), current: b.dataset.s === k, fn: () => setStatus(b, k) })));
 });
 
 /* Окна: [data-dialog=id] открывает, [data-close] закрывает, щелчок мимо окна закрывает */

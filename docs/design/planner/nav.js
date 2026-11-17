@@ -75,11 +75,12 @@ const SPRITE = `  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8h-6v
 
 /* Экраны меню. Ссылка появляется, когда экран есть в LIVE; остальные пока показывают заглушку. */
 const LIVE = { home: 'home.html', projects: 'projects.html', calendar: 'calendar.html' };
+/* проект: [название, статус, число задач, есть ли макет] */
 const PROJECTS = [
-  ['Клиентские', [['Фирменный стиль кофейни', 1, 2, false], ['Сайт студии «Лён»', 2, 7, true]]],
-  ['Свои', [['Онлайн-офис', 5, 9, false], ['Шаблоны для заметок', 4, 3, false]]],
-  ['Обучение', [['Курс по типографике', 3, 4, false]]],
-  ['Другое', [['Личный блог', 6, 1, false]]]
+  ['Клиентские', [['Фирменный стиль кофейни', 'in_progress', 2, false], ['Сайт студии «Лён»', 'in_progress', 7, true]]],
+  ['Свои', [['Онлайн-офис', 'in_progress', 9, false], ['Шаблоны для заметок', 'paused', 3, false]]],
+  ['Обучение', [['Курс по типографике', 'none', 4, false]]],
+  ['Другое', [['Личный блог', 'done', 1, false]]]
 ];
 const page = document.body.dataset.section || document.body.dataset.page;
 const item = (key, label, icon) => {
@@ -90,37 +91,53 @@ const sprite = document.createElementNS(NS, 'svg');
 sprite.setAttribute('class', 'sr'); sprite.setAttribute('aria-hidden', 'true'); sprite.setAttribute('focusable', 'false');
 sprite.innerHTML = SPRITE;
 const themeBtn = h('button', { class: 'ni', type: 'button', id: 'themeBtn' }, ic('moon'), h('span', { class: 'ni__t' }, 'Тёмная тема'));
-const wideBtn = h('button', { class: 'ni nav__wide', type: 'button', id: 'navWide', 'aria-expanded': 'false', 'aria-controls': 'nav' }, ic('panel-l'), h('span', { class: 'ni__t' }, 'Развернуть меню'));
-const brand = h('div', { class: 'nav__brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, ic('logo', 'ic--logo')), h('span', { class: 'nav__name' }, 'Онлайн-офис'), wideBtn);
 
-/* Проекты: в раскрытом меню под пунктом открывается список по группам */
-const subToggle = h('button', { class: 'ni__more', type: 'button', id: 'subToggle', 'aria-expanded': 'true', 'aria-controls': 'navProj', 'aria-label': 'Показать или скрыть список проектов' }, ic('chev-d', 'ic--s'));
-const projRow = h('div', { class: 'ni-row' }, item('projects', 'Проекты', 'projects'), subToggle);
-const sub = h('div', { class: 'nsub', id: 'navProj' },
-  PROJECTS.map(([g, list]) => h('div', { class: 'nsub__g' },
-    h('p', { class: 'nsub__h' }, g),
-    list.map(([name, c, n, live]) => h(live ? 'a' : 'button', { class: 'nsub__i', type: live ? null : 'button', href: live ? 'project.html' : null, 'aria-current': live && document.body.dataset.page === 'project' ? 'page' : null, 'data-stub': live ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' },
-      h('span', { class: 'nsub__c', style: `background:var(--pj-${c})`, 'aria-hidden': 'true' }), h('span', { class: 'nsub__t' }, name), h('span', { class: 'nsub__n' }, n))))),
-  h('button', { class: 'nsub__add', type: 'button', 'data-stub': 'Форма создания проекта — на экране «Проекты»' }, ic('plus', 'ic--s'), 'Создать проект'));
+/* Проекты: кнопка на рельсе открывает панель рядом */
+const projBtn = h('button', { class: 'ni', type: 'button', id: 'projBtn', 'aria-expanded': 'false', 'aria-controls': 'navp', 'aria-current': ['projects', 'project'].includes(page) ? 'page' : null }, ic('projects'), h('span', { class: 'ni__t' }, 'Проекты'));
+const sdot = s => h('span', { class: 'sdot', 'data-s': s, 'aria-hidden': 'true' });
+const plural = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'задача' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'задачи' : 'задач');
+const panel = h('aside', { class: 'navp', id: 'navp', 'aria-label': 'Проекты', hidden: true },
+  h('div', { class: 'navp__h' },
+    h('a', { class: 'navp__all', href: 'projects.html' }, 'Все проекты', ic('arrow', 'ic--s')),
+    h('button', { class: 'navp__x', type: 'button', id: 'projClose', 'aria-label': 'Закрыть список проектов', title: 'Закрыть' }, ic('x'))),
+  PROJECTS.map(([g, list]) => h('div', { class: 'navp__g' },
+    h('button', { class: 'navp__gh', type: 'button', 'aria-expanded': 'true' }, ic('chev-d', 'ic--s'), h('span', {}, g), h('b', {}, String(list.length))),
+    h('div', { class: 'navp__l' }, list.map(([name, st, n, live]) => h(live ? 'a' : 'button', { class: 'navp__i', type: live ? null : 'button', href: live ? 'project.html' : null, 'aria-current': live && page === 'project' ? 'page' : null, 'data-stub': live ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»', title: plural(n) },
+      sdot(st), h('span', { class: 'navp__t' }, name), h('span', { class: 'navp__n' }, String(n))))))),
+  h('button', { class: 'navp__add', type: 'button', 'data-stub': 'Форма создания проекта — на экране «Проекты»' }, ic('plus', 'ic--s'), 'Создать проект'));
 
 const nav = h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Разделы' },
-  brand,
-  item('home', 'Главная', 'home'), projRow, sub, item('calendar', 'Календарь', 'calendar'), item('reference', 'Справочник', 'reference'),
+  item('home', 'Главная', 'home'), projBtn, item('calendar', 'Календарь', 'calendar'), item('reference', 'Справочник', 'reference'),
   h('div', { class: 'nav__sep' }),
   item('timer', 'Фокус-таймер', 'timer'), item('search', 'Поиск', 'search'), item('archive', 'Архив', 'archive'),
   h('div', { class: 'nav__gap' }),
   themeBtn, item('settings', 'Настройки', 'gear'));
 const scrim = h('div', { class: 'scrim', id: 'scrim' });
-document.body.prepend(sprite, nav, scrim);
+document.body.prepend(sprite, nav, panel, scrim);
 
+/* на узком экране меню выезжает; список проектов открывается поверх */
 function setNav(on) {
   nav.toggleAttribute('data-open', on); document.body.classList.toggle('lock', narrow.matches && on);
-  wideBtn.setAttribute('aria-expanded', String(on));
-  const t = on ? 'Свернуть меню' : 'Развернуть меню';
-  wideBtn.querySelector('.ni__t').textContent = t; wideBtn.title = on ? t : '';
   nav.inert = narrow.matches && !on;
+  if (!on) setProj(false);
 }
-function setSub(on) { sub.hidden = !on; subToggle.setAttribute('aria-expanded', String(on)); projRow.classList.toggle('is-open', on); store.set('navProj', on ? '1' : '0'); }
+function setProj(on, focus = true) {
+  if (!on && panel.hidden) return;
+  if (on) panel.hidden = false;
+  requestAnimationFrame(() => panel.toggleAttribute('data-open', on));
+  projBtn.setAttribute('aria-expanded', String(on));
+  document.body.classList.toggle('has-navp', on && narrow.matches);
+  if (on && focus) (panel.querySelector('[aria-current]') || panel.querySelector('.navp__all')).focus({ preventScroll: true });
+  if (!on) { setTimeout(() => { if (!panel.hasAttribute('data-open')) panel.hidden = true; }, 280); if (focus) projBtn.focus({ preventScroll: true }); }
+}
+projBtn.addEventListener('click', () => setProj(panel.hidden || !panel.hasAttribute('data-open')));
+$('#projClose', panel).addEventListener('click', () => setProj(false));
+panel.addEventListener('click', e => {
+  const g = e.target.closest('.navp__gh');
+  if (g) { const open = g.getAttribute('aria-expanded') !== 'true'; g.setAttribute('aria-expanded', String(open)); g.nextElementSibling.hidden = !open; }
+});
+document.addEventListener('pointerdown', e => { if (!panel.hidden && !panel.contains(e.target) && !projBtn.contains(e.target)) setProj(false, false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden && panel.hasAttribute('data-open')) setProj(false); });
 const THEMES = [['light', 'sun', 'Светлая тема'], ['dark', 'moon', 'Тёмная тема'], ['cold', 'snow', 'Холодная тема']];
 const themeOf = v => THEMES.find(t => t[0] === v) || THEMES[0];
 function applyTheme(name) {
@@ -139,16 +156,11 @@ function toast(msg, action) {
 
 $('#navOpen')?.addEventListener('click', () => setNav(true));
 scrim.addEventListener('click', () => setNav(false));
-wideBtn.addEventListener('click', () => { const on = !nav.hasAttribute('data-open'); setNav(on); if (!narrow.matches) store.set('nav', on ? 'open' : 'rail'); });
-subToggle.addEventListener('click', () => setSub(sub.hidden));
 themeBtn.addEventListener('click', () => applyTheme(THEMES[(THEMES.indexOf(themeOf(document.documentElement.dataset.theme)) + 1) % THEMES.length][0]));
 applyTheme(document.documentElement.dataset.theme);
-narrow.addEventListener('change', () => setNav(!narrow.matches && store.get('nav') === 'open'));
+narrow.addEventListener('change', () => setNav(false));
 document.addEventListener('click', e => { const s = e.target.closest('[data-stub]'); if (s && !s.closest('#sideIn')) toast(s.dataset.stub && s.dataset.stub !== 'true' ? s.dataset.stub : 'Этот экран вне макета'); });
-/* Раскрытое меню помнится; ?nav=open показывает его раскрытым, ?nav=rail — свёрнутым, без записи выбора */
-const forced = new URLSearchParams(location.search).get('nav');
-setNav(!narrow.matches && (forced ? forced === 'open' : store.get('nav') === 'open'));
-setSub(store.get('navProj') !== '0');
+setNav(false);
 
-window.UI = { $, $$, NS, ic, h, store, narrow, toast, setNav, PROJECTS };
+window.UI = { $, $$, NS, ic, h, store, narrow, toast, setNav, PROJECTS, sdot, plural };
 })();
