@@ -3,8 +3,8 @@
 'use strict';
 const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead } = window.UI;
 const now = new Date(2026, 10, 18, 20, 40);
-const hr = now.getHours();
-$('#greet').textContent = hr < 6 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
+const hr = now.getHours(), NAME = 'Иван';
+$('#greet').textContent = (hr < 6 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер') + ', ' + NAME;
 $('#dateLine').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
 
 /* ---- дела на сегодня ---- */
@@ -62,8 +62,9 @@ function renderStats(done, work) {
 }
 
 /* ---- проекты в работе ---- */
-const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html', 2, 'urgent'], ['Фирменный стиль кофейни', 'in_progress', 5, 12, null, 1], ['Онлайн-офис', 'in_progress', 14, 31]];
-$('#prN').textContent = PR.length + ' проекта';
+const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html', 2, 'urgent'], ['Фирменный стиль кофейни', 'in_progress', 5, 12, null, 1], ['Онлайн-офис', 'in_progress', 14, 31],
+  ['Шаблоны для заметок', 'paused', 2, 9], ['Курс по типографике', 'none', 0, 14], ['Личный блог', 'done', 6, 6, null, 0, 'imp']];
+$('#prN').textContent = PR.length + ' проектов';
 $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { class: 'pgi' },
   h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n), nw ? newBadge(nw) : null, flagBtn(f || 'none')),
   h('div', { class: 'pgi__p' }, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
@@ -90,8 +91,14 @@ function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
+const rck = (head, name, items) => {
+  const b = h('button', { class: 'rck__b', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Чек-лист «' + name + '»: свернуть', title: 'Свернуть' }, ic('chev-d', 'ic--s'));
+  const l = h('div', { class: 'rck__l' }, items);
+  b.addEventListener('click', () => { const on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(on)); l.hidden = !on; b.title = on ? 'Свернуть' : 'Развернуть'; b.setAttribute('aria-label', 'Чек-лист «' + name + '»: ' + (on ? 'свернуть' : 'развернуть')); });
+  return h('div', { class: 'rck' }, h('div', { class: 'rck__h' }, b, head), l);
+};
 $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 'project.html' }, 'Сайт студии «Лён»')),
-  h('div', { class: 'rb__box' }, taskHead('in_progress', 'Вёрстка', 'Страница контактов', 1, 3, 'task.html'), ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false))));
+  rck(taskHead('in_progress', 'Вёрстка', 'Страница контактов', 1, 3, 'task.html'), 'Страница контактов', [ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false)])));
 
 /* ---- статистика: сворачивается ---- */
 const sBtn = $('#statsBtn');
