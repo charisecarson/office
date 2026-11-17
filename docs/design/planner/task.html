@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="parts.css">
+<link rel="stylesheet" href="project.css">
 <link rel="stylesheet" href="task.css">
 </head>
 <body data-page="task" data-view="posts">
@@ -21,124 +22,143 @@
     <span>Онлайн-офис</span>
   </div>
 
-  <div class="info">
-    <div class="stats" id="stats" role="group" aria-label="Статистика задачи"></div>
+  <div class="info" id="info">
     <section class="setp" aria-label="Свойства задачи">
-      <svg class="ic setp__i" aria-hidden="true"><use href="#i-sliders"/></svg>
-      <div class="prop"><span class="prop__l">Статус</span><button class="prop__v" type="button" id="chipS" data-s="in_progress" aria-haspopup="menu" aria-expanded="false"><span class="sdot" data-s="in_progress" aria-hidden="true"></span><span class="mchip__t">В работе</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-      <div class="prop"><span class="prop__l">Метка</span><button class="prop__v" type="button" id="chipF" data-f="urgent" aria-haspopup="menu" aria-expanded="false"><span class="mchip__t">Важное и срочное</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-      <div class="prop"><span class="prop__l">Срок</span><button class="prop__v" type="button" data-stub="Выбор даты — вне макета"><svg class="ic ic--s" aria-hidden="true"><use href="#i-clock"/></svg><span>сегодня</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-      <div class="prop"><span class="prop__l">Оценка</span><button class="prop__v" type="button" id="pEst" aria-haspopup="menu" aria-expanded="false"><span>3 ч</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-      <div class="prop"><span class="prop__l">Клиентам</span><button class="swt swt--v" type="button" id="hideBtn" role="switch" aria-checked="true"><i></i><span>Видна</span></button></div>
-      <a class="fpill" id="fpill" href="#files" aria-label="Файлы: 2. Перейти к списку"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>Файлы<em>2</em></a>
-      <button class="tgl" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Скрыть статистику</span></button>
+      <div class="setp__p">
+        <div class="prop"><span class="prop__l">Статус</span><button class="prop__v" type="button" id="chipS" data-s="in_progress" aria-haspopup="menu" aria-expanded="false"><span class="sdot" data-s="in_progress" aria-hidden="true"></span><span class="mchip__t">В работе</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Метка</span><button class="prop__v" type="button" id="chipF" data-f="urgent" aria-haspopup="menu" aria-expanded="false"><span class="mchip__t">Важное и срочное</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Срок</span><button class="prop__v" type="button" id="pDue" aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-clock"/></svg><span>сегодня</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Оценка</span><button class="prop__v" type="button" id="pEst" aria-haspopup="menu" aria-expanded="false"><span>3 ч</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Клиентам</span><button class="swt swt--v" type="button" id="hideBtn" role="switch" aria-checked="true"><i></i><span>Видна</span></button></div>
+      </div>
+      <div class="setp__b">
+        <button class="tgl" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg><span>Чек-лист, подзадачи, файлы</span></button>
+      </div>
     </section>
   </div>
 
   <div class="crumbs">
-    <nav aria-label="Путь" class="crumbs__n"><a href="projects.html">Проекты</a><span class="sl">/</span><a href="project.html">Сайт студии «Лён»</a><span class="sl">/</span><span class="cur">Вёрстка</span></nav>
+    <nav aria-label="Путь" class="crumbs__n"><a href="projects.html">Проекты</a><span class="sl">/</span><a href="project.html">Сайт студии «Лён»</a><span class="sl">/</span><a href="project.html">Вёрстка</a></nav>
     <button class="qb" type="button" id="qnav" aria-haspopup="true" aria-expanded="false" aria-label="Быстрый переход к другой задаче направления" title="Другие задачи направления"><svg class="ic" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
-    <div class="crumbs__acts">
-      <button class="btn btn--ink" type="button" id="focusGo"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="focusT">Фокус</span></button>
-      <button class="btn btn--line" type="button" id="focusDur" aria-haspopup="menu" aria-expanded="false" aria-label="Длительность фокуса: 25 минут" title="Длительность: 25 минут"><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg><span id="focusMin">25 мин</span></button>
-      <button class="ibtn" type="button" id="nextT" aria-label="Следующая задача" title="Следующая задача (Alt + →)"><svg class="ic" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
-      <button class="ibtn" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol" aria-label="Чек-лист и подзадачи" title="Чек-лист и подзадачи"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg></button>
-      <button class="ibtn" type="button" id="moreBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с задачей" title="Действия с задачей"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
-    </div>
   </div>
 
-  <header class="ttl"><h1 class="period period--t" id="title" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Название задачи">Блок «Работы»: сетка и подписи</h1></header>
-
-  <section class="calp" aria-label="Календарь и время">
-    <div class="calp__r">
-      <span class="calp__l"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>В календаре</span>
-      <button class="calp__b" type="button" data-stub="Окно «Когда» — в календаре">завтра, 10:00 · 2 ч</button>
-      <span class="calp__s">сделано блоков: 1 · распределено 3 из 3 ч</span>
-      <button class="sbtn" type="button" data-stub="Окно «Когда» — в календаре"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Запланировать</button>
+  <header class="ttl">
+    <h1 class="period period--t" id="title" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Название задачи">Блок «Работы»: сетка и подписи</h1>
+    <div class="ttl__a">
+      <button class="btn btn--line" type="button" id="focusGo"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="focusT">Фокус</span></button>
+      <button class="btn btn--line btn--dur" type="button" id="focusDur" aria-haspopup="menu" aria-expanded="false" aria-label="Длительность фокуса: 25 минут" title="Длительность: 25 минут"><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg><span id="focusMin">25 мин</span></button>
+      <button class="ibtn" type="button" id="moreBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с задачей" title="Действия с задачей"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
+      <button class="btn btn--ink" type="button" id="newPost"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Новый пост</button>
     </div>
-    <details class="calp__d">
-      <summary><span>План и факт</span><small>оценка 3 ч · по фокус-сессиям 2 ч 15 мин</small><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></summary>
-      <div class="calp__c">
-        <span class="bar" role="img" aria-label="По фокус-сессиям выполнено 75% оценки"><i style="width:75%"></i></span>
-        <ul class="sess" aria-label="Фокус-сессии">
-          <li><span>17 нояб., 25 мин</span><button class="ibtn" type="button" data-stub="Удаление записи — вне макета" aria-label="Удалить запись: 17 нояб., 25 мин" title="Удалить запись"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
-          <li><span>17 нояб., 50 мин</span><button class="ibtn" type="button" data-stub="Удаление записи — вне макета" aria-label="Удалить запись: 17 нояб., 50 мин" title="Удалить запись"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
-          <li><span>18 нояб., 1 ч</span><button class="ibtn" type="button" data-stub="Удаление записи — вне макета" aria-label="Удалить запись: 18 нояб., 1 ч" title="Удалить запись"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
-        </ul>
-      </div>
-    </details>
-  </section>
+  </header>
 
   <div class="navg" role="group" aria-label="Разделы задачи">
-    <div class="navg__t" id="tabs">
-      <button class="navg__a" type="button" data-v="posts" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Посты<em>3</em></button>
-      <button class="navg__a" type="button" data-v="talk"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>Обсуждение<em>2</em></button>
-      <button class="navg__a tab-side" type="button" data-v="check"><svg class="ic" aria-hidden="true"><use href="#i-checks"/></svg>Чек-лист<em>2/5</em></button>
-      <button class="navg__a tab-side" type="button" data-v="subs"><svg class="ic" aria-hidden="true"><use href="#i-subs"/></svg>Подзадачи<em>1/3</em></button>
+    <div class="navg__top">
+      <div class="navg__t" id="tabs" role="group" aria-label="Разделы">
+        <button class="navg__a" type="button" data-v="posts" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Посты<em id="nPosts">4</em></button>
+        <button class="navg__a" type="button" data-v="talk"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>Обсуждение<em id="nTalk">3</em><span class="newc" id="tabNew" title="Новых комментариев клиента: 1"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>1 новый</span></button>
+        <button class="navg__a tab-side" type="button" data-v="check"><svg class="ic" aria-hidden="true"><use href="#i-checks"/></svg>Чек-лист<em id="nCheck">2/7</em></button>
+        <button class="navg__a tab-side" type="button" data-v="subs"><svg class="ic" aria-hidden="true"><use href="#i-subs"/></svg>Подзадачи<em id="nSubs">1/3</em></button>
+        <button class="navg__a tab-side" type="button" data-v="files"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>Файлы<em id="nFiles">2</em></button>
+      </div>
     </div>
     <div class="navg__f" data-pane="posts">
-      <span class="navg__l" id="pfL">Показать:</span>
-      <div class="chips" id="pf" role="group" aria-labelledby="pfL"><button class="chip" type="button" aria-pressed="true">Все посты</button><button class="chip" type="button" aria-pressed="false">Для клиентов</button><button class="chip" type="button" aria-pressed="false">Только для меня</button></div>
-      <button class="sbtn pf__new" type="button" data-pane-btn="posts"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Новый пост</button>
+      <div class="chips" id="pf" role="group" aria-label="Показать посты"><button class="chip" type="button" data-k="all" aria-pressed="true">Все посты</button><button class="chip" type="button" data-k="cl" aria-pressed="false">Для клиентов</button><button class="chip" type="button" data-k="me" aria-pressed="false">Только для меня</button></div>
+      <button class="sbtn pf__last" type="button" id="lastPost"><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg>К последнему посту</button>
+    </div>
+    <div class="navg__f" data-pane="talk">
+      <span class="navg__l" id="tkL">Новых: 1</span>
+      <button class="sbtn pf__last" type="button" id="tkJump"><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg>К новым</button>
     </div>
   </div>
 
-  <section class="feed" data-pane="posts" aria-label="Посты">
-    <article class="post">
-      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">сегодня, 09:12</span><span class="flag"><svg class="ic" aria-hidden="true"><use href="#i-eye-off"/></svg>Только для меня</span><button class="ibtn" type="button" data-stub="Действия с постом — вне макета" aria-label="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
-      <h3 class="post__t">Что нужно сделать</h3>
-      <div class="post__b"><ul class="bul"><li>Сетка 3 × 2 на ширине от 1100 px, две колонки до 760 px, одна на телефоне.</li><li>Подписи под фото: название проекта и год, один абзац мелким шрифтом.</li><li>Наведение на карточку: только смена фона, без сдвигов.</li></ul></div>
+  <section class="calp" data-pane="cal" aria-label="Календарь">
+    <span class="calp__l"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>В календаре</span>
+    <button class="calp__b" type="button" data-stub="Окно «Когда» — в календаре">завтра, 10:00 · 2 ч</button>
+    <span class="calp__s">сделано блоков: 1 · распределено 3 из 3 ч</span>
+    <button class="sbtn" type="button" data-stub="Окно «Когда» — в календаре"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Запланировать</button>
+  </section>
+
+  <section class="pins" id="pins" data-pane="posts" aria-label="Закреплённые посты"></section>
+
+  <section class="feed" id="feed" data-pane="posts" aria-label="Посты">
+    <article class="post" id="post-1" data-vis="1" data-by="c">
+      <div class="post__h"><span class="av av--c">А</span><span class="post__a">Анна, клиент</span><span class="post__d">15 нояб., 12:05</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Референс сетки»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+      <h3 class="post__t">Референс сетки</h3>
+      <div class="post__b"><p>Нравится, как сделано здесь: <a href="#" data-stub="Внешняя ссылка — вне макета">пример на портфолио-сайте</a>. Только фото покрупнее.</p></div>
     </article>
-    <article class="post">
-      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">вчера, 18:40</span><button class="ibtn" type="button" data-stub="Действия с постом — вне макета" aria-label="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+    <article class="post" id="post-2" data-vis="0">
+      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">вчера, 18:40</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Промт для подписей»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
       <h3 class="post__t">Промт для подписей</h3>
       <div class="post__b"><p>Беру за основу, правлю под тон студии.</p>
         <div class="prompt"><div class="prompt__h"><span>Промт</span><button class="sbtn" type="button" data-copy><svg class="ic ic--s" aria-hidden="true"><use href="#i-copy"/></svg>Скопировать</button></div>
 <pre>Напиши подпись к фотографии проекта: название, год и одно предложение о задаче.
 Тон: спокойный, без превосходных степеней. До 140 знаков.</pre></div></div>
     </article>
-    <article class="post">
-      <div class="post__h"><span class="av av--c">А</span><span class="post__a">Анна, клиент</span><span class="post__d">17 нояб., 12:05</span></div>
-      <h3 class="post__t">Референс сетки</h3>
-      <div class="post__b"><p>Нравится, как сделано здесь: <a href="#" data-stub="Внешняя ссылка — вне макета">пример на портфолио-сайте</a>. Только фото покрупнее.</p></div>
+    <article class="post" id="post-3" data-vis="1">
+      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">вчера, 20:05</span><span class="flag post__fl"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Видно клиенту</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Порядок согласования»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+      <h3 class="post__t">Порядок согласования</h3>
+      <div class="post__b"><p>Чтобы уложиться в срок, предлагаю такой порядок. Каждый шаг заканчивается ссылкой на тестовую страницу.</p>
+        <ol class="bul bul--n"><li>Сетка на десктопе: показываю в четверг, правки клиента до пятницы.</li><li>Подписи под фото: короткий вариант и вариант на два предложения, клиент выбирает.</li><li>Адаптив: проверяю на трёх размерах экрана, скриншоты прикладываю к посту.</li><li>Финальная проверка в Safari и на телефоне.</li><li>Передача на боевой сайт после письменного «ок».</li></ol>
+        <p>Если правок больше двух раундов, срок сдвигаем и фиксируем в обсуждении.</p>
+        <p>Что понадобится от клиента: итоговые фотографии в хорошем качестве, названия и годы проектов, один абзац текста для каждой работы. Без этого подписи делать нельзя.</p></div>
     </article>
+    <article class="post" id="post-4" data-vis="0" data-pinned="1">
+      <div class="post__h"><span class="av">Я</span><span class="post__a">Ты</span><span class="post__d">сегодня, 09:12</span><button class="ibtn post__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с постом «Что нужно сделать»" title="Действия с постом"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+      <h3 class="post__t">Что нужно сделать</h3>
+      <div class="post__b"><ul class="bul"><li>Сетка 3 × 2 на ширине от 1100 px, две колонки до 760 px, одна на телефоне.</li><li>Подписи под фото: название проекта и год, один абзац мелким шрифтом.</li><li>Наведение на карточку: только смена фона, без сдвигов.</li></ul></div>
+    </article>
+    <p class="feed__e" id="feedE" hidden>В этом фильтре постов нет.</p>
   </section>
 
-  <section class="talk" data-pane="talk" aria-label="Обсуждение">
-    <div class="talk__list">
-      <div class="msg"><span class="av av--c">А</span><div><div class="msg__h"><b>Анна, клиент</b><span>17 нояб., 12:20</span></div><p>Можно ли показать три работы в первой строке и шесть ниже?</p></div></div>
-      <div class="msg"><span class="av">Я</span><div><div class="msg__h"><b>Ты</b><span>17 нояб., 13:02</span></div><p>Да, сделаю до пятницы. Пришлю ссылку на тест.</p></div></div>
+  <section class="talk" id="talk" data-pane="talk" aria-label="Обсуждение">
+    <div class="talk__list" id="tkList">
+      <div class="msg"><span class="av av--c">А</span><div><div class="msg__h"><b>Анна, клиент</b><span>вчера, 12:20</span></div><p>Можно ли показать три работы в первой строке и шесть ниже?</p></div></div>
+      <div class="msg msg--me"><span class="av">Я</span><div><div class="msg__h"><b>Ты</b><span>вчера, 13:02</span><button class="ibtn msg__m" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Действия с комментарием" title="Действия с комментарием"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></div><p>Да, сделаю до пятницы. Пришлю ссылку на тест.</p></div></div>
+      <div class="msgsep" id="tkSep"><span>Новые</span></div>
+      <div class="msg"><span class="av av--c">А</span><div><div class="msg__h"><b>Анна, клиент</b><span>сегодня, 10:15</span></div><p>Спасибо! Жду ссылку.</p></div></div>
     </div>
     <div class="talk__new"><label class="sr" for="cm">Комментарий</label><textarea class="inp" id="cm" rows="3" placeholder="Написать комментарий"></textarea>
-      <div class="talk__f"><span>Ctrl + Enter — отправить. Клиент увидит комментарий.</span><button class="btn btn--primary" type="button" id="cmSend">Отправить</button></div></div>
+      <div class="talk__f"><span>Ctrl + Enter — отправить. Видят клиенты проекта.</span><button class="btn btn--ink" type="button" id="cmSend">Отправить</button></div></div>
   </section>
-
-  <details class="fbl" id="files" data-pane="files" open>
-    <summary><span class="fbl__t">Файлы</span><em>2</em><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></summary>
-    <div class="fbl__b">
-      <div class="files">
-        <div class="file"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span class="file__n">grid-референс.pdf</span><span class="file__s">1,2 МБ</span><button class="ibtn" type="button" data-stub="Скачивание — вне макета" aria-label="Открыть файл"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button></div>
-        <div class="file"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg><span class="file__n">фото-для-карточек.zip</span><span class="file__s">18 МБ</span><button class="ibtn" type="button" data-stub="Скачивание — вне макета" aria-label="Открыть файл"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button></div>
-      </div>
-      <div class="drop"><span>Перетащи файлы сюда</span><small>или выбери на компьютере</small><button class="sbtn" type="button" data-stub="Выбор файла — вне макета">Выбрать файлы</button></div>
-    </div>
-  </details>
 </main>
 
-<aside class="rcol" id="rcol" aria-label="Чек-лист и подзадачи">
+<aside class="rcol" id="rcol" aria-label="Чек-лист, подзадачи и файлы">
   <div class="rcol__in">
-    <section aria-labelledby="ck-t" data-pane="check">
-      <div class="rb__h"><h2 id="ck-t">Чек-лист</h2></div>
-      <div class="rb__box"><div class="rb__list" id="cl"></div>
-        <label class="addf"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="clAdd" placeholder="Новый пункт" aria-label="Новый пункт чек-листа"><kbd>Enter</kbd></label></div>
-    </section>
+    <div class="cls" id="cls" data-pane="check"></div>
     <section aria-labelledby="sb-t" data-pane="subs">
-      <div class="rb__h"><h2 id="sb-t">Подзадачи</h2></div>
+      <div class="rb__h"><h2 id="sb-t">Подзадачи</h2><span class="rb__c" id="subsC"></span></div>
       <div class="subs" id="subs"></div>
       <label class="addf"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="subAdd" placeholder="Новая подзадача" aria-label="Новая подзадача"><kbd>Enter</kbd></label>
     </section>
+    <section aria-labelledby="fl-t" data-pane="files" id="files">
+      <div class="rb__h"><h2 id="fl-t">Файлы</h2><span class="rb__c" id="filesC"></span></div>
+      <div class="files" id="fl"></div>
+      <div class="drop"><span>Перетащи файлы сюда</span><small>до 20 МБ каждый</small><button class="sbtn" type="button" data-stub="Выбор файла — вне макета">Выбрать файлы</button></div>
+    </section>
   </div>
 </aside>
+
+<dialog id="mv" aria-labelledby="mv-t">
+  <form method="dialog" id="mvf">
+    <div class="dlg">
+      <h2 id="mv-t">Переместить задачу</h2>
+      <div class="fld"><label for="mv-p">Проект</label><select class="sel" id="mv-p"></select></div>
+      <fieldset class="fld"><legend>Куда</legend><div class="chips" id="mv-d"></div></fieldset>
+    </div>
+    <div class="dlg__f"><button class="btn btn--line" type="button" data-close>Отменить</button><button class="btn btn--ink" type="submit" value="ok">Переместить</button></div>
+  </form>
+</dialog>
+
+<dialog id="cf" aria-labelledby="cf-t">
+  <form method="dialog">
+    <div class="dlg">
+      <h2 id="cf-t">Удалить?</h2>
+      <p class="cf__x" id="cf-x"></p>
+    </div>
+    <div class="dlg__f"><button class="btn btn--line" type="button" data-close>Отменить</button><button class="btn btn--ink" type="submit" value="ok" id="cf-ok">Удалить</button></div>
+  </form>
+</dialog>
 
 <div class="menu" id="menu" hidden></div>
 <script src="nav.js"></script>

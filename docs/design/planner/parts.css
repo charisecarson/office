@@ -172,3 +172,16 @@ button.pc.pc--red:hover{background:var(--red-bg-h)}
 .tgl:hover{background:var(--lane-3);color:var(--ink)}
 .tgl .ic{width:17px;height:17px}
 .top2__a :is(.tgl,.btn){gap:8px;height:38px;padding:0 18px;font-size:15px}
+
+/* ---------- Верхняя плашка настроек (.setp): свойства слева, кнопка справа ---------- */
+.setp{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding:9px 18px;border-radius:var(--r-l);background:var(--surface)}
+.setp__p{display:contents}
+.setp__b{display:flex;flex-wrap:wrap;gap:8px}
+.setp .tgl{padding:0 12px;background:var(--lane);white-space:nowrap}
+.setp .tgl:hover{background:var(--lane-2)}
+.prop{display:grid;gap:2px}
+.prop__l{color:var(--ink-3);font-size:12px;white-space:nowrap}
+.prop__v{display:inline-flex;align-items:center;gap:6px;height:26px;margin:0 -6px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:15px;font-weight:500;white-space:nowrap;transition:background-color .15s}
+.prop__v:not(:disabled):hover,.prop__v[aria-expanded=true]{background:var(--lane)}
+.prop__v .ic{color:var(--ink-3)}
+.swt--v{height:26px;color:var(--ink);font-size:15px;font-weight:500}
