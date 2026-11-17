@@ -14,7 +14,7 @@
 .swt--v{height:26px;color:var(--ink);font-size:15px;font-weight:500}
 .tgl{margin-left:auto}
 .ttl .period{white-space:normal;overflow-wrap:anywhere}
-.dcols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .dcol{display:grid;gap:16px;align-content:start;min-width:0;min-height:80px;border-radius:var(--r-l);transition:box-shadow .15s}
 .dcol.is-over{box-shadow:0 0 0 2px var(--line-2) inset}
 .dcol.is-empty{min-height:120px;border:1.5px dashed var(--line-2)}
@@ -43,10 +43,12 @@
 .tr__m{display:flex;align-items:center;flex:none;gap:6px}
 .adddir{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;height:40px;padding:0 16px;border:1.5px dashed var(--line-2);border-radius:999px;background:none;color:var(--ink-2);font-weight:500;transition:background-color .15s,border-color .15s}
 .adddir:hover{background:var(--surface);border-color:var(--ink-3);color:var(--ink)}
-@container main (max-width:900px){.dcols{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats>:last-child{grid-column:1/-1}}
+@container main (max-width:900px){.dcols{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:1fr 1fr}.stats>:last-child{grid-column:1/-1}}
 @media (max-width:760px){
   .main{padding-top:0}
-  .stats{grid-template-columns:1fr}
+  .stats{grid-template-columns:minmax(0,1fr)}
+  .tr{flex-wrap:wrap}
+  .tr__m{width:100%;padding-left:34px;flex-wrap:wrap}
   .setp{gap:14px 22px}
   .tgl{margin-left:0}
   .crumbs{flex-wrap:wrap}

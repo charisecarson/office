@@ -30,13 +30,12 @@
 .pj__n{padding:0;border:0;background:none;text-align:left;flex:1;min-width:0;color:inherit;font-size:16.5px;font-weight:600;line-height:1.25;text-decoration:none;overflow-wrap:anywhere}
 .pj__n::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .pj__n:hover{text-decoration:underline;text-decoration-color:var(--lane-3);text-underline-offset:3px}
-.pj .st{position:relative;z-index:1}
+.pj .st,.pj .flb{position:relative;z-index:1}
 .pj__m{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:22px}
 .pj__p{display:flex;align-items:center;gap:10px;color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
 .pj__p .bar{flex:1}
-.pjs[data-view=list] .pj{grid-template-columns:auto minmax(0,1fr) 210px 230px;align-items:center;gap:12px;padding:6px 8px;border-radius:var(--r-s);background:none;box-shadow:none;transition:background-color .12s}
+.pjs[data-view=list] .pj{grid-template-columns:minmax(0,1fr) 210px 230px;align-items:center;gap:12px;padding:6px 8px;border-radius:var(--r-s);background:none;box-shadow:none;transition:background-color .12s}
 .pjs[data-view=list] .pj:hover{background:var(--lane)}
-.pjs[data-view=list] .pj__t{display:contents}
 .pjs[data-view=list] .pj__m{justify-content:flex-end;min-width:0}
 .pjs[data-view=list] .pj__n{font-size:15px;font-weight:500}
 .pjs .empty{padding:28px;border-radius:var(--r-l);background:var(--surface);color:var(--ink-3);text-align:center}
@@ -47,9 +46,9 @@
 .rcg .rb__sub{margin-bottom:-4px}
 @container main (max-width:900px){.stats{grid-template-columns:1fr 1fr}.stats>:last-child{grid-column:1/-1}}
 @media (max-width:760px){
-  .main{padding-top:0}.stats{grid-template-columns:1fr}
-  .top2__a{width:100%;margin:0;flex-wrap:wrap}.top2__a .btn{flex:1}
+  .main{padding-top:0}.stats{grid-template-columns:minmax(0,1fr)}
+  .top2__a{width:100%;margin:0;flex-wrap:nowrap}.top2__a .btn{flex:1;min-width:0;padding:0 12px}.top2__a .tgl{flex:none;padding:0 12px}
   .navg__f .seg{margin-left:0}
-  .pjs[data-view=list] .pj{grid-template-columns:auto minmax(0,1fr)}
-  .pjs[data-view=list] .pj__p,.pjs[data-view=list] .pj__m{grid-column:2;justify-content:flex-start}
+  .pjs[data-view=list] .pj{grid-template-columns:minmax(0,1fr)}
+  .pjs[data-view=list] .pj__p,.pjs[data-view=list] .pj__m{grid-column:1;padding-left:34px;justify-content:flex-start}
 }
