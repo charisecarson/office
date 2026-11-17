@@ -95,8 +95,11 @@ button.pc:hover .pc__go{}
 .tdot--busy{background:var(--bar)}.tdot--free{background:#79a777}.tdot--over{background:#d9983a}
 .tdot--done{background:#79a777}.tdot--left{background:var(--track)}.tdot--miss{background:#C25A4F}
 
-.prop--rel{position:relative}
-.legend{position:absolute;z-index:20;left:-6px;top:calc(100% + 10px);width:320px;padding:14px 18px;border-radius:var(--r);background:var(--surface);box-shadow:var(--sh-pop);animation:pop .18s var(--ease)}
+.bar2{position:relative;display:flex;align-items:center;gap:12px;padding:16px 0 12px}
+.bar2__end{display:flex;align-items:center;gap:2px;margin-left:auto}
+.week-filter .chip{background:transparent;color:var(--ink-2);font-weight:500}
+.week-filter .chip:hover,.week-filter .chip[aria-pressed=true]{background:var(--lane-2);color:var(--ink)}
+.legend{position:absolute;z-index:20;right:0;top:calc(100% - 4px);width:320px;padding:14px 18px;border-radius:var(--r);background:var(--surface);box-shadow:var(--sh-pop);animation:pop .18s var(--ease)}
 .legend li{display:flex;align-items:center;gap:12px;min-height:32px;font-size:14px;color:var(--ink-2)}
 .legend p{margin-top:8px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink-3);font-size:13px}
 .sw{display:grid;place-items:center;flex:none;width:34px;height:20px;border-radius:6px;font-size:11.5px;font-weight:600}
@@ -207,6 +210,10 @@ button.pc:hover .pc__go{}
 @keyframes flash{0%,40%{background-color:var(--accent-bg)}}
 
 
+.side{flex:none;position:relative;align-self:stretch;width:0;overflow:clip;visibility:hidden;background:var(--rcol-bg);border-left:0;transition:width .28s var(--ease),visibility 0s .28s}
+.side[data-open]{width:var(--side-w);visibility:visible;transition:width .28s var(--ease),visibility 0s}
+.side__in{width:min(var(--side-w),100vw);padding:18px 18px 36px}
+.blk+.blk{margin-top:26px}
 .blk__head{display:flex;align-items:center;gap:8px;min-height:34px;margin-bottom:8px}
 .blk__head h2{font-size:17px;font-weight:600}
 .blk__head .ibtn{margin-left:auto}
@@ -346,7 +353,16 @@ button.pc:hover .pc__go{}
   .pulse{grid-template-columns:1fr}
   .pc--week,.pc--miss{grid-column:auto;grid-row:auto}
 }
+@container main (max-width:620px){
+  .bar2{flex-wrap:wrap;gap:5px}
+  .bar2__end{max-width:100%;flex-wrap:wrap}
+  .week-filter{flex-shrink:0}
+}
+@container main (max-width:480px){
+  .bar2__end{margin-left:0}
+}
 @media (max-width:760px){
+  .bar2{padding:14px 0 6px}
   .legend{width:min(320px,100%)}
   .strip{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0 calc(var(--pad)*-1);padding:8px var(--pad);background:var(--canvas)}
   .sd{display:grid;justify-items:center;gap:1px;padding:5px 0 6px;border:0;border-radius:12px;background:var(--surface);color:var(--ink-3);font-size:13px;line-height:1.2}
@@ -369,6 +385,11 @@ button.pc:hover .pc__go{}
   .time-grid.is-skip::before{display:none}
   .time-grid::before{position:absolute;content:attr(data-hour);left:-37px;top:0;transform:translateY(-50%);color:var(--ink-3);font:400 12.5px/1 var(--font)}
   .add input,.addrow input{font-size:16px}
+  .side{width:0;border:0}
+  .side[data-open]{width:100%}
+  .side:not([data-open]) .side__in{display:none}
+  body:has(.side[data-open]) .main{display:none}
+  .side__in{width:min(100%,540px);margin-inline:auto}
   .st__cols,.row2{grid-template-columns:1fr}
   .st__h{padding-left:18px}.st__h h2{font-size:22px}
   .st__body,.dlg{padding-left:18px;padding-right:18px}
@@ -430,19 +451,3 @@ button.pc:hover .pc__go{}
 .btn--s{height:32px;padding:0 10px;font-size:14px}
 
 :root[data-theme=dark] .md.is-today .md__n,:root[data-theme=dark] .md.is-today .md__n:hover{background:var(--solid);color:var(--on-solid)}
-
-.ttl__a{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto}
-.ttl__a .btn{gap:8px;height:38px;padding:0 18px;font-size:15px}
-.swt:disabled{opacity:.5;cursor:default}
-.navg__f .week-filter{flex-wrap:wrap}
-@media (max-width:760px){
-  .ttl__a{width:100%;margin-left:0}
-  .ttl__a .btn{flex:1;justify-content:center;padding:0 10px;font-size:14.5px}
-  .navg__s .pnav{width:100%}
-  .navg__s .pnav .pnav__today{flex:1}
-  .navg__s{width:100%;padding:0 14px 8px}
-  .legend{left:0}
-}
-@container main (max-width:1100px){.week,.pulse{--lane-min:118px}.week .add,.week .t{min-width:0}}
-#sideClose{display:none}
-@media (max-width:760px){#sideClose{display:grid}}

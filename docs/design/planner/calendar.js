@@ -23,7 +23,6 @@ const shortDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short'
 const monthFormat = new Intl.DateTimeFormat('ru', { month: 'long', timeZone: 'UTC' });
 const dateLabelAt = i => dateFormat.format(dateAt(i));
 let actualToday = nowDay(openedAt), viewStart = 0;
-const loadBtn = $('#loadToggle');
 let view = ['month', 'day'].includes(store.get('view')) ? store.get('view') : 'week', monthAt = actualToday, loadOn = true;
 let dayAt = actualToday >= 0 && actualToday <= 6 ? actualToday : 0;
 const monthOf = i => { const d = dateAt(i); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
@@ -591,9 +590,8 @@ monthEl.addEventListener('drop', e => {
 /* ---------- Действия ---------- */
 function syncView() {
   const m = view === 'month';
-  $('.week-wrap').hidden = m; $('#strip').hidden = m; $('#monthWrap').hidden = !m; $('#load').hidden = m || !loadOn;
-  loadBtn.disabled = m; loadBtn.title = m ? 'В виде «Месяц» статистики нет' : '';
-  $$('[data-view]').forEach(b => { if (b.dataset.view === view) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  $('.week-wrap').hidden = m; $('#strip').hidden = m; $('#monthWrap').hidden = !m; $('#load').hidden = m || !loadOn; $('#loadToggle').hidden = m;
+  $$('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
 }
 const renderView = () => view === 'month' ? renderMonth() : renderWeek();
 function render() { hidePeek(); renderPeriod(); syncView(); renderView(); renderSide(); renderLoad(); if (stats.open) fillStats(); }
@@ -796,15 +794,17 @@ week.addEventListener('pointerdown', e => {
 
 /* ---------- Правая колонка: события ---------- */
 const sideEl = $('#side'), sideBtn = $('#sideToggle');
-function setSide(on, keep) {
-  sideEl.hidden = !on;
-  const t = sideBtn.querySelector('span'); if (t) t.textContent = on ? 'Свернуть колонку' : 'Развернуть колонку';
+let mobileCalendarScroll = 0;
+function setSide(on) {
+  const wasOpen = sideEl.hasAttribute('data-open');
+  if (narrow.matches && on && !wasOpen) mobileCalendarScroll = window.scrollY;
+  sideEl.toggleAttribute('data-open', on);
   sideBtn.setAttribute('aria-pressed', String(on));
   sideBtn.setAttribute('aria-expanded', String(on));
-  if (!keep) store.set('planner.side', on ? '1' : '0');
+  sideEl.inert = !on;
+  if (narrow.matches && on !== wasOpen) window.scrollTo(0, on ? 0 : mobileCalendarScroll);
 }
-sideBtn.addEventListener('click', () => setSide(sideEl.hidden));
-$('#planGo').addEventListener('click', () => { setSide(true); $('#pool')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+sideBtn.addEventListener('click', () => setSide(!sideEl.hasAttribute('data-open')));
 $('#sideIn').addEventListener('click', e => {
   if (e.target.closest('#sideClose')) { setSide(false); sideBtn.focus({ preventScroll: true }); return; }
   const mv = e.target.closest('[data-mv]');
@@ -842,17 +842,20 @@ $('#load').addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) return goDay(g.dataset.go);
   if (e.target.closest('[data-side]')) {
-    setSide(true); $('#miss-t')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (sideEl.hasAttribute('data-open')) setSide(false);
+    else { setSide(true); $('#miss-t')?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
   }
 });
 $('#strip').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) goDay(g.dataset.go); });
+const loadBtn = $('#loadToggle');
 function setLoad(on) {
   loadOn = on; $('#load').hidden = !on || view === 'month';
-  loadBtn.setAttribute('aria-checked', String(on));
-  loadBtn.querySelector('span').textContent = on ? 'Показывать' : 'Скрыта';
+  const t = on ? 'Скрыть статистику' : 'Показать статистику';
+  loadBtn.querySelector('span').textContent = t;
+  loadBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   store.set('planner.stats', on ? '1' : '0');
 }
-loadBtn.addEventListener('click', () => setLoad(!loadOn));
+loadBtn.addEventListener('click', () => setLoad($('#load').hidden));
 { const sv = store.get('planner.stats'); setLoad(sv == null ? !matchMedia('(max-width:760px)').matches : sv !== '0'); }
 function setView(v) {
   if (v === view) return;
@@ -961,7 +964,8 @@ $('#stCopy').addEventListener('click', copyStats);
 stats.addEventListener('click', e => { if (e.target === stats) stats.close(); });
 
 /* ---------- Старт ---------- */
-setSide(hash === '#side' || (store.get('planner.side') !== '0' && !narrow.matches), true);
+setSide(false);
+if (hash === '#side') setSide(true);
 render();
 setInterval(refreshClock, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshClock(); });

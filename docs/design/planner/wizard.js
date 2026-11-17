@@ -248,7 +248,7 @@ function screenResult() {
 function finish(spread) {
   S = fresh(); store.set(KEY, ''); dlg.close();
   toast('Приоритеты сохранены (в макете не сохраняются)');
-  if (spread) { const side = $('#side'); if (side && side.hidden) $('#sideToggle').click(); }
+  if (spread) { const side = $('#side'); if (side && !side.hasAttribute('data-open')) $('#sideToggle').click(); }
 }
 
 function render() {
