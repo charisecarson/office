@@ -33,10 +33,10 @@
 .navg__t[data-more]{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
 .navg__t .navg__a{position:relative;margin:0;padding:11px 16px;border:0;border-radius:14px 14px 0 0;white-space:nowrap;transition:background-color .15s,color .15s}
 .navg__t .navg__a:hover{background:var(--hover)}
-.navg__t .navg__a[aria-current]{background:var(--lane);color:var(--ink);font-weight:500}
+.navg__t .navg__a[aria-current]{background:var(--navl,var(--lane));color:var(--ink);font-weight:500}
 .navg__a[aria-current]::before,.navg__a[aria-current]::after{content:"";position:absolute;bottom:0;width:14px;height:14px;pointer-events:none}
-.navg__a[aria-current]::before{left:-14px;background:radial-gradient(circle at 0 0,transparent 13.5px,var(--lane) 14px)}
-.navg__a[aria-current]::after{right:-14px;background:radial-gradient(circle at 100% 0,transparent 13.5px,var(--lane) 14px)}
+.navg__a[aria-current]::before{left:-14px;background:radial-gradient(circle at 0 0,transparent 13.5px,var(--navl,var(--lane)) 14px)}
+.navg__a[aria-current]::after{right:-14px;background:radial-gradient(circle at 100% 0,transparent 13.5px,var(--navl,var(--lane)) 14px)}
 .navg__s{display:flex;align-items:center;gap:8px;padding:0 14px 6px}
 .navg__s .chip{height:36px;background:none}
 .navg__s .chip:hover,.navg__s .chip[aria-expanded=true]{background:var(--hover);color:var(--ink)}
