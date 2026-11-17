@@ -19,7 +19,7 @@
 .tab-side{display:none}
 .navg__f[hidden]{display:none}
 .pf__last{margin-left:auto}
-.main>.pins,.main>.feed,.main>.talk,.main>.filesv{max-width:940px;width:100%}
+.main>.feed,.main>.talk,.main>.filesv{max-width:940px;width:100%}
 
 /* «В календаре» в правой колонке */
 .cal{display:grid;gap:2px}
@@ -30,22 +30,6 @@
 .addb{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;margin:0;border:0;border-radius:var(--r-s);background:none;color:var(--ink-3);font-size:14.5px;text-align:left;transition:background-color .15s,color .15s}
 .addb:hover{background:var(--lane);color:var(--ink)}
 .addb .ic{width:16px;height:16px}
-
-/* закрепы */
-.pins{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-.pins:empty{display:none}
-.pin{min-width:0;border-radius:var(--r);background:var(--surface);box-shadow:var(--sh-1)}
-.pin>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;list-style:none;cursor:pointer;border-radius:var(--r)}
-.pin>summary::-webkit-details-marker{display:none}
-.pin>summary .ic{flex:none;color:var(--ink-3)}
-.pin>summary .pin__c{transition:transform .2s var(--ease)}
-.pin[open]>summary .pin__c{transform:rotate(180deg)}
-.pin>summary .pin__m{color:var(--accent)}
-.pin__t{font-weight:500;white-space:nowrap}
-.pin__x{flex:1;min-width:0;overflow:hidden;color:var(--ink-3);font-size:14px;text-overflow:ellipsis;white-space:nowrap}
-.pin__b{display:grid;gap:8px;padding:0 14px 12px 44px;color:var(--ink-2);line-height:1.5}
-.pin__go{justify-self:start;padding:0;border:0;background:none;color:var(--accent);font-size:14px;font-weight:500}
-.pin__go:hover{color:var(--ink)}
 
 /* посты */
 .feed{display:grid;gap:12px}

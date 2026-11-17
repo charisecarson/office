@@ -44,22 +44,27 @@ wide.addEventListener('change', () => setView(document.body.dataset.view));
 const feed = $('#feed'), pf = { k: 'all' };
 const posts = () => $$('.post', feed);
 const ptitle = p => $('.post__t', p).textContent;
+posts().forEach((p, i) => { p.dataset.i = i; if (p.dataset.pinned === '1') markPin(p, true); });
 function syncPosts() {
   const all = posts(); $('#nPosts').textContent = all.length;
   const vis = p => pf.k === 'all' || (pf.k === 'cl' ? p.dataset.vis === '1' : p.dataset.vis !== '1');
   all.forEach(p => { p.hidden = !vis(p); });
   $('#feedE').hidden = all.some(p => !p.hidden);
   $('#lastPost').hidden = !all.length;
-  renderPins();
+  orderPosts();
 }
-function renderPins() {
-  const pins = posts().filter(p => p.dataset.pinned === '1').map(p => {
-    const d = h('details', { class: 'pin' },
-      h('summary', {}, ic('pin', 'ic--s pin__m'), h('span', { class: 'pin__t' }, ptitle(p)), h('span', { class: 'pin__x' }, $('.post__b', p).innerText.trim().replace(/\s+/g, ' ')), ic('chev-d', 'ic--s pin__c')),
-      h('div', { class: 'pin__b' }, ...[...$('.post__b', p).children].map(c => c.cloneNode(true)), h('button', { class: 'pin__go', type: 'button', onclick: () => goPost(p.id) }, 'Показать в ленте')));
-    return d;
-  });
-  $('#pins').replaceChildren(...pins);
+/* закреплённые посты идут первыми, полностью, в том же оформлении; остальные — по порядку */
+function orderPosts() {
+  const all = posts().sort((a, b) => (b.dataset.pinned === '1') - (a.dataset.pinned === '1') || a.dataset.i - b.dataset.i);
+  all.forEach(p => feed.insertBefore(p, $('#feedE')));
+}
+function markPin(p, on) {
+  p.dataset.pinned = on ? '1' : '0';
+  $('.post__h .tr__pin', p)?.remove();
+  if (on) {
+    $('.post__d', p).after(h('span', { class: 'tr__pin', role: 'img', title: 'Закреплён', 'aria-label': 'Закреплён' }, ic('pin', 'ic--s')));
+    $('.post__b', p).classList.remove('is-clamp'); $('.post__more', p)?.remove(); p.dataset.cl = '1';
+  }
 }
 function goPost(id) {
   const p = document.getElementById(id); if (!p) return;
@@ -71,10 +76,8 @@ function setFilter(k) { pf.k = k; $$('#pf .chip').forEach(c => c.setAttribute('a
 $('#pf').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) setFilter(b.dataset.k); });
 $('#lastPost').addEventListener('click', () => { const v = posts().filter(p => !p.hidden); if (v.length) goPost(v[v.length - 1].id); });
 function setPin(p, on) {
-  p.dataset.pinned = on ? '1' : '0';
-  $('.post__h .tr__pin', p)?.remove();
-  if (on) $('.post__d', p).after(h('span', { class: 'tr__pin', role: 'img', title: 'Закреплён', 'aria-label': 'Закреплён' }, ic('pin', 'ic--s')));
-  renderPins(); toast(on ? 'Пост закреплён наверху' : 'Пост откреплён');
+  markPin(p, on); delete p.dataset.cl; clamp(); syncPosts();
+  toast(on ? 'Пост закреплён наверху' : 'Пост откреплён');
 }
 function setVis(p, on) {
   p.dataset.vis = on ? '1' : '0';
@@ -98,7 +101,7 @@ $$('[data-copy]').forEach(b => b.addEventListener('click', () => { navigator.cli
 /* длинный пост сворачивается */
 function clamp() {
   posts().forEach(p => {
-    const b = $('.post__b', p); if (!b || p.dataset.cl) return;
+    const b = $('.post__b', p); if (!b || p.dataset.cl || p.dataset.pinned === '1') return;
     if (b.scrollHeight > 260) {
       p.dataset.cl = '1'; b.classList.add('is-clamp');
       const m = h('button', { class: 'post__more', type: 'button', 'aria-expanded': 'false' }, 'Показать целиком');
