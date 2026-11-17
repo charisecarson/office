@@ -174,7 +174,7 @@ new MutationObserver(place).observe(document.body, { attributes: true, attribute
 render();
 })();
 
-/* Блок «Сегодня» в правой колонке проекта и задачи (ТЗ 11.4): сейчас, далее, план дня с отметками, просрочено. Подключается вызовом UI.mountToday(). */
+/* Блок «Сегодня» в правой колонке проекта и задачи: сейчас, далее, план дня с отметками, просрочено. Подключается вызовом UI.mountToday(). */
 (() => {
 'use strict';
 const { $, h, ic, toast } = window.UI;
