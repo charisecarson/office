@@ -488,8 +488,8 @@ function poolRow(t, num) {
   return h('div', { class: 'pr', 'data-pid': t.id, draggable: 'true' },
     h('span', { class: 'pr__grip' }, ic('grip', 'ic--s')),
     h('span', { class: 'pr__b' }, h('span', { class: 'pr__t' }, t.title), t.left ? h('span', { class: 'pr__m' + (t.due === 'soon' ? ' is-soon' : '') }, t.left) : null),
-    h('button', { class: 'ibtn', type: 'button', 'data-when': true, 'aria-label': 'Выбрать день для «' + t.title + '»', title: 'Выбрать день' }, ic('calplus', 'ic--s')),
-    t.p ? h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Открыть задачу «' + t.title + '»', title: 'Открыть задачу', 'data-stub': true }, ic('open', 'ic--s')) : null);
+    t.p ? h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Открыть задачу «' + t.title + '»', title: 'Открыть задачу', 'data-stub': true }, ic('open', 'ic--s')) : null,
+    h('button', { class: 'ibtn', type: 'button', 'data-when': true, 'aria-label': 'Выбрать день для «' + t.title + '»', title: 'Выбрать день' }, ic('calplus', 'ic--s')));
 }
 
 function renderSide() {

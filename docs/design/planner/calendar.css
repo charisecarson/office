@@ -232,7 +232,8 @@ button.pc:hover .pc__go{}
 .mi__acts .mi__drop{margin-left:auto}
 .flt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;margin:0 0 14px;padding:7px;border-radius:16px;background:var(--rcol-blk);animation:reveal .2s var(--ease)}
 .flt .chips{flex-wrap:nowrap;gap:3px}
-.flt .chip{height:29px;padding:0 7px;background:var(--rcol-bg);font-size:12.5px}
+.flt .chip{height:29px;padding:0 9px;background:none;color:var(--ink-2);font-size:12.5px}
+.flt .chip:hover{background:var(--rcol-bg);color:var(--ink)}
 .flt .sel#fltP{height:31px;min-width:0;padding:0 5px;font-size:13px;text-overflow:ellipsis}
 .flt .chip[aria-pressed=true]{background:var(--lane-3);color:var(--ink)}
 .lbl{margin:18px 2px 8px;color:var(--ink-3);font-size:13px}
@@ -451,3 +452,4 @@ button.pc:hover .pc__go{}
 .btn--s{height:32px;padding:0 10px;font-size:14px}
 
 :root[data-theme=dark] .md.is-today .md__n,:root[data-theme=dark] .md.is-today .md__n:hover{background:var(--solid);color:var(--on-solid)}
+
