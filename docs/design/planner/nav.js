@@ -101,7 +101,7 @@ const panel = h('aside', { class: 'navp', id: 'navp', 'aria-label': 'Проек�
     h('a', { class: 'navp__all', href: 'projects.html' }, 'Все проекты', ic('arrow', 'ic--s')),
     h('button', { class: 'navp__x', type: 'button', id: 'projClose', 'aria-label': 'Закрыть список проектов', title: 'Закрыть' }, ic('x'))),
   PROJECTS.map(([g, list]) => h('div', { class: 'navp__g' },
-    h('button', { class: 'navp__gh', type: 'button', 'aria-expanded': 'true' }, ic('chev-d', 'ic--s'), h('span', {}, g), h('b', {}, String(list.length))),
+    h('button', { class: 'navp__gh', type: 'button', 'aria-expanded': 'true' }, h('span', {}, g), h('b', {}, String(list.length)), ic('chev-d', 'ic--s')),
     h('div', { class: 'navp__l' }, list.map(([name, st, n, live]) => h(live ? 'a' : 'button', { class: 'navp__i', type: live ? null : 'button', href: live ? 'project.html' : null, 'aria-current': live && page === 'project' ? 'page' : null, 'data-stub': live ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»', title: plural(n) },
       sdot(st), h('span', { class: 'navp__t' }, name), h('span', { class: 'navp__n' }, String(n))))))),
   h('button', { class: 'navp__add', type: 'button', 'data-stub': 'Форма создания проекта — на экране «Проекты»' }, ic('plus', 'ic--s'), 'Создать проект'));

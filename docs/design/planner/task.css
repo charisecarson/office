@@ -39,7 +39,8 @@
 .calp__d summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:38px;list-style:none;cursor:pointer;color:var(--ink-2);font-weight:500}
 .calp__d summary::-webkit-details-marker{display:none}
 .calp__d summary .ic{color:var(--ink-3);transition:transform .2s var(--ease)}
-.calp__d[open]>summary .ic{transform:rotate(90deg)}
+.calp__d summary .ic{margin-left:auto}
+.calp__d[open]>summary .ic{transform:rotate(180deg)}
 .calp__d summary small{color:var(--ink-3);font-size:13.5px;font-weight:400}
 .calp__c{display:grid;gap:6px;padding:2px 0 8px 22px}
 .sess{display:grid}
@@ -105,7 +106,8 @@
 .fbl>summary{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 18px;list-style:none;cursor:pointer;border-radius:var(--r-l)}
 .fbl>summary::-webkit-details-marker{display:none}
 .fbl>summary .ic{color:var(--ink-3);transition:transform .2s var(--ease)}
-.fbl[open]>summary .ic{transform:rotate(90deg)}
+.fbl>summary .ic{margin-left:auto}
+.fbl[open]>summary .ic{transform:rotate(180deg)}
 .fbl__t{font-size:17px;font-weight:600}
 .fbl>summary em{color:var(--ink-3);font-size:13.5px;font-style:normal;font-variant-numeric:tabular-nums}
 .fbl__b{display:grid;gap:6px;padding:0 18px 16px}

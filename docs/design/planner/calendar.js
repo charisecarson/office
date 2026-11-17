@@ -523,7 +523,7 @@ function renderSide() {
     if (g.single) { sec.append(h('div', { class: 'grp grp--flat' }, poolRow(items[0]))); return; }
     if (g.k === 'dela') { sec.append(h('div', { class: 'grp grp--flat' }, items.map(t => poolRow(t)), h('label', { class: 'addrow' }, ic('plus', 'ic--s'), h('input', { type: 'text', placeholder: 'Добавить дело', 'aria-label': 'Добавить дело', 'data-add': 'pool' })))); return; }
     sec.append(h('details', { class: 'grp', 'data-g': g.id, open: groupOpen[g.id] },
-      h('summary', {}, h('span', { class: 'grp__t' }, g.t), g.s ? h('span', { class: 'tag' }, g.s) : h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-r', 'ic--s')),
+      h('summary', {}, h('span', { class: 'grp__t' }, g.t), g.s ? h('span', { class: 'tag' }, g.s) : h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
       h('div', { class: 'grp__list' }, items.map(t => poolRow(t)))));
   });
   if (!pool.length) sec.append(h('p', { class: 'lbl' }, 'Под фильтр ничего не подошло'));

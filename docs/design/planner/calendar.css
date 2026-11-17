@@ -242,7 +242,7 @@ button.pc:hover .pc__go{}
 .grp>summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border-radius:var(--r);list-style:none;cursor:pointer}
 .grp>summary::-webkit-details-marker{display:none}
 .grp>summary>.ic{color:var(--ink-3);transition:transform .2s var(--ease)}
-.grp[open]>summary>.ic{transform:rotate(90deg)}
+.grp[open]>summary>.ic{transform:rotate(180deg)}
 .grp__t{flex:1;min-width:0;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
 .grp__list{padding:0 6px 6px;animation:reveal .2s var(--ease)}
 .grp--flat{padding:6px}

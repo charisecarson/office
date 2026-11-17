@@ -20,8 +20,8 @@ function row(t) {
     h('a', { class: 'tr2__t', href: t.p === 'Сайт студии «Лён»' ? 'task.html' : null, 'data-stub': t.p === 'Сайт студии «Лён»' ? null : 'Задача в макете не открывается' }, t.n),
     h('span', { class: 'tr2__m' },
       t.p && h('span', { class: 'due' }, t.p),
-      t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное'),
-      h('span', { class: 'due' }, t.rep ? ic('repeat') : ic('clock'), t.t)));
+      h('span', { class: 'due' }, t.rep ? ic('repeat') : ic('clock'), t.t),
+      t.f && h('span', { class: 'flag flag--' + (t.f === 'urgent' ? 'urgent' : 'imp') }, t.f === 'urgent' ? 'Важное и срочное' : 'Важное')));
 }
 function renderToday() {
   $('#tdList').replaceChildren(...TODAY.map(row));
@@ -66,8 +66,8 @@ const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.
   ['Шаблоны для заметок', 'paused', 2, 9], ['Курс по типографике', 'none', 0, 14], ['Личный блог', 'done', 6, 6, null, 0, 'imp']];
 $('#prN').textContent = PR.length + ' проектов';
 $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { class: 'pgi' },
-  h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n), nw ? newBadge(nw) : null, flagBtn(f || 'none')),
-  h('div', { class: 'pgi__p' }, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
+  h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n), flagBtn(f || 'none')),
+  h('div', { class: 'pgi__p' }, nw ? newBadge(nw) : null, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
 
 /* ---- быстрая запись ---- */
 $('.quick .chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('.quick .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
@@ -95,7 +95,7 @@ const rck = (head, name, items) => {
   const b = h('button', { class: 'rck__b', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Чек-лист «' + name + '»: свернуть', title: 'Свернуть' }, ic('chev-d', 'ic--s'));
   const l = h('div', { class: 'rck__l' }, items);
   b.addEventListener('click', () => { const on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(on)); l.hidden = !on; b.title = on ? 'Свернуть' : 'Развернуть'; b.setAttribute('aria-label', 'Чек-лист «' + name + '»: ' + (on ? 'свернуть' : 'развернуть')); });
-  return h('div', { class: 'rck' }, h('div', { class: 'rck__h' }, b, head), l);
+  return h('div', { class: 'rck' }, h('div', { class: 'rck__h' }, head, b), l);
 };
 $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 'project.html' }, 'Сайт студии «Лён»')),
   rck(taskHead('in_progress', 'Вёрстка', 'Страница контактов', 1, 3, 'task.html'), 'Страница контактов', [ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false)])));

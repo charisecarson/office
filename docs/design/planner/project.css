@@ -27,7 +27,7 @@
 .dir__grip:hover{background:var(--hover)}
 .dir__tog{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:34px;padding:0 4px;border:0;border-radius:8px;background:none;text-align:left}
 .dir__tog .ic{color:var(--ink-3);transition:transform .2s var(--ease)}
-.dir.is-closed .dir__tog .ic{transform:rotate(-90deg)}
+.dir:not(.is-closed) .dir__tog .ic{transform:rotate(180deg)}
 .dir__n{font-size:17px;font-weight:600;overflow-wrap:anywhere}
 .dir__p{display:flex;align-items:center;gap:8px;color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
 .dir__p .bar{width:54px}

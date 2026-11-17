@@ -455,7 +455,7 @@ dialog::backdrop{background:var(--backdrop)}
 .navp__gh span{flex:1}
 .navp__gh b{font-weight:400;letter-spacing:0}
 .navp__gh .ic{transition:transform .2s var(--ease)}
-.navp__gh[aria-expanded=false] .ic{transform:rotate(-90deg)}
+.navp__gh[aria-expanded=true] .ic{transform:rotate(180deg)}
 .navp__i,.navp__add{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 10px;border:0;border-radius:10px;background:none;color:rgba(255,255,255,.8);font-size:14.5px;line-height:1.25;text-align:left;text-decoration:none;transition:background-color .15s,color .15s}
 .navp__i:hover,.navp__add:hover{background:rgba(255,255,255,.1);color:#fff}
 .navp__i[aria-current]{background:var(--nav-tip);color:#fff;font-weight:500}
