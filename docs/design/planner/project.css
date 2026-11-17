@@ -12,6 +12,8 @@
 .stats .pc--red .pc__big{margin-top:4px}
 .stats .pc__go{top:10px;right:10px;width:30px;height:30px}
 .stats[hidden]{display:none}
+.stats{margin-top:8px}
+.ttl{display:flex;align-items:center;gap:12px 20px;min-height:40px}
 .setp__p{display:flex;flex-wrap:wrap;align-items:center;gap:12px clamp(20px,calc(20px + (100cqw - 1032px) * .08),44px)}
 .setp{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:9px 18px;border-radius:var(--r-l);background:var(--surface)}
 .prop{display:grid;gap:2px}

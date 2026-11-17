@@ -21,18 +21,26 @@
     <span>Онлайн-офис</span>
   </div>
 
-  <div class="stats" id="stats" role="group" aria-label="Статистика проектов"></div>
-
-  <header class="top2">
-    <div class="top2__t">
-      <h1 class="period">Все проекты</h1>
-      <p class="top2__m" id="meta"></p>
+  <section class="setp" aria-label="Сводка по проектам">
+    <div class="setp__p">
+      <div class="prop"><span class="prop__l">Проектов</span><span class="prop__t" id="sPj"></span></div>
+      <div class="prop"><span class="prop__l">Задач</span><span class="prop__t" id="sTk"></span></div>
+      <div class="prop"><span class="prop__l">Сделано</span><span class="prop__t" id="sDn"></span></div>
+      <div class="prop"><span class="prop__l">Ближайший срок</span><span class="prop__t" id="sNx"></span></div>
     </div>
-    <div class="top2__a">
+    <div class="setp__b">
+      <button class="tgl" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg><span>Чек-листы в работе</span></button>
       <button class="tgl" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Скрыть статистику</span></button>
-      <button class="btn btn--ink" type="button" id="newBtn" data-dialog="np"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Новый проект</button>
-      <button class="ibtn" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol" aria-label="Чек-листы в работе" title="Чек-листы в работе"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg></button>
     </div>
+  </section>
+
+  <div class="crumbs">
+    <nav aria-label="Путь"><a href="home.html">Главная</a></nav>
+  </div>
+
+  <header class="ttl">
+    <h1 class="period">Все проекты</h1>
+    <div class="ttl__a"><button class="btn btn--ink" type="button" id="newBtn" data-dialog="np"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Новый проект</button></div>
   </header>
 
   <div class="navg" role="group" aria-label="Группы и фильтры">
@@ -44,10 +52,13 @@
       </div>
     </div>
     <div class="navg__f">
-      <div class="chips" id="flt" role="group" aria-label="Статус"></div>    </div>
+      <div class="chips" id="flt" role="group" aria-label="Статус"></div>
+    </div>
   </div>
 
   <div class="pjs" id="pjs" data-view="cards"></div>
+
+  <div class="stats" id="stats" role="group" aria-label="Статистика проектов"></div>
 </main>
 
 <aside class="rcol" id="rcol" aria-label="Чек-листы задач в работе">

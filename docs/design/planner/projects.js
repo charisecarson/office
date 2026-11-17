@@ -94,7 +94,9 @@ function render() {
   const sn = SORTS.find(x => x[0] === st.sort)[1];
   $('#sortT').textContent = st.sort === 'manual' ? 'Сортировка' : 'Сортировка: ' + sn.replace(/^По /, 'по '); $('#sortBtn').setAttribute('aria-label', 'Сортировка: ' + sn + '. Изменить');
   updMore();
-  $('#meta').textContent = word(ALL.length, 'проект', 'проекта', 'проектов') + ', ' + word(ALL.reduce((a, p) => a + p.t, 0), 'задача', 'задачи', 'задач');
+  const nT = ALL.reduce((a, p) => a + p.t, 0), nD = ALL.reduce((a, p) => a + p.d, 0), nx = ALL.filter(p => p.left != null && p.s !== 'done').sort((a, b) => a.left - b.left)[0];
+  $('#sPj').textContent = String(ALL.length); $('#sTk').textContent = String(nT);
+  $('#sDn').textContent = nD + ' · ' + Math.round(nD / nT * 100) + '%'; $('#sNx').textContent = nx ? nx.due : '—';
 }
 
 function donut() {
