@@ -28,10 +28,10 @@
 
 /* плашка навигации */
 .navg__top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
-.navg__t{gap:4px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none;border-bottom:0}
+.navg__t{gap:14px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none;border-bottom:0}
 .navg__t::-webkit-scrollbar{display:none}
 .navg__t[data-more]{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
-.navg__t .navg__a{position:relative;margin:0;padding:11px 20px;border:0;border-radius:14px 14px 0 0;white-space:nowrap;transition:background-color .15s,color .15s}
+.navg__t .navg__a{position:relative;margin:0;padding:11px 16px;border:0;border-radius:14px 14px 0 0;white-space:nowrap;transition:background-color .15s,color .15s}
 .navg__t .navg__a:hover{background:var(--hover)}
 .navg__t .navg__a[aria-current]{background:var(--lane);color:var(--ink);font-weight:500}
 .navg__a[aria-current]::before,.navg__a[aria-current]::after{content:"";position:absolute;bottom:0;width:14px;height:14px;pointer-events:none}

@@ -1,0 +1,36 @@
+/* Информация: каркас, плашка и статистика те же, что у «Проекта» (project.css); здесь только стена карточек и окна. */
+.navg__top{grid-template-columns:minmax(0,1fr)}
+.ttl__a{margin-left:auto}
+.ttl__a .btn{gap:8px;height:38px;padding:0 18px;font-size:15px}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.empty{padding:28px 20px;border:1.5px dashed var(--line-2);border-radius:var(--r-l);color:var(--ink-2);text-align:center}
+.wc{position:relative;display:grid;gap:8px;min-width:0;padding:10px 12px 14px 12px;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1)}
+.wc.is-drag{opacity:.4}
+.wc.is-ins::before,.wc.is-ins-after::after{content:"";position:absolute;top:0;bottom:0;width:4px;border-radius:4px;background:var(--accent)}
+.wc.is-ins::before{left:-10px}
+.wc.is-ins-after::after{right:-10px}
+.wc__h{display:flex;align-items:center;gap:6px;min-height:32px}
+.wc__grip{display:grid;place-items:center;flex:none;width:22px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-3);cursor:grab;opacity:0;transition:opacity .15s,background-color .15s}
+.wc__grip:hover{background:var(--hover)}
+.wc__more{width:28px;height:28px;color:var(--ink-3);opacity:0;transition:opacity .15s,background-color .15s,color .15s}
+.wc:is(:hover,:focus-within) :is(.wc__grip,.wc__more),.wc__grip:focus-visible,.wc__more[aria-expanded=true]{opacity:1}
+@media (hover:none){.wc__grip,.wc__more{opacity:1}}
+.wc__k{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:999px;background:var(--lane);color:var(--ink-2);font-size:12.5px;font-weight:500;white-space:nowrap}
+.wc__k .ic{width:14px;height:14px}
+.wc__sp{flex:1}
+.wc__copy{gap:6px;height:28px}
+.wc__t{padding:0 4px;font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.wc__b{display:grid;gap:6px;padding:0 4px;color:var(--ink-2);font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+.wc__b[data-cut]{max-height:200px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 48px),transparent);mask-image:linear-gradient(#000 calc(100% - 48px),transparent)}
+.wc__b a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lane-3);text-underline-offset:3px}
+.wc__b a:hover{text-decoration-color:currentColor}
+.wc__more2{justify-self:start;height:30px;margin:0 0 -4px 0;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--ink-2);font-size:14px;font-weight:500;transition:background-color .15s,color .15s}
+.wc__more2:hover{background:var(--hover);color:var(--ink)}
+#cd-k .chip{background:none;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+#cd-k .chip:hover{background:var(--hover);color:var(--ink)}
+#cd-k .chip[aria-pressed=true]{background:var(--accent-bg);box-shadow:none;color:var(--accent)}
+#cd-k .chip .ic{width:16px;height:16px}
+#cd .inp:focus{border-color:transparent;background:var(--field);box-shadow:inset 0 0 0 1px var(--line-2)}
+.ta{height:auto;min-height:140px;padding:10px 12px;resize:vertical;line-height:1.45}
+.dd__p{color:var(--ink-2)}
+@media (max-width:760px){.ttl{flex-wrap:wrap}.navg__t{overflow-x:auto}}

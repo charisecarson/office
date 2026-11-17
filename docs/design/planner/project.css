@@ -99,9 +99,9 @@ button.tr__s{border:0;cursor:pointer}
 .tr--s .tr__t{font-size:14px;color:var(--ink-2)}
 .tr--s[data-s=done] .tr__t{color:var(--ink-3)}
 .dropline--t{height:3px;margin:1px 8px;border-radius:3px;background:var(--accent);list-style:none}
-.navg__t{gap:4px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none;border-bottom:0}
+.navg__t{gap:14px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none;border-bottom:0}
 .navg__t::-webkit-scrollbar{display:none}
-.navg__t .navg__a{position:relative;margin:0;padding:11px 20px;border:0;border-radius:14px 14px 0 0;white-space:nowrap;transition:background-color .15s,color .15s}
+.navg__t .navg__a{position:relative;margin:0;padding:11px 16px;border:0;border-radius:14px 14px 0 0;white-space:nowrap;transition:background-color .15s,color .15s}
 .navg__t .navg__a:hover{background:var(--hover)}
 .navg__t .navg__a[aria-current]{background:var(--lane);color:var(--ink);font-weight:500}
 .navg__a[aria-current]::before,.navg__a[aria-current]::after{content:"";position:absolute;bottom:0;width:14px;height:14px;pointer-events:none}
