@@ -498,7 +498,7 @@ function renderSide() {
   const miss = tasks.filter(isMissed), missedCount = miss.length + overdue.length;
   if (missedCount) {
     const box = h('section', { class: 'blk miss-box', 'aria-labelledby': 'miss-t' }, h('div', { class: 'blk__head' }, h('h2', { id: 'miss-t' }, 'Не сделано'), h('span', { class: 'cnt cnt--red' }, missedCount), close));
-    const acts = drop => h('div', { class: 'mi__acts' }, h('button', { class: 'sbtn', type: 'button', 'data-mv': 'today' }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'tomorrow' }, 'Завтра'), drop ? h('button', { class: 'ibtn', type: 'button', 'data-mv': 'drop', 'aria-label': 'Убрать из календаря', title: 'Убрать из календаря' }, ic('x', 'ic--s')) : null);
+    const acts = drop => h('div', { class: 'mi__acts' }, h('span', { class: 'mi__l' }, 'Перенести:'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'today' }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'tomorrow' }, 'Завтра'), drop ? h('button', { class: 'sbtn mi__drop', type: 'button', 'data-mv': 'drop' }, 'Убрать из календаря') : null);
     miss.forEach(t => box.append(h('div', { class: 'mi', 'data-id': t.id },
       h('div', { class: 'mi__title' }, t.title),
       h('div', { class: 'mi__meta' }, [t.p ? PRJ[t.p] : 'Дело', weekdayAt(t.day, true) + ', ' + dateLabelAt(t.day), t.moved ? 'переносилась ' + t.moved + ' раза' : ''].filter(Boolean).join(' · ')),
