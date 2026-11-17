@@ -36,11 +36,11 @@ const jget = k => { try { const v = JSON.parse(store.get(k) || '[]'); return new
 const jset = (k, set) => store.set(k, JSON.stringify([...set]));
 const sortSaved = store.get('pj-sort');
 const st = {
-  g: 'all', s: 'all', q: '', view: store.get('pj-view') === 'list' ? 'list' : 'cards',
+  g: 'all', s: 'all', view: store.get('pj-view') === 'list' ? 'list' : 'cards',
   sort: SORTS.some(x => x[0] === sortSaved) ? sortSaved : 'manual',
   fold: jget('pj-fold'), open: jget('pj-open'), dirs: jget('pj-dirs')
 };
-const visible = () => GROUPS.map(([g, l]) => [g, l.filter(p => (st.g === 'all' || st.g === g) && (st.s === 'all' || p.s === st.s) && (!st.q || p.n.toLowerCase().includes(st.q)))
+const visible = () => GROUPS.map(([g, l]) => [g, l.filter(p => (st.g === 'all' || st.g === g) && (st.s === 'all' || p.s === st.s))
   .sort(CMP[st.sort] || (() => 0))]).filter(x => x[1].length);
 
 const FLAGN = { imp: 'Важное', urgent: 'Важное и срочное' };
@@ -80,13 +80,13 @@ function render() {
   $('#pjs').dataset.view = st.view;
   const vis = visible();
   $('#pjs').replaceChildren(...(vis.length ? vis.map(([g, l]) => {
-    const fold = !st.q && st.fold.has(g), lid = 'pg-' + GROUPS.findIndex(x => x[0] === g);
+    const fold = st.fold.has(g), lid = 'pg-' + GROUPS.findIndex(x => x[0] === g);
     return h('section', { class: 'pjg', 'data-g': g, 'data-folded': fold ? '' : null },
       h('div', { class: 'pjg__hd' },
         h('h2', { class: 'pjg__h' }, h('button', { class: 'pjg__tg', type: 'button', 'aria-expanded': String(!fold), 'aria-controls': lid }, ic('chev-d', 'ic--s'), h('span', {}, g), h('span', { class: 'pjg__n', title: word(l.length, 'проект', 'проекта', 'проектов') }, String(l.length)))),
         h('button', { class: 'pjg__add', type: 'button', 'data-g': g, 'aria-label': 'Создать проект в группе «' + g + '»' }, ic('plus', 'ic--s'), 'Новый проект')),
-      h('ul', { class: 'pjg__l', id: lid, hidden: fold }, l.map(card), st.view === 'cards' && st.s === 'all' && !st.q && addCard(g)));
-  }) : [h('p', { class: 'empty' }, st.q ? 'Ничего не найдено по запросу «' + $('#q').value.trim() + '»' : 'Нет проектов по фильтру')]));
+      h('ul', { class: 'pjg__l', id: lid, hidden: fold }, l.map(card), st.view === 'cards' && st.s === 'all' && addCard(g)));
+  }) : [h('p', { class: 'empty' }, 'Нет проектов по фильтру')]));
   $('#grpFilter').replaceChildren(...[['all', 'Все'], ...GROUPS.map(([g]) => [g, g])].map(([k, n]) =>
     h('button', { class: 'navg__a', type: 'button', 'data-g': k, 'aria-current': st.g === k ? 'true' : null }, n)));
   $('#flt').replaceChildren(...[['all', 'Все'], ...STATUSES].map(([k, n]) => h('button', { class: 'chip', type: 'button', 'data-s': k, 'aria-pressed': String(st.s === k) }, k !== 'all' && sdot(k), n)));
@@ -130,8 +130,6 @@ gt.addEventListener('scroll', updMore, { passive: true }); addEventListener('res
 gt.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { st.g = b.dataset.g; render(); } });
 $('#flt').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { st.s = b.dataset.s; render(); } });
 $('#viewSeg').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { st.view = b.dataset.view; store.set('pj-view', st.view); render(); } });
-$('#q').addEventListener('input', e => { st.q = e.target.value.trim().toLowerCase(); $('#qx').hidden = !e.target.value; render(); });
-$('#qx').addEventListener('click', () => { $('#q').value = ''; st.q = ''; $('#qx').hidden = true; render(); $('#q').focus(); });
 const sortBtn = $('#sortBtn');
 sortBtn.addEventListener('click', () => pop.menu(sortBtn, SORTS.map(([k, n]) => ({ label: n, current: st.sort === k, fn: () => { st.sort = k; store.set('pj-sort', k); render(); } })), { align: 'end' }));
 
