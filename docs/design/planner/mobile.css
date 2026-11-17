@@ -47,6 +47,8 @@
   body[data-page=project] .stats .lchart{flex:1 1 100%;min-width:0;max-width:none}
   body[data-page=project] .navg__s{display:none}
   .tr__r{flex-wrap:wrap}
+  body[data-page=project] .tr__grip{display:none}
+  body[data-page=project] .tr__m{padding-left:28px}
   .tr__more{order:2;margin-left:auto}
   .tr__m{order:3}
   .tr__m:not(:has(*)){display:none}
