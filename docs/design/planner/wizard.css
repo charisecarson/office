@@ -91,7 +91,15 @@ textarea.inp{height:auto;min-height:112px;padding:10px 12px;resize:vertical}
 @supports not selector(::-webkit-scrollbar){.wz__b,.wz textarea{scrollbar-width:thin;scrollbar-color:var(--lane-3) transparent}}
 
 /* выбор задач: оценка списком справа */
-.wz__sel{flex:none;width:136px;height:34px;padding:0 8px;font-size:14px}
+.wz__sel{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;flex:none;width:136px;height:34px;padding:0 10px 0 12px;border:0;border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px;transition:background-color .15s}
+.wz__sel:hover,.wz__sel[aria-expanded=true]{background:var(--lane-3)}
+.wz__sel .ic{color:var(--ink-3)}
+.wz__dd{position:fixed;z-index:60;display:grid;gap:2px;min-width:164px;padding:6px;border-radius:14px;background:var(--surface);box-shadow:var(--sh-pop);outline:0}
+.wz__do{display:flex;align-items:center;justify-content:space-between;gap:12px;height:36px;padding:0 10px;border:0;border-radius:9px;background:none;color:var(--ink);font-size:14.5px;text-align:left;transition:background-color .12s}
+.wz__do:hover,.wz__do:focus-visible{background:var(--lane);outline:0}
+.wz__do[aria-selected=true]{font-weight:500}
+.wz__do .ic{color:var(--accent)}
+.wz .inp.wz__newf,.wz .inp.wz__newf:focus{width:calc(100% - 12px);margin:4px 6px 8px;border:0;background:var(--surface);box-shadow:none;outline:0}
 .wz__task{padding:4px 6px}
 .wz__tr{min-height:40px}
 .wz__sec--main .wz__hint{margin-top:-4px}

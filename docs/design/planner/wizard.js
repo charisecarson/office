@@ -91,7 +91,7 @@ const wck = (text, on, fn, meta, lead) => { const c = h('input', { type: 'checkb
 /* ---- экран «Что из прежнего ещё актуально» ---- */
 function screenPrev() {
   const list = h('div', { class: 'wz__list' });
-  const draw = () => list.replaceChildren(...S.prev.map((p, i) => h('div', { class: 'wz__li' }, wck(p.t, p.on, v => { p.on = v; persist(); sw(); }, true), h('small', {}, p.meta))));
+  const draw = () => list.replaceChildren(...S.prev.map((p, i) => h('div', { class: 'wz__li' }, wck(p.t, p.on, v => { p.on = v; persist(); sw(); }, true))));
   const toggle = btn('', 'btn--quiet', () => { const all = S.prev.every(p => p.on); S.prev.forEach(p => { p.on = !all; }); draw(); sw(); persist(); });
   const sw = () => { toggle.textContent = S.prev.every(p => !p.on) ? 'Выбрать все' : 'Снять все'; };
   draw(); sw();
@@ -149,6 +149,36 @@ function impactSec(a) {
   return h('div', { class: 'wz__sec' }, h('h3', {}, 'Что будет, если не сделать?'), h('p', { class: 'wz__hint' }, 'Можно выбрать несколько'), chips, own);
 }
 
+/* ---- свой выпадающий список оценки ---- */
+let dd = null;
+function closeDd(focus) { if (!dd) return; const { el, btn: b } = dd; dd = null; el.remove(); b.setAttribute('aria-expanded', 'false'); if (focus) b.focus(); }
+function estPick(t) {
+  const opts = [[null, 'Без оценки'], ...EST];
+  const label = () => (opts.find(o => o[0] === (t.est || null)) || opts[0])[1];
+  const b = h('button', { class: 'wz__sel', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': 'Оценка: ' + t.n }, h('span', {}, label()), ic('chev-d', 'ic--s'));
+  b.addEventListener('click', () => {
+    if (dd && dd.btn === b) return closeDd(true);
+    closeDd();
+    const el = h('div', { class: 'wz__dd', role: 'listbox', tabindex: -1 }, opts.map(([m, l]) => h('button', { class: 'wz__do', type: 'button', role: 'option', 'aria-selected': String((t.est || null) === m), onclick: () => { t.est = m; b.firstChild.textContent = l; persist(); closeDd(true); } }, l, (t.est || null) === m ? ic('check', 'ic--s') : null)));
+    dlg.append(el); dd = { el, btn: b };
+    const r = b.getBoundingClientRect(), eh = el.offsetHeight;
+    el.style.left = Math.max(8, r.right - el.offsetWidth) + 'px';
+    el.style.top = (r.bottom + 6 + eh > innerHeight - 8 ? Math.max(8, r.top - 6 - eh) : r.bottom + 6) + 'px';
+    b.setAttribute('aria-expanded', 'true');
+    ($('[aria-selected=true]', el) || el.firstChild).focus();
+  });
+  return b;
+}
+dlg.addEventListener('keydown', e => {
+  if (!dd) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDd(true); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const o = $$('.wz__do', dd.el), i = o.indexOf(document.activeElement); o[(i + (e.key === 'ArrowDown' ? 1 : -1) + o.length) % o.length].focus(); }
+  else if (e.key === 'Tab') closeDd();
+});
+dlg.addEventListener('click', e => { if (dd && !e.target.closest('.wz__dd, .wz__sel')) closeDd(); }, true);
+dlg.addEventListener('close', () => closeDd());
+dlg.addEventListener('scroll', () => closeDd(), true);
+
 /* ---- экран оценки: проект или дело ---- */
 function screenRate(i) {
   const list = items(), it = list[i]; if (!it) { go('list'); return; }
@@ -159,19 +189,12 @@ function screenRate(i) {
   const nextFn = () => toRes ? go('result') : !last ? go('rate', i + 1) : n > 1 ? go('deps') : go('result');
   const body = [];
   if (it.kind === 'p') {
-    const sum = h('p', { class: 'wz__hint' }), tasks = h('div', { class: 'wz__tasks' });
-    const hint = () => {
-      const on = a.tasks.filter(t => t.on).length, m = taskMin(a);
-      sum.textContent = 'Выбрано ' + on + ' из ' + a.tasks.length + (m ? ' · примерно ' + fmt(m) : '');
-    };
+    const tasks = h('div', { class: 'wz__tasks' });
     const draw = () => {
       tasks.replaceChildren(...a.tasks.map(t => {
-        const sel = h('select', { class: 'sel wz__sel', 'aria-label': 'Оценка: ' + t.n }, h('option', { value: '' }, 'Без оценки'), EST.map(([m, l]) => h('option', { value: String(m) }, l)));
-        sel.value = t.est ? String(t.est) : '';
-        sel.addEventListener('change', () => { t.est = sel.value ? Number(sel.value) : null; hint(); persist(); });
+        const sel = estPick(t);
         return h('div', { class: 'wz__task' + (t.on ? ' is-on' : '') }, h('div', { class: 'wz__tr' }, wck(t.n, !!t.on, v => { t.on = v; draw(); persist(); }), t.on ? sel : null));
       }), newTask());
-      hint();
     };
     const newTask = () => {
       const b = h('button', { class: 'wz__new', type: 'button' }, ic('plus'), 'Новая задача в этом проекте');
@@ -184,7 +207,7 @@ function screenRate(i) {
       return b;
     };
     draw();
-    body.push(h('div', { class: 'wz__sec wz__sec--main' }, h('h3', {}, 'Какие задачи берёшь?'), sum, tasks), whenSec(a), impactSec(a));
+    body.push(h('div', { class: 'wz__sec wz__sec--main' }, h('h3', {}, 'Какие задачи берёшь?'), tasks), whenSec(a), impactSec(a));
   } else {
     const sel = (label, val, fn, from) => {
       const s = h('select', { class: 'sel', 'aria-label': label }, h('option', { value: '' }, 'Выбери'), EST.map(([m, l]) => h('option', { value: String(m) }, l)));
