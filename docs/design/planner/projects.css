@@ -89,7 +89,6 @@
 .pjs[data-view=cards] .pj :is(.due,.newc,.flb){height:24px;font-size:13px}
 .pjs[data-view=cards] .pj .flb{grid-column:2;grid-row:1;align-self:start}
 .pjs[data-view=cards] .pj .flb[data-f=none]{position:absolute;right:22px;bottom:20px;margin:0}
-.pj .newc{background:var(--lane)}
 .due--none{background:none;padding:0;color:var(--ink-3)}
 .pj--add{min-height:0;padding:0;border:1.5px dashed var(--line-2);background:none;box-shadow:none}
 .pj__add{display:flex;align-items:center;justify-content:center;flex:1;gap:8px;width:100%;min-height:64px;padding:0 16px;border:0;border-radius:inherit;background:none;color:var(--ink-3);font-size:15.5px;transition:background-color .15s,color .15s}

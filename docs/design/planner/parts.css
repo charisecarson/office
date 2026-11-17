@@ -69,7 +69,7 @@
 .flb:hover,.flb[aria-expanded=true]{box-shadow:inset 0 0 0 1px currentColor}
 .flb[data-f=none]{opacity:0}
 :is(.pgi,.pj):is(:hover,:focus-within) .flb[data-f=none],.flb[data-f=none]:focus-visible,.flb[data-f=none][aria-expanded=true]{opacity:.85}
-.newc{display:inline-flex;align-items:center;flex:none;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:999px;background:var(--lane-2);color:var(--ink);font-size:12.5px;font-weight:500;white-space:nowrap}
+.newc{display:inline-flex;align-items:center;flex:none;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:999px;background:var(--lane);color:var(--ink);font-size:12.5px;font-weight:500;white-space:nowrap}
 .newc .ic{width:13px;height:13px;color:var(--accent)}
 .hid{display:inline-grid;place-items:center;flex:none;color:var(--ink-3)}
 .hid .ic{width:15px;height:15px}
