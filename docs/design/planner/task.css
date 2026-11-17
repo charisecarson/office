@@ -4,7 +4,7 @@
 .info{display:grid;gap:10px}
 .stats{display:grid;grid-template-columns:minmax(290px,1.1fr) minmax(300px,1.5fr) minmax(190px,.7fr);gap:10px}
 .stats[hidden]{display:none}
-.setp{display:flex;align-items:center;gap:28px;flex-wrap:wrap;padding:9px 18px;border-radius:var(--r-l);background:var(--surface)}
+.setp{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:9px 18px;border-radius:var(--r-l);background:var(--surface)}
 .setp__i{color:var(--ink-3)}
 .prop{display:grid;gap:2px}
 .prop__l{color:var(--ink-3);font-size:12px;white-space:nowrap}
@@ -101,6 +101,19 @@
 .file__n{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14.5px}
 .file__s{color:var(--ink-3);font-size:13px;white-space:nowrap}
 .file .ibtn{color:var(--ink-3)}
+.fbl{max-width:940px;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1);scroll-margin-top:16px}
+.fbl>summary{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 18px;list-style:none;cursor:pointer;border-radius:var(--r-l)}
+.fbl>summary::-webkit-details-marker{display:none}
+.fbl>summary .ic{color:var(--ink-3);transition:transform .2s var(--ease)}
+.fbl[open]>summary .ic{transform:rotate(90deg)}
+.fbl__t{font-size:17px;font-weight:600}
+.fbl>summary em{color:var(--ink-3);font-size:13.5px;font-style:normal;font-variant-numeric:tabular-nums}
+.fbl__b{display:grid;gap:6px;padding:0 18px 16px}
+.fbl .file{background:var(--lane)}
+.fpill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;background:var(--lane);color:var(--ink-2);font-size:13.5px;font-weight:500;text-decoration:none;transition:background-color .15s,color .15s}
+.fpill:hover{background:var(--lane-2);color:var(--ink)}
+.fpill .ic{width:15px;height:15px}
+.fpill em{color:var(--ink-3);font-style:normal;font-variant-numeric:tabular-nums}
 .drop{display:grid;justify-items:center;gap:3px;margin-top:8px;padding:18px;border:1.5px dashed var(--line-2);border-radius:var(--r);color:var(--ink-2);text-align:center}
 .drop small{color:var(--ink-3)}
 .drop .sbtn{margin-top:8px}
@@ -109,9 +122,9 @@
 @media (max-width:1100px){
   .tab-side{display:inline-flex}
   [data-view=posts] .rcol,[data-view=talk] .rcol{display:none}
-  :is([data-view=check],[data-view=subs],[data-view=files]) :is([data-pane=posts],[data-pane=talk]){display:none}
-  [data-view=check] .rcol section:not([data-pane=check]),[data-view=subs] .rcol section:not([data-pane=subs]),[data-view=files] .rcol section:not([data-pane=files]){display:none}
-  :is([data-view=check],[data-view=subs],[data-view=files]) .rcol{position:static;display:block;width:auto;height:auto;border:0;background:none;order:3}
+  :is([data-view=check],[data-view=subs]) :is([data-pane=posts],[data-pane=talk],[data-pane=files]){display:none}
+  [data-view=check] .rcol section:not([data-pane=check]),[data-view=subs] .rcol section:not([data-pane=subs]){display:none}
+  :is([data-view=check],[data-view=subs]) .rcol{position:static;display:block;width:auto;height:auto;border:0;background:none;order:3}
   .rcol__in{padding:0 var(--pad) var(--pad)}
 }
 @media (max-width:760px){
