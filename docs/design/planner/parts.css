@@ -18,8 +18,8 @@
 .ck input{position:absolute;opacity:0;pointer-events:none}
 .ck i{flex:none;display:grid;place-items:center;width:17px;height:17px;margin-top:2px;border:1.5px solid var(--line-2);border-radius:5px;background:var(--rcol-bg);transition:background-color .15s,border-color .15s}
 .ck i .ic{width:12px;height:12px;stroke-width:2.4;color:var(--on-solid);opacity:0}
-.ck input:checked+i{background:var(--ink-3);border-color:var(--ink-3)}
-.ck input:checked+i .ic{opacity:1}
+.ck input:checked+i{background:var(--lane-2);border-color:var(--lane-3)}
+.ck input:checked+i .ic{opacity:1;color:var(--ink-3)}
 .ck input:checked~span{color:var(--ink-3);text-decoration:line-through}
 .ck input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
 .note{padding:12px 14px;border-radius:16px;background:var(--rcol-blk)}
@@ -34,6 +34,20 @@
 .rcol summary small{color:var(--ink-3);font-size:12.5px;font-weight:400}
 .rcol details>div{display:grid;gap:8px;padding:0 14px 12px}
 @media (max-width:760px){.rcol{position:fixed;z-index:42;inset:0;width:auto;border:0}.addf kbd{display:none}}
+
+.rcg{display:grid;gap:6px}
+.rcg h3{padding:0;font-size:14px;font-weight:500}
+.rcg h3 a{color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--lane-3);text-underline-offset:3px}
+.rck__h{display:flex;align-items:flex-end;gap:2px}
+.rck__h .rb__th{flex:1;min-width:0}
+.rck__b{display:grid;place-items:center;flex:none;width:26px;height:26px;margin-bottom:1px;padding:0;border:0;border-radius:8px;background:none;color:var(--ink-3);transition:background-color .15s,color .15s}
+.rck__b:hover{background:var(--hover);color:var(--ink)}
+.rck__b .ic{transition:transform .2s var(--ease)}
+.rck__b[aria-expanded=true] .ic{transform:rotate(180deg)}
+.rck__l{display:grid;gap:0;padding:2px 0 0;font-size:14.5px}
+.rck__l .ck{padding:3px 0}
+.rck__l .ck:has(input:checked){opacity:.6}
+.rck__l .ck input:checked~span{color:var(--ink-2)}
 
 /* ---------- Статус, метки, срок ---------- */
 .st{display:inline-grid;place-items:center;flex:none;width:24px;height:26px;margin:0 -2px;padding:0;border:0;border-radius:6px;background:none;transition:background-color .15s}
@@ -55,7 +69,7 @@
 .flb:hover,.flb[aria-expanded=true]{box-shadow:inset 0 0 0 1px currentColor}
 .flb[data-f=none]{opacity:0}
 :is(.pgi,.pj):is(:hover,:focus-within) .flb[data-f=none],.flb[data-f=none]:focus-visible,.flb[data-f=none][aria-expanded=true]{opacity:.85}
-.newc{display:inline-flex;align-items:center;flex:none;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:999px;background:var(--lane-2);color:var(--ink);font-size:12.5px;font-weight:500;white-space:nowrap}
+.newc{display:inline-flex;align-items:center;flex:none;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:999px;background:var(--lane);color:var(--ink);font-size:12.5px;font-weight:500;white-space:nowrap}
 .newc .ic{width:13px;height:13px;color:var(--accent)}
 .hid{display:inline-grid;place-items:center;flex:none;color:var(--ink-3)}
 .hid .ic{width:15px;height:15px}
@@ -134,6 +148,10 @@ button.pc.pc--red:hover{background:var(--red-bg-h)}
 .fld>label,.fld>legend{padding:0;color:var(--ink-2);font-size:13.5px}
 .dlg__f{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:18px 24px 22px}
 .dlg__f .btn--line{margin-left:auto}
+#np .inp:focus{border-color:transparent;background:var(--field);box-shadow:inset 0 0 0 1px var(--line-2)}
+#np-g .chip{background:none;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+#np-g .chip:hover{background:var(--hover);color:var(--ink)}
+#np-g .chip[aria-pressed=true]{background:var(--accent-bg);box-shadow:none;color:var(--accent)}
 
 /* ---------- Плашка навигации: разделы сверху, фильтры снизу ---------- */
 .navg{overflow:hidden;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--sh-1)}
@@ -152,3 +170,4 @@ button.pc.pc--red:hover{background:var(--red-bg-h)}
 .tgl{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--lane-2);color:var(--ink-2);font-size:14px;transition:background-color .15s}
 .tgl:hover{background:var(--lane-3);color:var(--ink)}
 .tgl .ic{width:17px;height:17px}
+.top2__a :is(.tgl,.btn){gap:8px;height:38px;padding:0 18px;font-size:15px}

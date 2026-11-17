@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="cold")document.documentElement.dataset.theme=t}catch{}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Проекты</title>
+<title>Все проекты</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
@@ -25,7 +25,7 @@
 
   <header class="top2">
     <div class="top2__t">
-      <h1 class="period">Проекты</h1>
+      <h1 class="period">Все проекты</h1>
       <p class="top2__m" id="meta"></p>
     </div>
     <div class="top2__a">
@@ -36,10 +36,15 @@
   </header>
 
   <div class="navg" role="group" aria-label="Группы и фильтры">
-    <div class="navg__t" id="grpFilter"></div>
+    <div class="navg__top">
+      <div class="navg__t" id="grpFilter" role="group" aria-label="Группы"></div>
+      <div class="navg__s">
+        <label class="srch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Поиск по проектам" aria-label="Поиск по проектам" autocomplete="off" maxlength="100"><button class="srch__x" type="button" id="qx" aria-label="Очистить поиск" hidden><svg class="ic ic--s" aria-hidden="true"><use href="#i-x"/></svg></button></label>
+        <button class="chip" type="button" id="sortBtn" aria-haspopup="menu" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-sort"/></svg><span id="sortT">Сортировка</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+      </div>
+    </div>
     <div class="navg__f">
-      <span class="navg__l" id="fltL">Показать:</span>
-      <div class="chips" id="flt" role="group" aria-labelledby="fltL"></div>
+      <div class="chips" id="flt" role="group" aria-label="Статус"></div>
       <div class="seg" role="group" aria-label="Вид" id="viewSeg"><button type="button" data-view="cards" aria-pressed="true"><svg class="ic ic--s" aria-hidden="true"><use href="#i-grid"/></svg>Карточки</button><button type="button" data-view="list" aria-pressed="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-list"/></svg>Список</button></div>
     </div>
   </div>
@@ -63,7 +68,7 @@
       <div class="fld"><label for="np-n">Название</label><input class="inp" id="np-n" maxlength="255" required autocomplete="off" placeholder="Например, Сайт для кофейни"></div>
       <fieldset class="fld"><legend>Группа</legend><div class="chips" id="np-g"></div></fieldset>
     </div>
-    <div class="dlg__f"><button class="btn btn--line" type="button" data-close>Отменить</button><button class="btn btn--primary" type="submit">Создать проект</button></div>
+    <div class="dlg__f"><button class="btn btn--line" type="button" data-close>Отменить</button><button class="btn btn--ink" type="submit">Создать проект</button></div>
   </form>
 </dialog>
 

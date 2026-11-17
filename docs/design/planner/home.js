@@ -1,7 +1,7 @@
 /* Главная: статистика, быстрая запись, дела на сегодня, проекты в работе. Данные условные, «сейчас» — 18 ноября 2026, 20:40. */
 (() => {
 'use strict';
-const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead } = window.UI;
+const { $, $$, h, ic, store, toast, STATUSES, stBtn, sdot, flagBtn, newBadge, taskHead, ck, rck } = window.UI;
 const now = new Date(2026, 10, 18, 20, 40);
 /* Приветствие по времени суток; для просмотра макета час можно задать в адресе: home.html?h=3 */
 const NAME = 'Имя';
@@ -93,8 +93,6 @@ function renderStats(done, work) {
 /* ---- проекты в работе ---- */
 const PR = [['Сайт студии «Лён»', 'in_progress', 6, 25, 'project.html', 2, 'urgent'], ['Фирменный стиль кофейни', 'in_progress', 5, 12, null, 1], ['Онлайн-офис', 'in_progress', 14, 31],
 ];
-const pw = n => n + (n % 10 === 1 && n % 100 !== 11 ? ' проект' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' проекта' : ' проектов');
-$('#prN').textContent = pw(PR.length);
 $('#prList').replaceChildren(...PR.map(([n, s, d, t, href, nw, f]) => h('li', { class: 'pgi' },
   h('div', { class: 'pgi__t' }, stBtn(s), h(href ? 'a' : 'button', { class: 'pgi__n', type: href ? null : 'button', href: href || null, 'data-stub': href ? null : 'Макет проекта показан на примере «Сайт студии «Лён»»' }, n), flagBtn(f || 'none')),
   h('div', { class: 'pgi__p' }, nw ? newBadge(nw) : null, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.round(d / t * 100) + '%' })), d + '/' + t))));
@@ -138,26 +136,15 @@ $('#quick').addEventListener('submit', e => {
   const imp = $('.chip[aria-pressed=true]', qimp)?.dataset.f;
   const when = qDate ? fmtDate(qDate.d, qDate.t) : $('.chip[aria-pressed=true]', qch).textContent;
   if (when === 'На сегодня') { TODAY.push({ n: v, s: 'none', p: qProject || undefined, f: imp || undefined, t: 'без времени' }); renderToday(); }
+  $('#qdlg').close();
   toast('Добавлено: ' + v + ' (' + when.toLowerCase() + (qProject ? ', ' + qProject : '') + (imp ? ', ' + $('.chip[aria-pressed=true]', qimp).textContent.toLowerCase() : '') + ')'); $('#qi').value = ''; $$('.chip', qimp).forEach(x => x.setAttribute('aria-pressed', 'false'));
 });
-
-/* новый проект */
-$('#np-g').replaceChildren(...window.UI.PROJECTS.map(([g], i) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(i === 0) }, g)));
-$('#np-g').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $$('#np-g .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-$('#npf').addEventListener('submit', () => { const n = $('#np-n').value.trim(); if (n) toast('Проект «' + n + '» создан (в макете не сохраняется)'); $('#npf').reset(); });
 
 /* ---- правая колонка ---- */
 const side = $('#rcol'), sb = $('#sideToggle');
 function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
-const ck = (t, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: on }), h('i', {}, ic('check')), h('span', {}, t));
-const rck = (head, name, items) => {
-  const b = h('button', { class: 'rck__b', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Чек-лист «' + name + '»: свернуть', title: 'Свернуть' }, ic('chev-d', 'ic--s'));
-  const l = h('div', { class: 'rck__l' }, items);
-  b.addEventListener('click', () => { const on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(on)); l.hidden = !on; b.title = on ? 'Свернуть' : 'Развернуть'; b.setAttribute('aria-label', 'Чек-лист «' + name + '»: ' + (on ? 'свернуть' : 'развернуть')); });
-  return h('div', { class: 'rck' }, h('div', { class: 'rck__h' }, head, b), l);
-};
 $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 'project.html' }, 'Сайт студии «Лён»')),
   rck(taskHead('in_progress', 'Вёрстка', 'Страница контактов', 1, 3, 'task.html'), 'Страница контактов', [ck('Форма заявки', true), ck('Карта проезда', false), ck('Проверить на телефоне', false)])));
 
@@ -165,7 +152,7 @@ $('#rcl').replaceChildren(h('div', { class: 'rcg' }, h('h3', {}, h('a', { href: 
 const sBtn = $('#statsBtn');
 function setStats(on) {
   $('#stats').hidden = !on; sBtn.setAttribute('aria-expanded', String(on));
-  const t = on ? 'Скрыть статистику' : 'Показать статистику'; sBtn.title = t; sBtn.setAttribute('aria-label', t);
+  sBtn.querySelector('span').textContent = on ? 'Скрыть статистику' : 'Показать статистику';
   sBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   store.set('planner.stats', on ? '1' : '0');
 }

@@ -38,7 +38,8 @@
       <h1 class="period" id="greet">Добрый день</h1>
     </div>
     <div class="top2__a">
-      <button class="ibtn ibtn--seg" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats" aria-label="Скрыть статистику" title="Скрыть статистику"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></button>
+      <button class="btn btn--ink" type="button" id="addTaskBtn" data-dialog="qdlg"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Добавить задачу</button>
+      <button class="tgl" type="button" id="statsBtn" aria-expanded="true" aria-controls="stats"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Скрыть статистику</span></button>
       <button class="ibtn" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol" aria-label="Не сделано и чек-листы" title="Не сделано и чек-листы"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg></button>
     </div>
   </header>
@@ -48,28 +49,11 @@
       <div class="today__h"><h2 id="td-t">На сегодня</h2><span id="tdN"></span><a class="sbtn today__cal" href="calendar.html"><svg class="ic ic--s" aria-hidden="true"><use href="#i-calendar"/></svg>Открыть календарь</a></div>
       <ul class="today__l" id="tdList"></ul>
     </section>
-    <form class="quick" id="quick" role="search" aria-labelledby="qh">
-      <h2 class="quick__h" id="qh">Добавить задачу</h2>
-      <button class="chip chip--menu" type="button" id="qpBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Проект: без проекта. Изменить"><svg class="ic ic--s" aria-hidden="true"><use href="#i-projects"/></svg><span id="qpT">Без проекта</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
-      <label class="quick__f"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="qi" placeholder="Что нужно сделать?" autocomplete="off" aria-label="Что нужно сделать"><kbd>Enter</kbd></label>
-      <div class="chips" role="group" aria-label="Когда" id="qWhen">
-        <button class="chip" type="button" aria-pressed="true">На сегодня</button>
-        <button class="chip" type="button" aria-pressed="false">На завтра</button>
-        <button class="chip" type="button" aria-pressed="false">Без даты</button>
-        <button class="chip" type="button" id="qdBtn" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-calendar"/></svg><span id="qdT">Дата и время</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
-      </div>
-      <div class="chips" role="group" aria-label="Важность" id="qImp">
-        <button class="chip" type="button" data-f="imp" aria-pressed="false">Важное</button>
-        <button class="chip" type="button" data-f="urgent" aria-pressed="false">Важное и срочное</button>
-      </div>
-      <button class="btn btn--ink quick__go" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button>
-    </form>
+    <section class="today" aria-labelledby="pr-t">
+      <div class="today__h"><h2 id="pr-t">Проекты в работе</h2><div class="today__acts"><a class="sbtn" href="projects.html"><svg class="ic ic--s" aria-hidden="true"><use href="#i-grid"/></svg>Все проекты</a></div></div>
+      <ul class="pgrid" id="prList"></ul>
+    </section>
   </div>
-
-  <section class="today" aria-labelledby="pr-t">
-    <div class="today__h"><h2 id="pr-t">Проекты в работе</h2><span id="prN"></span><div class="today__acts"><button class="sbtn" type="button" data-dialog="np"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Создать проект</button><a class="sbtn" href="projects.html"><svg class="ic ic--s" aria-hidden="true"><use href="#i-grid"/></svg>Все проекты</a></div></div>
-    <ul class="pgrid" id="prList"></ul>
-  </section>
 </main>
 
 <aside class="rcol" id="rcol" aria-label="Не сделано и чек-листы">
@@ -85,14 +69,22 @@
   </div>
 </aside>
 
-<dialog id="np" aria-labelledby="np-t">
-  <form method="dialog" id="npf">
-    <div class="dlg">
-      <h2 id="np-t">Новый проект</h2>
-      <div class="fld"><label for="np-n">Название</label><input class="inp" id="np-n" maxlength="255" required autocomplete="off" placeholder="Например, Сайт для кофейни"></div>
-      <fieldset class="fld"><legend>Группа</legend><div class="chips" id="np-g"></div></fieldset>
+<dialog id="qdlg" aria-labelledby="qh">
+  <form class="quick" id="quick" aria-labelledby="qh">
+    <div class="quick__t"><h2 class="quick__h" id="qh">Добавить задачу</h2><button class="ibtn" type="button" data-close aria-label="Закрыть" title="Закрыть"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <button class="chip chip--menu" type="button" id="qpBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Проект: без проекта. Изменить"><svg class="ic ic--s" aria-hidden="true"><use href="#i-projects"/></svg><span id="qpT">Без проекта</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+    <label class="quick__f"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="qi" placeholder="Что нужно сделать?" autocomplete="off" aria-label="Что нужно сделать" autofocus><kbd>Enter</kbd></label>
+    <div class="chips" role="group" aria-label="Когда" id="qWhen">
+      <button class="chip" type="button" aria-pressed="true">На сегодня</button>
+      <button class="chip" type="button" aria-pressed="false">На завтра</button>
+      <button class="chip" type="button" aria-pressed="false">Без даты</button>
+      <button class="chip" type="button" id="qdBtn" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-calendar"/></svg><span id="qdT">Дата и время</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
     </div>
-    <div class="dlg__f"><button class="btn btn--line" type="button" data-close>Отменить</button><button class="btn btn--primary" type="submit">Создать проект</button></div>
+    <div class="chips" role="group" aria-label="Важность" id="qImp">
+      <button class="chip" type="button" data-f="imp" aria-pressed="false">Важное</button>
+      <button class="chip" type="button" data-f="urgent" aria-pressed="false">Важное и срочное</button>
+    </div>
+    <button class="btn btn--ink quick__go" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button>
   </form>
 </dialog>
 
