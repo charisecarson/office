@@ -96,3 +96,80 @@ const rck = (head, name, items) => {
 
 Object.assign(window.UI, { pop: { open: openPop, close: closePop, menu }, STATUSES, setStatus, stBtn, stIcon, flagBtn, newBadge, hidIcon, taskHead, ck, rck });
 })();
+
+/* Фокус-сессия: общая для всех экранов, состояние в localStorage. Плашка сверху правой колонки, если она на экране; иначе плавающая. */
+(() => {
+'use strict';
+const { $, h, ic, store, toast, NS } = window.UI;
+const KEY = 'planner.focus', MIN = 5, MAX = 45;
+const base = document.title;
+let state = null, ui = null, timer = 0;
+const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const stage = p => p >= 1 ? 4 : p >= .75 ? 3 : p >= .5 ? 2 : p >= .25 ? 1 : 0;
+function load() { try { const v = JSON.parse(store.get(KEY)); return v && Number.isFinite(v.start) && Number.isFinite(v.end) && v.end > v.start && v.end - v.start <= MAX * 60000 && typeof v.title === 'string' ? { title: v.title.slice(0, 300), url: v.url === 'task.html' ? 'task.html' : null, start: v.start, end: v.end, miss: Math.max(0, v.miss | 0) } : null; } catch { return null; } }
+function save(v) { state = v; if (v) store.set(KEY, JSON.stringify(v)); else store.set(KEY, ''); }
+function plant() {
+  const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 32 40'); s.setAttribute('class', 'focus__plant'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M8 37h16" class="focus__ground"/><path d="M16 37V13" class="focus__stem" pathLength="100"/><ellipse cx="10.5" cy="27" rx="5" ry="2.6" transform="rotate(-28 10.5 27)" class="focus__leaf focus__leaf--1"/><ellipse cx="21.5" cy="21" rx="5" ry="2.6" transform="rotate(28 21.5 21)" class="focus__leaf focus__leaf--2"/><ellipse cx="10.5" cy="16" rx="4.4" ry="2.3" transform="rotate(-28 10.5 16)" class="focus__leaf focus__leaf--3"/><circle cx="16" cy="10" r="4" class="focus__bloom"/>';
+  return s;
+}
+function build() {
+  const time = h('div', { class: 'focus__time' }, '00:00'), task = h('a', { class: 'focus__task' });
+  const stop = h('button', { class: 'ibtn focus__stop', type: 'button', 'aria-label': 'Остановить сессию', title: 'Остановить сессию' }, ic('x', 'ic--s'));
+  const miss = h('button', { class: 'fbtn', type: 'button' }), thought = h('button', { class: 'fbtn', type: 'button' }, 'Мысль мешает');
+  const run = h('div', { class: 'focus__run' }, miss, thought);
+  const area = h('textarea', { class: 'inp focus__area', rows: 3, maxlength: 2000, placeholder: 'Что мешает? Запишу постом в задаче', 'aria-label': 'Мысль, которая мешает' });
+  const cancel = h('button', { class: 'fbtn', type: 'button' }, 'Отмена');
+  const form = h('form', { class: 'focus__thought' }, area, h('div', { class: 'focus__row' }, h('button', { class: 'fbtn fbtn--ink', type: 'submit' }, 'Отложить'), cancel));
+  form.hidden = true;
+  const sel = h('select', { class: 'sel', 'aria-label': 'Сколько минут ещё' }); for (let m = MIN; m <= MAX; m += 5) sel.append(new Option(m + ' мин', String(m))); sel.value = '25';
+  const again = h('button', { class: 'fbtn fbtn--ink', type: 'button' }, 'Продолжить ещё'), fin = h('button', { class: 'fbtn', type: 'button' }, 'Закончить');
+  const done = h('div', { class: 'focus__done' }, h('p', { class: 'focus__msg', role: 'status' }, 'Время вышло. Передохни: посмотри вдаль, сделай три длинных выдоха или выпей воды.'), h('div', { class: 'focus__row' }, again, sel, fin));
+  done.hidden = true;
+  const root = h('aside', { class: 'focus', 'aria-label': 'Фокус-сессия' }, h('div', { class: 'focus__head' }, plant(), h('div', { class: 'focus__text' }, time, task), stop), run, form, done);
+  root.hidden = true; document.body.append(root);
+  miss.addEventListener('click', () => { if (state) { save({ ...state, miss: state.miss + 1 }); render(); } });
+  thought.addEventListener('click', () => { form.hidden = !form.hidden; if (!form.hidden) area.focus(); });
+  cancel.addEventListener('click', () => { form.hidden = true; });
+  area.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener('submit', e => { e.preventDefault(); if (!area.value.trim()) return; area.value = ''; form.hidden = true; toast('Мысль отложена: добавлена постом в задачу (в макете не сохраняется)'); });
+  stop.addEventListener('click', end); fin.addEventListener('click', end);
+  again.addEventListener('click', () => { const now = Date.now(); save({ ...state, start: now, end: now + Number(sel.value) * 60000 }); render(); });
+  return { root, time, task, run, miss, form, done };
+}
+function place() {
+  if (!ui) return;
+  const rc = document.getElementById('rcol'), inner = rc && rc.querySelector('.rcol__in');
+  const side = inner && !rc.hidden && getComputedStyle(rc).display !== 'none' && getComputedStyle(rc).position !== 'fixed';
+  if (side) { if (inner.firstElementChild !== ui.root) inner.prepend(ui.root); }
+  else if (ui.root.parentElement !== document.body) document.body.append(ui.root);
+  ui.root.classList.toggle('focus--side', !!side);
+}
+function end() { save(null); render(); }
+function render() {
+  if (!state) { if (ui) ui.root.hidden = true; document.title = base; clearInterval(timer); timer = 0; return; }
+  ui ??= build(); place();
+  const now = Date.now(), left = state.end - now, over = left <= 0, p = Math.min(1, Math.max(0, (now - state.start) / (state.end - state.start)));
+  ui.root.hidden = false; ui.root.dataset.stage = String(stage(p)); ui.root.dataset.over = String(over); ui.root.style.setProperty('--p', String(p));
+  ui.time.textContent = over ? '00:00' : clock(left);
+  ui.task.textContent = state.title || 'Фокус без задачи';
+  if (state.url) ui.task.href = state.url; else ui.task.removeAttribute('href');
+  ui.miss.textContent = state.miss ? 'Внимание ушло · ' + state.miss : 'Внимание ушло';
+  ui.run.hidden = over || !state.url; ui.done.hidden = !over;
+  if (over || !state.url) ui.form.hidden = true;
+  document.title = over ? (Math.floor(now / 1000) % 2 ? '⏰ Время вышло' : base) : clock(left) + ' · ' + base;
+  if (!timer) timer = setInterval(render, 1000);
+}
+function start(minutes, title, url) {
+  if (state) { toast('Фокус-сессия уже идёт. Закончи её в окошке сессии.'); return; }
+  const now = Date.now(); save({ title, url, start: now, end: now + minutes * 60000, miss: 0 }); render();
+}
+window.UI.focus = { start };
+state = load();
+addEventListener('resize', place);
+addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
+const rc = document.getElementById('rcol');
+if (rc) new MutationObserver(place).observe(rc, { attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+render();
+})();

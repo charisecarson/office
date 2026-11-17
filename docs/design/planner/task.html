@@ -25,14 +25,14 @@
   <div class="info" id="info">
     <section class="setp" aria-label="Свойства задачи">
       <div class="setp__p">
-        <div class="prop"><span class="prop__l">Статус</span><button class="prop__v" type="button" id="chipS" data-s="in_progress" aria-haspopup="menu" aria-expanded="false"><span class="sdot" data-s="in_progress" aria-hidden="true"></span><span class="mchip__t">В работе</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-        <div class="prop"><span class="prop__l">Метка</span><button class="prop__v" type="button" id="chipF" data-f="urgent" aria-haspopup="menu" aria-expanded="false"><span class="mchip__t">Важное и срочное</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-        <div class="prop"><span class="prop__l">Срок</span><button class="prop__v" type="button" id="pDue" aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-clock"/></svg><span>сегодня</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-        <div class="prop"><span class="prop__l">Оценка</span><button class="prop__v" type="button" id="pEst" aria-haspopup="menu" aria-expanded="false"><span>3 ч</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
-        <div class="prop"><span class="prop__l">Клиентам</span><button class="swt swt--v" type="button" id="hideBtn" role="switch" aria-checked="true"><i></i><span>Видна</span></button></div>
+        <div class="prop"><span class="prop__l">Статус</span><button class="prop__v prop__v--w" style="--w:128px" type="button" id="chipS" data-s="in_progress" aria-haspopup="menu" aria-expanded="false"><span class="sdot" data-s="in_progress" aria-hidden="true"></span><span class="prop__t"><span class="mchip__t">В работе</span></span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Метка</span><button class="prop__v prop__v--w" style="--w:176px" type="button" id="chipF" data-f="urgent" aria-haspopup="menu" aria-expanded="false"><span class="prop__t"><span class="mchip__t">Важное и срочное</span></span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Срок</span><button class="prop__v prop__v--w" style="--w:132px" type="button" id="pDue" aria-haspopup="dialog" aria-expanded="false"><svg class="ic ic--s" aria-hidden="true"><use href="#i-clock"/></svg><span class="prop__t">сегодня</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Оценка</span><button class="prop__v prop__v--w" style="--w:112px" type="button" id="pEst" aria-haspopup="menu" aria-expanded="false"><span class="prop__t">3 ч</span><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg></button></div>
+        <div class="prop"><span class="prop__l">Клиентам</span><button class="swt swt--v swt--w" style="--w:140px" type="button" id="hideBtn" role="switch" aria-checked="true"><i></i><span>Видна</span></button></div>
       </div>
       <div class="setp__b">
-        <button class="tgl" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg><span>Чек-лист, подзадачи, файлы</span></button>
+        <button class="tgl" type="button" id="sideToggle" aria-pressed="true" aria-expanded="true" aria-controls="rcol"><svg class="ic" aria-hidden="true"><use href="#i-panel-r"/></svg><span>Свернуть колонку</span></button>
       </div>
     </section>
   </div>
@@ -57,14 +57,19 @@
       <div class="navg__t" id="tabs" role="group" aria-label="Разделы">
         <button class="navg__a" type="button" data-v="posts" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Посты<em id="nPosts">4</em></button>
         <button class="navg__a" type="button" data-v="talk"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>Обсуждение<em id="nTalk">3</em><span class="newc" id="tabNew" title="Новых комментариев клиента: 1"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg>1 новый</span></button>
+        <button class="navg__a" type="button" data-v="files"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>Файлы<em id="nFiles">2</em></button>
         <button class="navg__a tab-side" type="button" data-v="check"><svg class="ic" aria-hidden="true"><use href="#i-checks"/></svg>Чек-лист<em id="nCheck">2/7</em></button>
         <button class="navg__a tab-side" type="button" data-v="subs"><svg class="ic" aria-hidden="true"><use href="#i-subs"/></svg>Подзадачи<em id="nSubs">1/3</em></button>
-        <button class="navg__a tab-side" type="button" data-v="files"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>Файлы<em id="nFiles">2</em></button>
+        
       </div>
     </div>
     <div class="navg__f" data-pane="posts">
       <div class="chips" id="pf" role="group" aria-label="Показать посты"><button class="chip" type="button" data-k="all" aria-pressed="true">Все посты</button><button class="chip" type="button" data-k="cl" aria-pressed="false">Для клиентов</button><button class="chip" type="button" data-k="me" aria-pressed="false">Только для меня</button></div>
       <button class="sbtn pf__last" type="button" id="lastPost"><svg class="ic ic--s" aria-hidden="true"><use href="#i-chev-d"/></svg>К последнему посту</button>
+    </div>
+    <div class="navg__f" data-pane="files">
+      <span class="navg__l" id="flL">Все файлы задачи</span>
+      <button class="sbtn pf__last" type="button" data-stub="Выбор файла — вне макета"><svg class="ic ic--s" aria-hidden="true"><use href="#i-plus"/></svg>Выбрать файлы</button>
     </div>
     <div class="navg__f" data-pane="talk">
       <span class="navg__l" id="tkL">Новых: 1</span>
@@ -121,20 +126,20 @@
     <div class="talk__new"><label class="sr" for="cm">Комментарий</label><textarea class="inp" id="cm" rows="3" placeholder="Написать комментарий"></textarea>
       <div class="talk__f"><span>Ctrl + Enter — отправить. Видят клиенты проекта.</span><button class="btn btn--ink" type="button" id="cmSend">Отправить</button></div></div>
   </section>
+
+  <section class="filesv" id="files" data-pane="files" aria-label="Файлы">
+    <div class="files" id="fl"></div>
+    <div class="drop"><span>Перетащи файлы сюда</span><small>до 20 МБ каждый</small><button class="sbtn" type="button" data-stub="Выбор файла — вне макета">Выбрать файлы</button></div>
+  </section>
 </main>
 
-<aside class="rcol" id="rcol" aria-label="Чек-лист, подзадачи и файлы">
+<aside class="rcol" id="rcol" aria-label="Чек-лист и подзадачи">
   <div class="rcol__in">
     <div class="cls" id="cls" data-pane="check"></div>
     <section aria-labelledby="sb-t" data-pane="subs">
       <div class="rb__h"><h2 id="sb-t">Подзадачи</h2><span class="rb__c" id="subsC"></span></div>
       <div class="subs" id="subs"></div>
       <label class="addf"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><input id="subAdd" placeholder="Новая подзадача" aria-label="Новая подзадача"><kbd>Enter</kbd></label>
-    </section>
-    <section aria-labelledby="fl-t" data-pane="files" id="files">
-      <div class="rb__h"><h2 id="fl-t">Файлы</h2><span class="rb__c" id="filesC"></span></div>
-      <div class="files" id="fl"></div>
-      <div class="drop"><span>Перетащи файлы сюда</span><small>до 20 МБ каждый</small><button class="sbtn" type="button" data-stub="Выбор файла — вне макета">Выбрать файлы</button></div>
     </section>
   </div>
 </aside>

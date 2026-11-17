@@ -23,7 +23,7 @@ const ask = (title, text, ok) => new Promise(res => {
 });
 
 /* ---- разделы: на узком экране сюда же переезжают чек-лист, подзадачи и файлы ---- */
-const SIDE = ['check', 'subs', 'files'], wide = matchMedia('(min-width:1101px)');
+const SIDE = ['check', 'subs'], wide = matchMedia('(min-width:1101px)');
 let tkTimer = 0;
 function setView(v) {
   if (wide.matches && SIDE.includes(v)) v = 'posts';
@@ -197,7 +197,7 @@ function renderFiles() {
       h('span', { class: 'file__s' }, f.s, f.post ? [', ', h('a', { href: '#' + f.post, onclick: ev => { ev.preventDefault(); goPost(f.post); } }, 'в посте')] : null)),
     h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Скачать «' + f.n + '»', title: 'Скачать', 'data-stub': 'Скачивание — вне макета' }, ic('open')),
     h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Удалить файл «' + f.n + '»', title: 'Удалить файл', onclick: async () => { if (await ask('Удалить файл?', '«' + f.n + '» будет удалён из задачи.', 'Удалить')) { FILES.splice(i, 1); renderFiles(); toast('Файл удалён (в макете не сохраняется)'); } } }, ic('trash')))));
-  $('#nFiles').textContent = FILES.length; $('#filesC').textContent = FILES.length ? String(FILES.length) : '';
+  $('#nFiles').textContent = FILES.length; $('#flL').textContent = FILES.length ? 'Все файлы задачи: ' + FILES.length : 'Файлов пока нет';
 }
 
 /* ---- быстрый переход по задачам направления ---- */
@@ -223,7 +223,7 @@ $('#chipF').addEventListener('click', e => {
 const MON = ['янв.', 'февр.', 'марта', 'апр.', 'мая', 'июня', 'июля', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
 const TODAY = '2026-11-17';
 function dayLabel(v) {
-  if (!v) return 'не задан';
+  if (!v) return 'Без срока';
   const t = Date.parse(TODAY), d = Date.parse(v), k = Math.round((d - t) / 864e5);
   if (k === 0) return 'сегодня'; if (k === 1) return 'завтра';
   const [y, m, dd] = v.split('-').map(Number); return dd + ' ' + MON[m - 1] + (y !== 2026 ? ' ' + y : '');
@@ -231,39 +231,32 @@ function dayLabel(v) {
 let due = TODAY;
 $('#pDue').addEventListener('click', e => {
   const b = e.currentTarget, inp = h('input', { class: 'inp', type: 'date', value: due, 'aria-label': 'Срок задачи' });
-  const set = v => { due = v; $('span', b).textContent = dayLabel(v); pop.close(); toast(v ? 'Срок: ' + dayLabel(v) : 'Срок убран'); };
+  const set = v => { due = v; $('.prop__t', b).textContent = dayLabel(v); pop.close(); toast(v ? 'Срок: ' + dayLabel(v) : 'Срок убран'); };
   pop.open(b, h('form', { class: 'dpop', 'aria-label': 'Срок задачи', onsubmit: ev => { ev.preventDefault(); if (!inp.value) { toast('Выбери дату'); return; } set(inp.value); } },
     inp, h('div', { class: 'dpop__f' },
       due ? h('button', { class: 'sbtn', type: 'button', onclick: () => set('') }, 'Убрать срок') : h('span'),
       h('button', { class: 'sbtn sbtn--ink', type: 'submit' }, 'Сохранить'))));
 });
-const EST = ['15 минут', '30 минут', '1 час', '2 часа', '4 часа', 'День (8 часов)'];
+const EST = [['15 минут', '15 мин'], ['30 минут', '30 мин'], ['1 час', '1 ч'], ['2 часа', '2 ч'], ['4 часа', '4 ч'], ['День (8 часов)', '8 ч']];
 $('#pEst').addEventListener('click', e => {
-  const b = e.currentTarget, cur = $('span', b).textContent, none = cur === 'Без оценки';
-  pop.menu(b, [...EST.map(n => ({ label: n, current: cur === n, fn: () => { $('span', b).textContent = n; } })),
+  const b = e.currentTarget, t = $('.prop__t', b), cur = t.textContent;
+  pop.menu(b, [...EST.map(([n, k]) => ({ label: n, current: cur === k, fn: () => { t.textContent = k; } })),
     { label: 'Другая…', fn: () => toast('Своя оценка — вне макета') }, '-',
-    { label: 'Без оценки', current: none, fn: () => { $('span', b).textContent = 'Без оценки'; } }]);
+    { label: 'Без оценки', current: cur === 'Без оценки', fn: () => { t.textContent = 'Без оценки'; } }]);
 });
 /* видимость для клиентов; ?hid=dir — скрыта через направление, переключатель недоступен */
 const hb = $('#hideBtn');
 function hideState(on) { hb.setAttribute('aria-checked', String(on)); $('span', hb).textContent = on ? 'Видна' : 'Скрыта'; }
 if (new URLSearchParams(location.search).get('hid') === 'dir') {
-  hb.setAttribute('aria-checked', 'false'); hb.disabled = true; $('span', hb).textContent = 'Скрыта вместе с направлением';
+  hb.setAttribute('aria-checked', 'false'); hb.disabled = true; $('span', hb).textContent = 'Скрыта: направление';
   hb.title = 'Направление скрыто от клиентов: клиент не видит ни задачу, ни посты, ни чек-листы, ни файлы';
 } else {
   hb.addEventListener('click', () => { const on = hb.getAttribute('aria-checked') !== 'true'; hideState(on); toast(on ? 'Задача снова видна клиентам' : 'Задача скрыта от клиентов'); });
 }
 
-/* ---- фокус ---- */
-let mins = 25, timer = null, left = 0;
-const go = $('#focusGo'), gt = $('#focusT');
-const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-function stopFocus(msg) { clearInterval(timer); timer = null; go.classList.remove('is-run'); gt.textContent = 'Фокус'; go.querySelector('use').setAttribute('href', '#i-play'); if (msg) toast(msg); }
-go.addEventListener('click', () => {
-  if (timer) { stopFocus('Фокус остановлен'); return; }
-  left = mins * 60; gt.textContent = fmt(left) + ' · Остановить'; go.classList.add('is-run'); go.querySelector('use').setAttribute('href', '#i-x');
-  timer = setInterval(() => { left--; if (left <= 0) stopFocus('Время вышло. Передохни: посмотри вдаль и выпей воды.'); else gt.textContent = fmt(left) + ' · Остановить'; }, 1000);
-});
+/* ---- фокус: плашка сверху правой колонки (parts.js), кнопки выбора времени и старта остаются ---- */
+let mins = 25;
+$('#focusGo').addEventListener('click', () => window.UI.focus.start(mins, $('#title').textContent.trim() || 'Задача', 'task.html'));
 $('#focusDur').addEventListener('click', e => pop.menu(e.currentTarget, [5, 10, 15, 20, 25, 30, 35, 40, 45].map(m => ({ label: m + ' минут', current: m === mins, fn: () => {
   mins = m; $('#focusMin').textContent = m + ' мин'; e.currentTarget.title = 'Длительность: ' + m + ' минут'; e.currentTarget.setAttribute('aria-label', 'Длительность фокуса: ' + m + ' минут');
 } }))));
@@ -293,7 +286,7 @@ $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preven
 
 /* ---- правая колонка ---- */
 const side = $('#rcol'), sb = $('#sideToggle');
-function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
+function setSide(on) { side.hidden = !on; const t = sb.querySelector('span'); if (t) t.textContent = on ? 'Свернуть колонку' : 'Развернуть колонку'; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 

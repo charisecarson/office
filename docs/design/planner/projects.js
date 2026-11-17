@@ -173,7 +173,7 @@ $('#npf').addEventListener('submit', () => { const n = $('#np-n').value.trim(); 
 
 /* правая колонка: чек-листы задач в работе, как на главной */
 const side = $('#rcol'), sb = $('#sideToggle');
-function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
+function setSide(on) { side.hidden = !on; const t = sb.querySelector('span'); if (t) t.textContent = on ? 'Свернуть колонку' : 'Развернуть колонку'; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 const RC = [['Сайт студии «Лён»', 'project.html', [['Вёрстка', 'Главная страница', [['Проверить заголовки', false], ['Подписи к фото', false]]], ['Запуск', 'Подключить домен', [['Купить домен', true], ['Настроить DNS', false]]]]],
