@@ -97,7 +97,7 @@ const DUES = { 4: [{ t: 'Главная страница', category: 'work' }, {
 const GROUPS = [
   { id: 'g1', n: 1, t: PRJ.len, s: 'Делать сейчас', open: true, k: 'razbor' },
   { id: 'g2', n: 2, single: true, k: 'razbor' },
-  { id: 'g3', n: 3, t: PRJ.kof, s: 'Запланировать', k: 'razbor' },
+  { id: 'g3', n: 3, t: PRJ.kof, s: 'Запланировать', open: true, k: 'razbor' },
   { id: 'g4', t: 'Дела', k: 'dela' },
   { id: 'g5', t: PRJ.blog, k: 'other' }, { id: 'g6', t: PRJ.kurs, k: 'other' },
 ];
@@ -249,7 +249,7 @@ function renderPeriod() {
   }
   if (view === 'day') {
     const d = dateAt(dayAt);
-    $('.period').replaceChildren(document.createTextNode(dateLabelAt(dayAt)), h('small', {}, d.getUTCFullYear() + ', ' + DOWF[weekdayIndex(dayAt)].toLowerCase()));
+    $('.period').replaceChildren(document.createTextNode(month(d)), h('small', {}, d.getUTCFullYear()));
     $('.period').title = dateLabelAt(dayAt) + ' ' + d.getUTCFullYear(); $('#week').setAttribute('aria-label', 'День: ' + dateLabelAt(dayAt));
     return;
   }
@@ -347,7 +347,7 @@ function renderWeek() {
   wk.replaceChildren(axis, links);
   days.forEach((i, column) => {
     const state = dayState(i), past = i < actualToday, today = i === actualToday, off = !state.limit;
-    const day = h('section', { class: ['day', past && 'is-past', today && 'is-today', off && 'is-off', state.over && 'is-over'].filter(Boolean).join(' '), 'data-day': i, 'aria-label': `${DOWF[weekdayIndex(i)]}, ${dateLabelAt(i)}` });
+    const day = h('section', { class: ['day', past && 'is-past', today && 'is-today', state.over && 'is-over'].filter(Boolean).join(' '), 'data-day': i, 'aria-label': `${DOWF[weekdayIndex(i)]}, ${dateLabelAt(i)}` });
     const progress = Math.min(state.used, state.limit);
     const free = !past && state.free > state.limit / 2;
     const notes = [
@@ -356,8 +356,8 @@ function renderWeek() {
     ].filter(Boolean);
     day.classList.toggle('is-free', free);
     day.append(h('header', { class: 'dh' },
-      h('div', { class: 'dh__top' }, h('span', { class: 'dw' }, weekdayAt(i)), notes.length ? h('span', { class: 'dh__pills' }, notes) : null),
-      h('div', { class: 'dh__mid' }, h('span', { class: 'dn' }, dateAt(i).getUTCDate()), h('span', { class: 'ld' }, off ? (state.used ? fmtDur(state.used) : '') : fmtH(state.used) + ' / ' + state.limit / 60 + ' ч')),
+      h('div', { class: 'dh__top' }, h('span', { class: 'dw' }, view === 'day' ? DOWF[weekdayIndex(i)] : weekdayAt(i)), notes.length ? h('span', { class: 'dh__pills' }, notes) : null),
+      h('div', { class: 'dh__mid' }, h('span', { class: 'dn' }, view === 'day' ? dateLabelAt(i) : dateAt(i).getUTCDate()), h('span', { class: 'ld' }, off ? (state.used ? fmtDur(state.used) : '') : fmtH(state.used) + ' / ' + state.limit / 60 + ' ч')),
       state.limit ? h('div', { class: 'day-bar', role: 'progressbar', 'aria-label': 'Загрузка дня', 'aria-valuemin': 0, 'aria-valuemax': state.limit, 'aria-valuenow': progress, style: `--load:${progress / state.limit * 100}%` }) : h('div', { class: 'day-bar' })));
     const { segments, rows } = prelude[column];
     const multi = h('div', { class: 'multi', style: `grid-template-rows:${rows.map(size => size + 'px').join(' ')}` });
@@ -401,10 +401,19 @@ function renderWeek() {
   drawWeekLinks();
   clockPosition(clock());
   $('#strip').replaceChildren(...all.map((i, column) => h('button', { type: 'button', class: 'sd' + (view === 'day' && i === dayAt ? ' is-sel' : '') + (i < actualToday ? ' is-past' : '') + (i === actualToday ? ' is-today' : '') + (dayState(i).over ? ' is-over' : ''), 'data-go': i, 'aria-current': view === 'day' && i === dayAt ? 'date' : null, 'aria-label': 'Перейти к дню · ' + dateLabelAt(i) }, DOW[column], h('b', {}, dateAt(i).getUTCDate()))));
+  markMobileDay(all);
 }
 
+let mDay = null;
+function markMobileDay(all) {
+  if (!all.includes(mDay)) mDay = all.includes(actualToday) ? actualToday : all[0];
+  $$('#week .day').forEach(d => d.classList.toggle('is-m', +d.dataset.day === mDay));
+  if (view === 'day') return;
+  $$('#strip .sd').forEach(b => { const on = +b.dataset.go === mDay; b.classList.toggle('is-sel', on); if (on) b.setAttribute('aria-current', 'date'); else b.removeAttribute('aria-current'); });
+}
 function goDay(i) {
   if (view === 'day') { setDay(+i); render(); return; }
+  if (narrow.matches) { mDay = +i; markMobileDay(weekAll()); return; }
   const day = $(`.day[data-day="${i}"]`), dl = $('.dl', day);
   (narrow.matches ? day : $('.dh', day)).scrollIntoView({ inline: 'center', block: narrow.matches ? 'start' : 'nearest', behavior: 'smooth' });
   dl.classList.remove('flash'); void dl.offsetWidth; dl.classList.add('flash');
@@ -469,7 +478,8 @@ function renderLoad() {
             : free ? h('span', { class: 'badge badge--free' }, 'Свободно ' + fmtDur(free)) : null),
         loadChart(days))),
     h('section', { class: 'pc pc--tasks', 'aria-label': 'Задачи' },
-      h('h2', { class: 'pc__l' }, 'Задачи'),
+      h('div', { class: 'pc__hd' }, h('h2', { class: 'pc__l' }, 'Задачи'),
+        h('button', { class: 'btn btn--quiet btn--s', type: 'button', 'data-stats': true, 'aria-haspopup': 'dialog', title: 'Статистика недели' }, ic('chart'), 'Статистика')),
       h('div', { class: 'tsets' },
         taskSet('Сегодня', { done: dayDone, miss: missed, total: day.length + missed }),
         taskSet('За неделю', { done, miss: late, total: count }))),
@@ -487,8 +497,8 @@ function poolRow(t, num) {
   return h('div', { class: 'pr', 'data-pid': t.id, draggable: 'true' },
     h('span', { class: 'pr__grip' }, ic('grip', 'ic--s')),
     h('span', { class: 'pr__b' }, h('span', { class: 'pr__t' }, t.title), t.left ? h('span', { class: 'pr__m' + (t.due === 'soon' ? ' is-soon' : '') }, t.left) : null),
-    h('button', { class: 'ibtn', type: 'button', 'data-when': true, 'aria-label': 'Выбрать день для «' + t.title + '»', title: 'Выбрать день' }, ic('calplus', 'ic--s')),
-    t.p ? h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Открыть задачу «' + t.title + '»', title: 'Открыть задачу', 'data-stub': true }, ic('open', 'ic--s')) : null);
+    t.p ? h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Открыть задачу «' + t.title + '»', title: 'Открыть задачу', 'data-stub': true }, ic('open', 'ic--s')) : null,
+    h('button', { class: 'ibtn', type: 'button', 'data-when': true, 'aria-label': 'Выбрать день для «' + t.title + '»', title: 'Выбрать день' }, ic('calplus', 'ic--s')));
 }
 
 function renderSide() {
@@ -497,12 +507,9 @@ function renderSide() {
   const miss = tasks.filter(isMissed), missedCount = miss.length + overdue.length;
   if (missedCount) {
     const box = h('section', { class: 'blk miss-box', 'aria-labelledby': 'miss-t' }, h('div', { class: 'blk__head' }, h('h2', { id: 'miss-t' }, 'Не сделано'), h('span', { class: 'cnt cnt--red' }, missedCount), close));
-    const acts = drop => h('div', { class: 'mi__acts' }, h('button', { class: 'sbtn', type: 'button', 'data-mv': 'today' }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'tomorrow' }, 'Завтра'), drop ? h('button', { class: 'ibtn', type: 'button', 'data-mv': 'drop', 'aria-label': 'Убрать из календаря', title: 'Убрать из календаря' }, ic('x', 'ic--s')) : null);
-    miss.forEach(t => box.append(h('div', { class: 'mi', 'data-id': t.id },
-      h('div', { class: 'mi__title' }, t.title),
-      h('div', { class: 'mi__meta' }, [t.p ? PRJ[t.p] : 'Дело', weekdayAt(t.day, true) + ', ' + dateLabelAt(t.day), t.moved ? 'переносилась ' + t.moved + ' раза' : ''].filter(Boolean).join(' · ')),
-      acts(true))));
-    overdue.forEach(o => box.append(h('div', { class: 'mi', 'data-oid': o.id }, h('div', { class: 'mi__title' }, o.title), h('div', { class: 'mi__meta is-red' }, o.meta), acts(false))));
+    const acts = drop => h('div', { class: 'mi__acts' }, h('span', { class: 'mi__l' }, 'Перенести:'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'today' }, 'Сегодня'), h('button', { class: 'sbtn', type: 'button', 'data-mv': 'tomorrow' }, 'Завтра'), drop ? h('button', { class: 'sbtn mi__drop', type: 'button', 'data-mv': 'drop', title: 'Убрать из календаря', 'aria-label': 'Убрать из календаря' }, 'Убрать') : null);
+    miss.forEach(t => box.append(h('div', { class: 'mi', 'data-id': t.id }, t.p ? h('div', { class: 'mi__p' }, PRJ[t.p]) : null, h('div', { class: 'mi__title' }, t.title), acts(true))));
+    overdue.forEach(o => box.append(h('div', { class: 'mi', 'data-oid': o.id }, h('div', { class: 'mi__title' }, o.title), acts(false))));
     root.append(box);
   }
   const all = tasks.filter(t => t.day == null);
@@ -510,20 +517,19 @@ function renderSide() {
   $('#poolN').textContent = all.length;
   const sec = h('section', { class: 'blk', 'aria-labelledby': 'pool-t', id: 'pool' });
   sec.append(h('div', { class: 'blk__head' }, h('h2', { id: 'pool-t' }, 'Не распределено'), h('span', { class: 'cnt' }, pool.length),
-    h('button', { class: 'ibtn', type: 'button', id: 'fltBtn', 'aria-pressed': String(flt.open), 'aria-label': 'Фильтр', title: 'Фильтр' }, ic('sliders')), missedCount ? null : close));
-  sec.append(h('div', { class: 'flt', id: 'flt', hidden: !flt.open },
-    h('select', { class: 'sel', id: 'fltP', 'aria-label': 'Проект' }, [['all', 'Все проекты и дела'], ...Object.entries(PRJ), ['none', 'Только дела']].map(([v, l]) => h('option', { value: v, selected: v === flt.p }, l))),
-    h('div', { class: 'chips', role: 'group', 'aria-label': 'Статус' }, [['in_progress', 'В работе'], ['none', 'Без статуса'], ['paused', 'Пауза']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'data-st': v, 'aria-pressed': String(flt.s[v]) }, l)))));
+    missedCount ? null : close));
+  sec.append(h('p', { class: 'side__hint' }, 'Перетащи дело на день в календаре или нажми на значок календаря.'));
   const kinds = { razbor: 'Из разбора ' + dateLabelAt(0), dela: 'Дела', other: 'Остальные проекты' };
-  let lastK = null;
+  let lastK = null, tl = null;
   GROUPS.forEach(g => {
     const items = pool.filter(t => t.g === g.id); if (!items.length) return;
-    if (g.k !== lastK) sec.append(h('p', { class: 'lbl' }, kinds[g.k]));
+    if (g.k !== lastK) { sec.append(h('p', { class: 'lbl' }, kinds[g.k])); tl = h('div', { class: 'ptl' }); sec.append(tl); }
     lastK = g.k;
-    if (g.single) { sec.append(h('div', { class: 'grp grp--flat' }, poolRow(items[0]))); return; }
-    if (g.k === 'dela') { sec.append(h('div', { class: 'grp grp--flat' }, items.map(t => poolRow(t)), h('label', { class: 'addrow' }, ic('plus', 'ic--s'), h('input', { type: 'text', placeholder: 'Добавить дело', 'aria-label': 'Добавить дело', 'data-add': 'pool' })))); return; }
-    sec.append(h('details', { class: 'grp', 'data-g': g.id, open: groupOpen[g.id] },
-      h('summary', {}, h('span', { class: 'grp__t' }, g.t), g.s ? h('span', { class: 'tag' }, g.s) : h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
+    const node = h('span', { class: 'grp__n', 'aria-hidden': 'true' }, g.n ? String(g.n) : '');
+    if (g.single) { tl.append(h('div', { class: 'grp grp--flat grp--n' }, node, poolRow(items[0]))); return; }
+    if (g.k === 'dela') { tl.append(h('div', { class: 'grp grp--flat' }, items.map(t => poolRow(t)), h('label', { class: 'addrow' }, ic('plus', 'ic--s'), h('input', { type: 'text', placeholder: 'Добавить дело', 'aria-label': 'Добавить дело', 'data-add': 'pool' })))); return; }
+    tl.append(h('details', { class: 'grp', 'data-g': g.id, open: groupOpen[g.id] },
+      h('summary', {}, node, h('span', { class: 'grp__t' }, g.t, g.s ? h('small', {}, g.s) : null), h('span', { class: 'cnt cnt--soft' }, items.length), ic('chev-d', 'ic--s')),
       h('div', { class: 'grp__list' }, items.map(t => poolRow(t)))));
   });
   if (!pool.length) sec.append(h('p', { class: 'lbl' }, 'Под фильтр ничего не подошло'));
@@ -531,50 +537,87 @@ function renderSide() {
 }
 
 /* ---------- Месяц ---------- */
-const MONTH_MAX = 4;
-const monthChip = t => h('button', { class: 'mt', type: 'button', 'data-id': t.id, 'data-st': stateOf(t), 'data-priority': t.flag, draggable: 'true', 'aria-haspopup': 'dialog', title: t.title },
-  t.time ? h('span', { class: 'mt__t' }, t.time) : null, h('span', { class: 'mt__x' }, t.title), t.flag ? ic('flag') : null);
+const timeAt = (t, i) => t.dayTimes ? (t.dayTimes[i]?.time ?? null) : t.endDay != null ? (i === t.day ? t.time : null) : t.time;
+const monthChip = (t, i) => {
+  const multi = t.endDay != null, time = timeAt(t, i);
+  return h('button', { class: 'mt', type: 'button', 'data-id': t.id, 'data-from': i, 'data-st': stateOf(t), 'data-span': multi ? t.id : null, draggable: 'true', 'aria-haspopup': 'dialog', title: t.title },
+    time ? h('span', { class: 'mt__t' }, time) : null, h('span', { class: 'mt__x' }, t.title), multi ? h('span', { class: 'mt__n' }, (i - t.day + 1) + '/' + (t.endDay - t.day + 1)) : null);
+};
 function renderMonth() {
   const first = monthFirst(monthAt), last = monthLast(monthAt), gs = startOfWeek(first), ge = startOfWeek(last) + 6, mk = monthOf(monthAt);
   const list = tasks.filter(t => t.day != null && t.day <= ge && (t.endDay ?? t.day) >= gs && matchesWeekCategory(taskCategory(t)));
-  const spans = list.filter(t => t.endDay != null).sort((a, b) => a.day - b.day || (b.endDay - b.day) - (a.endDay - a.day) || a.id - b.id);
   const out = [h('div', { class: 'mhd', 'aria-hidden': 'true' }, DOW.map(d => h('span', {}, d)))];
   for (let ws = gs; ws <= ge; ws += 7) {
-    const we = ws + 6, laneEnds = [];
-    const placed = spans.filter(t => t.endDay >= ws && t.day <= we).map(t => {
-      const c1 = Math.max(t.day, ws) - ws, c2 = Math.min(t.endDay, we) - ws;
-      let lane = laneEnds.findIndex(e => e < c1); if (lane < 0) lane = laneEnds.length; laneEnds[lane] = c2;
-      return { t, c1, c2, lane };
-    });
-    const row = h('div', { class: 'mw', style: `--lanes:${laneEnds.length}` });
+    const row = h('div', { class: 'mw' });
     for (let c = 0; c < 7; c++) {
-      const i = ws + c, st = dayState(i), date = dateAt(i), today = i === actualToday;
-      const singles = list.filter(t => t.endDay == null && t.day === i).sort((a, b) => (a.time ? toMin(a.time) : 1e4) - (b.time ? toMin(b.time) : 1e4) || Number(a.done) - Number(b.done));
-      const shown = singles.slice(0, singles.length > MONTH_MAX ? MONTH_MAX - 1 : MONTH_MAX), more = singles.length - shown.length;
-      row.append(h('div', { class: ['md', today && 'is-today', i < actualToday && 'is-past', monthOf(i) !== mk && 'is-out', !st.limit && 'is-off'].filter(Boolean).join(' '), 'data-day': i, style: `grid-column:${c + 1}`, role: 'group', 'aria-label': `${DOWF[c]}, ${dateLabelAt(i)}` },
-        h('button', { class: 'md__n', type: 'button', 'data-open-day': i, 'aria-label': 'Открыть неделю: ' + dateLabelAt(i) }, date.getUTCDate() === 1 ? shortDate.format(date) : String(date.getUTCDate()), st.over ? h('i', { class: 'md__over', title: 'Перегружен' }) : null),
-        h('div', { class: 'md__list' }, shown.map(monthChip), more ? h('button', { class: 'md__more', type: 'button', 'data-open-day': i }, 'ещё ' + more) : null)));
+      const i = ws + c, date = dateAt(i), today = i === actualToday;
+      const day = list.filter(t => t.day <= i && (t.endDay ?? t.day) >= i).map(t => ({ t, m: timeAt(t, i) ? toMin(timeAt(t, i)) : 0 }))
+        .sort((x, y) => (x.m || 1e4) - (y.m || 1e4) || Number(x.t.done) - Number(y.t.done) || x.t.id - y.t.id);
+      row.append(h('div', { class: ['md', today && 'is-today', i < actualToday && 'is-past', monthOf(i) !== mk && 'is-out'].filter(Boolean).join(' '), 'data-day': i, style: `grid-column:${c + 1}`, role: 'group', 'aria-label': `${DOWF[c]}, ${dateLabelAt(i)}` },
+        h('button', { class: 'md__n', type: 'button', 'data-open-day': i, 'aria-label': 'Открыть неделю: ' + dateLabelAt(i) }, date.getUTCDate() === 1 ? shortDate.format(date) : String(date.getUTCDate())),
+        i >= actualToday ? h('button', { class: 'md__add', type: 'button', 'data-add-day': i, 'aria-label': 'Добавить дело: ' + dateLabelAt(i), title: 'Добавить дело' }, ic('plus', 'ic--s')) : null,
+        h('div', { class: 'md__list' }, day.filter(x => x.m).map(x => monthChip(x.t, i)), day.some(x => x.m) && day.some(x => !x.m) ? h('div', { class: 'md__sep', 'aria-hidden': 'true' }) : null, day.filter(x => !x.m).map(x => monthChip(x.t, i)))));
     }
-    placed.forEach(({ t, c1, c2, lane }) => row.append(h('button', { class: 'ms' + (t.day < ws ? ' is-cl' : '') + (t.endDay > we ? ' is-cr' : ''), type: 'button', 'data-id': t.id, 'data-span': t.id, 'data-from': Math.max(t.day, ws), 'data-st': stateOf(t), 'data-priority': t.flag, draggable: 'true', 'aria-haspopup': 'dialog', title: t.title, style: `grid-row:${lane + 2};grid-column:${c1 + 1}/${c2 + 2}` },
-      h('span', { class: 'mt__x' }, t.title), t.flag ? ic('flag') : null)));
     out.push(row);
   }
   $('#month').replaceChildren(...out);
 }
 const monthEl = $('#month');
+let madd = null;
+function closeAdd() { if (!madd) return; madd.f.remove(); madd.b.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', madd.out, true); madd = null; }
+function openAdd(b) {
+  if (madd && madd.b === b) return closeAdd();
+  closeAdd(); hidePeek();
+  const day = +b.dataset.addDay; let mode = 'new', pick = null;
+  const input = h('input', { class: 'inp', type: 'text', maxlength: 200, placeholder: 'Что сделать?', 'aria-label': 'Название дела, ' + dateLabelAt(day) });
+  const find = h('input', { class: 'inp', type: 'search', placeholder: 'Найти задачу', 'aria-label': 'Найти существующую задачу' });
+  const list = h('div', { class: 'madd__list', role: 'listbox', 'aria-label': 'Существующие задачи' });
+  const ok = h('button', { class: 'btn btn--ink', type: 'submit' }, 'Добавить');
+  const seg = h('div', { class: 'seg madd__seg', role: 'group', 'aria-label': 'Что добавить' });
+  const pool = () => tasks.filter(t => t.day == null);
+  const drawList = () => {
+    const q = find.value.trim().toLowerCase(), rows = pool().filter(t => !q || t.title.toLowerCase().includes(q) || (t.p && PRJ[t.p].toLowerCase().includes(q)));
+    list.replaceChildren(...(rows.length ? rows.map(t => h('button', { class: 'madd__o', type: 'button', role: 'option', 'aria-selected': String(pick === t.id), onclick: () => { pick = t.id; drawList(); sync(); } }, t.p ? h('small', {}, PRJ[t.p]) : null, h('span', {}, t.title))) : [h('p', { class: 'madd__e' }, 'Ничего не нашлось')]));
+  };
+  const sync = () => {
+    $$('button', seg).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === mode)));
+    input.hidden = mode !== 'new'; find.hidden = list.hidden = mode !== 'link';
+    ok.textContent = mode === 'new' ? 'Добавить' : 'Поставить в этот день'; ok.disabled = mode === 'link' && pick == null;
+    place();
+  };
+  [['new', 'Новое дело'], ['link', 'Из задач']].forEach(([m, l]) => seg.append(h('button', { type: 'button', 'data-m': m, onclick: () => { mode = m; sync(); (m === 'new' ? input : find).focus(); } }, l)));
+  const f = h('form', { class: 'madd', role: 'dialog', 'aria-label': 'Добавить в день' }, h('p', {}, dateLabelAt(day)), seg, input, find, list, ok);
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    if (mode === 'new') { const v = input.value; closeAdd(); addTask(v, day); return; }
+    const t = byId(pick); if (!t) return; closeAdd(); moveTo(t, day); render(); toast('«' + t.title + '» · ' + dateLabelAt(day));
+  });
+  f.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); const bb = madd.b; closeAdd(); bb.focus(); } });
+  const out = e => { if (!f.contains(e.target) && !b.contains(e.target)) closeAdd(); };
+  const place = () => {
+    const r = b.getBoundingClientRect(), w = f.offsetWidth, hh = f.offsetHeight;
+    f.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    f.style.top = (r.bottom + 6 + hh > innerHeight - 8 ? Math.max(8, r.top - 6 - hh) : r.bottom + 6) + 'px';
+  };
+  document.addEventListener('pointerdown', out, true);
+  document.body.append(f); madd = { f, b, out };
+  b.setAttribute('aria-expanded', 'true');
+  drawList(); find.addEventListener('input', drawList); sync(); input.focus();
+}
 monthEl.addEventListener('click', e => {
+  const ad = e.target.closest('[data-add-day]'); if (ad) { openAdd(ad); return; }
   const go = e.target.closest('[data-open-day]');
   const cell = e.target.closest('.md');
   if (go || (narrow.matches && cell)) { viewStart = startOfWeek(+(go ? go.dataset.openDay : cell.dataset.day)); setView('week'); return; }
-  const el = e.target.closest('.mt, .ms'); if (!el) return;
+  const el = e.target.closest('.mt'); if (!el) return;
   const t = byId(el.dataset.id);
   if (peekId === t.id) hidePeek(); else { showPeek(t, el); el.classList.add('is-open'); }
 });
-const linkMonth = id => $$('.ms', monthEl).forEach(x => x.classList.toggle('is-linked', id != null && x.dataset.span === id));
-monthEl.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') linkMonth(e.target.closest('.ms')?.dataset.span ?? null); });
+const linkMonth = id => $$('.mt[data-span]', monthEl).forEach(x => x.classList.toggle('is-linked', id != null && x.dataset.span === id));
+monthEl.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') linkMonth(e.target.closest('.mt')?.dataset.span ?? null); });
 monthEl.addEventListener('pointerleave', () => linkMonth(null));
 monthEl.addEventListener('dragstart', e => {
-  const el = e.target.closest?.('.mt, .ms'); if (!el) return;
+  const el = e.target.closest?.('.mt'); if (!el) return;
   dragging = { id: el.dataset.id, from: el.dataset.from != null ? +el.dataset.from : null };
   e.dataTransfer.setData('text/plain', 'task'); e.dataTransfer.effectAllowed = 'move'; el.classList.add('is-drag'); hidePeek();
 });
@@ -626,7 +669,8 @@ function showPeek(t, anchor) {
   if (t.rep) facts.push(h('li', {}, ic('repeat', 'ic--s'), 'Повтор: ' + t.rep));
   if (t.flag) facts.push(h('li', { class: t.flag === 'urgent' ? 'is-red' : 'is-ink' }, h('span', { class: 'flag flag--' + (t.flag === 'urgent' ? 'urgent' : 'imp') }, PRIORITY_LABELS[t.flag])));
   if (isMissed(t)) facts.push(h('li', { class: 'is-red' }, ic('x', 'ic--s'), 'Не сделано' + (t.moved ? ', переносилась ' + t.moved + ' раза' : '')));
-  const day = Number(anchor.closest?.('.day')?.dataset.day ?? t.day), slot = slotOf(t, day);
+  const day = Number(anchor.closest?.('.day')?.dataset.day ?? anchor.dataset?.from ?? t.day), slot = slotOf(t, day);
+  const reopen = () => { const c = $(`.day[data-day="${day}"] .t[data-id="${t.id}"]`) || $(`.mt[data-id="${t.id}"][data-from="${day}"]`) || $(`.mt[data-id="${t.id}"]`); if (c) { showPeek(t, c); c.classList.add('is-open'); } };
   const durs = [15, 30, 45, 60, 90, 120, 180, 240]; if (slot.dur && !durs.includes(slot.dur)) durs.push(slot.dur); durs.sort((a, b) => a - b);
   const timeIn = h('input', { class: 'inp', type: 'time', value: slot.time || '', 'aria-label': 'Время начала' });
   const durSel = h('select', { class: 'sel', 'aria-label': 'Длительность' }, h('option', { value: '', selected: slot.dur == null }, 'Не задана'), durs.map(m => h('option', { value: m, selected: slot.dur === m }, fmtDur(m))));
@@ -644,16 +688,28 @@ function showPeek(t, anchor) {
   const editBox = h('div', { class: 'peek__edit' }, h('label', {}, 'Время', timeIn), h('label', {}, 'Длительность', durSel), h('button', { class: 'ibtn peek__cfg', type: 'button', 'aria-label': 'Подробные настройки', title: 'Подробные настройки', onclick: () => openWhen(t) }, ic('timeset')));
   const cat = taskCategory(t);
   const catBox = h('div', { class: 'peek__grp' }, h('span', {}, 'Группа'), h('div', { class: 'chips', role: 'group', 'aria-label': 'Группа' },
-    [['work', 'Работа'], ['sport', 'Спорт'], ['other', 'Другое']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(cat === v), onclick: () => {
-      t.category = v; render();
-      const c = $(`.day[data-day="${day}"] .t[data-id="${t.id}"]`);
-      if (c) { showPeek(t, c); c.classList.add('is-open'); }
+    [['work', 'Работа'], ['sport', 'Спорт'], ['other', 'Другое']].map(([v, l]) => h('button', { class: 'chip', type: 'button', 'data-g': v, 'aria-pressed': String(cat === v), onclick: () => {
+      t.category = v; render(); reopen();
     } }, l))));
+  const SD = [['none', 'Без статуса'], ['in_progress', 'В работе'], ['paused', 'Пауза'], ['done', 'Готово']];
+  const curSt = () => t.done ? 'done' : (t.s || 'none');
+  const stBox = h('div', { class: 'peek__grp' }, h('span', {}, 'Статус'), h('div', { class: 'chips', role: 'group', 'aria-label': 'Статус' },
+    SD.map(([k, l]) => h('button', { class: 'chip', type: 'button', 'data-k': k, 'aria-pressed': String(curSt() === k), onclick: ev => {
+      const apply = (stop = false) => {
+        t.done = k === 'done'; if (k !== 'done') t.s = k; else if (stop) t.rep = null;
+        render(); reopen();
+        toast(k === 'done' ? 'Отмечено выполненным: «' + t.title + '»' : 'Статус: ' + l.toLowerCase() + ' · «' + t.title + '»');
+      };
+      if (curSt() === k) return;
+      if (k === 'done' && t.rep) showMenu(ev.currentTarget, [['Сделано сегодня', 'только этот день', () => apply()], ['Задача готова', 'больше не повторять', () => apply(true)]]);
+      else apply();
+    } }, h('span', { class: 'dot', 'data-s': k }), l))));
   peek.replaceChildren(
     h('div', { class: 'peek__t' }, t.title),
     h('div', { class: 'peek__p' }, t.p ? [h('span', { class: 'dot', 'data-s': t.s }), PRJ[t.p]] : 'Дело без проекта'),
     h('ul', {}, facts),
     editBox,
+    stBox,
     catBox,
     h('div', { class: 'peek__a' },
       t.p ? h('button', { class: 'sbtn', type: 'button', onclick: () => toast('Откроется задача «' + t.title + '»') }, 'Открыть') : null,
@@ -827,7 +883,6 @@ $('#weekFilter').addEventListener('click', e => {
   hidePeek();
   renderView();
 });
-$('#wizard').addEventListener('click', () => toast('Откроется мастер «Определить приоритеты»'));
 $('#prev').addEventListener('click', () => { if (view === 'month') monthAt = monthFirst(monthAt) - 1; else if (view === 'day') setDay(dayAt - 1); else viewStart -= 7; render(); });
 $('#next').addEventListener('click', () => { if (view === 'month') monthAt = monthLast(monthAt) + 1; else if (view === 'day') setDay(dayAt + 1); else viewStart += 7; render(); });
 $('#today').addEventListener('click', () => { if (view === 'month') monthAt = actualToday; else if (view === 'day') setDay(actualToday); else viewStart = startOfWeek(actualToday); render(); });
@@ -844,12 +899,12 @@ const loadBtn = $('#loadToggle');
 function setLoad(on) {
   loadOn = on; $('#load').hidden = !on || view === 'month';
   const t = on ? 'Скрыть статистику' : 'Показать статистику';
-  loadBtn.setAttribute('aria-expanded', String(on)); loadBtn.setAttribute('aria-label', t); loadBtn.title = t;
+  loadBtn.querySelector('span').textContent = t;
   loadBtn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   store.set('planner.stats', on ? '1' : '0');
 }
 loadBtn.addEventListener('click', () => setLoad($('#load').hidden));
-{ const sv = store.get('planner.stats'); setLoad(sv == null ? !matchMedia('(max-width:760px)').matches : sv !== '0'); }
+{ const sv = store.get('planner.stats'); setLoad(matchMedia('(max-width:760px)').matches || sv !== '0'); }
 function setView(v) {
   if (v === view) return;
   if (v === 'month') monthAt = view === 'day' ? dayAt : actualToday >= viewStart && actualToday <= viewStart + 6 ? actualToday : viewStart + 3;
@@ -943,7 +998,7 @@ function fillStats() {
       h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Скрыть', title: 'Скрыть', onclick: () => { dismissed.add(t.id); fillStats(); } }, ic('x', 'ic--s'))))) : empty('Повторных переносов нет');
   b.append(h('div', { class: 'st__range' }, ic('calendar'), weekLabel(), h('small', {}, 'Сроки до ' + dateLabelAt(viewStart + 13))),
     h('div', { class: 'st__cols' },
-      h('div', { class: 'st__col' }, card('check', 'Завершено', done.length, rows(done.map(t => ({ t: t.title, d: t.day })))), card('flag', 'Ближайшие сроки', dls.length, rows(dls))),
+      h('div', { class: 'st__col' }, card('check', 'Завершено', done.length, rows(done.map(t => ({ t: t.title, d: t.day })))), card('calendar', 'Ближайшие сроки', dls.length, rows(dls))),
       h('div', { class: 'st__col' }, card('repeat', 'Повторные переносы', again.length, againEl, again.length > 0), card('link', 'Проекты ждут', WAIT.length, WAIT.map(w => h('p', {}, h('a', { href: '#', onclick: e => { e.preventDefault(); toast('Откроется проект'); } }, PRJ[w.p]), h('br'), w.t))))));
 }
 function copyStats() {
@@ -951,7 +1006,7 @@ function copyStats() {
   const md = ['# Статистика недели, ' + weekLabel(), '', `## Завершено (${done.length})`, ...done.map(t => `- ${t.title}, ${dateLabelAt(t.day)}`), '', `## Повторные переносы (${again.length})`, ...again.map(t => `- ${t.title} ×${t.moved}`), '', `## Ближайшие сроки (${dls.length})`, ...dls.map(x => `- ${x.t}, ${dateLabelAt(x.d)}`)].join('\n');
   try { navigator.clipboard.writeText(md).then(() => toast('Скопировано как текст'), () => toast('Не удалось скопировать')); } catch { toast('Не удалось скопировать'); }
 }
-$('#statsBtn').addEventListener('click', () => { fillStats(); stats.showModal(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-stats]')) { fillStats(); stats.showModal(); } });
 $('#stClose').addEventListener('click', () => stats.close());
 $('#stCopy').addEventListener('click', copyStats);
 stats.addEventListener('click', e => { if (e.target === stats) stats.close(); });

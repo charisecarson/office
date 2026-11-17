@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="calendar.css">
+<link rel="stylesheet" href="wizard.css">
+<link rel="stylesheet" href="mobile.css">
 </head>
 <body data-page="calendar">
 
@@ -49,8 +51,7 @@
       <button class="chip" type="button" data-category="other" aria-pressed="false">Другое</button>
     </div>
     <div class="bar2__end">
-      <button class="ibtn ibtn--seg" type="button" id="loadToggle" aria-expanded="true" aria-controls="load" aria-label="Скрыть статистику" title="Скрыть статистику"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></button>
-      <button class="btn btn--quiet" type="button" id="statsBtn" aria-label="Статистика недели" title="Статистика недели" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Статистика</span></button>
+      <button class="btn btn--quiet" type="button" id="loadToggle" aria-controls="load"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Скрыть статистику</span></button>
       <button class="btn btn--quiet" type="button" id="legendBtn" aria-expanded="false" aria-controls="legend" aria-label="Что означают цвета" title="Что означают цвета"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Обозначения</span></button>
     </div>
     <div class="legend" id="legend" hidden>
@@ -58,7 +59,6 @@
         <li><span class="sw sw--today" aria-hidden="true">●</span>Сегодня</li>
         <li><span class="sw sw--over" aria-hidden="true"></span>Перегружен: часов больше лимита</li>
         <li><span class="sw sw--free" aria-hidden="true"></span>Свободно: занято меньше половины дневного лимита</li>
-        <li><span class="sw sw--off" aria-hidden="true"></span>Выходной: лимит 0 часов</li>
         <li><span class="sw sw--miss" aria-hidden="true">!</span>Не сделано</li>
         <li><span class="sw sw--urgent" aria-hidden="true">!!</span>Важное и срочное</li>
         <li><span class="sw sw--important" aria-hidden="true">!</span>Важное</li>
@@ -113,6 +113,8 @@
 </dialog>
 
 <script src="nav.js"></script>
+<dialog class="wz" id="wz" aria-labelledby="wz-t"></dialog>
 <script src="calendar.js"></script>
+<script src="wizard.js"></script>
 </body>
 </html>

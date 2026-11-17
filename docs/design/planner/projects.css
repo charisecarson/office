@@ -3,14 +3,10 @@
 .main>*{flex:none}
 .stats{display:grid;grid-template-columns:minmax(290px,1fr) minmax(300px,1.2fr);gap:10px}
 .stats[hidden]{display:none}
-.setp{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:9px 18px;border-radius:var(--r-l);background:var(--surface)}
+.setp{display:flex;align-items:center;justify-content:flex-start;gap:12px 20px;flex-wrap:wrap;padding:9px 18px;border-radius:var(--r-l);background:var(--surface)}
 .setp__p{display:flex;flex-wrap:wrap;align-items:center;gap:12px 44px}
-.prop{display:grid;gap:2px}
-.prop__l{color:var(--ink-3);font-size:12px;white-space:nowrap}
-.prop__v{display:inline-flex;align-items:center;gap:6px;height:26px;margin:0 -6px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:15px;font-weight:500;white-space:nowrap;transition:background-color .15s}
 .prop__v:not(:disabled):hover,.prop__v[aria-pressed=true]{background:var(--lane)}
 .prop__v:disabled{color:var(--ink-3);cursor:default}
-.prop__v .ic{color:var(--ink-3)}
 .prop__v--late:not(:disabled){color:var(--red)}
 .prop__v--late:not(:disabled) .ic{color:var(--red)}
 .prop__v--soon:not(:disabled){color:var(--amber)}
@@ -18,8 +14,6 @@
 .prop__v--new .ic{color:var(--accent)}
 .prop__s{color:var(--ink-3);font-size:13px;font-weight:400}
 .setp__b{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.setp .tgl{padding:0 12px;background:var(--lane);white-space:nowrap}
-.setp .tgl:hover{background:var(--lane-2)}
 .ttl{display:flex;align-items:center;gap:12px 20px;min-height:40px}
 .ttl .period{white-space:normal;overflow-wrap:anywhere}
 .ttl__a{margin-left:auto}
@@ -97,7 +91,13 @@
 .pjs[data-view=cards] .pj__p{grid-column:1/-1;grid-row:2}
 .pjs[data-view=cards] .pj__m{grid-column:1/-1;grid-row:3}
 .pjs[data-view=cards] .pj :is(.due,.newc,.flb){height:24px;font-size:13px}
-.pjs[data-view=cards] .pj .flb{grid-column:2;grid-row:1;align-self:start}
+.pjs[data-view=cards] .pj__t{grid-column:1/-1}
+.pjs[data-view=cards] .pj .flb{grid-column:1/-1;grid-row:2;justify-self:start}
+.pjs[data-view=cards] .pj:has(.flb:not([data-f=none])){grid-template-rows:auto auto auto 1fr}
+.pjs[data-view=cards] .pj:has(.flb:not([data-f=none])) .pj__p{grid-row:3}
+.pjs[data-view=cards] .pj:has(.flb:not([data-f=none])) .pj__m{grid-row:4}
+.pj .flb:hover,.pj .flb[aria-expanded=true]{box-shadow:none}
+.pj .flb:hover,.pj .flb[aria-expanded=true]{filter:brightness(.95)}
 .pjs[data-view=cards] .pj .flb[data-f=none]{position:absolute;right:22px;bottom:20px;margin:0}
 .due--none{background:none;padding:0;color:var(--ink-3)}
 .pj--add{min-height:0;padding:0;border:1.5px dashed var(--line-2);background:none;box-shadow:none}

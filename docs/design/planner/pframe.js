@@ -88,10 +88,11 @@ $('#pCat').addEventListener('click', e => pick(e.currentTarget, ['Работа',
 $('#pCal').addEventListener('click', e => { const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); $('span', b).textContent = on ? 'Показывать' : 'Не показывать'; });
 /* правая колонка */
 const side = $('#rcol'), sb = $('#sideToggle');
-function setSide(on) { side.hidden = !on; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
+function setSide(on) { side.hidden = !on; const t = sb.querySelector('span'); if (t) t.textContent = on ? 'Свернуть колонку' : 'Развернуть колонку'; sb.setAttribute('aria-pressed', String(on)); sb.setAttribute('aria-expanded', String(on)); store.set('planner.side', on ? '1' : '0'); }
 sb.addEventListener('click', () => setSide(side.hidden));
 setSide(store.get('planner.side') !== '0' && !matchMedia('(max-width:760px)').matches);
 
+window.UI.mountToday();
 const PCL = [['Согласовать бриф', true], ['Получить доступ к хостингу', false], ['Собрать логотипы клиента', false]];
 $('#pcl').replaceChildren(...PCL.map(([t, on]) => ck(t, on)));
 $('#pclAdd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { $('#pcl').append(ck(e.target.value.trim(), false)); e.target.value = ''; } });
