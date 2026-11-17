@@ -1,19 +1,23 @@
 /* Главная: статистика сверху, приветствие, быстрая запись, дела на сегодня и проекты в работе. */
 .main{gap:16px;padding-top:20px}
 .main>*{flex:none}
-.stats{display:grid;grid-template-columns:minmax(350px,1.2fr) minmax(430px,1.75fr) minmax(170px,.55fr);gap:10px}
+.stats{display:grid;grid-template-columns:minmax(300px,1.2fr) minmax(220px,.9fr) minmax(360px,1.05fr) minmax(160px,.55fr);gap:10px}
 .stats .donut{width:102px;height:102px}
 .stats .pc--red{padding-right:18px}
 .stats .pc--red .pc__l{padding-right:42px}
 #todayCard{gap:12px}
-.tdr{display:grid;gap:12px;flex:1;min-width:0}
-.tdr .lg{flex:none}
-.load{display:grid;gap:6px}
-.load__h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;color:var(--ink-2);font-size:13.5px}
-.load__h b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.pc--load .pc__l{display:flex;justify-content:space-between;gap:8px}
+.load{display:grid;gap:10px;flex:1;align-content:center;min-width:0}
+.load__v{display:flex;align-items:baseline;gap:6px}
+.load__v .pc__big{font-size:28px}
+.load__v span{color:var(--ink-3);font-size:14.5px;white-space:nowrap}
+.load .bar{height:8px;border-radius:8px}
 .load .bar i{background:var(--accent)}
+.load__n{display:grid;gap:3px;color:var(--ink-2);font-size:13.5px}
+.load__n li{display:flex;justify-content:space-between;gap:10px}
+.load__n b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
 .load.is-over .bar i{background:var(--amber-fill)}
-.load.is-over .load__h b{color:var(--amber)}
+.load.is-over .pc__big{color:var(--amber)}
 .lg{flex:none;grid-template-columns:repeat(2,auto);gap:10px 16px;align-content:center}
 .lg li{gap:6px}
 .lg b{margin-left:2px;padding-left:0}
@@ -43,6 +47,8 @@
 .quick .chip--menu{align-self:flex-start;margin:0 4px}
 .quick__go{align-self:stretch;margin:auto 4px 0}
 .quick__f{display:flex;align-items:center;gap:10px;height:44px;margin:0 4px;padding:0 14px;border-radius:999px;background:var(--field);box-shadow:var(--sh-1);color:var(--ink-3);cursor:text;transition:background-color .15s,box-shadow .15s}
+:root[data-theme=dark] .quick__f{box-shadow:none}
+:root[data-theme=dark] .quick__f:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
 .quick__f:focus-within{box-shadow:inset 0 0 0 2px var(--accent);color:var(--ink)}
 .quick__f input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;font-size:15.5px}
 .quick__f input::placeholder{color:var(--ink-3)}
@@ -114,7 +120,7 @@
 .rck__l .ck input:checked~span{color:var(--ink-2)}
 @container main (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.quick{order:-1}}
 @container main (max-width:720px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container main (max-width:980px){.stats{grid-template-columns:1fr 1fr}.stats>:last-child{grid-column:1/-1}}
+@container main (max-width:1059px){.stats{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){
   .main{padding-top:0}.stats{grid-template-columns:minmax(0,1fr)}.pgrid{grid-template-columns:minmax(0,1fr)}
   .top2__a{width:100%;margin:0;justify-content:flex-end}

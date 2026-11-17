@@ -65,6 +65,16 @@ function renderMiss() {
 }
 $('#missCard').addEventListener('click', () => { const s = $('#rcol'); if (s.hidden) setSide(true); $('#miss').scrollIntoView({ block: 'start' }); });
 
+/* ---- карточка «Загрузка дня» ---- */
+function renderLoad() {
+  const plan = TODAY.reduce((a, t) => a + mins(t), 0), noLen = TODAY.filter(t => !mins(t)).length, cap = DAY_H * 60, over = plan > cap;
+  const c = $('#loadCard'); c.classList.toggle('is-over', over);
+  c.replaceChildren(
+    h('div', { class: 'load__v' }, h('b', { class: 'pc__big' }, hm(plan)), h('span', {}, 'из ' + DAY_H + ' ч')),
+    h('span', { class: 'bar', role: 'img', 'aria-label': 'Занято ' + Math.round(plan / cap * 100) + '% рабочего дня' }, h('i', { style: 'width:' + Math.min(100, Math.round(plan / cap * 100)) + '%' })),
+    h('ul', { class: 'load__n' }, h('li', {}, over ? 'Сверх нормы' : 'Свободно', h('b', {}, hm(Math.abs(cap - plan)))), h('li', {}, 'Дел без длительности', h('b', {}, noLen + ' из ' + TODAY.length))));
+}
+
 /* ---- карточка «Сегодня» ---- */
 function renderStats(done, work) {
   const late = MISS.length, total = TODAY.length, left = total - done - work, all = total + late, R = 30, C = 2 * Math.PI * R, ns = 'http://www.w3.org/2000/svg';
@@ -74,13 +84,10 @@ function renderStats(done, work) {
   const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 76 76'); s.setAttribute('class', 'donut'); s.setAttribute('aria-hidden', 'true');
   s.innerHTML = `<g transform="rotate(-90 38 38)" fill="none" stroke-width="9">${g}</g>`;
   const li = (dot, name, n) => h('li', {}, dot, name, h('b', {}, String(n)));
-  const plan = TODAY.reduce((a, t) => a + mins(t), 0), free = TODAY.filter(t => !mins(t)).length, over = plan > DAY_H * 60;
-  const load = h('div', { class: 'load' + (over ? ' is-over' : ''), title: free ? 'Без указанной длительности: ' + free + ' из ' + total : null },
-    h('div', { class: 'load__h' }, h('span', {}, over ? 'Перегрузка' : 'Загрузка дня'), h('b', {}, hm(plan) + ' из ' + DAY_H + ' ч')),
-    h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.min(100, Math.round(plan / (DAY_H * 60) * 100)) + '%' })));
-  $('#todayCard').replaceChildren(s, h('div', { class: 'tdr' }, h('ul', { class: 'lg' },
+  $('#todayCard').replaceChildren(s, h('ul', { class: 'lg' },
     li(sdot('done'), 'Сделано', done), li(sdot('in_progress'), 'В работе', work), li(sdot('none'), 'Осталось', left),
-    li(h('span', { class: 'sdot sdot--late', 'aria-hidden': 'true' }), 'Просрочено', late)), load));
+    li(h('span', { class: 'sdot sdot--late', 'aria-hidden': 'true' }), 'Просрочено', late)));
+  renderLoad();
 }
 
 /* ---- проекты в работе ---- */
