@@ -381,6 +381,138 @@ await wz.locator('.wz__x').click();
 await until(async () => !(await wz.isVisible()));
 await page.evaluate(() => localStorage.removeItem('office-cal-wiz'));
 
+console.log('Выпадающие списки «Сколько времени займёт?»');
+await page.setViewportSize({ width: 1440, height: 900 });
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+await open(page);
+await page.click('[data-cal-wizard]');
+await until(() => wz.isVisible());
+if ((await wz.locator('.wz__t').textContent()) === 'Что из прежнего ещё актуально') {
+  await wz.locator('.wz__f .btn', { hasText: 'Дальше' }).click();
+}
+await until(async () => (await wz.locator('.wz__t').textContent()) === 'Выпиши всё, что висит над тобой');
+const timeTask = `Время списка ${uw}`;
+await wz.locator('#wz-ta').fill(timeTask);
+await wz.locator('.wz__f .btn', { hasText: 'Разобрать' }).click();
+await until(async () => (await wz.locator('.wz__t').textContent()) === timeTask || (await wz.locator('.wz__t').textContent()) === `Раскладка ${uw}`);
+if ((await wz.locator('.wz__t').textContent()) !== timeTask) {
+  await wz.locator('.chip', { hasText: 'Критично' }).click();
+  if (!(await wz.locator('#wz-date').inputValue())) await wz.locator('.chip', { hasText: 'Сегодня' }).click();
+  await wz.locator('.wz__f .btn', { hasText: 'Далее' }).click();
+  await until(async () => (await wz.locator('.wz__t').textContent()) === timeTask);
+}
+const fromBtn = wz.locator('[data-wz-time="from"]');
+const toBtn = wz.locator('[data-wz-time="to"]');
+check('время: нет нативного <select>, два кастомных списка с плейсхолдером «Выбери»',
+  (await wz.locator('.wz__time select').count()) === 0
+  && (await fromBtn.textContent()) === 'Выбери'
+  && (await toBtn.textContent()) === 'Выбери'
+  && (await fromBtn.getAttribute('aria-haspopup')) === 'listbox'
+  && (await fromBtn.getAttribute('aria-expanded')) === 'false'
+  && await fromBtn.evaluate((e) => e.classList.contains('is-empty')));
+
+// Наведение без движения.
+await fromBtn.scrollIntoViewIfNeeded();
+const tb0 = await fromBtn.boundingBox();
+await fromBtn.hover();
+await page.waitForTimeout(200);
+const tb1 = await fromBtn.boundingBox();
+check('время: наведение на кнопку списка не двигает её', tb0 && tb1 && Math.abs(tb0.x - tb1.x) < 0.5 && Math.abs(tb0.y - tb1.y) < 0.5 && Math.abs(tb0.width - tb1.width) < 0.5 && Math.abs(tb0.height - tb1.height) < 0.5, { tb0, tb1 });
+await page.mouse.move(0, 0);
+
+// Открытие, выбор «От» → автоподстройка «До» и сохранение в черновик.
+await fromBtn.click();
+const ddPop = wz.locator('.wz__dd[role="listbox"]');
+check('время: клик открывает listbox с пунктами внутри диалога и в пределах экрана',
+  await ddPop.isVisible()
+  && (await fromBtn.getAttribute('aria-expanded')) === 'true'
+  && (await ddPop.locator('[role="option"]').count()) === 7
+  && await ddPop.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.height > 100; }));
+await ddPop.locator('[role="option"]', { hasText: '2 ч' }).click();
+check('время: выбор «От» = 2 ч подстроил «До» = 2 ч, вернул фокус и сохранил черновик',
+  !(await ddPop.isVisible())
+  && (await fromBtn.textContent()) === '2 ч'
+  && (await toBtn.textContent()) === '2 ч'
+  && (await fromBtn.getAttribute('data-val')) === '120'
+  && (await toBtn.getAttribute('data-val')) === '120'
+  && await page.evaluate(() => document.activeElement?.getAttribute('data-wz-time') === 'from')
+  && await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('office-cal-wiz') || '{}'); return Object.values(d.ans || {}).some((x) => x.f === 120 && x.t === 120); }));
+
+// Выбор «До» меньше «От» → подстраивает «От».
+await toBtn.click();
+await until(() => ddPop.isVisible());
+await ddPop.locator('[role="option"]', { hasText: '1 ч' }).click();
+check('время: выбор «До» = 1 ч подстроил «От» = 1 ч',
+  (await toBtn.textContent()) === '1 ч' && (await fromBtn.textContent()) === '1 ч' && (await fromBtn.getAttribute('data-val')) === '60');
+
+// Клавиатура: ArrowDown открывает, ArrowDown двигает выбор, Enter выбирает, Space открывает, Escape закрывает без закрытия диалога.
+await toBtn.focus();
+await page.keyboard.press('ArrowDown');
+await until(() => ddPop.isVisible());
+await page.keyboard.press('ArrowDown');
+await page.keyboard.press('Enter');
+check('время (клавиатура): ArrowDown + Enter выбрали 2 ч и вернули фокус на кнопку',
+  !(await ddPop.isVisible()) && (await toBtn.textContent()) === '2 ч' && await page.evaluate(() => document.activeElement?.getAttribute('data-wz-time') === 'to'));
+await page.keyboard.press('Space');
+await until(() => ddPop.isVisible());
+await page.keyboard.press('Escape');
+check('время (клавиатура): Space открыл, Escape закрыл список, вернул фокус и оставил окно открытым',
+  !(await ddPop.isVisible()) && await wz.isVisible() && await page.evaluate(() => document.activeElement?.getAttribute('data-wz-time') === 'to'));
+
+// Клик снаружи закрывает список.
+await fromBtn.click();
+await until(() => ddPop.isVisible());
+await wz.locator('.wz__t').click();
+check('время: клик снаружи закрывает список', !(await ddPop.isVisible()));
+
+// Три темы.
+for (const theme of ['dark', 'cold', 'light']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await open(page);
+  await page.click('[data-cal-wizard]');
+  await until(() => wz.isVisible());
+  await fromBtn.scrollIntoViewIfNeeded();
+  await fromBtn.click();
+  await until(() => ddPop.isVisible());
+  const th = await wz.evaluate((w) => {
+    const pop = w.querySelector('.wz__dd');
+    const opt = w.querySelector('.wz__do[aria-selected="true"]');
+    const r = pop.getBoundingClientRect();
+    return {
+      inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+      bg: getComputedStyle(pop).backgroundColor,
+      fg: getComputedStyle(opt).color,
+      wide: w.querySelector('.wz__b').scrollWidth <= w.querySelector('.wz__b').clientWidth + 1,
+    };
+  });
+  check(`время (${theme}): список виден, контрастен, в пределах экрана, без прокрутки вбок`, th.inView && th.bg !== th.fg && th.wide, th);
+  await page.keyboard.press('Escape');
+  if (theme !== 'light') {
+    await wz.locator('.wz__x').click();
+    await until(async () => !(await wz.isVisible()));
+  }
+}
+
+// Мобильная ширина 390 px.
+await page.setViewportSize({ width: 390, height: 844 });
+for (const [key, b] of [['from', fromBtn], ['to', toBtn]]) {
+  await b.scrollIntoViewIfNeeded();
+  await b.click();
+  await until(() => ddPop.isVisible());
+  const mob = await wz.evaluate((w) => {
+    const r = w.querySelector('.wz__dd').getBoundingClientRect();
+    const body = w.querySelector('.wz__b');
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, iw: innerWidth, ih: innerHeight, wide: body.scrollWidth <= body.clientWidth + 1 };
+  });
+  check(`время (390 px, ${key}): окошко не вылезает за экран и без прокрутки вбок`,
+    mob.left >= 0 && mob.right <= mob.iw && mob.top >= 0 && mob.bottom <= mob.ih && mob.wide, mob);
+  await page.keyboard.press('Escape');
+}
+await page.setViewportSize({ width: 1440, height: 900 });
+await wz.locator('.wz__x').click();
+await until(async () => !(await wz.isVisible()));
+await page.evaluate(() => localStorage.removeItem('office-cal-wiz'));
+
 check('ошибок в консоли нет', errors.length === 0, errors);
 await browser.close();
 

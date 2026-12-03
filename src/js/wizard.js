@@ -8,6 +8,7 @@ import { confirmDialog } from './dialog.js';
 import * as W from './wizard-state.js';
 import * as L from './layout-state.js';
 import { DURATIONS, WEEKDAYS, addDays, dateText, isDate, minutesLabel } from './calendar-text.js';
+import { placePopover } from './popover-place.js';
 
 const KEY = 'office-cal-wiz';
 const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -291,7 +292,9 @@ function impactSec(a) {
   return h('div', { class: 'wz__sec', 'data-q': 'im' }, h('h3', {}, 'Что будет, если не сделать?'), h('p', { class: 'wz__hint' }, 'Можно выбрать несколько'), chips, own, errBox());
 }
 
-// ---------- Свой выпадающий список оценки ----------
+// ---------- Свой выпадающий список ----------
+
+let ddSeq = 0;
 
 function closeDd(focus = false) {
   if (!dd) return;
@@ -299,38 +302,89 @@ function closeDd(focus = false) {
   dd = null;
   el.remove();
   b.setAttribute('aria-expanded', 'false');
+  b.removeAttribute('aria-controls');
   if (focus) b.focus();
 }
 
-function estPick(t) {
-  const opts = [[null, 'Без оценки'], ...W.EST];
-  const label = () => (opts.find((o) => o[0] === (t.est || null)) ?? [null, W.fmt(t.est)])[1];
-  const b = h('button', { class: 'wz__sel', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': `Оценка: ${t.n}` }, h('span', {}, label()), ic('chev-down', 'icon--sm'));
-  b.addEventListener('click', () => {
+function ddPick({ opts, get, set, label, listLabel, cls = '', align = 'left', empty, extra = {} }) {
+  const textOf = (v) => (opts.find((o) => o[0] === v) ?? [v, v ? W.fmt(v) : (opts[0]?.[1] ?? '')])[1];
+  const span = h('span', { class: 'wz__sel-t' });
+  const b = h('button', {
+    class: `wz__sel${cls ? ` ${cls}` : ''}`,
+    type: 'button',
+    'aria-haspopup': 'listbox',
+    'aria-expanded': 'false',
+    'aria-label': label,
+    ...extra,
+  }, span, ic('chev-down', 'icon--sm'));
+  const sync = () => {
+    const v = get();
+    span.textContent = textOf(v);
+    b.dataset.val = v === null || v === undefined ? '' : String(v);
+    if (empty !== undefined) b.classList.toggle('is-empty', v === empty);
+  };
+  const openDd = () => {
     if (dd && dd.btn === b) {
       closeDd(true);
       return;
     }
     closeDd();
-    const el = h('div', { class: 'wz__dd', role: 'listbox', tabindex: '-1', 'aria-label': 'Оценка' }, opts.map(([m, l]) => {
-      const sel = (t.est || null) === m;
-      return h('button', { class: 'wz__do', type: 'button', role: 'option', 'aria-selected': String(sel), onclick: () => {
-        t.est = m;
-        b.firstChild.textContent = l;
-        persist();
-        closeDd(true);
-      } }, l, sel ? ic('check', 'icon--sm') : null);
+    const cur = get();
+    const id = `wz-dd-${++ddSeq}`;
+    const el = h('div', { class: 'wz__dd', id, role: 'listbox', tabindex: '-1', 'aria-label': listLabel }, opts.map(([m, l]) => {
+      const sel = cur === m;
+      return h('button', {
+        class: 'wz__do',
+        type: 'button',
+        role: 'option',
+        'aria-selected': String(sel),
+        'data-val': m === null || m === undefined ? '' : String(m),
+        onclick: () => {
+          set(m);
+          sync();
+          closeDd(true);
+        },
+      }, l, sel ? ic('check', 'icon--sm') : null);
     }));
     dlg.append(el);
     dd = { el, btn: b };
     const r = b.getBoundingClientRect();
-    const eh = el.offsetHeight;
-    el.style.left = `${Math.max(8, r.right - el.offsetWidth)}px`;
-    el.style.top = `${r.bottom + 6 + eh > innerHeight - 8 ? Math.max(8, r.top - 6 - eh) : r.bottom + 6}px`;
+    if (align === 'right') {
+      const vw = document.documentElement.clientWidth;
+      el.style.maxHeight = `${Math.max(120, innerHeight - 16)}px`;
+      el.style.overflowY = 'auto';
+      const eh = el.offsetHeight;
+      el.style.left = `${Math.max(8, Math.min(r.right - el.offsetWidth, vw - el.offsetWidth - 8))}px`;
+      el.style.top = `${r.bottom + 6 + eh > innerHeight - 8 ? Math.max(8, r.top - 6 - eh) : r.bottom + 6}px`;
+    } else {
+      el.style.minWidth = `${Math.max(160, Math.round(r.width))}px`;
+      placePopover(el, b, { gap: 6, edge: 8 });
+    }
     b.setAttribute('aria-expanded', 'true');
+    b.setAttribute('aria-controls', id);
     ($('[aria-selected="true"]', el) || el.firstChild).focus();
+  };
+  b.addEventListener('click', openDd);
+  b.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!dd || dd.btn !== b) openDd();
+    }
   });
-  return b;
+  sync();
+  return { btn: b, sync };
+}
+
+function estPick(t) {
+  return ddPick({
+    opts: [[null, 'Без оценки'], ...W.EST],
+    get: () => t.est || null,
+    set: (m) => { t.est = m; persist(); },
+    label: `Оценка: ${t.n}`,
+    listLabel: 'Оценка',
+    align: 'right',
+  }).btn;
 }
 
 // ---------- Оценка строки ----------
@@ -412,26 +466,47 @@ function screenRate(i) {
     draw();
     body.push(h('div', { class: 'wz__sec wz__sec--main' }, h('h3', {}, 'Какие задачи берёшь?'), flags, tasks), whenSec(a, project ?? {}), impactSec(a));
   } else {
-    const sel = (label, val, fn) => {
-      const s = h('select', { class: 'sel', 'aria-label': `Время: ${label.toLowerCase()}` }, h('option', { value: '' }, 'Выбери'), W.EST.map(([m, l]) => h('option', { value: String(m) }, l)));
-      s.value = val ? String(val) : '';
-      s.addEventListener('change', () => { fn(s.value ? Number(s.value) : null); persist(); });
-      return h('label', { class: 'wz__date' }, label, s);
+    const timeOpts = [[null, 'Выбери'], ...W.EST];
+    let fromPick = null;
+    let toPick = null;
+    const timeField = (label, key, get, set) => {
+      const pick = ddPick({
+        opts: timeOpts,
+        get,
+        set: (v) => {
+          set(v);
+          clearErr(pick.btn);
+          persist();
+        },
+        label: `Время: ${label.toLowerCase()}`,
+        listLabel: `Время: ${label.toLowerCase()}`,
+        cls: 'wz__sel--field',
+        empty: null,
+        extra: { 'data-wz-time': key },
+      });
+      return { pick, el: h('label', { class: 'wz__date' }, h('span', { class: 'field__label' }, label), pick.btn) };
     };
     const steps = h('textarea', { class: 'inp', rows: '3', placeholder: 'По одному шагу в строке', 'aria-label': 'Шаги' });
     steps.value = a.steps || '';
     steps.addEventListener('input', () => { a.steps = steps.value.slice(0, W.TEXT_MAX); persist(); });
-    let to = null;
-    const from = sel('От', a.f, (v) => {
+    const from = timeField('От', 'from', () => a.f || null, (v) => {
       a.f = v;
       if (v && (!a.t || a.t < v)) {
         a.t = v;
-        $('select', to).value = String(v);
+        toPick.sync();
       }
     });
-    to = sel('До', a.t, (v) => { a.t = v; });
+    fromPick = from.pick;
+    const to = timeField('До', 'to', () => a.t || null, (v) => {
+      a.t = v;
+      if (v && a.f && v < a.f) {
+        a.f = v;
+        fromPick.sync();
+      }
+    });
+    toPick = to.pick;
     body.push(whenSec(a, null), impactSec(a),
-      h('div', { class: 'wz__sec' }, h('h3', {}, 'Сколько времени займёт?'), h('div', { class: 'wz__time' }, from, to)),
+      h('div', { class: 'wz__sec' }, h('h3', {}, 'Сколько времени займёт?'), h('div', { class: 'wz__time' }, from.el, to.el)),
       h('div', { class: 'wz__sec' }, h('h3', {}, 'Шаги ', h('span', { class: 'wz__hint' }, 'необязательно')), steps));
   }
   show({ label: `оценка ${i + 1} из ${n}`, title: it.title, body, left: [btn('Назад', 'btn--quiet', back)], right: [btn(nextLabel, 'btn--ink', nextFn)] });
@@ -779,14 +854,24 @@ export function initWizard(button, { saved } = {}) {
       e.preventDefault();
       e.stopPropagation();
       closeDd(true);
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
       const o = $$('.wz__do', dd.el);
-      const i = o.indexOf(document.activeElement);
-      o[(i + (e.key === 'ArrowDown' ? 1 : -1) + o.length) % o.length].focus();
+      if (!o.length) return;
+      if (e.key === 'Home') o[0].focus();
+      else if (e.key === 'End') o[o.length - 1].focus();
+      else {
+        const i = o.indexOf(document.activeElement);
+        o[(i + (e.key === 'ArrowDown' ? 1 : -1) + o.length) % o.length].focus();
+      }
     } else if (e.key === 'Tab') closeDd();
   });
-  dlg.addEventListener('click', (e) => { if (dd && !e.target.closest('.wz__dd, .wz__sel')) closeDd(); }, true);
+  dlg.addEventListener('click', (e) => {
+    if (!dd || e.target.closest('.wz__dd, .wz__sel')) return;
+    const lbl = e.target.closest('label.wz__date');
+    if (lbl && lbl.contains(dd.btn)) return;
+    closeDd();
+  }, true);
   // Пока идёт запрос раскладки, Escape окно не закрывает.
   dlg.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
   dlg.addEventListener('close', () => {
@@ -798,6 +883,7 @@ export function initWizard(button, { saved } = {}) {
     }
     button.focus();
   });
-  dlg.addEventListener('scroll', () => closeDd(), true);
+  dlg.addEventListener('scroll', (e) => { if (dd && !dd.el.contains(e.target)) closeDd(); }, true);
+  window.addEventListener('resize', () => { if (dd) closeDd(); });
   button.addEventListener('click', open);
 }
