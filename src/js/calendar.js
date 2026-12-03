@@ -232,7 +232,7 @@ function slotsOf(dates) {
   const out = [];
   dates.forEach((date) => {
     (dayOf(date)?.blocks ?? []).forEach((b) => {
-      if (!isMulti(b) && b.start_min !== null && visible(b.target)) out.push([b.start_min, b.duration_min]);
+      if (b.start_min !== null && visible(b.target)) out.push([b.start_min, b.duration_min]);
     });
   });
   return out;
@@ -242,7 +242,7 @@ function cardParts(b, { timed, height }) {
   const multi = isMulti(b);
   const tiny = timed && height < 30;
   const compact = timed && height < 52;
-  const range = b.start_min !== null ? clockLabel(b.start_min) + (b.duration_min && !multi ? `–${V.endClock(b.start_min, b.duration_min)}` : '') : '';
+  const range = b.start_min !== null ? clockLabel(b.start_min) + (b.duration_min ? `–${V.endClock(b.start_min, b.duration_min)}` : '') : '';
   const state = V.stateOf(b, S.today);
   const details = [
     !timed && !multi && b.duration_min ? fmtDur(b.duration_min) : '',
@@ -339,10 +339,11 @@ function renderWeek() {
   hoverSpan = null;
   focusSpan = null;
 
-  // Многодневные — дорожки сверху дней, одна дорожка на всю неделю, чтобы части одной задачи стояли на одной высоте.
+  // Многодневные без времени — дорожки сверху дней, одна дорожка на всю неделю; со временем — встают в сетку каждого дня.
+  const isTopMulti = (b) => isMulti(b) && b.start_min === null;
   const spans = new Map();
   dates.forEach((date) => (dayOf(date)?.blocks ?? []).forEach((b) => {
-    if (!isMulti(b) || !visible(b.target)) return;
+    if (!isTopMulti(b) || !visible(b.target)) return;
     const s = spans.get(b.id) ?? { id: b.id, first: date, last: date };
     s.last = date;
     spans.set(b.id, s);
@@ -356,7 +357,7 @@ function renderWeek() {
     lane.set(s.id, row);
   });
   const laneH = 78;
-  const preludeRows = (date) => (dayOf(date)?.blocks ?? []).filter((b) => isMulti(b) && visible(b.target)).reduce((n, b) => Math.max(n, lane.get(b.id) + 1), 0);
+  const preludeRows = (date) => (dayOf(date)?.blocks ?? []).filter((b) => isTopMulti(b) && visible(b.target)).reduce((n, b) => Math.max(n, lane.get(b.id) + 1), 0);
   const prelude = Math.max(0, ...dates.map(preludeRows));
   wk.style.setProperty('--prelude-height', `${prelude ? prelude * (laneH + 6) : 0}px`);
 
@@ -380,7 +381,7 @@ function renderWeek() {
 
     const blocks = day.blocks.filter((b) => visible(b.target));
     const multi = h('div', { class: 'multi', style: prelude ? `grid-template-rows:repeat(${prelude}, ${laneH}px)` : null });
-    blocks.filter(isMulti).forEach((b) => {
+    blocks.filter(isTopMulti).forEach((b) => {
       const card = taskEl(b);
       card.style.gridRow = String(lane.get(b.id) + 1);
       multi.append(card);
@@ -390,7 +391,7 @@ function renderWeek() {
     });
     sec.append(h('div', { class: 'day-top' }, prelude ? multi : null));
 
-    const timedBlocks = blocks.filter((b) => !isMulti(b) && b.start_min !== null).sort((a, b) => a.start_min - b.start_min);
+    const timedBlocks = blocks.filter((b) => b.start_min !== null).sort((a, b) => a.start_min - b.start_min);
     const placed = V.placeTimed(timedBlocks.map((b) => ({ b, start: b.start_min, end: Math.min(1440, b.start_min + (b.duration_min || V.DEFAULT_DUR)), hasDur: Boolean(b.duration_min) })));
     const gaps = S.cat === 'all' && !S.imp ? V.breaks(placed, scale) : [];
     const loose = blocks.filter((b) => !isMulti(b) && b.start_min === null);
@@ -591,7 +592,7 @@ function renderLoad() {
 
 function monthChip(b, date) {
   const multi = isMulti(b);
-  const time = b.start_min !== null && (!multi || b.span.n === 1) ? clockLabel(b.start_min) : null;
+  const time = b.start_min !== null ? clockLabel(b.start_min) : null;
   return h('button', { class: 'mt', type: 'button', 'data-id': b.id, 'data-date': date, 'data-st': V.stateOf(b, S.today), 'data-span': multi ? b.id : null, draggable: 'true', 'aria-haspopup': 'dialog', title: b.target?.project?.title ? `${b.target.project.title}: ${titleOf(b)}` : titleOf(b) },
     time ? h('span', { class: 'mt__t' }, time) : null, h('span', { class: 'mt__x' }, titleOf(b)), multi ? h('span', { class: 'mt__n' }, `${b.span.n}/${b.span.of}`) : null);
 }
@@ -612,7 +613,7 @@ function renderMonth() {
       const date = addDays(ws, c);
       const day = dayOf(date);
       const list = (day?.blocks ?? []).filter((b) => visible(b.target));
-      const timed = list.filter((b) => b.start_min !== null && (!isMulti(b) || b.span.n === 1)).sort((a, b) => a.start_min - b.start_min);
+      const timed = list.filter((b) => b.start_min !== null).sort((a, b) => a.start_min - b.start_min);
       const loose = list.filter((b) => !timed.includes(b)).sort((a, b) => Number(a.done) - Number(b.done));
       const dues = (day?.due ?? []).filter(visible);
       const first = Number(date.slice(8)) === 1;
@@ -967,9 +968,9 @@ async function askScope(title, text) {
 // Перенос или правка времени блока. fields — что меняется у этого дня: date (новый день), start_min, duration_min.
 async function patchBlock(b, { date = b.date, start_min, duration_min } = {}) {
   const body = {};
-  if (start_min !== undefined) body.start_min = start_min;
-  if (duration_min !== undefined) body.duration_min = duration_min;
   if (isRepeat(b)) {
+    if (start_min !== undefined) body.start_min = start_min;
+    if (duration_min !== undefined) body.duration_min = duration_min;
     const scope = await askScope('Изменить повтор', `«Только этот день» — изменится один повтор, ${dayLabel(b.date)}. «Вся серия» — изменятся все повторы.`);
     if (!scope) return false;
     if (scope === 'one') {
@@ -979,10 +980,28 @@ async function patchBlock(b, { date = b.date, start_min, duration_min } = {}) {
     if (!Object.keys(body).length) return false;
     return run(() => api(`/blocks/${b.id}`, { method: 'PATCH', body: { ...body, scope: 'series' } }));
   }
+  if (isMulti(b)) {
+    let cur = b;
+    if (date !== b.date) {
+      const shift = V.shiftBlock(b, date);
+      body.day = shift.day;
+      body.day_end = shift.day_end;
+      if (shift.day_times) body.day_times = shift.day_times;
+      cur = { ...b, day: shift.day, day_end: shift.day_end, day_times: shift.day_times };
+    }
+    if (start_min !== undefined || duration_min !== undefined) {
+      const nextStart = start_min === undefined ? cur.start_min : start_min;
+      const nextDur = duration_min === undefined ? cur.duration_min : duration_min;
+      Object.assign(body, V.expandDayTimes(cur, date, { start_min: nextStart, duration_min: nextDur }));
+    }
+    if (!Object.keys(body).length) return false;
+    return run(() => api(`/blocks/${b.id}`, { method: 'PATCH', body }));
+  }
+  if (start_min !== undefined) body.start_min = start_min;
+  if (duration_min !== undefined) body.duration_min = duration_min;
   if (date !== b.date) {
     const shift = V.shiftBlock(b, date);
     body.day = shift.day;
-    if (isMulti(b)) body.day_end = shift.day_end;
   }
   if (!Object.keys(body).length) return false;
   return run(() => api(`/blocks/${b.id}`, { method: 'PATCH', body }));
@@ -1001,12 +1020,14 @@ async function removeBlock(b) {
     toast(err.message, 'error');
     return;
   }
+  const hasDayTimes = Boolean(b.day_times && Object.keys(b.day_times).length);
   const back = !isRepeat(b) ? {
     [b.node_id ? 'node_id' : 'item_id']: b.node_id ?? b.item_id,
     day: b.day,
     day_end: b.day_end,
-    start_min: b.start_min,
-    duration_min: b.duration_min,
+    start_min: hasDayTimes ? null : b.start_min,
+    duration_min: hasDayTimes ? null : b.duration_min,
+    day_times: hasDayTimes ? b.day_times : null,
   } : null;
   toast(`Убрано из календаря: ${titleOf(b)}`, 'info', back ? { label: 'Вернуть', run: () => run(() => api('/blocks', { method: 'POST', body: back })) } : null);
   await reload();
@@ -1294,7 +1315,7 @@ function dropTarget(e) {
   const r = tl.getBoundingClientRect();
   const dur = (dragging.block ? dragging.block.duration_min : dragging.dur) || V.DEFAULT_DUR;
   const inTl = e.clientY >= r.top && e.clientY <= r.bottom;
-  const minute = inTl && !(dragging.block && isMulti(dragging.block)) ? Math.max(0, Math.min(1440 - dur, V.snap15(V.yToMin(scale, e.clientY - (dragging.offY || 0) - r.top)))) : null;
+  const minute = inTl ? Math.max(0, Math.min(1440 - dur, V.snap15(V.yToMin(scale, e.clientY - (dragging.offY || 0) - r.top)))) : null;
   return { date, tl, minute, zone };
 }
 
@@ -1361,7 +1382,7 @@ async function onDrop(e) {
   }
   const b = d.block;
   const fields = { date: tg.date };
-  if (tg.minute !== undefined && !isMulti(b)) {
+  if (tg.minute !== undefined) {
     // На шкалу — время по месту, выше шкалы — «без времени».
     if (tg.minute !== null) fields.start_min = tg.minute;
     else if (b.start_min !== null) fields.start_min = null;

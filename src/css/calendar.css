@@ -206,7 +206,7 @@
 .cal .t__btn:focus-visible { outline-offset: 1px; }
 .cal .t__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 14.5px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .cal :is(.t__when, .t__meta, .t__rep, .t__priority) { color: inherit; opacity: .89; font-size: 12.5px; line-height: 1.16; }
-.cal .t__when { font-variant-numeric: tabular-nums; }
+.cal .t__when { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cal :is(.t__rep, .t__priority) { display: flex; align-items: center; gap: 4px; }
 .cal .t__rep .icon { width: 12px; height: 12px; }
 .cal .t[data-priority="urgent"] .t__priority { color: var(--red); }
@@ -402,10 +402,26 @@
 .pk__seg button:not(:disabled):hover { color: var(--ink); }
 .pk__seg button[aria-pressed="true"] { background: var(--field); color: var(--ink); font-weight: 600; }
 .pk__seg button:focus-visible { outline-offset: -2px; }
+.pk__seg--tri button { padding: 0 10px; font-size: 13.5px; }
 :root[data-theme="dark"] .pk__seg { background: var(--field); }
 :root[data-theme="dark"] .pk__seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-solid); }
 .pk__grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 10px; }
 .pk__grid[data-mode="many"] { grid-template-columns: 1fr 1fr; }
+.pk__span-all { grid-column: 1 / -1; }
+.pk__days { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; padding-right: 2px; }
+.pk__drow { display: grid; grid-template-columns: minmax(86px, 1fr) minmax(0, 118px) auto minmax(0, 118px); align-items: center; gap: 6px; }
+.pk__drow-d { color: var(--ink-2); font-size: 13.5px; white-space: nowrap; }
+.pk__drow-s { color: var(--ink-3); font-size: 13px; text-align: center; }
+.pk__sched { display: grid; gap: 4px; margin: 0; padding: 8px 10px; border-radius: var(--r-s); background: var(--lane); list-style: none; font-size: 13px; }
+.pk__sched li { display: flex; justify-content: space-between; gap: 10px; color: var(--ink-2); }
+.pk__sched li.is-cur { color: var(--ink); font-weight: 600; }
+.pk__sched-t { font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.pk__sched li.is-cur .pk__sched-t { color: var(--ink); }
+@media (max-width: 720px) {
+  .pk__drow { grid-template-columns: minmax(72px, 1fr) minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; }
+  .pk__drow .datefield__input { padding-left: 8px; padding-right: 32px; font-size: 13.5px; }
+  .pk__drow .datefield__cal { width: 26px; height: 26px; right: 3px; }
+}
 .pk__form [hidden] { display: none; }
 .pk__form .field { gap: 5px; }
 .pk__form .field__label { color: var(--ink-3); font-size: 13px; }

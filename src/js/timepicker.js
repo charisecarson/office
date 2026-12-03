@@ -52,7 +52,7 @@ function enhance(input) {
   wrap.append(field, button, pop);
   input.before(wrap);
 
-  const fieldLabel = () => input.closest('label')?.querySelector('.field__label')?.textContent?.trim() || 'Время';
+  const fieldLabel = () => input.getAttribute('aria-label') || input.closest('label')?.querySelector('.field__label')?.textContent?.trim() || 'Время';
   let dirty = false;
 
   const paint = () => {

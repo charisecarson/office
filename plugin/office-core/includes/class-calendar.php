@@ -457,9 +457,9 @@ final class Calendar {
 				// Галочке нужен выбор «Сделано сегодня» или «Задача готова» (то же правило, что в today_data()).
 				$occurrence['ask']         = null !== $row['repeat_kind'] || ( $open[ null !== $row['node_id'] ? 'n' . $row['node_id'] : 'i' . $row['item_id'] ] ?? 0 ) > 1;
 				$days[ $date ]['blocks'][] = $occurrence;
-				// Блоки без длительности и многодневные в сумму не входят (ТЗ, 11.3).
-				if ( null === $row['day_end'] ) {
-					$slots[ $date ][] = array( $row['start_min'], $row['duration_min'] );
+				// Блоки без длительности и многодневные без времени в сумму не входят.
+				if ( null === $row['day_end'] || null !== $occurrence['start_min'] ) {
+					$slots[ $date ][] = array( $occurrence['start_min'], $occurrence['duration_min'] );
 				}
 			}
 		}
@@ -748,7 +748,7 @@ final class Calendar {
 		$rows    = $wpdb->get_results( $wpdb->prepare( 'SELECT ' . Blocks::COLS . " FROM $blocks WHERE user_id = %d", $user_id ), ARRAY_A );
 		foreach ( array_map( array( Blocks::class, 'cast' ), $rows ? $rows : array() ) as $row ) {
 			$key             = null !== $row['node_id'] ? 'n' . $row['node_id'] : 'i' . $row['item_id'];
-			$planned[ $key ] = ( $planned[ $key ] ?? 0 ) + (int) $row['duration_min'];
+			$planned[ $key ] = ( $planned[ $key ] ?? 0 ) + Blocks::total_duration( $row );
 			if ( Blocks::is_open( $row, $today ) ) {
 				$future[ $key ] = true;
 			}

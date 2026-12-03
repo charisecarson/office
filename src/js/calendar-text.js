@@ -103,11 +103,24 @@ export function repeatLabel(block, today) {
   }
 }
 
-// Блок в строке «В календаре»: «18 ноября, 10:00 · 2 ч», «18–20 ноября», «с 18 ноября, каждый день»
+export const DAY_TIMES_UI_MAX = 62;
+
+// «10:00» → 600, «24:00» → 1440 (для времени окончания); пусто или не время → null
+export function clockEndMinutes(value) {
+  const s = String(value ?? '').trim();
+  if (s === '24:00') return 1440;
+  return clockMinutes(s);
+}
+
+// Блок в строке «В календаре»: «18 ноября, 10:00 · 2 ч», «18–20 ноября», «18–20 ноября, по дням», «с 18 ноября, каждый день»
 export function blockLabel(block, today) {
   let text = dayLabel(block.day, today);
   if (block.repeat_kind) text = `с ${dateText(block.day, today)}, ${repeatLabel(block, today)}`;
   else if (block.day_end) text = `${dateText(block.day, today)} – ${dateText(block.day_end, today)}`;
+  if (block.day_end && block.day_times && Object.keys(block.day_times).length) {
+    text += ', по дням';
+    return text;
+  }
   if (block.start_min !== null && block.start_min !== undefined) text += `, ${clockLabel(block.start_min)}`;
   if (block.duration_min) text += ` · ${minutesLabel(block.duration_min)}`;
   return text;
@@ -120,26 +133,61 @@ export function leftMinutes(estimate, planned) {
 }
 
 // Поля окна «Когда» → поля блока для REST либо отказ: { error, field } — что сказать и какое поле показать.
-// Блок на несколько дней идёт без длительности и повтора; у повтора нет «по какой день» (ТЗ, 3.11).
-export function blockFields({ day, dayEnd = '', start = '', duration = '', kind = '', n = '', days = 0, until = '' }) {
+// У блока на несколько дней нет повтора; время может быть не задано, общим на все дни (start + duration) или своим по дням (dayTimes).
+export function blockFields({ day, dayEnd = '', start = '', duration = '', dayTimes = null, kind = '', n = '', days = 0, until = '' }) {
   const bad = (error, field) => ({ error, field });
   if (!isDate(day)) return bad('Выбери день.', 'day');
   if (dayEnd) {
     if (!isDate(dayEnd) || dayEnd <= day) return bad('«По какой день»: дата позже дня начала.', 'dayEnd');
     if (dayEnd > addDays(day, SPAN_MAX)) return bad(`«По какой день»: не дальше ${SPAN_MAX} дней от дня начала.`, 'dayEnd');
   }
-  if (start && clockMinutes(start) === null) return bad('Время начала: часы и минуты, например 10:00.', 'start');
   const fields = {
     day,
     day_end: dayEnd || null,
-    start_min: start ? clockMinutes(start) : null,
-    duration_min: !dayEnd && duration ? Number(duration) : null,
+    start_min: null,
+    duration_min: null,
+    day_times: null,
     repeat_kind: null,
     repeat_n: null,
     repeat_days: null,
     repeat_until: null,
   };
-  if (dayEnd || !kind) return { fields };
+  if (dayEnd && dayTimes && typeof dayTimes === 'object') {
+    const out = {};
+    for (const [d, slot] of Object.entries(dayTimes)) {
+      if (!isDate(d) || d < day || d > dayEnd) continue;
+      if (!slot) continue;
+      const st = String(slot.start ?? '').trim();
+      const en = String(slot.end ?? '').trim();
+      if (!st && !en) continue;
+      if (!st) return bad(`Укажи время начала (${d}).`, `dt:${d}:start`);
+      const s = clockMinutes(st);
+      if (s === null) return bad('Время начала: часы и минуты, например 10:00.', `dt:${d}:start`);
+      let dur = null;
+      if (en) {
+        const e = clockEndMinutes(en);
+        if (e === null) return bad('Время окончания: часы и минуты, например 12:00.', `dt:${d}:end`);
+        if (e <= s) return bad('Время окончания должно быть позже начала.', `dt:${d}:end`);
+        if (e - s < 5) return bad('Длительность не меньше 5 минут.', `dt:${d}:end`);
+        dur = e - s;
+      }
+      out[d] = { start_min: s, duration_min: dur };
+    }
+    fields.day_times = Object.keys(out).length ? out : null;
+    return { fields };
+  }
+  if (start && clockMinutes(start) === null) return bad('Время начала: часы и минуты, например 10:00.', 'start');
+  fields.start_min = start ? clockMinutes(start) : null;
+  if (dayEnd) {
+    if (fields.start_min !== null && duration) {
+      const dur = Number(duration);
+      if (fields.start_min + dur > 1440) return bad('Конец дела не позже 24:00.', 'duration');
+      fields.duration_min = dur;
+    }
+    return { fields };
+  }
+  fields.duration_min = duration ? Number(duration) : null;
+  if (!kind) return { fields };
   fields.repeat_kind = kind;
   if (kind === 'days' || kind === 'weeks') {
     if (!/^\d{1,3}$/.test(String(n).trim()) || Number(n) < 1 || Number(n) > 365) {

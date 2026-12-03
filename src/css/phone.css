@@ -339,7 +339,7 @@ body.lock { overflow: hidden; }
 .cal .week .day:not(.is-m) { display: none; }
 .cal .week__axis, .cal .now, .cal .week__links { display: none; }
 .cal .time-now { display: block; }
-.cal .day { margin-top: 2px; padding-left: 40px; scroll-margin-top: 76px; }
+.cal .day { margin-top: 2px; padding-left: 40px; overflow-x: clip; scroll-margin-top: 76px; }
 .cal .day .dh { position: relative; display: grid; grid-template-columns: 1fr minmax(85px, .7fr); align-items: center; height: auto; min-height: 64px; padding: 9px 10px 10px 3px; }
 .cal .dh__top { grid-column: 1; justify-content: flex-start; gap: 8px; }
 .cal .dh__mid { grid-column: 2; }

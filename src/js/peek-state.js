@@ -14,18 +14,35 @@ export function shortDate(date) {
 // «пт, 20 нояб.»
 export const weekdayDate = (date) => `${WEEKDAYS[weekdayOf(date)]}, ${shortDate(date)}`;
 
-// Сводка времени: «пт, 20 ноября · 10:00–12:00 · 2 ч»; у повтора — правило, у блока на несколько дней — «23 нояб. – 25 нояб.».
+// Сводка времени: «пт, 20 ноября · 10:00–12:00 · 2 ч»; у повтора — правило, у блока на несколько дней — «23 нояб. – 25 нояб.» + время этого дня.
 export function summaryText(block, today) {
   const multi = Boolean(block.day_end);
   const start = block.start_min;
-  const end = start !== null && block.duration_min && !multi ? Math.min(start + block.duration_min, 1440) : null;
-  const clock = start === null ? '' : `${clockLabel(start)}${end === null ? '' : `–${clockLabel(end)}`}`;
+  const end = start !== null && start !== undefined && block.duration_min ? Math.min(start + block.duration_min, 1440) : null;
+  const clock = start === null || start === undefined ? '' : `${clockLabel(start)}${end === null ? '' : `–${clockLabel(end)}`}`;
   let when;
   if (block.repeat_kind) when = repeatLabel(block, today);
   else if (multi) when = `${shortDate(block.day)} – ${shortDate(block.day_end)}`;
   else when = `${WEEKDAYS[weekdayOf(block.date)]}, ${dateText(block.date, today)}`;
-  const length = block.duration_min && !multi ? minutesLabel(block.duration_min) : '';
+  const length = block.duration_min ? minutesLabel(block.duration_min) : '';
   return [when, clock, length].filter(Boolean).join(' · ');
+}
+
+// Расписание по дням для просмотра многодневного дела со своим временем по дням.
+export function scheduleLines(block) {
+  if (!block.day_end || !block.day_times || typeof block.day_times !== 'object') return [];
+  const out = [];
+  for (let d = block.day; d <= block.day_end; d = addDays(d, 1)) {
+    const slot = block.day_times[d];
+    let time = 'весь день';
+    if (slot && slot.start_min !== null && slot.start_min !== undefined) {
+      const end = slot.duration_min ? Math.min(slot.start_min + slot.duration_min, 1440) : null;
+      time = `${clockLabel(slot.start_min)}${end === null ? '' : `–${clockLabel(end)}`}`;
+    }
+    out.push({ date: d, label: weekdayDate(d), time, current: d === block.date });
+    if (out.length >= 62) break;
+  }
+  return out;
 }
 
 // «День 2 из 3» у блока на несколько дней

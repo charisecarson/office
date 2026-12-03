@@ -209,17 +209,54 @@ export function stateOf(block, today) {
   return flag && flag !== 'none' ? flag : '';
 }
 
-// Сдвиг блока при переносе: многодневный едет целиком, у повтора правится один день или серия.
+// Сдвиг блока при переносе: многодневный едет целиком (вместе с ключами day_times), у повтора правится один день или серия.
 export function shiftBlock(block, toDate) {
   const delta = daysBetween(block.date, toDate);
+  let day_times = null;
+  if (block.day_times && typeof block.day_times === 'object') {
+    day_times = {};
+    Object.entries(block.day_times).forEach(([d, slot]) => {
+      day_times[addDays(d, delta)] = { ...slot };
+    });
+  }
   return {
     day: addDays(block.day, delta),
     day_end: block.day_end ? addDays(block.day_end, delta) : null,
+    day_times,
     delta,
   };
 }
 
+// Обновление времени одного дня многодневного блока (перенос на шкалу, снятие со шкалы или растягивание):
+// если раньше время было общим на все дни, остальные дни сохраняют его, а у targetDate ставится новое.
+export function expandDayTimes(block, targetDate, { start_min, duration_min }) {
+  const map = {};
+  if (block.day_times && typeof block.day_times === 'object') {
+    Object.entries(block.day_times).forEach(([d, slot]) => {
+      if (slot && slot.start_min !== null && slot.start_min !== undefined) {
+        map[d] = { start_min: slot.start_min, duration_min: slot.duration_min ?? null };
+      }
+    });
+  } else if (block.start_min !== null && block.start_min !== undefined) {
+    dateRange(block.day, block.day_end).forEach((d) => {
+      map[d] = { start_min: block.start_min, duration_min: block.duration_min ?? null };
+    });
+  }
+  if (start_min === null || start_min === undefined) {
+    delete map[targetDate];
+  } else {
+    map[targetDate] = { start_min, duration_min: duration_min ?? null };
+  }
+  return {
+    start_min: null,
+    duration_min: null,
+    day_times: Object.keys(map).length ? map : null,
+  };
+}
+
 export function endClock(start, dur) {
-  const x = (start + dur) % 1440;
+  const sum = start + dur;
+  if (sum === 1440) return '24:00';
+  const x = sum % 1440;
   return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
 }

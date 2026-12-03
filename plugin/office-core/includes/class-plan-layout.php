@@ -266,7 +266,7 @@ final class Plan_Layout {
 		foreach ( $range['days'] as $day ) {
 			$slots = array();
 			foreach ( $day['blocks'] as $b ) {
-				if ( null === $b['day_end'] && null !== $b['duration_min'] ) {
+				if ( ( null === $b['day_end'] || null !== $b['start_min'] ) && null !== $b['duration_min'] ) {
 					$slots[] = array( $b['start_min'], $b['duration_min'] );
 				}
 			}

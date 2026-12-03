@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Blocks {
 
-	public const COLS       = 'id, user_id, node_id, item_id, day, day_end, start_min, duration_min, repeat_kind, repeat_n, repeat_days, repeat_until, position, is_done, done_at, moved';
-	public const FIELDS     = array( 'day', 'day_end', 'start_min', 'duration_min', 'repeat_kind', 'repeat_n', 'repeat_days', 'repeat_until' );
+	public const COLS       = 'id, user_id, node_id, item_id, day, day_end, start_min, duration_min, day_times, repeat_kind, repeat_n, repeat_days, repeat_until, position, is_done, done_at, moved';
+	public const FIELDS     = array( 'day', 'day_end', 'start_min', 'duration_min', 'day_times', 'repeat_kind', 'repeat_n', 'repeat_days', 'repeat_until' );
 	public const SPAN_MAX   = 366;
 	public const TARGET_MAX = 200;
 
@@ -38,8 +38,60 @@ final class Blocks {
 		foreach ( array( 'day_end', 'repeat_kind', 'repeat_until', 'done_at' ) as $key ) {
 			$row[ $key ] = empty( $row[ $key ] ) ? null : (string) $row[ $key ];
 		}
-		$row['is_done'] = (bool) (int) $row['is_done'];
+		$row['day_times'] = self::decode_day_times( $row['day_times'] ?? null );
+		$row['is_done']   = (bool) (int) $row['is_done'];
 		return $row;
+	}
+
+	/**
+	 * Разбирает JSON со временем по дням многодневного блока или возвращает null.
+	 *
+	 * @param mixed $raw Строка JSON из базы или массив.
+	 * @return array<string,array{start_min:int,duration_min:?int}>|null
+	 */
+	public static function decode_day_times( mixed $raw ): ?array {
+		if ( null === $raw || '' === $raw ) {
+			return null;
+		}
+		$decoded = is_string( $raw ) ? json_decode( $raw, true ) : $raw;
+		if ( ! is_array( $decoded ) || ! $decoded ) {
+			return null;
+		}
+		$out = array();
+		foreach ( $decoded as $date => $slot ) {
+			if ( ! is_string( $date ) || ! is_array( $slot ) || ! isset( $slot['start_min'] ) ) {
+				continue;
+			}
+			$out[ $date ] = array(
+				'start_min'    => (int) $slot['start_min'],
+				'duration_min' => null === ( $slot['duration_min'] ?? null ) ? null : (int) $slot['duration_min'],
+			);
+		}
+		return $out ? $out : null;
+	}
+
+	/**
+	 * Суммарная запланированная длительность блока: у обычного — его duration_min, у многодневного с общим временем —
+	 * на каждый день диапазона, у многодневного с временем по дням — сумма длительностей по дням.
+	 *
+	 * @param array<string,mixed> $row Строка после cast().
+	 */
+	public static function total_duration( array $row ): int {
+		if ( null === $row['day_end'] ) {
+			return (int) $row['duration_min'];
+		}
+		if ( is_array( $row['day_times'] ) ) {
+			$sum = 0;
+			foreach ( $row['day_times'] as $slot ) {
+				$sum += (int) ( $slot['duration_min'] ?? 0 );
+			}
+			return $sum;
+		}
+		if ( null === $row['duration_min'] ) {
+			return 0;
+		}
+		$days = max( 1, Calendar::num( $row['day_end'] ) - Calendar::num( $row['day'] ) + 1 );
+		return (int) $row['duration_min'] * $days;
 	}
 
 	/**
@@ -71,6 +123,7 @@ final class Blocks {
 			'day_end'      => $row['day_end'],
 			'start_min'    => $row['start_min'],
 			'duration_min' => $row['duration_min'],
+			'day_times'    => $row['day_times'],
 			'repeat_kind'  => $row['repeat_kind'],
 			'repeat_n'     => $row['repeat_n'],
 			'repeat_days'  => $row['repeat_days'],
@@ -84,6 +137,7 @@ final class Blocks {
 
 	/**
 	 * Блок в дне календаря: дата этого дня, отметка этого дня, «День N из M» у многодневного и то, к чему он привязан.
+	 * У многодневного блока со своим временем по дням start_min и duration_min подставляются именно для этого дня.
 	 *
 	 * @param array<string,mixed> $row    Строка блока.
 	 * @param string              $date   День.
@@ -92,8 +146,13 @@ final class Blocks {
 	 * @return array<string,mixed>
 	 */
 	public static function occurrence( array $row, string $date, ?string $state, array $target ): array {
-		$out           = self::shape( $row );
-		$out['date']   = $date;
+		$out         = self::shape( $row );
+		$out['date'] = $date;
+		if ( null !== $row['day_end'] && is_array( $row['day_times'] ) ) {
+			$slot                = $row['day_times'][ $date ] ?? null;
+			$out['start_min']    = $slot['start_min'] ?? null;
+			$out['duration_min'] = $slot['duration_min'] ?? null;
+		}
 		$out['done']   = 'done' === $state || ( null === $row['repeat_kind'] && $row['is_done'] );
 		$out['span']   = null === $row['day_end'] ? null : array(
 			'n'  => Calendar::num( $date ) - Calendar::num( $row['day'] ) + 1,
@@ -191,7 +250,7 @@ final class Blocks {
 		$list   = array();
 		$sum    = 0;
 		foreach ( array_map( array( self::class, 'cast' ), $rows ? $rows : array() ) as $row ) {
-			$sum         += (int) $row['duration_min'];
+			$sum         += self::total_duration( $row );
 			$item         = self::shape( $row );
 			$item['open'] = self::is_open( $row, $today );
 			$item['next'] = null !== $row['repeat_kind'] ? self::next_free( $row, $today ) : null;
@@ -374,6 +433,12 @@ final class Blocks {
 			}
 		}
 
+		if ( array_key_exists( 'day_end', $fields ) && empty( $fields['day_end'] ) && ! array_key_exists( 'day_times', $fields ) ) {
+			$fields['day_times'] = null;
+		}
+		if ( array_key_exists( 'start_min', $fields ) && null !== $fields['start_min'] && ! array_key_exists( 'day_times', $fields ) ) {
+			$fields['day_times'] = null;
+		}
 		$data = self::clean( $fields + array_intersect_key( $row, array_flip( self::FIELDS ) ) );
 		if ( is_wp_error( $data ) ) {
 			return $data;
@@ -546,7 +611,10 @@ final class Blocks {
 		return Db::transaction(
 			static function () use ( $wpdb, $blocks, $user_id, $day, $given ) {
 				$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT ' . self::COLS . " FROM $blocks WHERE user_id = %d AND start_min IS NULL AND id IN (" . Db::ids( $given ) . ') FOR UPDATE', $user_id ), ARRAY_A );
-				$rows = array_filter( array_map( array( self::class, 'cast' ), $rows ? $rows : array() ), static fn( $r ) => (bool) Calendar::occurrences( $r, $day, $day ) );
+				$rows = array_filter(
+					array_map( array( self::class, 'cast' ), $rows ? $rows : array() ),
+					static fn( $r ) => Calendar::occurrences( $r, $day, $day ) && null === ( $r['day_times'][ $day ]['start_min'] ?? $r['start_min'] )
+				);
 				if ( count( $rows ) !== count( $given ) ) {
 					return Db::conflict( 'office_stale', 'День изменился. Обнови страницу.' );
 				}
@@ -786,8 +854,65 @@ final class Blocks {
 		if ( null !== $kind && ! in_array( $kind, Calendar::KINDS, true ) ) {
 			return $bad( 'Неизвестный вид повтора.' );
 		}
-		if ( null !== $end && ( null !== $kind || null !== $duration ) ) {
-			return $bad( 'Многодневный блок не повторяется и длительности в часах не имеет.' );
+		if ( null !== $end && null !== $kind ) {
+			return $bad( 'Многодневный блок не повторяется.' );
+		}
+
+		$day_times = null;
+		$raw_dt    = $in['day_times'] ?? null;
+		if ( null !== $raw_dt && '' !== $raw_dt ) {
+			if ( null === $end ) {
+				return $bad( 'Время по дням доступно только для блока на несколько дней.' );
+			}
+			if ( ! is_array( $raw_dt ) ) {
+				return $bad( 'Время по дням: нужен объект с датами.' );
+			}
+			if ( count( $raw_dt ) > self::SPAN_MAX + 1 ) {
+				return $bad( sprintf( 'Время по дням: не больше %d дней.', self::SPAN_MAX + 1 ) );
+			}
+			$clean_dt = array();
+			foreach ( $raw_dt as $dt_key => $slot ) {
+				$dt_date = is_string( $dt_key ) ? Calendar::date( $dt_key ) : null;
+				if ( null === $dt_date || $dt_date < $day || $dt_date > $end ) {
+					return $bad( 'Время по дням: даты должны быть в пределах диапазона блока.' );
+				}
+				if ( null === $slot ) {
+					continue;
+				}
+				if ( ! is_array( $slot ) || array_diff_key( $slot, array( 'start_min' => 1, 'duration_min' => 1 ) ) ) {
+					return $bad( 'Время по дням: для дня допускаются только start_min и duration_min.' );
+				}
+				$s = $int( $slot['start_min'] ?? null, 0, 1439 );
+				if ( false === $s || null === $s ) {
+					return $bad( 'Время по дням: время начала от 00:00 до 23:59.' );
+				}
+				$d = $int( $slot['duration_min'] ?? null, 5, 1440 );
+				if ( false === $d ) {
+					return $bad( 'Длительность: от 5 минут до 24 часов.' );
+				}
+				if ( null !== $d && $s + $d > 1440 ) {
+					return $bad( 'Время по дням: конец дня не позже 24:00.' );
+				}
+				$clean_dt[ $dt_date ] = array(
+					'start_min'    => $s,
+					'duration_min' => $d,
+				);
+			}
+			if ( $clean_dt ) {
+				ksort( $clean_dt );
+				$day_times = wp_json_encode( $clean_dt );
+				$start     = null;
+				$duration  = null;
+			}
+		}
+
+		if ( null !== $end && null === $day_times ) {
+			if ( null === $start && null !== $duration ) {
+				return $bad( 'У многодневного блока длительность задаётся вместе со временем начала.' );
+			}
+			if ( null !== $start && null !== $duration && $start + $duration > 1440 ) {
+				return $bad( 'Время блока: конец не позже 24:00.' );
+			}
 		}
 
 		$n     = null;
@@ -822,6 +947,7 @@ final class Blocks {
 			'day_end'      => $end,
 			'start_min'    => $start,
 			'duration_min' => $duration,
+			'day_times'    => $day_times,
 			'repeat_kind'  => $kind,
 			'repeat_n'     => $n,
 			'repeat_days'  => $mask,

@@ -67,8 +67,8 @@ export function missedText(missed) {
 export function plannedMinutes(blocks) {
   return blocks.reduce((sum, b) => {
     const duration = Number(b.duration_min) || 0;
-    if (b.span || duration <= 0) return sum;
-    if (b.start_min === null || b.start_min === undefined) return sum + duration;
+    if (duration <= 0) return sum;
+    if (b.start_min === null || b.start_min === undefined) return b.span ? sum : sum + duration;
     return sum + Math.max(0, Math.min(duration, 1440 - Number(b.start_min)));
   }, 0);
 }

@@ -7,8 +7,8 @@ export const SEG_MIN = 30;
 const SEG_PX = (HOUR_PX * SEG_MIN) / 60;
 const MIN_H = 23;
 
-// Дело без времени: нет начала или оно многодневное (многодневные в календаре тоже стоят вне оси).
-export const isLoose = (b) => b.start_min === null || b.start_min === undefined || Boolean(b.span || b.day_end);
+// Дело без времени: нет времени начала (многодневные со временем стоят на оси дня, как обычные).
+export const isLoose = (b) => b.start_min === null || b.start_min === undefined;
 
 export const endOf = (b) => Math.min(1440, Number(b.start_min) + (Number(b.duration_min) || DEFAULT_DUR));
 
