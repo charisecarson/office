@@ -246,8 +246,9 @@ const LINK = {
 // картинок, сворачиваемых блоков и промтов; сервер чистит список тем же белым списком (Sanitizer, профиль list).
 function lightExtensions(withPrompt, nodeViews) {
   return [
-    StarterKit.configure({ heading: false, blockquote: false, codeBlock: false, horizontalRule: false, underline: false, trailingNode: false, link: LINK }),
+    StarterKit.configure({ heading: withPrompt ? { levels: [2, 3, 4] } : false, blockquote: false, codeBlock: false, horizontalRule: false, underline: false, trailingNode: false, link: LINK }),
     Highlight.configure({ multicolor: false }),
+    ...(withPrompt ? [Table.configure({ resizable: true, cellMinWidth: 60 }), TableRow, HeaderCell, Cell, TablePaste] : []),
     TaskList,
     TaskItem.configure({ nested: true, HTMLAttributes: { 'data-type': 'taskItem' }, a11y: { checkboxLabel: taskLabel } }),
     ...(withPrompt ? [nodeViews ? Prompt.extend({ addNodeView: () => promptView }) : Prompt] : []),
@@ -265,7 +266,7 @@ function minimalExtensions() {
   ];
 }
 
-// prompt: true — к облегчённому набору добавляется блок промта (длинный текст страницы «Стена»; сервер чистит его профилем wall).
+// prompt: true — к облегчённому набору добавляются блок промта, заголовки (h2–h4) и таблицы (длинный текст страницы «Стена»; сервер чистит его профилем wall).
 export function createExtensions({ nodeViews = false, light = false, minimal = false, prompt: withPrompt = false } = {}) {
   if (light) return lightExtensions(withPrompt, nodeViews);
   if (minimal) return minimalExtensions();

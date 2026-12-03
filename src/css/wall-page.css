@@ -193,8 +193,18 @@
 .wl-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--field); box-shadow: var(--sh-1); }
 .wl-sw[aria-checked="true"] i { background: var(--accent); }
 .wl-sw[aria-checked="true"] i::after { left: 18px; background: var(--on-accent); }
-.wl-ed { overflow: hidden; }
-.wl-ed .ProseMirror > p:only-child:has(> br:only-child)::before { content: "Текст, списки, пункты с галочками"; }
+/* Выпадающие меню панели («Абзац», строки и столбцы таблицы) выходят за рамку поля: обрезки нет, углы скругляет панель и тело. */
+.wl-ed { overflow: visible; }
+.wl-ed__bar { border-radius: var(--r) var(--r) 0 0; }
+.wl-ed .ProseMirror :where(h2, h3, h4) { margin: 0; font-weight: 600; line-height: 1.25; }
+.wl-ed .ProseMirror h2 { font-size: 1.25em; }
+.wl-ed .ProseMirror h3 { font-size: 1.12em; }
+.wl-ed .ProseMirror h4 { font-size: 1em; }
+.wl-ed .ProseMirror > :where(h2, h3, h4):not(:first-child) { margin-top: 12px; }
+.wl-ed .ProseMirror table { margin-top: 8px; font-size: inherit; }
+.wl-ed .table-tools { margin: 6px 0; }
+.wl-long :where(h2, h3, h4) { margin-bottom: 0; }
+.wl-ed .ProseMirror > p:only-child:has(> br:only-child)::before { content: "Текст, заголовки, списки, таблицы"; }
 .wl-edit__a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .wl-edit__a[hidden] { display: none; }
 .wl-edit__del { margin-left: auto; gap: 6px; }

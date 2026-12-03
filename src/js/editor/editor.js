@@ -73,7 +73,7 @@ export function mountEditor(host, opts) {
   code.setAttribute('aria-label', 'Исходный код (HTML)');
   if (light) {
     (opts.toolbarHost ?? host).append(toolbar);
-    host.append(body);
+    host.append(...(opts.prompt === true ? [tableTools] : []), body);
   } else {
     host.append(toolbar, tableTools, body, code);
   }
@@ -296,12 +296,15 @@ export function mountEditor(host, opts) {
     tool('checks', 'Список с галочками', 'Список с галочками', () => chain().toggleTaskList().run(), { active: () => editor.isActive('taskList') }),
     tool('list', 'Список', 'Список', () => chain().toggleBulletList().run(), { active: () => editor.isActive('bulletList') }),
     tool('list-ol', 'Нумерованный список', 'Нумерованный список', () => chain().toggleOrderedList().run(), { active: () => editor.isActive('orderedList') }),
-    ...(opts.prompt === true ? [gap(), tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') })] : []),
+    ...(opts.prompt === true ? [gap(), tool('table', 'Таблица', 'Таблица', () => {
+      if (editor.isActive('table')) chain().deleteTable().run();
+      else chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+    }, { text: true, active: () => editor.isActive('table') }), tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') })] : []),
   ];
   // Микрофон — последний в панели; надпись «Говорите…» лежит поверх (position: absolute) и остальные кнопки не сдвигает.
   const voiceGroup = voiceTool ? el('span', 'toolbar__voice') : null;
   voiceGroup?.append(voiceTool, voiceDot, voiceLive);
-  if (light) toolbar.append(...lightTools, ...(voiceGroup ? [gap(), voiceGroup] : []));
+  if (light) toolbar.append(...(opts.prompt === true ? [styleMenu, gap()] : []), ...lightTools, ...(voiceGroup ? [gap(), voiceGroup] : []));
   else toolbar.append(styleMenu, gap(), ...tools, ...(minimal ? [] : [blocks, sourceTool]), ...(voiceGroup ? [gap(), voiceGroup] : []));
 
   const menus = [];

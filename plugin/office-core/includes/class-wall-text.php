@@ -26,7 +26,7 @@ final class Wall_Text {
 	/**
 	 * Знаки, перед которыми обратная черта означает «этот знак буквально».
 	 */
-	private const ESCAPABLE = '\\*~=`[]-+.0123456789#>';
+	private const ESCAPABLE = '\\*~=`[]-+.0123456789#>|';
 
 	/**
 	 * Знаки, которые в обычном тексте экранируются всегда.
@@ -47,6 +47,8 @@ final class Wall_Text {
 		$item    = null;
 		$prompt  = null;
 		$link    = array();
+		$head    = 0;
+		$tbl     = null;
 		$pos     = 0;
 		$len     = strlen( $html );
 		$flush_p = static function () use ( &$cur, &$blocks ): void {
@@ -99,9 +101,75 @@ final class Wall_Text {
 				}
 				continue;
 			}
+			if ( null !== $tbl && in_array( $nm, array( 'ul', 'ol', 'li', 'div', 'pre' ), true ) ) {
+				// Внутри ячейки списки и блоки разворачиваются в текст: в таблице Markdown ячейка — одна строка.
+				$cur .= $end || 'li' === $nm ? ' ' : '';
+				continue;
+			}
 			switch ( $nm ) {
-				case 'p':
+				case 'h2':
+				case 'h3':
+				case 'h4':
 					if ( $end ) {
+						$text = trim( (string) preg_replace( '/\s+/u', ' ', $cur ) );
+						if ( $head > 0 && '' !== $text ) {
+							$blocks[] = str_repeat( '#', $head ) . ' ' . $text;
+						}
+						$cur  = '';
+						$head = 0;
+					} else {
+						$flush_i();
+						$flush_p();
+						$head = (int) substr( $nm, 1 );
+					}
+					break;
+				case 'table':
+					if ( $end ) {
+						if ( null !== $tbl ) {
+							$md = self::table_markdown( $tbl );
+							if ( '' !== $md ) {
+								$blocks[] = $md;
+							}
+						}
+						$tbl = null;
+					} else {
+						$flush_i();
+						$flush_p();
+						$tbl = array(
+							'rows'  => array(),
+							'row'   => array(),
+							'align' => array(),
+							'cell_align' => '',
+						);
+					}
+					break;
+				case 'tr':
+					if ( null !== $tbl ) {
+						if ( $end && $tbl['row'] ) {
+							$tbl['rows'][] = $tbl['row'];
+						}
+						$tbl['row'] = array();
+					}
+					break;
+				case 'th':
+				case 'td':
+					if ( null !== $tbl ) {
+						if ( $end ) {
+							$cell = trim( (string) preg_replace( '/\s+/u', ' ', $cur ) );
+							if ( ! $tbl['rows'] ) {
+								$tbl['align'][ count( $tbl['row'] ) ] = $tbl['cell_align'];
+							}
+							$tbl['row'][] = str_replace( '|', '\\|', $cell );
+						} else {
+							$tbl['cell_align'] = self::attr( $att, 'data-align' );
+						}
+						$cur = '';
+					}
+					break;
+				case 'p':
+					if ( null !== $tbl ) {
+						$cur .= $end ? ' ' : '';
+					} elseif ( $end ) {
 						if ( null === $item ) {
 							$flush_p();
 						}
@@ -203,6 +271,112 @@ final class Wall_Text {
 	}
 
 	/**
+	 * Таблица (строки ячеек, выравнивание по столбцам) → таблица Markdown: первая строка — шапка. Объединённые ячейки не передаются:
+	 * Markdown их не знает, каждая ячейка занимает один столбец.
+	 *
+	 * @param array{rows:array<int,array<int,string>>,align:array<int,string>} $tbl Таблица.
+	 */
+	private static function table_markdown( array $tbl ): string {
+		$rows = $tbl['rows'];
+		if ( ! $rows ) {
+			return '';
+		}
+		$cols = 1;
+		foreach ( $rows as $row ) {
+			$cols = max( $cols, count( $row ) );
+		}
+		$line = static function ( array $row ) use ( $cols ): string {
+			$row = array_pad( $row, $cols, '' );
+			return '| ' . implode( ' | ', array_map( static fn( string $c ): string => '' === $c ? ' ' : $c, $row ) ) . ' |';
+		};
+		$sep  = array();
+		for ( $i = 0; $i < $cols; $i++ ) {
+			$al    = $tbl['align'][ $i ] ?? '';
+			$sep[] = 'center' === $al ? ':---:' : ( 'right' === $al ? '---:' : ( 'left' === $al ? ':---' : '---' ) );
+		}
+		$out = array( $line( array_shift( $rows ) ), '| ' . implode( ' | ', $sep ) . ' |' );
+		foreach ( $rows as $row ) {
+			$out[] = $line( $row );
+		}
+		return implode( "\n", $out );
+	}
+
+	/**
+	 * Строка Markdown, начинающаяся с «|»: ячейки (экранированная «\|» остаётся в ячейке). null, если строка не табличная.
+	 *
+	 * @param string $line Строка.
+	 * @return array<int,string>|null
+	 */
+	private static function table_cells( string $line ): ?array {
+		$line = trim( $line );
+		if ( '' === $line || '|' !== $line[0] ) {
+			return null;
+		}
+		$cells = array();
+		$buf   = '';
+		$n     = strlen( $line );
+		for ( $i = 1; $i < $n; $i++ ) {
+			$c = $line[ $i ];
+			if ( '\\' === $c && $i + 1 < $n ) {
+				$buf .= $c . $line[ ++$i ];
+			} elseif ( '|' === $c ) {
+				$cells[] = trim( $buf );
+				$buf     = '';
+			} else {
+				$buf .= $c;
+			}
+		}
+		if ( '' !== trim( $buf ) ) {
+			$cells[] = trim( $buf );
+		}
+		return $cells;
+	}
+
+	/**
+	 * Строка-разделитель шапки таблицы («---», «:---:», «---:»): выравнивание по столбцам или null, если это не разделитель.
+	 *
+	 * @param array<int,string> $cells Ячейки строки.
+	 * @return array<int,string>|null
+	 */
+	private static function table_align( array $cells ): ?array {
+		$out = array();
+		foreach ( $cells as $c ) {
+			if ( 1 !== preg_match( '/^(:?)-+(:?)$/', $c, $m ) ) {
+				return null;
+			}
+			$out[] = ':' === $m[1] && ':' === $m[2] ? 'center' : ( ':' === $m[2] ? 'right' : ( ':' === $m[1] ? 'left' : '' ) );
+		}
+		return $out ? $out : null;
+	}
+
+	/**
+	 * Таблица Markdown → HTML. Лишние ячейки строки отбрасываются, недостающие добавляются пустыми.
+	 *
+	 * @param array<int,string> $head  Ячейки шапки.
+	 * @param array<int,string> $align Выравнивание столбцов.
+	 * @param array<int,array<int,string>> $body Строки.
+	 */
+	private static function table_html( array $head, array $align, array $body ): string {
+		$cols = count( $head );
+		$cell = static function ( string $tag, string $text, string $al ): string {
+			return '<' . $tag . ( '' !== $al ? ' data-align="' . $al . '"' : '' ) . '><p>' . self::inline( $text ) . '</p></' . $tag . '>';
+		};
+		$out  = '<table><thead><tr>';
+		for ( $i = 0; $i < $cols; $i++ ) {
+			$out .= $cell( 'th', $head[ $i ], $align[ $i ] ?? '' );
+		}
+		$out .= '</tr></thead><tbody>';
+		foreach ( $body as $row ) {
+			$out .= '<tr>';
+			for ( $i = 0; $i < $cols; $i++ ) {
+				$out .= $cell( 'td', $row[ $i ] ?? '', $align[ $i ] ?? '' );
+			}
+			$out .= '</tr>';
+		}
+		return $out . '</tbody></table>';
+	}
+
+	/**
 	 * Значение атрибута в двойных кавычках (Sanitizer всегда отдаёт такие); пусто, если атрибута нет.
 	 *
 	 * @param string $attrs Хвост тега.
@@ -288,6 +462,13 @@ final class Wall_Text {
 	 */
 	private static function shield( string $line ): string {
 		$c = $line[0] ?? '';
+		if ( '|' === $c ) {
+			return '\\' . $line;
+		}
+		$hashes = strspn( $line, '#' );
+		if ( $hashes >= 1 && $hashes <= 4 && ' ' === ( $line[ $hashes ] ?? '' ) ) {
+			return '\\' . $line;
+		}
 		if ( ( '-' === $c || '+' === $c ) && ' ' === ( $line[1] ?? '' ) ) {
 			return '\\' . $line;
 		}
@@ -372,6 +553,30 @@ final class Wall_Text {
 					$body[] = $lines[ $i ];
 				}
 				$out .= '<div data-type="prompt" data-title="' . self::h( mb_substr( $fence['title'], 0, 255 ) ) . '"><pre>' . self::h( implode( "\n", $body ) ) . '</pre></div>';
+				continue;
+			}
+			$hn = strspn( $line, '#' );
+			if ( $hn >= 1 && $hn <= 4 && ' ' === ( $line[ $hn ] ?? '' ) && '' !== trim( substr( $line, $hn ) ) ) {
+				$flush();
+				$settle();
+				$close( 0 );
+				$level = max( 2, $hn );
+				$out  .= '<h' . $level . '>' . self::inline( trim( substr( $line, $hn ) ) ) . '</h' . $level . '>';
+				continue;
+			}
+			$head = self::table_cells( $line );
+			$sep  = null !== $head && $i + 1 < $total ? self::table_cells( $lines[ $i + 1 ] ) : null;
+			$als  = null !== $sep ? self::table_align( $sep ) : null;
+			if ( null !== $als && $head ) {
+				$flush();
+				$settle();
+				$close( 0 );
+				$body = array();
+				for ( $i += 2; $i < $total && null !== self::table_cells( $lines[ $i ] ); $i++ ) {
+					$body[] = self::table_cells( $lines[ $i ] );
+				}
+				--$i;
+				$out .= self::table_html( $head, $als, $body );
 				continue;
 			}
 			$li = self::list_item( $line );

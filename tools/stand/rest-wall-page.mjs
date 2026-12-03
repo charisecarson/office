@@ -207,6 +207,10 @@ check('число хранится каноническим', v1[N] === 12.5, v1
 check('длинный текст очищен: без script, onerror, javascript:', typeof v1[L] === 'string' && !/script|onerror|javascript:/i.test(v1[L]) && v1[L].includes('жирный') && v1[L].includes('https://example.com/a'), v1[L]);
 r = await call(`/cards/${c1}`, 'PATCH', { values: { [L]: '<p>До</p><div data-type="prompt" data-title="Шаблон" onclick="x()"><pre>Текст <b>промта</b></pre></div><iframe src="x"></iframe>' } });
 check('длинный текст хранит блок промта, без событий и iframe', r.status === 200 && r.data.card.values[L].includes('<div data-type="prompt" data-title="Шаблон"><pre>Текст') && !/onclick|iframe|<b>/i.test(r.data.card.values[L]), r.data);
+r = await call(`/cards/${c1}`, 'PATCH', { values: { [L]: `<h2 onclick="x()">Раздел</h2><h3>Подраздел</h3><h4>Ещё</h4><h1>Не пройдёт</h1><table style="width:1px" onclick="x()"><thead><tr><th data-align="center" onclick="x()">Колонка</th></tr></thead><tbody><tr><td data-bg="yellow" colspan="1"><p>Ячейка</p></td></tr></tbody></table>` } });
+check('длинный текст хранит h2–h4 и таблицу, без событий и h1', r.status === 200 && /<h2>Раздел<\/h2>/.test(r.data.card.values[L]) && /<h3>/.test(r.data.card.values[L]) && /<h4>/.test(r.data.card.values[L]) && /<table/.test(r.data.card.values[L]) && /<th data-align="center">/.test(r.data.card.values[L]) && !/onclick|<h1/i.test(r.data.card.values[L]), r.data);
+r = await call(`/cards/${c1}`, 'PATCH', { values: { [L]: `<p>${'я'.repeat(60000)}</p>` } });
+check('длинный текст на 60 000 знаков (больше старых 5000, больше столбца text) сохраняется целиком', r.status === 200 && r.data.card.values[L].length === 60007, r.data.card?.values?.[L]?.length ?? r.data);
 r = await call(`/cards/${c1}`, 'PATCH', { values: { [L]: html } });
 const stored = JSON.parse((await raw())[`card.${c1}`]);
 check('в базе HTML только в роде h, остальное строки', !/<|>/.test(JSON.stringify({ x: stored.x, n: stored.n, g: stored.g, b: stored.b })) && /^20\d\d-/.test(stored.c), stored);
@@ -227,7 +231,7 @@ for (const [name, values] of [
   ['число 1e5', { [N]: '1e5' }],
   ['число больше 12 знаков', { [N]: '1000000000000' }],
   ['текст длиннее 300', { [X]: 'я'.repeat(301) }],
-  ['длинный текст больше предела после очистки', { [L]: `<p>${'я'.repeat(5001)}</p>` }],
+  ['длинный текст больше технического потолка (200 000) после очистки', { [L]: `<p>${'я'.repeat(200001)}</p>` }],
   ['текст массивом', { [X]: ['a'] }],
 ]) {
   r = await call('/cards', 'POST', { title: 'Плохая', values });
