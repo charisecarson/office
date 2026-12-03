@@ -1282,6 +1282,8 @@ async function onStatsClick(e) {
 // ---------- Перетаскивание и растягивание ----------
 
 let dragging = null;
+let tlPress = null;
+let suppressTlClickUntil = 0;
 const mark = h('div', { class: 'dropmark' }, h('span'));
 
 function dropTarget(e) {
@@ -1314,6 +1316,10 @@ function onDragStart(e) {
 }
 
 function clearDrag() {
+  if (dragging) {
+    suppressTlClickUntil = Date.now() + 300;
+    tlPress = null;
+  }
   dragging = null;
   mark.remove();
   $$('.is-drag, .is-drop').forEach((x) => x.classList.remove('is-drag', 'is-drop'));
@@ -1370,6 +1376,8 @@ function onResizeStart(e) {
   if (!hd) return;
   e.preventDefault();
   e.stopPropagation();
+  tlPress = null;
+  suppressTlClickUntil = Date.now() + 300;
   const card = hd.closest('.t');
   const b = blockById(card.dataset.id, card.dataset.date);
   if (!b) return;
@@ -1400,6 +1408,7 @@ function onResizeStart(e) {
     document.body.style.cursor = '';
     card.draggable = true;
     card.classList.remove('is-resizing');
+    suppressTlClickUntil = Date.now() + 300;
     if (ns !== start0 || ne !== end0) {
       patchBlock(b, { start_min: ns, duration_min: Math.min(1440, ne - ns) }).then((ok) => {
         if (!ok) render();
@@ -1463,19 +1472,39 @@ function bind() {
       return;
     }
     const btn = e.target.closest('.t__btn, .t__tick');
-    if (!btn) return;
-    const card = btn.closest('.t');
-    const b = blockById(card.dataset.id, card.dataset.date);
-    if (!b) return;
-    if (btn.matches('.t__btn')) {
-      if (S.peek && S.peek.id === b.id && S.peek.date === b.date) hidePeek();
-      else showPeek(b, card, { keyboard: e.detail === 0 });
+    if (btn) {
+      const card = btn.closest('.t');
+      const b = blockById(card.dataset.id, card.dataset.date);
+      if (!b) return;
+      if (btn.matches('.t__btn')) {
+        if (S.peek && S.peek.id === b.id && S.peek.date === b.date) hidePeek();
+        else showPeek(b, card, { keyboard: e.detail === 0 });
+        return;
+      }
+      hidePeek();
+      const keyboard = e.detail === 0;
+      const done = await tick(b);
+      if (done && keyboard) $(`.day[data-day="${b.date}"] .t[data-id="${b.id}"] .t__tick`)?.focus({ preventScroll: true });
       return;
     }
+    const press = tlPress;
+    tlPress = null;
+    if (e.button !== 0 || dragging || Date.now() < suppressTlClickUntil || S.peek) return;
+    const tl = e.target.closest('.timeline');
+    if (!tl || e.target.closest('.t, button, a, input, select, textarea, [data-add-open]')) return;
+    if (press) {
+      if (press.invalid || press.moved || press.tl !== tl) return;
+      if (Math.abs(window.scrollX - press.scrollX) > 4 || Math.abs(window.scrollY - press.scrollY) > 4) return;
+      if (Math.abs(e.clientX - press.x) > 8 || Math.abs(e.clientY - press.y) > 8) return;
+    }
+    const sel = window.getSelection?.();
+    if (sel && !sel.isCollapsed && sel.toString().trim()) return;
+    const day = tl.closest('.day')?.dataset.day;
+    if (!day) return;
+    const startMin = V.clickMinute(scale, e.clientY - tl.getBoundingClientRect().top);
+    const durationMin = V.clickDuration(startMin);
     hidePeek();
-    const keyboard = e.detail === 0;
-    const done = await tick(b);
-    if (done && keyboard) $(`.day[data-day="${b.date}"] .t[data-id="${b.id}"] .t__tick`)?.focus({ preventScroll: true });
+    adder.open({ date: day, tab: 'own', startMin, durationMin });
   });
   week.addEventListener('keydown', (e) => {
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -1485,7 +1514,34 @@ function bind() {
       reorderLoose(card, e.key === 'ArrowUp' ? -1 : 1);
     }
   });
-  week.addEventListener('pointerdown', onResizeStart);
+  week.addEventListener('pointerdown', (e) => {
+    onResizeStart(e);
+    if (e.defaultPrevented) {
+      tlPress = { invalid: true };
+      return;
+    }
+    const tl = e.target.closest('.timeline');
+    if (!e.isPrimary || e.button !== 0 || dragging || !tl || e.target.closest('.t, button, a, input, select, textarea, [data-add-open]')) {
+      tlPress = { invalid: true };
+      return;
+    }
+    tlPress = {
+      id: e.pointerId,
+      tl,
+      x: e.clientX,
+      y: e.clientY,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      moved: false,
+    };
+  });
+  week.addEventListener('pointermove', (e) => {
+    if (!tlPress || tlPress.invalid || e.pointerId !== tlPress.id) return;
+    if (Math.abs(e.clientX - tlPress.x) > 8 || Math.abs(e.clientY - tlPress.y) > 8) tlPress.moved = true;
+  });
+  week.addEventListener('pointercancel', (e) => {
+    if (tlPress && !tlPress.invalid && e.pointerId === tlPress.id) tlPress = { invalid: true };
+  });
 
   const month = $('#cal-month');
   month.addEventListener('click', (e) => {
