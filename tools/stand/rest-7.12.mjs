@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
 import { Session, BASE, check, summary } from './client.mjs';
 
-const STAND = process.env.STAND_DIR ?? '/home/claude/stand';
+const STAND = process.env.STAND_DIR ?? `${process.env.HOME}/stand`;
 const uploads = `${STAND}/wp/wp-content/uploads/office-private`;
 const allOnDisk = () => (existsSync(uploads) ? readdirSync(uploads).filter((n) => /^[0-9a-f]{32}$/.test(n)) : []);
 const sql = (q) => execFileSync('mariadb', ['-h127.0.0.1', '-P3307', '-uroot', 'office', '-N', '-e', q], { encoding: 'utf8' }).trim();

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-STAND="${1:-${STAND_DIR:-/home/claude/stand}}"
+STAND="${1:-${STAND_DIR:-${HOME}/stand}}"
 WP="$STAND/wp"
 DB="$STAND/db"
 PORT="${STAND_PORT:-8080}"

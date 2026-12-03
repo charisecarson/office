@@ -3,7 +3,7 @@
 import { readdirSync, existsSync } from 'node:fs';
 import { Session, BASE, check, summary } from './client.mjs';
 
-const STAND = process.env.STAND_DIR ?? '/home/claude/stand';
+const STAND = process.env.STAND_DIR ?? `${process.env.HOME}/stand`;
 const uploads = `${STAND}/wp/wp-content/uploads/office-private`;
 const allOnDisk = () => (existsSync(uploads) ? readdirSync(uploads).filter((n) => /^[0-9a-f]{32}$/.test(n)) : []);
 const baseline = new Set(allOnDisk());
