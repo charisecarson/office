@@ -130,7 +130,13 @@ export function createAdd(host) {
     // ---------- Когда, низ ----------
 
 
-    const when = createWhenForm({ block: editing ?? { ...EMPTY_BLOCK, day: startDay }, day: startDay, onChange: () => when.show('') });
+    const initBlock = editing ?? {
+      ...EMPTY_BLOCK,
+      day: startDay,
+      start_min: Number.isInteger(opts.startMin) && opts.startMin >= 0 && opts.startMin < 1440 ? opts.startMin : null,
+      duration_min: Number.isInteger(opts.durationMin) && opts.durationMin > 0 ? opts.durationMin : null,
+    };
+    const when = createWhenForm({ block: initBlock, day: startDay, onChange: () => when.show('') });
     const { day: dayInput } = when.fields;
     dayInput.addEventListener('change', () => {
       sub.textContent = isDate(dayInput.value) ? forDayText(dayInput.value, today) : forDayText(startDay, today);

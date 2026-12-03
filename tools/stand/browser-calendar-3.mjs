@@ -557,6 +557,159 @@ await page.click('[data-cal-today]');
 await settle();
 check('стрелка «Позже» и «Сегодня» работают', per1 !== per0 && (await page.locator('#cal-period').innerText()) === per0, [per0, per1]);
 
+console.log('Клик по пустой области временной колонки: создание дела со временем начала');
+{
+  const createdIds = [];
+  const pointFor = async (daySel, hour, minOffset) => page.evaluate(({ sel, h, m }) => {
+    const day = document.querySelector(`#cal-week ${sel}`);
+    const tl = day.querySelector('.timeline');
+    const aEl = tl.querySelector(`.time-grid[data-hour="${String(h).padStart(2, '0')}:00"]`);
+    const bEl = tl.querySelector(`.time-grid[data-hour="${String(h + 1).padStart(2, '0')}:00"]`);
+    aEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const a = aEl.getBoundingClientRect();
+    const b = bEl.getBoundingClientRect();
+    const r = tl.getBoundingClientRect();
+    return {
+      day: day.dataset.day,
+      x: r.left + r.width / 2,
+      y: a.top + ((b.top - a.top) * m) / 60,
+      cursor: getComputedStyle(tl).cursor,
+    };
+  }, { sel: daySel, h: hour, m: minOffset });
+
+  // Переходим на чистую будущую неделю, чтобы старые тестовые блоки стенда не перекрывали клики.
+  await page.click('[data-cal-view="week"]');
+  await settle();
+  await page.click('[data-cal-next]');
+  await settle();
+  await page.click('[data-cal-next]');
+  await settle();
+
+  // 1. Режим «Неделя»: клик в 14:20 -> 14:15, длительность 60 мин, вкладка «Своё дело», фокус в названии.
+  const ptW = await pointFor('.day:nth-of-type(2)', 14, 20);
+  const weekDaySel = `.day[data-day="${ptW.day}"]`;
+  check('неделя: курсор pointer на пустой шкале', ptW.cursor === 'pointer', ptW.cursor);
+  await page.mouse.click(ptW.x, ptW.y);
+  await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+  const stateW = await page.evaluate(() => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    if (!dlg) return null;
+    return {
+      tabOwn: dlg.querySelector('#add-tab-own')?.getAttribute('aria-pressed'),
+      focusedTitle: document.activeElement === dlg.querySelector('.add__in'),
+      day: dlg.querySelector('[data-wf="day"]')?.value,
+      start: dlg.querySelector('[data-wf="start"]')?.value,
+      startVisible: dlg.querySelector('.timefield .datefield__input')?.value,
+      dur: dlg.querySelector('[data-wf="duration"]')?.value,
+    };
+  });
+  check('неделя: окно открылось с датой колонки, временем 14:15, длительностью 60 и фокусом в названии',
+    Boolean(stateW) && stateW.tabOwn === 'true' && stateW.focusedTitle && stateW.day === ptW.day && stateW.start === '14:15' && stateW.startVisible === '14:15' && stateW.dur === '60',
+    stateW);
+  const weekTitle = `Клик неделя ${uw}`;
+  await page.keyboard.type(weekTitle);
+  await page.locator('dialog.dialog--add[open] .add__ok').click();
+  await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  await settle();
+  const createdW = await page.evaluate(({ d, t }) => {
+    const card = [...document.querySelectorAll(`.day[data-day="${d}"] .timeline .t--timed`)].find((c) => c.textContent.includes(t));
+    return card ? { id: card.dataset.id, when: card.querySelector('.t__when')?.textContent?.trim() } : null;
+  }, { d: ptW.day, t: weekTitle });
+  if (createdW?.id) createdIds.push(createdW.id);
+  check('неделя: дело сохранилось в сетку на 14:15–15:15', Boolean(createdW && createdW.when === '14:15–15:15'), createdW);
+
+  // Клик по созданному делу открывает просмотр (#cal-peek), а не создание.
+  await page.locator(`.day[data-day="${ptW.day}"] .timeline .t--timed`, { hasText: weekTitle }).locator('.t__btn').click();
+  await until(() => page.locator('#cal-peek').isVisible());
+  check('клик по созданному делу открывает просмотр, а не создание', (await page.locator('dialog.dialog--add[open]').count()) === 0);
+
+  // Клик по пустой шкале при открытом #cal-peek закрывает просмотр и не открывает создание.
+  const ptW2 = await pointFor(weekDaySel, 17, 5);
+  await page.mouse.click(ptW2.x, ptW2.y);
+  await until(async () => !(await page.locator('#cal-peek').isVisible()));
+  check('клик по шкале при открытом окне дела закрывает его без открытия создания', (await page.locator('dialog.dialog--add[open]').count()) === 0);
+
+  // Правый клик и перетаскивание мыши по пустой шкале не открывают создание.
+  await page.mouse.click(ptW2.x, ptW2.y, { button: 'right' });
+  await page.waitForTimeout(100);
+  check('правый клик по пустой шкале не открывает создание', (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  await page.mouse.move(ptW2.x, ptW2.y);
+  await page.mouse.down();
+  await page.mouse.move(ptW2.x, ptW2.y + 35, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  check('перетаскивание мыши по пустой шкале не открывает создание', (await page.locator('dialog.dialog--add[open]').count()) === 0);
+
+  // 2. Режим «День»: клик в 16:07 -> 16:00, создание и клик по ручке растягивания.
+  await page.click('[data-cal-view="day"]');
+  await settle();
+  const ptD = await pointFor('.day', 16, 7);
+  await page.mouse.click(ptD.x, ptD.y);
+  await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+  const stateD = await page.evaluate(() => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    if (!dlg) return null;
+    return {
+      tabOwn: dlg.querySelector('#add-tab-own')?.getAttribute('aria-pressed'),
+      focusedTitle: document.activeElement === dlg.querySelector('.add__in'),
+      day: dlg.querySelector('[data-wf="day"]')?.value,
+      start: dlg.querySelector('[data-wf="start"]')?.value,
+      dur: dlg.querySelector('[data-wf="duration"]')?.value,
+    };
+  });
+  check('день: окно открылось с датой дня, временем 16:00, длительностью 60 и фокусом в названии',
+    Boolean(stateD) && stateD.tabOwn === 'true' && stateD.focusedTitle && stateD.day === ptD.day && stateD.start === '16:00' && stateD.dur === '60',
+    stateD);
+  const dayTitle = `Клик день ${uw}`;
+  await page.keyboard.type(dayTitle);
+  await page.locator('dialog.dialog--add[open] .add__ok').click();
+  await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  await settle();
+  const createdD = await page.evaluate(({ d, t }) => {
+    const card = [...document.querySelectorAll(`.day[data-day="${d}"] .timeline .t--timed`)].find((c) => c.textContent.includes(t));
+    return card ? { id: card.dataset.id, when: card.querySelector('.t__when')?.textContent?.trim() } : null;
+  }, { d: ptD.day, t: dayTitle });
+  if (createdD?.id) createdIds.push(createdD.id);
+  check('день: дело сохранилось в сетку на 16:00–17:00', Boolean(createdD && createdD.when === '16:00–17:00'), createdD);
+  await page.locator(`.day[data-day="${ptD.day}"] .timeline .t--timed`, { hasText: dayTitle }).locator('.t__rz--bottom').click({ force: true });
+  await page.waitForTimeout(100);
+  check('день: клик по ручке растягивания не открывает создание', (await page.locator('dialog.dialog--add[open]').count()) === 0);
+
+  // 3. Три темы и 390 px: клик открывает окно с нужным временем, вертикальное перетаскивание не мешает.
+  for (const theme of ['light', 'dark', 'cold']) {
+    await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open();
+    await page.click('[data-cal-next]');
+    await settle();
+    await page.click('[data-cal-next]');
+    await settle();
+    const ptM = await pointFor('.day', 18, 35);
+    await page.mouse.move(ptM.x, ptM.y);
+    await page.mouse.down();
+    await page.mouse.move(ptM.x, ptM.y + 45, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const noOpenDrag = (await page.locator('dialog.dialog--add[open]').count()) === 0;
+    await page.mouse.click(ptM.x, ptM.y);
+    await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+    const mInfo = await page.evaluate(() => {
+      const dlg = document.querySelector('dialog.dialog--add[open]');
+      if (!dlg) return null;
+      return {
+        start: dlg.querySelector('[data-wf="start"]')?.value,
+        sw: document.documentElement.scrollWidth,
+        iw: innerWidth,
+      };
+    });
+    check(`${theme} 390: тап по шкале открывает 18:30, свайп не открывает, без скролла вбок`,
+      noOpenDrag && Boolean(mInfo) && mInfo.start === '18:30' && mInfo.sw <= mInfo.iw + 1, { noOpenDrag, ...mInfo });
+    await page.locator('dialog.dialog--add[open] .add__x').click();
+    await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  }
+  for (const id of createdIds) await s.api(`/blocks/${id}`, { method: 'DELETE' });
+}
+
 await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
 check('консоль без ошибок', errors.length === 0, errors.slice(0, 3));
 await browser.close();

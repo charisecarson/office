@@ -125,6 +125,11 @@ export function yToMin(top, y) {
 
 export const snap15 = (m) => Math.round(m / 15) * 15;
 
+// Время начала и длительность при клике по пустой области колонки дня: округление вниз к 15 мин в пределах 00:00..23:45.
+export const clickMinute = (top, y) => Math.max(0, Math.min(1425, Math.floor((yToMin(top, y) + 1e-6) / 15) * 15));
+
+export const clickDuration = (startMin) => Math.min(60, Math.max(15, 1440 - startMin));
+
 // Колонки пересекающихся дел со временем: items по времени начала, у каждого start и end в минутах.
 // Возвращает те же объекты с column и columns (сколько колонок в его скоплении).
 export function placeTimed(items) {
