@@ -143,20 +143,19 @@ export function whenDialog({ title, target, block = null, date = null, today, su
       );
     }
 
-    // Блок на несколько дней не повторяется и идёт без длительности, а у повтора нет «по какой день»: лишние поля
-    // выключаются, строка под полями говорит почему.
+    // Блок на несколько дней не повторяется, но может иметь общее время; у повтора нет «по какой день».
     const sync = () => {
       if (!planned) many = Boolean(dayEnd.value);
       if (planned) {
         modes.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'many') === many)));
         dayEndField.hidden = !many;
-        startField.hidden = many;
-        durationField.hidden = many;
+        startField.hidden = false;
+        durationField.hidden = false;
         dayField.closest('.plan__row').dataset.mode = many ? 'many' : 'one';
         kind.closest('.field').hidden = many;
       }
       const repeat = many ? '' : kind.value;
-      duration.disabled = many;
+      duration.disabled = false;
       kind.disabled = many;
       dayEnd.disabled = planned ? !many : !many && Boolean(repeat);
       everyField.hidden = repeat !== 'days' && repeat !== 'weeks';
@@ -165,7 +164,7 @@ export function whenDialog({ title, target, block = null, date = null, today, su
       untilField.hidden = !repeat;
       if (!week.hidden && !boxes.some((b) => b.checked) && day.value) boxes[weekdayOf(day.value)].checked = true;
       const notes = [];
-      if (many && !planned) notes.push('Блок на несколько дней идёт без длительности и без повтора.');
+      if (many && !planned) notes.push('Блок на несколько дней не повторяется; если указать время, оно встанет на каждый день диапазона.');
       if (dayEnd.disabled && !planned) notes.push('У повтора «по какой день» не ставится: каждый повтор занимает один день.');
       if (repeat === 'monthly' && Number(day.value.slice(8)) > 28) notes.push(`В месяце, где нет ${Number(day.value.slice(8))}-го числа, повтор встанет на последний день.`);
       hint.textContent = notes.join(' ');
@@ -224,6 +223,11 @@ export function whenDialog({ title, target, block = null, date = null, today, su
         dayEnd.focus();
         return;
       }
+      if (many && !start.value && duration.value) {
+        show('Укажи время начала.');
+        start.focus();
+        return;
+      }
       const read = blockFields({
         day: day.value,
         dayEnd: dayEnd.disabled ? '' : dayEnd.value,
@@ -236,7 +240,7 @@ export function whenDialog({ title, target, block = null, date = null, today, su
       });
       if (read.error) {
         show(read.error);
-        ({ day, dayEnd, start, n: every, days: boxes[0], until })[read.field]?.focus();
+        ({ day, dayEnd, start, duration, n: every, days: boxes[0], until })[read.field]?.focus();
         return;
       }
       const { fields } = read;

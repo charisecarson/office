@@ -5,10 +5,10 @@ import { GROUP_ORDER, groupOpen, parseGroups } from '../src/js/home-state.js';
 
 const blk = (id, start, dur, extra = {}) => ({ id, start_min: start, duration_min: dur, done: false, ...extra });
 
-test('isLoose: без времени и многодневные стоят вне оси', () => {
+test('isLoose: без времени стоят вне оси, многодневные со временем — на оси', () => {
   assert.equal(isLoose(blk(1, null, 30)), true);
-  assert.equal(isLoose(blk(2, 600, 30, { span: { n: 1, of: 2 } })), true);
-  assert.equal(isLoose(blk(3, 600, 30, { day_end: '2026-11-22' })), true);
+  assert.equal(isLoose(blk(2, null, null, { span: { n: 1, of: 2 }, day_end: '2026-11-22' })), true);
+  assert.equal(isLoose(blk(3, 600, 30, { span: { n: 1, of: 2 }, day_end: '2026-11-22' })), false);
   assert.equal(isLoose(blk(4, 0, 30)), false);
 });
 

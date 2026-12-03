@@ -76,9 +76,50 @@ test('состояние и перенос блока', () => {
   assert.equal(V.stateOf(b, '2026-11-19'), 'urgent');
   assert.equal(V.stateOf(b, '2026-11-20'), 'missed');
   assert.equal(V.stateOf({ ...b, done: true }, '2026-11-20'), 'done');
-  assert.deepEqual(V.shiftBlock(b, '2026-11-20'), { day: '2026-11-19', day_end: '2026-11-21', delta: 2 });
+  assert.deepEqual(V.shiftBlock(b, '2026-11-20'), { day: '2026-11-19', day_end: '2026-11-21', day_times: null, delta: 2 });
+  assert.deepEqual(
+    V.shiftBlock({ ...b, day_times: { '2026-11-17': { start_min: 600, duration_min: 60 }, '2026-11-19': { start_min: 900, duration_min: 90 } } }, '2026-11-20'),
+    {
+      day: '2026-11-19',
+      day_end: '2026-11-21',
+      day_times: { '2026-11-19': { start_min: 600, duration_min: 60 }, '2026-11-21': { start_min: 900, duration_min: 90 } },
+      delta: 2,
+    },
+  );
   assert.equal(V.matchesCategory({ category_id: 3 }, '3'), true);
   assert.equal(V.matchesCategory({ category_id: null }, '3'), false);
   assert.equal(V.matchesCategory({ category_id: null }, 'all'), true);
   assert.equal(V.endClock(1410, 60), '00:30');
+  assert.equal(V.endClock(1380, 60), '24:00');
+});
+
+test('многодневное дело: expandDayTimes переводит общее время в расписание по дням и обновляет один день', () => {
+  const same = { day: '2026-11-17', day_end: '2026-11-19', start_min: 600, duration_min: 60, day_times: null };
+  assert.deepEqual(V.expandDayTimes(same, '2026-11-18', { start_min: 840, duration_min: 120 }), {
+    start_min: null,
+    duration_min: null,
+    day_times: {
+      '2026-11-17': { start_min: 600, duration_min: 60 },
+      '2026-11-18': { start_min: 840, duration_min: 120 },
+      '2026-11-19': { start_min: 600, duration_min: 60 },
+    },
+  });
+  // снятие времени с одного дня оставляет остальные дни со временем
+  const custom = {
+    day: '2026-11-17',
+    day_end: '2026-11-18',
+    start_min: null,
+    duration_min: null,
+    day_times: { '2026-11-17': { start_min: 600, duration_min: 60 }, '2026-11-18': { start_min: 720, duration_min: 90 } },
+  };
+  assert.deepEqual(V.expandDayTimes(custom, '2026-11-17', { start_min: null, duration_min: null }), {
+    start_min: null,
+    duration_min: null,
+    day_times: { '2026-11-18': { start_min: 720, duration_min: 90 } },
+  });
+  // снятие времени с последнего дня очищает day_times
+  assert.deepEqual(
+    V.expandDayTimes({ ...custom, day_times: { '2026-11-18': { start_min: 720, duration_min: 90 } } }, '2026-11-18', { start_min: null, duration_min: null }),
+    { start_min: null, duration_min: null, day_times: null },
+  );
 });

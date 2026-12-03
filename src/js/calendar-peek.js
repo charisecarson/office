@@ -8,7 +8,7 @@ import { openMenu } from './action-menu.js';
 import { el, icon, STATUSES, FLAGS, FLAG_ORDER, FLAG_CLASS } from './text.js';
 import { saveWhen } from './block-save.js';
 import { createWhenForm, labeled } from './when-form.js';
-import { peekKind, summaryText, spanCaption, moveChoices } from './peek-state.js';
+import { peekKind, summaryText, scheduleLines, spanCaption, moveChoices } from './peek-state.js';
 
 const text = (tag, cls, value) => el(tag, cls, value);
 
@@ -168,6 +168,19 @@ export function createPeek(host) {
     btn.append(icon('clock', 'icon--sm'), whenOpen ? 'Скрыть' : 'Время и повтор');
     row.append(sum, btn);
     return row;
+  }
+
+  function scheduleBox(b) {
+    const lines = scheduleLines(b);
+    if (!lines.length) return null;
+    const ul = el('ul', 'pk__sched');
+    ul.setAttribute('aria-label', 'Расписание по дням');
+    lines.forEach((line) => {
+      const li = el('li', line.current ? 'is-cur' : '');
+      li.append(text('span', '', line.label), text('span', 'pk__sched-t', line.time));
+      ul.append(li);
+    });
+    return ul;
   }
 
   function actions(b) {
@@ -365,9 +378,15 @@ export function createPeek(host) {
     whenOpen = !whenOpen;
     const p = peekEl();
     p.querySelector('#cal-peek-when')?.remove();
+    p.querySelector('.pk__sched')?.remove();
     btn.setAttribute('aria-expanded', String(whenOpen));
     btn.replaceChildren(icon('clock', 'icon--sm'), whenOpen ? 'Скрыть' : 'Время и повтор');
-    if (whenOpen) p.querySelector('.pk__when').after(whenBlock(b));
+    if (whenOpen) {
+      p.querySelector('.pk__when').after(whenBlock(b));
+    } else {
+      const sched = scheduleBox(b);
+      if (sched) p.querySelector('.pk__when').after(sched);
+    }
     place();
   }
 
@@ -435,7 +454,12 @@ export function createPeek(host) {
     scroll.append(head(b));
     if (b.target.description) scroll.append(text('p', 'pk__ex', b.target.description));
     scroll.append(controls(b), el('hr', 'pk__hr'), timeRow(b));
-    if (whenOpen) scroll.append(whenBlock(b));
+    if (whenOpen) {
+      scroll.append(whenBlock(b));
+    } else {
+      const sched = scheduleBox(b);
+      if (sched) scroll.append(sched);
+    }
     scroll.append(el('hr', 'pk__hr'), actions(b));
     p.replaceChildren(scroll, bar(b));
     p.setAttribute('aria-labelledby', 'cal-peek-t');

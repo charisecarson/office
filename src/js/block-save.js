@@ -2,10 +2,12 @@
 // Возвращает null, если менять нечего, false, если выбор отменён, иначе результат patch(body).
 import { seriesChange } from './calendar-text.js';
 
-const KEYS = ['day', 'day_end', 'start_min', 'duration_min', 'repeat_kind', 'repeat_n', 'repeat_days', 'repeat_until'];
+const KEYS = ['day', 'day_end', 'start_min', 'duration_min', 'day_times', 'repeat_kind', 'repeat_n', 'repeat_days', 'repeat_until'];
+
+const sameField = (k, a, b) => (k === 'day_times' ? JSON.stringify(a ?? null) === JSON.stringify(b ?? null) : (a ?? null) === (b ?? null));
 
 export async function saveWhen({ block: b, fields: f, patch, askScope, dayLabel }) {
-  if (!b.repeat_kind) return KEYS.every((k) => (f[k] ?? null) === (b[k] ?? null)) ? null : patch(f);
+  if (!b.repeat_kind) return KEYS.every((k) => sameField(k, f[k], b[k])) ? null : patch(f);
   const date = b.date;
   const changed = seriesChange(b, date, f);
   if (!changed.rule && !changed.when) return null;

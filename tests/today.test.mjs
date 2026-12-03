@@ -48,10 +48,11 @@ test('подписи: время блока, загрузка дня, «Не с�
   assert.equal(missedText({ blocks: 0, due: 0 }), '');
 });
 
-test('дела на N минут: без объединения, многодневные и без длительности не входят', () => {
+test('дела на N минут: без объединения, многодневные без времени и дела без длительности не входят', () => {
   assert.equal(plannedMinutes([]), 0);
   assert.equal(plannedMinutes([block(1, 600, 90), block(2, 630, 120), block(3, 660, 60), block(4, 840, 120)]), 390);
-  assert.equal(plannedMinutes([block(1, null, 30), block(2, 600), block(3, 600, 60, { span: { from: 'a', to: 'b' } })]), 30);
+  assert.equal(plannedMinutes([block(1, null, 30), block(2, 600), block(3, null, 60, { span: { n: 1, of: 2 } })]), 30);
+  assert.equal(plannedMinutes([block(3, 600, 60, { span: { n: 1, of: 2 } })]), 60);
   assert.equal(plannedMinutes([block(1, 1380, 240)]), 60);
 });
 

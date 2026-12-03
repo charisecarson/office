@@ -710,6 +710,188 @@ console.log('Клик по пустой области временной кол
   for (const id of createdIds) await s.api(`/blocks/${id}`, { method: 'DELETE' });
 }
 
+console.log('Многодневное дело: общее время и своё время по дням');
+{
+  const mdIds = [];
+  const d0 = today;
+  const d1 = add(today, 1);
+  const d2 = add(today, 2);
+  await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await open();
+
+  // 1. Создание многодневного дела с общим временем («Одно время»)
+  const sameTitle = `Многодневное общее ${uw}`;
+  await page.click('[data-cal-view="week"]');
+  await settle();
+  await page.locator('[data-add-open]').first().click();
+  await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+  await page.locator('dialog.dialog--add[open] #add-tab-own').click();
+  await page.locator('dialog.dialog--add[open] .add__in').fill(sameTitle);
+  await page.locator('dialog.dialog--add[open] [data-mode="many"]').click();
+  await page.evaluate(({ a, b }) => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    const set = (sel, val) => { const el = dlg.querySelector(sel); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('[data-wf="day"]', a);
+    set('[data-wf="dayEnd"]', b);
+  }, { a: d0, b: d1 });
+  await page.locator('dialog.dialog--add[open] [data-tmode="same"]').click();
+  await page.evaluate(() => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    const set = (sel, val) => { const el = dlg.querySelector(sel); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('[data-wf="start"]', '10:00');
+    set('[data-wf="duration"]', '90');
+  });
+  // Проверка предзаполнения при переключении «Одно время» → «По дням» и наличия нашего timepicker
+  await page.locator('dialog.dialog--add[open] [data-tmode="custom"]').click();
+  const prefill = await page.evaluate(({ a, b }) => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    const get = (d, k) => dlg.querySelector(`[data-wf="dt:${d}:${k}"]`)?.value ?? null;
+    return {
+      aStart: get(a, 'start'),
+      aEnd: get(a, 'end'),
+      bStart: get(b, 'start'),
+      bEnd: get(b, 'end'),
+      nativeTime: dlg.querySelectorAll('.pk__days input[type="time"]').length,
+      customTime: dlg.querySelectorAll('.pk__days .timefield').length,
+    };
+  }, { a: d0, b: d1 });
+  check('переключение «Одно время» → «По дням» предзаполняет все дни и использует наш timepicker',
+    prefill.aStart === '10:00' && prefill.aEnd === '11:30' && prefill.bStart === '10:00' && prefill.bEnd === '11:30' && prefill.nativeTime === 0 && prefill.customTime === 4,
+    prefill);
+  // Возвращаемся на «Одно время» и сохраняем
+  await page.locator('dialog.dialog--add[open] [data-tmode="same"]').click();
+  await page.locator('dialog.dialog--add[open] .add__ok').click();
+  await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  await settle();
+  const samePlaced = await page.evaluate(({ a, b, t }) => {
+    const inTl = (d) => [...document.querySelectorAll(`.day[data-day="${d}"] .timeline .t--timed`)].find((c) => c.textContent.includes(t));
+    const inTop = (d) => [...document.querySelectorAll(`.day[data-day="${d}"] .day-top .t`)].find((c) => c.textContent.includes(t));
+    const ca = inTl(a);
+    const cb = inTl(b);
+    return {
+      id: ca?.dataset.id ?? cb?.dataset.id ?? null,
+      aWhen: ca?.querySelector('.t__when')?.textContent?.trim() ?? null,
+      bWhen: cb?.querySelector('.t__when')?.textContent?.trim() ?? null,
+      topCount: Number(Boolean(inTop(a))) + Number(Boolean(inTop(b))),
+    };
+  }, { a: d0, b: d1, t: sameTitle });
+  if (samePlaced.id) mdIds.push(samePlaced.id);
+  check('общее время: дело стоит в сетке каждого дня на 10:00–11:30, не в верхней полосе',
+    samePlaced.aWhen === '10:00–11:30' && samePlaced.bWhen === '10:00–11:30' && samePlaced.topCount === 0,
+    samePlaced);
+
+  // 2. Создание многодневного дела со своим временем по дням («По дням»)
+  const perTitle = `Многодневное по дням ${uw}`;
+  await page.locator('[data-add-open]').first().click();
+  await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+  await page.locator('dialog.dialog--add[open] #add-tab-own').click();
+  await page.locator('dialog.dialog--add[open] .add__in').fill(perTitle);
+  await page.locator('dialog.dialog--add[open] [data-mode="many"]').click();
+  await page.evaluate(({ a, c }) => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    const set = (sel, val) => { const el = dlg.querySelector(sel); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('[data-wf="day"]', a);
+    set('[data-wf="dayEnd"]', c);
+  }, { a: d0, c: d2 });
+  await page.locator('dialog.dialog--add[open] [data-tmode="custom"]').click();
+  await page.evaluate(({ a, b, c }) => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    const set = (sel, val) => { const el = dlg.querySelector(sel); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    set(`[data-wf="dt:${a}:start"]`, '09:00');
+    set(`[data-wf="dt:${a}:end"]`, '10:00');
+    set(`[data-wf="dt:${b}:start"]`, '13:00');
+    set(`[data-wf="dt:${b}:end"]`, '15:00');
+    set(`[data-wf="dt:${c}:start"]`, '16:30');
+    set(`[data-wf="dt:${c}:end"]`, '17:30');
+  }, { a: d0, b: d1, c: d2 });
+  await page.locator('dialog.dialog--add[open] .add__ok').click();
+  await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  await settle();
+  const perPlaced = await page.evaluate(({ a, b, c, t }) => {
+    const info = (d) => {
+      const card = [...document.querySelectorAll(`.day[data-day="${d}"] .timeline .t--timed`)].find((x) => x.textContent.includes(t));
+      return card ? { id: card.dataset.id, when: card.querySelector('.t__when')?.textContent?.trim(), top: parseFloat(card.style.getPropertyValue('--top')) } : null;
+    };
+    return { a: info(a), b: info(b), c: info(c) };
+  }, { a: d0, b: d1, c: d2, t: perTitle });
+  const perId = perPlaced.a?.id ?? perPlaced.b?.id ?? perPlaced.c?.id;
+  if (perId) mdIds.push(perId);
+  check('по дням (Неделя): разное время и разная высота в колонках дней',
+    perPlaced.a?.when === '09:00–10:00' && perPlaced.b?.when === '13:00–15:00' && perPlaced.c?.when === '16:30–17:30' && perPlaced.a.top < perPlaced.b.top && perPlaced.b.top < perPlaced.c.top,
+    perPlaced);
+
+  // 3. Режим «День» показывает время этого дня
+  await page.click('[data-cal-view="day"]');
+  await settle();
+  const dayView = await page.evaluate(({ a, t }) => {
+    const card = [...document.querySelectorAll(`.day[data-day="${a}"] .timeline .t--timed`)].find((x) => x.textContent.includes(t));
+    return card ? card.querySelector('.t__when')?.textContent?.trim() : null;
+  }, { a: d0, t: perTitle });
+  check('по дням (День): блок стоит в сетке на 09:00–10:00', dayView === '09:00–10:00', dayView);
+
+  // 4. Просмотр в окне дела (#cal-peek) и правка одного дня
+  await page.locator(`.day[data-day="${d0}"] .timeline .t--timed`, { hasText: perTitle }).locator('.t__title').click();
+  await until(() => page.locator('#cal-peek:not([hidden])').isVisible());
+  const peekText = await page.locator('#cal-peek .pk__sched').innerText();
+  check('просмотр дела показывает расписание по дням',
+    peekText.includes('09:00–10:00') && peekText.includes('13:00–15:00') && peekText.includes('16:30–17:30'),
+    peekText);
+  await page.locator('#cal-peek [data-pk="edit"]').click();
+  await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+  await page.evaluate(({ a }) => {
+    const dlg = document.querySelector('dialog.dialog--add[open]');
+    const set = (sel, val) => { const el = dlg.querySelector(sel); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    set(`[data-wf="dt:${a}:start"]`, '11:00');
+    set(`[data-wf="dt:${a}:end"]`, '12:30');
+  }, { a: d0 });
+  await page.locator('dialog.dialog--add[open] .add__ok').click();
+  await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  await settle();
+  const afterEdit = await page.evaluate(({ a, t }) => {
+    const card = [...document.querySelectorAll(`.day[data-day="${a}"] .timeline .t--timed`)].find((x) => x.textContent.includes(t));
+    return card ? card.querySelector('.t__when')?.textContent?.trim() : null;
+  }, { a: d0, t: perTitle });
+  check('правка времени одного дня сохранилась (11:00–12:30)', afterEdit === '11:00–12:30', afterEdit);
+
+  // 5. Блок «Сегодня» на главной показывает время именно на сегодня (11:00–12:30)
+  await page.goto(`${BASE}/`);
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(500);
+  const todayEv = await page.evaluate((t) => {
+    const ev = [...document.querySelectorAll('.hev, .today__row')].find((x) => x.textContent.includes(t));
+    return ev ? ev.textContent.trim() : null;
+  }, perTitle);
+  check('блок «Сегодня» показывает многодневное дело со временем сегодняшнего дня',
+    Boolean(todayEv) && todayEv.includes('11:00'),
+    todayEv);
+
+  // 6. Три темы и 390 px: форма «По дням» без прокрутки вбок
+  for (const theme of ['light', 'dark', 'cold']) {
+    await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open();
+    await page.locator('[data-add-open]').first().click();
+    await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+    await page.locator('dialog.dialog--add[open] [data-mode="many"]').click();
+    await page.evaluate(({ a, b }) => {
+      const dlg = document.querySelector('dialog.dialog--add[open]');
+      const set = (sel, val) => { const el = dlg.querySelector(sel); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
+      set('[data-wf="day"]', a);
+      set('[data-wf="dayEnd"]', b);
+    }, { a: d0, b: d1 });
+    await page.locator('dialog.dialog--add[open] [data-tmode="custom"]').click();
+    const fit = await page.evaluate(() => {
+      const dlg = document.querySelector('dialog.dialog--add[open]');
+      return { sw: document.documentElement.scrollWidth, iw: innerWidth, dsw: dlg.scrollWidth, dvw: dlg.clientWidth, rows: dlg.querySelectorAll('.pk__drow').length };
+    });
+    check(`${theme} 390: форма «По дням» без скролла вбок`, fit.sw <= fit.iw + 1 && fit.dsw <= fit.dvw + 2 && fit.rows === 2, fit);
+    await page.locator('dialog.dialog--add[open] .add__x').click();
+    await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  }
+  for (const id of mdIds) await s.api(`/blocks/${id}`, { method: 'DELETE' });
+}
+
 await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
 check('консоль без ошибок', errors.length === 0, errors.slice(0, 3));
 await browser.close();

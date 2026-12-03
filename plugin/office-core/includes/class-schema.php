@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 35;
+	public const VERSION = 36;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
@@ -457,6 +457,7 @@ final class Schema {
   day_end date DEFAULT NULL,
   start_min smallint(5) unsigned DEFAULT NULL,
   duration_min smallint(5) unsigned DEFAULT NULL,
+  day_times text DEFAULT NULL,
   repeat_kind varchar(10) DEFAULT NULL,
   repeat_n smallint(5) unsigned DEFAULT NULL,
   repeat_days tinyint(3) unsigned DEFAULT NULL,

@@ -72,4 +72,12 @@ check('версия 35, столбец снова mediumtext, значения �
 await s.api(`/nodes/${proj.id}/archive`, { method: 'POST' });
 await s.api(`/nodes/${proj.id}`, { method: 'DELETE', body: { confirm: proj.title } });
 
+console.log('Схема 36: столбец day_times в таблице блоков для времени по дням многодневного дела');
+const dtCol = () => sql("select column_type from information_schema.columns where table_schema = 'office' and table_name = 'wp_office_blocks' and column_name = 'day_times'");
+check('столбец day_times есть (text)', dtCol() === 'text', dtCol());
+sql('alter table wp_office_blocks drop column day_times');
+check('откат: столбец day_times убран', dtCol() === '', dtCol());
+check('страница открылась', (await rollback(35)) === 200);
+check('версия 36, столбец day_times восстановлен', version() >= 36 && dtCol() === 'text', { v: version(), col: dtCol() });
+
 summary();

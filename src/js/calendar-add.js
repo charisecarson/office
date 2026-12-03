@@ -13,7 +13,7 @@ import { forDayText, directionTasks, locateTask, stepAfterProject, canAdd } from
 import { saveWhen } from './block-save.js';
 
 const TITLE_MAX = 255;
-const EMPTY_BLOCK = { day_end: null, start_min: null, duration_min: null, repeat_kind: null, repeat_n: null, repeat_days: 0, repeat_until: null };
+const EMPTY_BLOCK = { day_end: null, start_min: null, duration_min: null, day_times: null, repeat_kind: null, repeat_n: null, repeat_days: 0, repeat_until: null };
 
 // host: { projects() → [{ id, title, dirs }], categories, today(), defaultCategory() → id | null, dayLabel(date), added(day) → Promise, askScope, saved() → Promise }
 // Правка дела (opts.edit — блок календаря): то же окно, «Сохранить». Название и группа — только у дела без проекта; у задачи проекта
@@ -432,7 +432,7 @@ export function createAdd(host) {
       const read = when.collect();
       if (read.error) {
         when.show(read.error);
-        when.fields[read.field]?.focus?.();
+        (when.fields[read.field] ?? when.root.querySelector(`[data-wf="${read.field}"]`))?.focus?.();
         return;
       }
       when.show('');
@@ -479,7 +479,7 @@ export function createAdd(host) {
       const read = when.collect();
       if (read.error) {
         when.show(read.error);
-        when.fields[read.field]?.focus?.();
+        (when.fields[read.field] ?? when.root.querySelector(`[data-wf="${read.field}"]`))?.focus?.();
         return;
       }
       const { fields } = read;

@@ -184,6 +184,45 @@ r = await edit(multi.id, { day_end: null, duration_min: 60 });
 check('без «по какой день» он обычный блок с длительностью', r.status === 200 && r.data.day_end === null && r.data.duration_min === 60, r);
 await drop(multi.id);
 
+// Многодневный с общим временем и со своим временем по дням
+r = await block({ node_id: Sub.id, day: today, day_end: add(today, 2), start_min: 600, duration_min: 90 });
+const mSame = r.data;
+check('многодневный с общим временем создан', r.status === 201 && mSame.start_min === 600 && mSame.duration_min === 90 && mSame.day_times === null, r);
+c = await cal(today, add(today, 2));
+const sameSlots = [0, 1, 2].map((n) => {
+  const b = dayOf(c, add(today, n)).blocks.find((x) => x.id === mSame.id);
+  return b ? [b.start_min, b.duration_min] : null;
+});
+check('общее время разложено на каждый день диапазона', JSON.stringify(sameSlots) === JSON.stringify([[600, 90], [600, 90], [600, 90]]), sameSlots);
+await drop(mSame.id);
+
+const dtMap = {
+  [today]: { start_min: 540, duration_min: 60 },
+  [add(today, 1)]: { start_min: 840, duration_min: 120 },
+};
+r = await block({ node_id: Sub.id, day: today, day_end: add(today, 2), day_times: dtMap });
+const mPer = r.data;
+check('многодневный со своим временем по дням создан', r.status === 201 && mPer.start_min === null && mPer.duration_min === null && mPer.day_times?.[today]?.start_min === 540, r);
+c = await cal(today, add(today, 2));
+const perSlots = [0, 1, 2].map((n) => {
+  const b = dayOf(c, add(today, n)).blocks.find((x) => x.id === mPer.id);
+  return b ? [b.start_min, b.duration_min] : null;
+});
+check('каждый день получил своё время (третий день — без времени)', JSON.stringify(perSlots) === JSON.stringify([[540, 60], [840, 120], [null, null]]), perSlots);
+const td = (await s.api('/calendar/today')).data;
+const tdMulti = td.day.blocks.find((x) => x.id === mPer.id);
+check('«Сегодня» отдаёт время сегодняшнего дня для многодневного блока', tdMulti?.start_min === 540 && tdMulti?.duration_min === 60, tdMulti);
+// Валидация day_times
+r = await block({ node_id: Sub.id, day: today, day_times: { [today]: { start_min: 600, duration_min: 60 } } });
+check('day_times на однодневном блоке — 400', r.status === 400 && code(r) === 'office_bad_block', r);
+r = await block({ node_id: Sub.id, day: today, day_end: add(today, 1), day_times: { [add(today, 5)]: { start_min: 600, duration_min: 60 } } });
+check('day_times с датой вне диапазона — 400', r.status === 400 && code(r) === 'office_bad_block', r);
+r = await block({ node_id: Sub.id, day: today, day_end: add(today, 1), day_times: { [today]: { start_min: 1400, duration_min: 60 } } });
+check('day_times с выходом за 24:00 — 400', r.status === 400 && code(r) === 'office_bad_block', r);
+r = await edit(mPer.id, { day_end: null });
+check('перевод обратно в один день очищает day_times', r.status === 200 && r.data.day_end === null && r.data.day_times === null, r);
+await drop(mPer.id);
+
 console.log('\nПовторы: правила');
 const R = await mkNode(dir.id, `Повторы ${uw}`);
 const occ = async (rule, from, to) => {

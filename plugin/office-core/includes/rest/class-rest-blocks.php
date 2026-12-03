@@ -33,6 +33,7 @@ final class Blocks extends Base {
 			'day_end'      => $nullable( 'string' ),
 			'start_min'    => $nullable( 'integer' ),
 			'duration_min' => $nullable( 'integer' ),
+			'day_times'    => $nullable( 'object' ),
 			'repeat_kind'  => $nullable( 'string' ),
 			'repeat_n'     => $nullable( 'integer' ),
 			'repeat_days'  => $nullable( 'integer' ),
