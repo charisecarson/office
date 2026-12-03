@@ -166,11 +166,16 @@ final class Importer {
 			if ( ++$budget['cards'] > self::MAX_CARDS ) {
 				return self::bad( sprintf( 'За один раз можно создать не больше %d карточек.', self::MAX_CARDS ) );
 			}
+			$section = is_string( $card['section'] ?? null ) ? Text::line( $card['section'] ) : '';
+			if ( Text::length( $section ) > Sections::NAME_MAX ) {
+				$section = mb_substr( $section, 0, Sections::NAME_MAX );
+			}
 			$out['cards'][] = array(
-				'title' => $title,
-				'type'  => $type,
-				'html'  => $html,
-				'md'    => is_string( $card['md'] ?? null ) ? $card['md'] : '',
+				'title'   => $title,
+				'type'    => $type,
+				'section' => $section,
+				'html'    => $html,
+				'md'      => is_string( $card['md'] ?? null ) ? $card['md'] : '',
 			);
 		}
 
@@ -255,8 +260,11 @@ final class Importer {
 		}
 
 		if ( $dest && $part['cards'] ) {
-			$pos = Wall::tail( 'wall', $owner['id'] );
+			$names   = array_values( array_filter( array_column( $part['cards'], 'section' ) ) );
+			$sec_map = $names ? Sections::ensure_names( (int) $owner['id'], $names ) : array();
+			$pos     = Wall::tail( 'wall', $owner['id'] );
 			foreach ( $part['cards'] as $card ) {
+				$sec_id = '' !== $card['section'] ? ( $sec_map[ Sections::key( $card['section'] ) ] ?? 0 ) : 0;
 				Notes::insert(
 					$owner,
 					$card['title'],
@@ -268,6 +276,7 @@ final class Importer {
 						'scope'    => 'wall',
 						'type'     => $card['type'],
 						'position' => $pos++,
+						'section'  => $sec_id,
 					)
 				);
 				++$state['created']['cards'];

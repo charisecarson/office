@@ -929,8 +929,11 @@ final class Nodes {
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
-		// Файлы с диска удаляются после фиксации транзакции (DECISIONS № 133).
+		// Файлы с диска и опции проекта удаляются после фиксации транзакции (DECISIONS № 133).
 		Files::unlink_tokens( $result['tokens'] );
+		if ( 0 === $node['depth'] ) {
+			Sections::delete_for_project( $node['id'] );
+		}
 		unset( $result['tokens'] );
 		return $result;
 	}

@@ -101,6 +101,10 @@ final class Notes extends Base {
 						),
 						'title'          => $head,
 						'card_type'      => $type,
+						'section_id'     => array(
+							'type'    => 'integer',
+							'minimum' => 0,
+						),
 						'content_html'   => $body,
 						'content_md'     => $body,
 						'is_pinned'      => array( 'type' => 'boolean' ),
@@ -298,6 +302,9 @@ final class Notes extends Base {
 		}
 		if ( null !== $request->get_param( 'client_visible' ) ) {
 			$fields['client_visible'] = (bool) $request->get_param( 'client_visible' );
+		}
+		if ( null !== $request->get_param( 'section_id' ) ) {
+			$fields['section_id'] = (int) $request->get_param( 'section_id' );
 		}
 		if ( ! $fields ) {
 			return Db::bad( 'office_nothing', 'Нечего сохранять.' );

@@ -27,7 +27,7 @@ export function initWall() {
   const nomatch = main.querySelector('[data-wall-nomatch]');
   const cards = () => [...grid.querySelectorAll(':scope > .wc')];
   const isReference = scope === 'reference';
-  const sections = scope === 'reference' ? JSON.parse(main.dataset.sections || '[]') : [];
+  const sections = JSON.parse(main.dataset.sections || '[]');
 
   if (scope === 'wall') {
     initHead(main, projectId, { titlePrefix: 'Информация: ' });
@@ -74,8 +74,8 @@ export function initWall() {
     article.id = `card-${card.id}`;
     article.dataset.card = String(card.id);
     article.dataset.type = type;
+    article.dataset.section = String(card.section_id ?? 0);
     if (isReference) {
-      article.dataset.section = String(card.section_id ?? 0);
       article.toggleAttribute('data-fav', Boolean(card.favorite));
       article.querySelector('[data-card-fav]').hidden = !card.favorite;
     }
@@ -323,7 +323,7 @@ export function initWall() {
       openMenu(menu, [
         { icon: 'pencil', label: 'Править', run: () => editCard(article, id) },
         ...(isReference ? [{ icon: 'star', label: article.hasAttribute('data-fav') ? 'Убрать из избранного' : 'В избранное', run: () => toggleFavorite(article, id) }] : []),
-        ...(scope === 'reference' && sections.length ? [{ icon: 'move', label: 'Переместить в раздел', run: () => moveToSection(article, id) }] : []),
+        ...(sections.length ? [{ icon: 'move', label: 'Переместить в раздел', run: () => moveToSection(article, id) }] : []),
         { icon: 'copy', label: 'Копировать текст', run: () => copyCard(article) },
         '-',
         { icon: 'trash', label: 'Удалить', danger: true, run: () => deleteCard(article, id) },
@@ -377,7 +377,8 @@ export function initWall() {
       e.preventDefault();
       go.disabled = true;
       try {
-        const saved = await api(`/reference/cards/${id}/section`, { method: 'POST', body: { section_id: Number(select.value) } });
+        const endpoint = isReference ? `/reference/cards/${id}/section` : `/projects/${projectId}/wall/cards/${id}/section`;
+        const saved = await api(endpoint, { method: 'POST', body: { section_id: Number(select.value) } });
         article.dataset.section = String(saved.section_id);
         dialog.close();
         recount();
@@ -455,8 +456,10 @@ export function initWall() {
 
   // Управление разделами: переименование, порядок, удаление, новый раздел. Список сохраняется целиком, страница обновляется.
   const manageSections = () => {
-    const { dialog, form, body, foot } = customDialog('Разделы справочника');
-    body.append(el('p', 'dialog__text', 'Удалённый раздел исчезнет, его карточки останутся в справочнике без раздела.'));
+    const { dialog, form, body, foot } = customDialog(isReference ? 'Разделы справочника' : 'Разделы проекта');
+    body.append(el('p', 'dialog__text', isReference
+      ? 'Удалённый раздел исчезнет, его карточки останутся в справочнике без раздела.'
+      : 'Удалённый раздел исчезнет, его карточки останутся в информации проекта без раздела.'));
     const list = el('ul', 'sec-list');
     const row = (section) => {
       const li = el('li', 'sec-row');
@@ -507,7 +510,8 @@ export function initWall() {
       const payload = [...list.children].map((li) => ({ ...(li.dataset.id ? { id: Number(li.dataset.id) } : {}), name: li.querySelector('input').value }));
       save.disabled = true;
       try {
-        await api('/reference/sections', { method: 'PUT', body: { sections: payload } });
+        const endpoint = isReference ? '/reference/sections' : `/projects/${projectId}/wall/sections`;
+        await api(endpoint, { method: 'PUT', body: { sections: payload } });
         location.reload();
       } catch (err) {
         save.disabled = false;

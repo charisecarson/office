@@ -37,6 +37,7 @@ export async function startEdit(host, note, opts) {
   let baseline = '';
   let baselineTitle = note?.title ?? '';
   let baselineType = note?.card_type ?? card?.type ?? 'data';
+  const baselineSection = note ? Number(note.section_id ?? 0) : Number(card?.section ?? 0);
   let saving = false;
   let timer = 0;
   let ed = null;
@@ -71,23 +72,23 @@ export async function startEdit(host, note, opts) {
   }
   let sectionRow = null;
   let sectionInputs = [];
-  if (card && !note && card.sections?.length) {
+  if (card && card.sections?.length) {
     sectionRow = el('div', 'editor__type picks');
     sectionRow.setAttribute('role', 'radiogroup');
-    sectionRow.setAttribute('aria-label', 'Раздел справочника');
+    sectionRow.setAttribute('aria-label', card.scope === 'reference' ? 'Раздел справочника' : 'Раздел проекта');
     sectionInputs = [{ id: 0, name: 'Без раздела' }, ...card.sections].map((section) => {
       const label = el('label', 'chip chip--pick');
       const input = el('input', 'sr');
       input.type = 'radio';
       input.name = 'card-section';
       input.value = String(section.id);
-      input.checked = section.id === (card.section ?? 0);
+      input.checked = section.id === baselineSection;
       label.append(input, document.createTextNode(section.name));
       sectionRow.append(label);
       return input;
     });
   }
-  const currentSection = () => Number(sectionInputs.find((i) => i.checked)?.value ?? card?.section ?? 0);
+  const currentSection = () => Number(sectionInputs.find((i) => i.checked)?.value ?? baselineSection);
   const currentType = () => typeInputs.find((i) => i.checked)?.value ?? baselineType;
   const setType = (value) => typeInputs.forEach((i) => { i.checked = i.value === value; });
   const surface = el('div');
@@ -130,7 +131,7 @@ export async function startEdit(host, note, opts) {
   const chunk = await loadEditorChunk();
   if (destroyed) return null;
 
-  const isDirty = () => !saving && ed && (title.value.trim() !== baselineTitle.trim() || ed.html() !== baseline || currentType() !== baselineType);
+  const isDirty = () => !saving && ed && (title.value.trim() !== baselineTitle.trim() || ed.html() !== baseline || currentType() !== baselineType || (Boolean(card?.sections?.length) && currentSection() !== baselineSection));
 
   const remember = () => {
     window.clearTimeout(timer);
@@ -170,6 +171,7 @@ export async function startEdit(host, note, opts) {
 
   title.addEventListener('input', remember);
   typeInputs.forEach((input) => input.addEventListener('change', remember));
+  sectionInputs.forEach((input) => input.addEventListener('change', remember));
   title.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -228,7 +230,8 @@ export async function startEdit(host, note, opts) {
     try {
       let saved;
       if (note) {
-        saved = await api(`/notes/${note.id}`, { method: 'PATCH', body: { ...body, updated_at: force ?? base } });
+        const sec = card && card.sections?.length ? { section_id: currentSection() } : {};
+        saved = await api(`/notes/${note.id}`, { method: 'PATCH', body: { ...body, ...sec, updated_at: force ?? base } });
       } else {
         const extra = card ? { scope: card.scope, ...(opts.nodeId ? { node_id: opts.nodeId } : {}), ...(currentSection() ? { section_id: currentSection() } : {}) } : { node_id: opts.nodeId };
         saved = await api('/notes', { method: 'POST', body: { ...body, ...extra } });

@@ -478,3 +478,27 @@ test('статусы «В очереди» и «Дедлайн» в хвосто
     ['Г', 'in_progress', 'none'], ['Д', 'paused', 'none'], ['Е', 'done', 'none'], ['Ж', 'none', 'none'],
   ]);
 });
+
+test('карточки информации: раздел в хвостовых скобках [раздел: ...]', () => {
+  const md = [
+    '## Информация',
+    '### Карточка: Прайс [данные] [раздел: Тарифы]',
+    'Базовый — 100',
+    '### Карточка: Поддержка [контакт]',
+    'support@example.com',
+    '### Карточка: Справка [раздел: FAQ]',
+    'Ответы',
+  ].join('\n');
+  const parsed = parseMarkdown(md, { depth: 0 });
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(parsed.root.cards.map((c) => [c.title, c.type, c.section]), [
+    ['Прайс', 'data', 'Тарифы'],
+    ['Поддержка', 'contact', ''],
+    ['Справка', 'data', 'FAQ'],
+  ]);
+  const payload = buildPayload(parsed.root, 1, (s) => ({ html: `<p>${s}</p>`, md: s }));
+  assert.equal(payload.content.cards[0].section, 'Тарифы');
+  assert.equal('section' in payload.content.cards[1], false);
+  assert.equal(payload.content.cards[2].section, 'FAQ');
+});
+

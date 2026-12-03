@@ -306,6 +306,15 @@ final class Notes {
 		if ( isset( $fields['card_type'] ) && ! $is_card ) {
 			return Db::bad( 'office_not_card', 'Тип есть только у карточек информации и справочника.' );
 		}
+		if ( isset( $fields['section_id'] ) ) {
+			if ( ! $is_card ) {
+				return Db::bad( 'office_not_card', 'Раздел есть только у карточек информации и справочника.' );
+			}
+			$sec_project = 'wall' === $probe['scope'] ? (int) $probe['project_id'] : null;
+			if ( ! Sections::exists( (int) $fields['section_id'], $sec_project ) ) {
+				return Db::conflict( 'office_stale', 'Такого раздела нет. Обнови страницу.' );
+			}
+		}
 		if ( $edits_text && null === $expected ) {
 			return Db::bad( 'office_need_version', 'Не указана версия поста (updated_at). Обнови страницу.' );
 		}
@@ -326,6 +335,9 @@ final class Notes {
 				}
 				if ( isset( $fields['client_visible'] ) ) {
 					$data['client_visible'] = $fields['client_visible'] ? 1 : 0;
+				}
+				if ( isset( $fields['section_id'] ) && (int) $fields['section_id'] !== $note['section_id'] ) {
+					$data['section_id'] = (int) $fields['section_id'];
 				}
 
 				$changed = false;
@@ -501,9 +513,11 @@ final class Notes {
 		if ( office_can_manage() ) {
 			$out['md'] = $row['content_md'];
 		}
-		if ( 'reference' === $row['scope'] ) {
+		if ( 'reference' === $row['scope'] || 'wall' === $row['scope'] ) {
 			$out['section_id'] = $row['section_id'];
-			$out['favorite']   = $row['is_favorite'];
+		}
+		if ( 'reference' === $row['scope'] ) {
+			$out['favorite'] = $row['is_favorite'];
 		}
 		return $out;
 	}

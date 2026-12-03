@@ -587,6 +587,100 @@ await pp.screenshot({ path: `${SHOTS}/reference-phone-390.png` });
 check('телефон: ошибок скриптов нет', phoneErrors.length === 0, phoneErrors);
 await phone.close();
 
+console.log('\nРазделы информации проекта (браузер)');
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.goto(url);
+await page.waitForSelector('.wc');
+check('пока разделов нет: кнопка «Разделы» есть, выпадающего списка разделов нет', (await page.locator('[data-sections-manage]').isVisible()) && (await page.locator('[data-section-menu]').count()) === 0);
+
+// Создаём разделы «Тарифы» и «Контакты»
+await page.click('[data-sections-manage]');
+await page.locator('dialog[open] button', { hasText: 'Добавить раздел' }).waitFor({ state: 'visible' });
+await page.locator('dialog[open] button', { hasText: 'Добавить раздел' }).click();
+await page.locator('dialog[open] .sec-row input').nth(0).fill('Тарифы');
+await page.locator('dialog[open] button', { hasText: 'Добавить раздел' }).click();
+await page.locator('dialog[open] .sec-row input').nth(1).fill('Контакты');
+await Promise.all([
+  page.waitForNavigation({ waitUntil: 'networkidle' }),
+  page.locator('dialog[open] button[type="submit"]').click(),
+]);
+await page.waitForSelector('[data-section-menu]');
+check('после создания разделов появился выпадающий список «Раздел: Все»', await page.locator('[data-section-btn]').isVisible());
+
+// Создаём карточку в разделе «Тарифы»
+await page.click('[data-card-new]');
+await page.waitForSelector('dialog[open] .ProseMirror');
+await page.locator('dialog[open] [aria-label="Раздел проекта"] label', { hasText: 'Тарифы' }).click();
+await page.locator('dialog[open] .editor__title').fill('Прайс-лист');
+await typeBody('Базовый тариф');
+await page.locator('dialog[open] .btn--primary').click();
+await page.waitForSelector('.wc', { state: 'visible' });
+await page.waitForTimeout(300);
+check('новая карточка привязана к разделу «Тарифы»', (await cardEl('Прайс-лист').getAttribute('data-section')) !== '0');
+
+// Редактируем карточку и меняем раздел на «Контакты»
+await menuAct(cardEl('Прайс-лист'), 'Править');
+await page.waitForSelector('dialog[open] .ProseMirror');
+await page.locator('dialog[open] [aria-label="Раздел проекта"] label', { hasText: 'Контакты' }).click();
+await page.locator('dialog[open] .btn--primary').click();
+await page.waitForTimeout(300);
+const contactsSecId = await page.locator('[data-section-list] label', { hasText: 'Контакты' }).locator('input').getAttribute('value');
+check('редактирование карточки сменило раздел на «Контакты»', (await cardEl('Прайс-лист').getAttribute('data-section')) === contactsSecId);
+
+// Фильтруем по разделу «Контакты»
+await page.click('[data-section-btn]');
+await page.locator('[data-section-list] label', { hasText: 'Контакты' }).click();
+check('фильтр по разделу «Контакты» оставил только «Прайс-лист»', (await titles()).join('|') === 'Прайс-лист', await titles());
+
+// Фильтруем по пустому разделу «Тарифы» → «Нет подходящих карточек» и кнопка «Сбросить фильтры»
+await page.click('[data-section-btn]');
+await page.locator('[data-section-list] label', { hasText: 'Тарифы' }).click();
+check('пустой раздел показывает «Нет подходящих карточек»', await page.locator('[data-wall-nomatch]').isVisible());
+await page.click('[data-wall-reset]');
+check('«Сбросить фильтры» возвращает все карточки', (await titles()).length >= 7);
+
+// Изоляция: в другом проекте (empty) разделов первого проекта нет
+await page.goto(`${BASE}/project/${empty.id}/wall/`);
+await page.waitForSelector('[data-wall="wall"]');
+check('изоляция: в другом проекте выпадающего списка разделов нет', (await page.locator('[data-section-menu]').count()) === 0);
+
+// 3 темы и 390 px на проекте с разделами
+await page.goto(url);
+await page.waitForSelector('[data-section-menu]');
+for (const theme of ['light', 'dark', 'cold']) {
+  await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+  await page.waitForTimeout(100);
+  check(`тема ${theme}: нет горизонтальной прокрутки`, await noOverflow());
+}
+await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(200);
+check('390 px с разделами: нет горизонтальной прокрутки', await noOverflow());
+await page.setViewportSize({ width: 1440, height: 900 });
+
+// Переименовываем «Контакты» → «Связь» и удаляем «Тарифы»
+await page.click('[data-sections-manage]');
+await page.waitForSelector('dialog[open] .sec-list');
+await page.locator('dialog[open] .sec-row').nth(0).locator('[aria-label="Удалить раздел"]').click();
+await page.locator('dialog[open] .sec-row').nth(0).locator('input').fill('Связь');
+await Promise.all([
+  page.waitForNavigation({ waitUntil: 'networkidle' }),
+  page.locator('dialog[open] button[type="submit"]').click(),
+]);
+await page.waitForSelector('[data-section-menu]');
+check('раздел переименован в «Связь», «Тарифы» удалён', (await page.locator('[data-section-list] label', { hasText: 'Связь' }).count()) === 1 && (await page.locator('[data-section-list] label', { hasText: 'Тарифы' }).count()) === 0);
+
+// Удаляем последний раздел → карточка остаётся, меню разделов скрывается
+await page.click('[data-sections-manage]');
+await page.waitForSelector('dialog[open] .sec-list');
+await page.locator('dialog[open] .sec-row').nth(0).locator('[aria-label="Удалить раздел"]').click();
+await Promise.all([
+  page.waitForNavigation({ waitUntil: 'networkidle' }),
+  page.locator('dialog[open] button[type="submit"]').click(),
+]);
+await page.waitForSelector('.wc');
+check('после удаления всех разделов карточка «Прайс-лист» осталась, меню разделов скрыто', (await cardEl('Прайс-лист').count()) === 1 && (await page.locator('[data-section-menu]').count()) === 0);
+
 console.log('\nКонсоль');
 const rejected = await page.evaluate(() => window.__rejections);
 check('в консоли нет ошибок', errors.length === 0, errors);
