@@ -1620,6 +1620,7 @@ a.dep:hover { background: var(--well); }
 
 /* Свой выпадающий список (selectpop.js): то же окно без рамки, со скруглением и тенью, что у datepop / timepop, без синего акцента */
 .selpop-wrap { position: relative; display: block; min-width: 0; }
+.selpop-wrap > .sr { top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; }
 .selpop__btn {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   width: 100%; text-align: left; cursor: pointer;

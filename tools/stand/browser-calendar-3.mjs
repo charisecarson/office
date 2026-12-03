@@ -1110,6 +1110,94 @@ console.log('Выпадающий список поля «Повтор» в ст
   }
 }
 
+console.log('Окно «Добавить дело»: без скролла на 1440×900 и кастомный скроллбар при переполнении');
+{
+  const dlg = page.locator('dialog.dialog--add[open]');
+  for (const theme of ['light', 'dark', 'cold']) {
+    await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open();
+    await page.locator('[data-add-open]').first().click();
+    await until(() => dlg.isVisible());
+
+    const taskInfo = await page.evaluate(() => {
+      const d = document.querySelector('dialog.dialog--add[open]');
+      const b = d.querySelector('.dialog__body');
+      const r = d.getBoundingClientRect();
+      return {
+        bodySh: b.scrollHeight,
+        bodyCh: b.clientHeight,
+        maxH: getComputedStyle(d).maxHeight,
+        inView: r.top >= 0 && r.bottom <= innerHeight,
+      };
+    });
+    check(`Добавить дело (${theme}, 1440×900, «Задача проекта»): без вертикального скролла и в пределах экрана`,
+      taskInfo.bodySh <= taskInfo.bodyCh && taskInfo.inView && parseFloat(taskInfo.maxH) >= 870, taskInfo);
+
+    await dlg.locator('#add-tab-own').click();
+    const ownInfo = await page.evaluate(() => {
+      const d = document.querySelector('dialog.dialog--add[open]');
+      const b = d.querySelector('.dialog__body');
+      return { bodySh: b.scrollHeight, bodyCh: b.clientHeight };
+    });
+    check(`Добавить дело (${theme}, 1440×900, «Своё дело»): без вертикального скролла`,
+      ownInfo.bodySh <= ownInfo.bodyCh, ownInfo);
+
+    await dlg.locator('[data-mode="many"]').click();
+    await page.evaluate(() => {
+      const d = document.querySelector('dialog.dialog--add[open]');
+      const day = d.querySelector('[data-wf="day"]').value;
+      const end = new Date(Date.parse(`${day}T00:00:00Z`) + 9 * 864e5).toISOString().slice(0, 10);
+      const inp = d.querySelector('[data-wf="dayEnd"]');
+      inp.value = end;
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await dlg.locator('[data-tmode="custom"]').click();
+    const lane3 = await token('var(--lane-3)');
+    const ink3 = await token('var(--ink-3)');
+    const ovInfo = await page.evaluate(() => {
+      const d = document.querySelector('dialog.dialog--add[open]');
+      const b = d.querySelector('.dialog__body');
+      const days = d.querySelector('.pk__days');
+      const sb = (el) => {
+        const s = getComputedStyle(el, '::-webkit-scrollbar');
+        const t = getComputedStyle(el, '::-webkit-scrollbar-thumb');
+        return { sh: el.scrollHeight, ch: el.clientHeight, w: s.width, r: t.borderTopLeftRadius, bg: t.backgroundColor, clip: t.backgroundClip };
+      };
+      const r = d.getBoundingClientRect();
+      return { inView: r.top >= 0 && r.bottom <= innerHeight, body: sb(b), days: sb(days) };
+    });
+    const thumbOk = (bg) => bg === lane3 || bg === ink3;
+    check(`Добавить дело (${theme}, 1440×900, «По дням»): кастомный скроллбар у тела окна и списка дней`,
+      ovInfo.inView
+      && ovInfo.body.sh > ovInfo.body.ch && ovInfo.body.w === '12px' && ovInfo.body.r === '999px' && ovInfo.body.clip === 'content-box' && thumbOk(ovInfo.body.bg)
+      && ovInfo.days.sh > ovInfo.days.ch && ovInfo.days.w === '12px' && ovInfo.days.r === '999px' && ovInfo.days.clip === 'content-box' && thumbOk(ovInfo.days.bg),
+      { lane3, ink3, ...ovInfo });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobInfo = await page.evaluate(() => {
+      const d = document.querySelector('dialog.dialog--add[open]');
+      const b = d.querySelector('.dialog__body');
+      const r = d.getBoundingClientRect();
+      return {
+        inView: r.top >= 0 && r.bottom <= innerHeight,
+        sw: document.documentElement.scrollWidth,
+        iw: innerWidth,
+        sh: b.scrollHeight,
+        ch: b.clientHeight,
+        w: getComputedStyle(b, '::-webkit-scrollbar').width,
+        r: getComputedStyle(b, '::-webkit-scrollbar-thumb').borderTopLeftRadius,
+      };
+    });
+    check(`Добавить дело (${theme}, 390×844): в пределах экрана, без скролла вбок, кастомный скроллбар`,
+      mobInfo.inView && mobInfo.sw <= mobInfo.iw + 1 && mobInfo.sh > mobInfo.ch && mobInfo.w === '12px' && mobInfo.r === '999px',
+      mobInfo);
+
+    await dlg.locator('.add__x').click();
+    await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  }
+}
+
 await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
 check('консоль без ошибок', errors.length === 0, errors.slice(0, 3));
 await browser.close();
