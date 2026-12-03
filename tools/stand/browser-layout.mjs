@@ -271,6 +271,116 @@ check('повтор: новых блоков нет, всё в «Уже в ка�
 await wz.locator('.wz__f .btn', { hasText: 'Пропустить' }).click();
 check('повтор не создал блоков', blocks() === after);
 
+console.log('Сброс разбора в мастере');
+await page.setViewportSize({ width: 1440, height: 900 });
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+await page.evaluate(() => localStorage.removeItem('office-cal-wiz'));
+await open(page);
+await page.click('[data-cal-wizard]');
+wz = page.locator('dialog.wz');
+await until(() => wz.isVisible());
+check('сброс: на чистом первом шаге кнопка скрыта', !(await wz.locator('[data-wz-reset]').isVisible()));
+await wz.locator('.wz__f .btn', { hasText: 'Дальше' }).click();
+await until(async () => (await wz.locator('.wz__t').textContent()) === 'Выпиши всё, что висит над тобой');
+check('сброс: на шаге списка кнопка видна', await wz.locator('[data-wz-reset]').isVisible());
+const chaosText = `Хаос для сброса ${uw}`;
+await wz.locator('#wz-ta').fill(chaosText);
+await wz.locator('.wz__f .btn', { hasText: 'Разобрать' }).click();
+await until(async () => (await wz.locator('.wz__t').textContent()) === `Раскладка ${uw}`);
+await wz.locator('.chip', { hasText: 'Критично' }).click();
+if (!(await wz.locator('#wz-date').inputValue())) await wz.locator('.chip', { hasText: 'Сегодня' }).click();
+await wz.locator('.wz__f .btn', { hasText: 'Далее' }).click();
+await until(async () => (await wz.locator('.wz__t').textContent()) === chaosText);
+await wz.locator('.chip', { hasText: 'Сегодня' }).click();
+await wz.locator('.chip', { hasText: 'Буду нервничать' }).click();
+await wz.locator('.wz__f .btn', { hasText: 'К зависимостям' }).click();
+await until(async () => (await wz.locator('.wz__t').textContent()) === 'Что от чего зависит');
+await wz.locator('.wz__f .btn', { hasText: 'К итогу' }).click();
+await until(async () => (await wz.locator('.wz__t').textContent()) === 'План из хаоса');
+check('сброс: на «Плане из хаоса» кнопка видна', await wz.locator('[data-wz-reset]').isVisible());
+
+// Наведение без движения.
+const rb0 = await wz.locator('[data-wz-reset]').boundingBox();
+await wz.locator('[data-wz-reset]').hover();
+await page.waitForTimeout(200);
+const rb1 = await wz.locator('[data-wz-reset]').boundingBox();
+check('сброс: при наведении кнопка не двигается', rb0 && rb1 && Math.abs(rb0.x - rb1.x) < 0.5 && Math.abs(rb0.y - rb1.y) < 0.5 && Math.abs(rb0.width - rb1.width) < 0.5 && Math.abs(rb0.height - rb1.height) < 0.5, { rb0, rb1 });
+await page.mouse.move(0, 0);
+
+// Закрыть, перезагрузить, открыть — прошлый разбор подхватился.
+await wz.locator('.wz__x').click();
+await until(async () => !(await wz.isVisible()));
+await open(page);
+await page.click('[data-cal-wizard]');
+await until(() => wz.isVisible());
+check('сброс: после перезагрузки подхватился «План из хаоса» и кнопка видна', (await wz.locator('.wz__t').textContent()) === 'План из хаоса' && await wz.locator('[data-wz-reset]').isVisible());
+
+// Проверка в трёх темах на «Плане из хаоса» (кнопка видна и не выходит за пределы шапки).
+for (const theme of ['dark', 'cold', 'light']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await open(page);
+  await page.click('[data-cal-wizard]');
+  await until(() => wz.isVisible());
+  const box = await wz.evaluate((w) => {
+    const row = w.querySelector('.wz__row').getBoundingClientRect();
+    const r = w.querySelector('[data-wz-reset]').getBoundingClientRect();
+    const x = w.querySelector('.wz__x').getBoundingClientRect();
+    const st = getComputedStyle(w.querySelector('[data-wz-reset]'));
+    return { ok: r.width > 40 && r.height > 20 && r.right <= x.left + 1 && r.right <= row.right + 1, color: st.color };
+  });
+  check(`сброс (${theme}): кнопка в шапке без наложения и обрезки`, box.ok, box);
+  if (theme !== 'light') {
+    await wz.locator('.wz__x').click();
+    await until(async () => !(await wz.isVisible()));
+  }
+}
+
+// Проверка на 390 px.
+await page.setViewportSize({ width: 390, height: 844 });
+const mobReset = await wz.evaluate((w) => {
+  const row = w.querySelector('.wz__row');
+  const rr = row.getBoundingClientRect();
+  const r = w.querySelector('[data-wz-reset]').getBoundingClientRect();
+  const x = w.querySelector('.wz__x').getBoundingClientRect();
+  return { noOverflow: row.scrollWidth <= row.clientWidth + 1, ok: r.width > 40 && r.right <= x.left + 1 && r.right <= rr.right + 1 };
+});
+check('сброс (390 px): шапка с кнопкой и крестиком без переполнения и наложения', mobReset.noOverflow && mobReset.ok, mobReset);
+await page.setViewportSize({ width: 1440, height: 900 });
+
+// Отмена подтверждения ничего не сбрасывает.
+await wz.locator('[data-wz-reset]').click();
+const cfm = page.locator('dialog.dialog');
+await until(() => cfm.isVisible());
+await cfm.locator('.btn', { hasText: 'Отменить' }).click();
+await until(async () => !(await cfm.isVisible()));
+const draftAfterCancel = await page.evaluate(() => localStorage.getItem('office-cal-wiz'));
+check('сброс: «Отменить» оставляет «План из хаоса» и черновик', (await wz.locator('.wz__t').textContent()) === 'План из хаоса' && Boolean(draftAfterCancel && draftAfterCancel.includes(chaosText)));
+
+// Подтверждение сбрасывает состояние и localStorage, возвращает на первый шаг.
+await wz.locator('[data-wz-reset]').click();
+await until(() => cfm.isVisible());
+await cfm.locator('.btn--danger', { hasText: 'Сбросить разбор' }).click();
+await until(async () => !(await cfm.isVisible()));
+await until(async () => (await wz.locator('.wz__t').textContent()) === 'Что из прежнего ещё актуально');
+const draftAfterReset = await page.evaluate(() => localStorage.getItem('office-cal-wiz'));
+check('сброс: подтверждение очистило хранилище, вернуло на первый шаг и скрыло кнопку', draftAfterReset === null && !(await wz.locator('[data-wz-reset]').isVisible()), { draftAfterReset });
+check('сброс: тост «Разбор сброшен»', await until(async () => (await page.locator('[data-toasts] .toast').allInnerTexts()).some((t) => t.includes('Разбор сброшен'))));
+
+// Повторное открытие после перезагрузки не восстанавливает старый разбор.
+await wz.locator('.wz__x').click();
+await until(async () => !(await wz.isVisible()));
+await open(page);
+await page.click('[data-cal-wizard]');
+await until(() => wz.isVisible());
+const firstTitle = await wz.locator('.wz__t').textContent();
+await wz.locator('.wz__f .btn', { hasText: 'Дальше' }).click();
+await until(async () => (await wz.locator('.wz__t').textContent()) === 'Выпиши всё, что висит над тобой');
+const taVal = await wz.locator('#wz-ta').inputValue();
+check('сброс: после повторного открытия старый разбор и текст хаоса не восстановились', firstTitle === 'Что из прежнего ещё актуально' && !taVal.includes(chaosText), { firstTitle, taVal });
+await wz.locator('.wz__x').click();
+await until(async () => !(await wz.isVisible()));
+await page.evaluate(() => localStorage.removeItem('office-cal-wiz'));
+
 check('ошибок в консоли нет', errors.length === 0, errors);
 await browser.close();
 

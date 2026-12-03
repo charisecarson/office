@@ -72,10 +72,36 @@ let onSaved = () => {};
 // Раскладка: состояние предпросмотра (layout-state.js), статус запроса и день начала.
 let lay = { L: null, status: 'idle', err: null, start: '' };
 
-// Сохранённый разбор (S.saved) в браузере больше не хранится: черновика у него нет.
-const persist = () => { if (S && !S.saved) store.set(JSON.stringify(S)); };
+// Сохранённый разбор (S.saved) и чистое начальное состояние в браузере не хранятся.
+const persist = () => {
+  if (!S || S.saved) return;
+  if (W.canReset(S)) store.set(JSON.stringify(S));
+  else store.set(null);
+  syncReset();
+};
 const list = () => W.items(S, server);
 const ans = (it) => W.answer(S, server, it);
+
+function syncReset() {
+  const b = dlg && $('[data-wz-reset]', dlg);
+  if (b) b.hidden = !W.canReset(S);
+}
+
+async function resetWizard() {
+  if (busy || !W.canReset(S)) return;
+  const ok = await confirmDialog({
+    title: 'Сбросить разбор?',
+    text: 'Введённый список, выбранные проекты и все ответы текущего разбора будут очищены.',
+    ok: 'Сбросить разбор',
+    danger: true,
+  });
+  if (!ok) return;
+  store.set(null);
+  S = W.fresh(server);
+  lay = { L: null, status: 'idle', err: null, start: '' };
+  render();
+  toast('Разбор сброшен');
+}
 
 // ---------- Каркас окна ----------
 
@@ -101,10 +127,17 @@ function wck(text, on, fn, extra = null) {
 function show({ label, title, lead = null, body = [], left = [], right = [] }) {
   closeDd();
   const { total, at } = stepsInfo();
+  const reset = h('button', {
+    class: 'wz__reset',
+    type: 'button',
+    'data-wz-reset': '',
+    hidden: !W.canReset(S),
+    onclick: resetWizard,
+  }, 'Сбросить разбор');
   const x = h('button', { class: 'ibtn wz__x', type: 'button', 'aria-label': 'Закрыть: черновик сохранится', title: 'Закрыть: черновик сохранится', onclick: () => dlg.close() }, ic('x'));
   dlg.replaceChildren(
     h('div', { class: 'wz__top' },
-      h('div', { class: 'wz__row' }, h('span', {}, `Определить приоритеты · ${label}`), x),
+      h('div', { class: 'wz__row' }, h('span', { class: 'wz__step' }, `Определить приоритеты · ${label}`), h('div', { class: 'wz__acts' }, reset, x)),
       h('span', { class: 'wz__bar', role: 'progressbar', 'aria-valuemin': 1, 'aria-valuemax': total, 'aria-valuenow': at, 'aria-label': `Шаг ${at} из ${total}` },
         h('i', { style: `width:${Math.round((at / total) * 100)}%` }))),
     h('div', { class: 'wz__b' }, h('h2', { class: 'wz__t', id: 'wz-t', tabindex: '-1' }, title), lead ? h('p', { class: 'wz__lead' }, lead) : null, ...body),
@@ -496,14 +529,14 @@ function screenResult() {
 async function finish(spread) {
   if (busy) return;
   busy = true;
-  $$('.wz__f .btn', dlg).forEach((b) => { b.disabled = true; });
+  $$('.wz__f .btn, .wz__reset', dlg).forEach((b) => { b.disabled = true; });
   let ok = false;
   try {
     await api('/plan/sort', { method: 'POST', body: W.payload(S, server, todayDate(server.today)) });
     ok = true;
   } catch (err) {
     toast(err.message, 'error');
-    $$('.wz__f .btn', dlg).forEach((b) => { b.disabled = false; });
+    $$('.wz__f .btn, .wz__reset', dlg).forEach((b) => { b.disabled = false; });
   } finally {
     busy = false;
   }
