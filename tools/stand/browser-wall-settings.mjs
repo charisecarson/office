@@ -999,6 +999,7 @@ await o2.ctx.close();
 }
 
 // оформление в трёх темах
+g5.lg = await o2Field('Подробно', 'long');
 const lum = (rgb) => { const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map((v) => { const c = Number(v) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 for (const theme of ['light', 'dark', 'cold']) {
@@ -1096,6 +1097,28 @@ for (const theme of ['light', 'dark', 'cold']) {
       check(`${theme}: выбранный пункт формы: фон --accent-bg, цвет --accent (не белый)`, ed.bg === ed.accentBg && ed.color === ed.accent, ed);
       check(`${theme}: выбранный пункт читается (контраст не ниже 4,5:1)`, ratio(ed.bg, ed.color) >= 4.5, ratio(ed.bg, ed.color));
       check(`${theme}: у панели редактора текстовых полей нет своего фона`, ed.bar === 'rgba(0, 0, 0, 0)' || ed.bar === 'нет панели', ed.bar);
+      // Длинный текст: заголовки (меню «Абзац») и таблица в панели; меню не обрезается рамкой поля; вид заголовка и таблицы.
+      await p5.waitForSelector('.wl-ed.is-live .ProseMirror');
+      const lbar = p5.locator('.wl-ed__bar').first();
+      check(`${theme}: в панели длинного текста есть «Абзац» (заголовки) и «Таблица»`, (await lbar.locator('summary:has-text("Абзац")').count()) === 1 && (await lbar.locator('[data-tool="table"]').count()) === 1);
+      await p5.locator('.wl-ed .ProseMirror').first().click();
+      await lbar.locator('summary:has-text("Абзац")').click();
+      const menuOk = await lbar.locator('.menu__list').evaluate((m) => { const r = m.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height - 6); return m.contains(hit); });
+      check(`${theme}: меню «Абзац» целиком видно (рамка поля его не обрезает)`, menuOk);
+      await lbar.locator('.menu__item:has-text("Заголовок 1")').click();
+      await p5.keyboard.type('Раздел');
+      await p5.keyboard.press('Enter');
+      await p5.keyboard.type('Дальше');
+      await lbar.locator('[data-tool="table"]').click();
+      const eh = await p5.evaluate(() => {
+        const ed = document.querySelector('.wl-ed .ProseMirror');
+        const h = ed.querySelector('h2');
+        const th = ed.querySelector('th');
+        return { h2: h?.textContent, h2Size: h ? parseFloat(getComputedStyle(h).fontSize) : 0, p: parseFloat(getComputedStyle(ed.querySelector('p')).fontSize), th: ed.querySelectorAll('th').length, td: ed.querySelectorAll('td').length, tools: !!document.querySelector('.wl-ed .table-tools:not([hidden])') };
+      });
+      check(`${theme}: заголовок 1 даёт h2 крупнее абзаца, вставка таблицы 3 × 3 с шапкой, панель таблицы видна`, eh.h2 === 'Раздел' && eh.h2Size > eh.p && eh.th === 3 && eh.td === 6 && eh.tools, eh);
+      const html = await p5.evaluate(() => document.querySelector('.wl-ed .ProseMirror').innerHTML);
+      check(`${theme}: в редакторе нет h1, таблица внутри абзацев`, !/<h1/.test(html) && /<table/.test(html));
       await p5.locator('.wl-edit button:has-text("Отмена")').first().click();
       await p5.locator('.wl-view input[value="table"]').check({ force: true });
       const sbStyle = await p5.locator('.wl-tbl').evaluate((e) => { const c = getComputedStyle(e); const t = getComputedStyle(e, '::-webkit-scrollbar-thumb'); const tr = getComputedStyle(e, '::-webkit-scrollbar-track'); const d = getComputedStyle(document.querySelector('dialog, .dialog--set') ?? e); return { gap: c.getPropertyValue('--scroll-gap').trim(), h: getComputedStyle(e, '::-webkit-scrollbar').height, w: getComputedStyle(e, '::-webkit-scrollbar').width, thumbR: t.borderTopLeftRadius, thumbB: t.borderTopWidth, trackM: tr.marginTop, overscroll: c.overscrollBehaviorX }; });

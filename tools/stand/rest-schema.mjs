@@ -1,4 +1,4 @@
-// Сценарий схем 33 и 34 (DECISIONS № 897, № 907; схема 34 убирает значения и строки удалённой страницы «Сайты психологов»): остатки «Доски промтов» и колонка nodes.has_board убираются при обновлении.
+// Сценарий схем 33, 34 и 35 (схема 35: value в tool_values — mediumtext; DECISIONS № 897, № 907; схема 34 убирает значения и строки удалённой страницы «Сайты психологов»): остатки «Доски промтов» и колонка nodes.has_board убираются при обновлении.
 // Чистая схема без них, откат на 32 с пустой таблицей (убирается), с непустой (остаётся, колонка всё равно убирается), повторный запуск.
 // Нужен клиент mariadb на порту 3307. Запуск: node tools/stand/rest-schema.mjs (стенд поднят через tools/stand/up.sh)
 import { execFileSync } from 'node:child_process';
@@ -61,6 +61,14 @@ const list = (await s.api(`/projects/${proj.id}/tools`)).data;
 check('в реестре «Сайтов психологов» нет, «Стена» включена', !list.some((p) => p.key === 'psychologists') && list.find((p) => p.key === 'wall')?.enabled === true, list.map((p) => p.key));
 check('адрес страницы психологов — 404', (await s.raw(`/project/${proj.id}/tool/psychologists/`)).status === 404);
 check('повторный запуск: страница открылась, версия 34', (await rollback(33)) === 200 && version() >= 34);
+
+console.log('Схема 35: столбец значений страниц-инструментов вмещает длинный текст «Стены»');
+const colType = () => sql("select column_type from information_schema.columns where table_schema = 'office' and table_name = 'wp_office_tool_values' and column_name = 'value'");
+check('столбец value — mediumtext', colType() === 'mediumtext', colType());
+sql('alter table wp_office_tool_values modify value text not null');
+check('откат столбца до text', colType() === 'text', colType());
+check('страница открылась', (await rollback(34)) === 200);
+check('версия 35, столбец снова mediumtext, значения целы', version() >= 35 && colType() === 'mediumtext' && Number(sql('select count(*) from wp_office_tool_values')) > 0, colType());
 await s.api(`/nodes/${proj.id}/archive`, { method: 'POST' });
 await s.api(`/nodes/${proj.id}`, { method: 'DELETE', body: { confirm: proj.title } });
 

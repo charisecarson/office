@@ -36,9 +36,9 @@ defined( 'ABSPATH' ) || exit;
 class Wall_Page extends Tool_Page {
 
 	/**
-	 * Пределы страницы. VALUE_MAX — предел одного значения (JSON карточки), общий для страниц-инструментов.
+	 * Пределы страницы. VALUE_MAX — предел одного значения (JSON карточки); HTML_MAX — предел одного поля «текст с редактором» после очистки (технический потолок от перегрузки, не пользовательский лимит); столбец значений — mediumtext (схема 35).
 	 */
-	public const VALUE_MAX    = 10000;
+	public const VALUE_MAX    = 400000;
 	public const FIELDS_MAX   = 16;
 	public const FILTERS_MAX  = 5;
 	public const OPTIONS_MAX  = 12;
@@ -49,7 +49,7 @@ class Wall_Page extends Tool_Page {
 	public const NAME_MAX     = 40;
 	public const TEXT_MAX     = 300;
 	public const LINK_MAX     = 500;
-	public const HTML_MAX     = 5000;
+	public const HTML_MAX     = 200000;
 	public const FIELD_NAME   = 40;
 	public const DATE_MIN     = '1900-01-01';
 	public const DATE_MAX     = '2100-12-31';
@@ -486,7 +486,7 @@ class Wall_Page extends Tool_Page {
 			return Db::bad( 'office_tool_full', sprintf( 'У карточки не больше %d полей.', self::FIELDS_MAX ) );
 		}
 		$json = self::encode( $out );
-		return Text::length( $json ) <= Tools::VALUE_MAX ? $json : Db::bad( 'office_tool_value', 'Карточка слишком длинная: сократи тексты.' );
+		return Text::length( $json ) <= self::VALUE_MAX ? $json : Db::bad( 'office_tool_value', 'Карточка слишком длинная: сократи тексты.' );
 	}
 
 	/**

@@ -21,7 +21,7 @@ export function promptEl(title, text) {
   return box;
 }
 
-// Описание: абзацы, списки (в том числе с галочками), выделение, код, ссылки, блок промта. Остальное разворачивается в содержимое.
+// Описание: абзацы, заголовки h2–h4, таблицы, списки (в том числе с галочками), выделение, код, ссылки, блок промта. Остальное разворачивается в содержимое.
 // Без onTick галочки только показываются (отметить их нельзя).
 export function renderRich(html, onTick) {
   const root = el('div', 'gn-rich');
@@ -59,6 +59,35 @@ export function renderRich(html, onTick) {
         const out = el(tag.toLowerCase());
         walk(n, out, depth + 1);
         into.append(out);
+      } else if (tag === 'H2' || tag === 'H3' || tag === 'H4') {
+        const out = el(tag.toLowerCase());
+        walk(n, out, depth + 1);
+        into.append(out);
+      } else if (tag === 'TABLE') {
+        // Таблица: только строки и ячейки с числами объединения, выравниванием и фоном из набора; ширины и стили не переносятся.
+        const wrap = el('div', 'gn-table');
+        const table = el('table');
+        for (const row of n.querySelectorAll('tr')) {
+          if (row.closest('table') !== n) continue;
+          const tr = el('tr');
+          for (const c of row.children) {
+            if (c.tagName !== 'TH' && c.tagName !== 'TD') continue;
+            const cell = el(c.tagName.toLowerCase());
+            for (const k of ['colspan', 'rowspan']) {
+              const num = Number.parseInt(c.getAttribute(k) ?? '', 10);
+              if (num > 1 && num <= 50) cell.setAttribute(k, String(num));
+            }
+            const align = c.getAttribute('data-align');
+            if (align === 'center' || align === 'right') cell.dataset.align = align;
+            const bg = c.getAttribute('data-bg');
+            if (bg && /^[a-z]{3,6}$/.test(bg)) cell.dataset.bg = bg;
+            walk(c, cell, depth + 1);
+            tr.append(cell);
+          }
+          table.append(tr);
+        }
+        wrap.append(table);
+        into.append(wrap);
       } else if (tag === 'UL' || tag === 'OL') {
         const out = el(tag.toLowerCase(), n.getAttribute('data-type') === 'taskList' ? 'gn-tasks' : '');
         walk(n, out, depth + 1);

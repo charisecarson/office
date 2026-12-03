@@ -8,6 +8,7 @@
 namespace Office\Core\Rest;
 
 use Office\Core\Step_Links;
+use Office\Core\Tool_Pages\Wall_Page;
 use Office\Core\Tools as Store;
 
 defined( 'ABSPATH' ) || exit;
@@ -76,7 +77,7 @@ final class Tools extends Base {
 							'maxProperties'        => Store::BATCH_MAX,
 							'additionalProperties' => array(
 								'type'      => array( 'string', 'null' ),
-								'maxLength' => Store::VALUE_MAX * 2,
+								'maxLength' => max( Store::VALUE_MAX, Wall_Page::VALUE_MAX ) * 2,
 							),
 						),
 					),

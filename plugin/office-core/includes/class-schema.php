@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 34;
+	public const VERSION = 35;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
@@ -528,7 +528,7 @@ final class Schema {
   page_id bigint(20) unsigned NOT NULL DEFAULT 0,
   project_id bigint(20) unsigned NOT NULL DEFAULT 0,
   field_key varchar(100) NOT NULL DEFAULT '',
-  value text NOT NULL,
+  value mediumtext NOT NULL,
   updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),

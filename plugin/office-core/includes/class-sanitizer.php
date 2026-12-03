@@ -51,9 +51,9 @@ final class Sanitizer {
 	private const LIST_TAGS = array( 'p', 'br', 'strong', 'em', 's', 'mark', 'code', 'ul', 'ol', 'li', 'a' );
 
 	/**
-	 * Теги длинного текста страницы «Стена»: как у «Общего списка» плюс блок промта (div с data-type и pre).
+	 * Теги длинного текста страницы «Стена»: как у «Общего списка» плюс блок промта (div с data-type и pre), заголовки h2–h4 и таблицы.
 	 */
-	private const WALL_TAGS = array( 'p', 'br', 'strong', 'em', 's', 'mark', 'code', 'ul', 'ol', 'li', 'a', 'div', 'pre' );
+	private const WALL_TAGS = array( 'p', 'br', 'h2', 'h3', 'h4', 'strong', 'em', 's', 'mark', 'code', 'ul', 'ol', 'li', 'a', 'div', 'pre', 'table', 'colgroup', 'col', 'thead', 'tbody', 'tr', 'th', 'td' );
 
 	/**
 	 * Белый список для wp_kses.
