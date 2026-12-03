@@ -268,6 +268,150 @@ const fb = await page.locator('.pn--posts [data-notes-fold]').boundingBox();
 check(`390: кнопка в пределах окна и не ниже 30 px (${Math.round(fb.height)})`, fb.x >= 0 && fb.x + fb.width <= 390 && fb.height >= 30);
 await page.screenshot({ path: `${SHOTS}/post-fold-390.png` });
 
+console.log('\nАвтосворачивание промптов в постах');
+const ptask = (await s.api('/nodes', { method: 'POST', body: { parent_id: project.directions[0].id, title: 'Задача с промптами' } })).data;
+const shortText = 'Строка 1\nСтрока 2\nСтрока 3';
+const tallLines = Array.from({ length: 22 }, (_, i) => `Строка промпта ${i + 1}: проверка сворачивания длинного блока.`);
+const tallText = tallLines.join('\n');
+const promptHtml = `<div class="prompt" data-type="prompt" data-title="Короткий"><pre>${shortText}</pre></div>`
+  + `<div class="prompt" data-type="prompt" data-title="Длинный"><pre>${tallText}</pre></div>`;
+await s.api('/notes', { method: 'POST', body: { node_id: ptask.id, title: 'Пост с промптами', content_html: promptHtml, content_md: 'Промпты' } });
+
+await page.setViewportSize({ width: 1440, height: 900 });
+await context.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+const openPromptTask = async () => {
+  await open(ptask);
+  const more = page.locator('.post [data-note-more]').first();
+  if (await more.isVisible()) await more.click();
+  await page.waitForSelector('.prompt[data-collapsible] > .prompt__toggle');
+};
+await openPromptTask();
+
+const pState = await page.evaluate(() => {
+  const list = [...document.querySelectorAll('.prose .prompt')];
+  return list.map((el) => {
+    const pre = el.querySelector(':scope > pre');
+    const btn = el.querySelector(':scope > .prompt__toggle');
+    const fade = getComputedStyle(pre, '::after').backgroundImage;
+    return {
+      title: el.dataset.title,
+      collapsible: el.hasAttribute('data-collapsible'),
+      expanded: el.hasAttribute('data-expanded'),
+      btnText: btn ? btn.textContent.trim() : null,
+      ariaExpanded: btn ? btn.getAttribute('aria-expanded') : null,
+      clientH: Math.round(pre.getBoundingClientRect().height),
+      scrollH: pre.scrollHeight,
+      hasFade: /linear-gradient/.test(fade),
+    };
+  });
+});
+check('короткий промпт не сворачивается и без кнопки', pState[0] && !pState[0].collapsible && pState[0].btnText === null);
+check(`высокий промпт свёрнут по умолчанию (${pState[1]?.clientH} / ${pState[1]?.scrollH} px)`, pState[1] && pState[1].collapsible && !pState[1].expanded && pState[1].clientH <= 201 && pState[1].scrollH > 220);
+check('кнопка «Развернуть промпт» и градиент снизу', pState[1]?.btnText === 'Развернуть промпт' && pState[1]?.ariaExpanded === 'false' && pState[1]?.hasFade);
+
+// Копирование в свёрнутом состоянии должно копировать полный текст
+await page.evaluate(() => {
+  window.__copied = '';
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (t) => { window.__copied = t; } },
+  });
+});
+await page.locator('.prose .prompt').nth(1).locator('.prompt__copy').click();
+await page.waitForTimeout(100);
+check('копирование свёрнутого промпта копирует полный текст', (await page.evaluate(() => window.__copied)) === tallText);
+
+// Наведение на кнопку не двигает её
+const pToggle = page.locator('.prose .prompt').nth(1).locator('.prompt__toggle');
+await pToggle.scrollIntoViewIfNeeded();
+const ptBefore = await pToggle.boundingBox();
+await pToggle.hover();
+const ptAfter = await pToggle.boundingBox();
+check('кнопка «Развернуть промпт» не двигается при наведении', ptBefore.x === ptAfter.x && ptBefore.y === ptAfter.y && ptBefore.width === ptAfter.width && ptBefore.height === ptAfter.height);
+
+// Раскрытие и повторное сворачивание
+await pToggle.click();
+const expandedState = await page.evaluate(() => {
+  const el = document.querySelectorAll('.prose .prompt')[1];
+  const pre = el.querySelector(':scope > pre');
+  const btn = el.querySelector(':scope > .prompt__toggle');
+  return { expanded: el.hasAttribute('data-expanded'), btnText: btn.textContent.trim(), aria: btn.getAttribute('aria-expanded'), h: Math.round(pre.getBoundingClientRect().height) };
+});
+check(`по клику промпт раскрывается (${expandedState.h} px) и кнопка — «Свернуть промпт»`, expandedState.expanded && expandedState.btnText === 'Свернуть промпт' && expandedState.aria === 'true' && expandedState.h > 250);
+
+await page.evaluate(() => { window.__copied = ''; });
+await page.locator('.prose .prompt').nth(1).locator('.prompt__copy').click();
+await page.waitForTimeout(100);
+check('копирование развёрнутого промпта копирует полный текст', (await page.evaluate(() => window.__copied)) === tallText);
+
+await pToggle.click();
+const recollapsed = await page.evaluate(() => {
+  const el = document.querySelectorAll('.prose .prompt')[1];
+  const pre = el.querySelector(':scope > pre');
+  const btn = el.querySelector(':scope > .prompt__toggle');
+  return { expanded: el.hasAttribute('data-expanded'), btnText: btn.textContent.trim(), aria: btn.getAttribute('aria-expanded'), h: Math.round(pre.getBoundingClientRect().height) };
+});
+check('по повторному клику промпт снова сворачивается', !recollapsed.expanded && recollapsed.btnText === 'Развернуть промпт' && recollapsed.aria === 'false' && recollapsed.h <= 201);
+
+// В редакторе промпт не сворачивается
+await page.locator('.post [data-note-menu]').first().click();
+await page.locator('.amenu__i', { hasText: 'Править' }).first().click();
+await page.waitForSelector('.post .ProseMirror .prompt');
+await page.waitForTimeout(150);
+const inEditor = await page.evaluate(() => {
+  const list = [...document.querySelectorAll('.ProseMirror .prompt')];
+  return { count: list.length, collapsed: list.filter((e) => e.hasAttribute('data-collapsible') || e.querySelector('.prompt__toggle')).length };
+});
+check('в редакторе промпты не сворачиваются', inEditor.count === 2 && inEditor.collapsed === 0);
+await page.locator('.post [data-editor-cancel], .post button:has-text("Отмена")').first().click().catch(() => {});
+await page.waitForTimeout(200);
+
+// Динамически добавленный пост с высоким промптом сразу сворачивается
+await page.evaluate((text) => {
+  const feed = document.querySelector('[data-notes-feed]');
+  const div = document.createElement('div');
+  div.className = 'prose';
+  div.dataset.dynPromptTest = '1';
+  const box = document.createElement('div');
+  box.className = 'prompt';
+  const pre = document.createElement('pre');
+  pre.textContent = text;
+  box.append(pre);
+  div.append(box);
+  feed.append(div);
+}, tallText);
+await page.waitForSelector('[data-dyn-prompt-test] .prompt[data-collapsible] > .prompt__toggle');
+check('динамически добавленный высокий промпт сразу сворачивается', true);
+await page.evaluate(() => document.querySelector('[data-dyn-prompt-test]')?.remove());
+
+// Три темы и мобильная ширина 390 px
+for (const theme of ['light', 'dark', 'cold']) {
+  await context.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await openPromptTask();
+  await page.screenshot({ path: `${SHOTS}/prompt-collapse-${theme}.png` });
+  const okTheme = await page.evaluate(() => {
+    const el = document.querySelectorAll('.prose .prompt')[1];
+    const pre = el.querySelector(':scope > pre');
+    return el.hasAttribute('data-collapsible') && pre.getBoundingClientRect().height <= 201 && /linear-gradient/.test(getComputedStyle(pre, '::after').backgroundImage);
+  });
+  check(`тема ${theme}: промпт свёрнут с градиентом`, okTheme);
+}
+await context.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+await page.setViewportSize({ width: 390, height: 844 });
+await openPromptTask();
+const mobPrompt = await page.evaluate(() => {
+  const list = [...document.querySelectorAll('.prose .prompt')];
+  const btn = list[1].querySelector(':scope > .prompt__toggle')?.getBoundingClientRect();
+  return {
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+    shortCollapsed: list[0].hasAttribute('data-collapsible'),
+    tallCollapsed: list[1].hasAttribute('data-collapsible') && list[1].querySelector(':scope > pre').getBoundingClientRect().height <= 201,
+    btnFits: btn && btn.left >= 0 && btn.right <= 390 && btn.height >= 30,
+  };
+});
+check('390: промпты без горизонтальной прокрутки, длинный свёрнут, кнопка в пределах экрана', !mobPrompt.overflow && !mobPrompt.shortCollapsed && mobPrompt.tallCollapsed && mobPrompt.btnFits);
+await page.screenshot({ path: `${SHOTS}/prompt-collapse-390.png` });
+
 check('ошибок в консоли нет', errors.length === 0);
 if (errors.length) console.log(errors.join('\n'));
 await browser.close();

@@ -465,7 +465,7 @@ legend.field__label { margin-bottom: 6px; }
 .prose details > .details-body > * + * { margin-top: 0.6em; }
 
 /* Блок промта */
-.prompt { border-radius: 14px; overflow: hidden; background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.prompt { position: relative; border-radius: 14px; overflow: hidden; background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .prompt__bar {
   display: flex; align-items: center; gap: 9px;
   padding: 8px 8px 0 16px; font-size: var(--fz-sm);
@@ -485,8 +485,31 @@ legend.field__label { margin-bottom: 6px; }
 .prompt__copy:active { transform: scale(0.95); }
 .prose .prompt pre {
   margin: 0; padding: 10px 16px 16px; border-radius: 0;
-  background: none; color: inherit; white-space: pre-wrap;
+  background: none; color: inherit; white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.prompt[data-collapsible]:not([data-expanded]) > pre {
+  position: relative;
+  max-height: 200px;
+  overflow: hidden;
+}
+.prompt[data-collapsible]:not([data-expanded]) > pre::after {
+  content: "";
+  position: absolute;
+  inset: auto 1px 0 1px;
+  height: 56px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--raised) 0%, transparent), var(--raised));
+}
+.prompt__toggle {
+  display: flex; align-items: center; justify-content: center;
+  width: calc(100% - 2px); height: 34px; margin: 0 1px 1px; padding: 0 16px;
+  border: 0; border-top: 1px solid var(--line); border-radius: 0 0 13px 13px;
+  background: transparent; color: var(--ink-2);
+  font: inherit; font-size: var(--fz-sm); font-weight: 500; cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.prompt__toggle:hover { background: var(--hover); color: var(--ink); }
+.prompt:not([data-collapsible]) > .prompt__toggle { display: none; }
 
 /* ---------- Редактор ---------- */
 
