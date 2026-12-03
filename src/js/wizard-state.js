@@ -64,6 +64,15 @@ export function fresh(server) {
 // Отпечаток прежних строк: черновик продолжается, только если разбор на сервере с тех пор не менялся.
 export const signature = (server) => (server.rows ?? []).map((r) => `${r.kind}:${r.id}:${r.sector}`).join(',');
 
+// Есть ли начатый разбор (изменения или переход дальше первого шага), который имеет смысл сбросить.
+export function canReset(S) {
+  if (!S || S.saved) return false;
+  const first = S.prev.length > 0 ? 'prev' : 'list';
+  if (S.step !== first) return true;
+  if (S.lines.trim() !== '' || S.projs.length > 0 || Object.keys(S.ans).length > 0) return true;
+  return S.prev.some((p) => !p.on);
+}
+
 // Строки разбора: проекты в порядке списка, затем дела по строкам. Строка, совпавшая с оставленным прежним делом, — это дело.
 export function items(S, server) {
   const kept = new Map(S.prev.filter((p) => p.kind === 'd' && p.on).map((p) => [p.title.toLocaleLowerCase('ru'), p.id]));

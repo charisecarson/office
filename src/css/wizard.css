@@ -10,6 +10,12 @@ dialog.wz[open] { display: flex; flex-direction: column; animation: pop .2s var(
 dialog.wz::backdrop { background: var(--backdrop); }
 .wz__top { display: grid; gap: 10px; padding: 16px 16px 0 24px; }
 .wz__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink-3); font-size: 13.5px; }
+.wz__step { min-width: 0; }
+.wz__acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.wz__reset { display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-3); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s; }
+.wz__reset:hover { background: var(--red-bg); color: var(--red); }
+.wz__reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wz__reset:disabled { opacity: .4; pointer-events: none; }
 .wz__x { margin: -6px 0; color: var(--ink-3); }
 .wz__bar { display: block; height: 4px; margin-right: 8px; border-radius: 4px; background: var(--lane-2); overflow: hidden; }
 .wz__bar i { display: block; height: 100%; border-radius: inherit; background: var(--solid); transition: width .28s var(--ease); }
@@ -185,6 +191,8 @@ dialog.wz:focus, dialog.wz:focus-visible, .wz__t:focus, .wz__t:focus-visible { o
 @media (max-width: 760px) {
   dialog.wz { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
   .wz__top { padding: 14px 10px 0 16px; }
+  .wz__row { gap: 8px; }
+  .wz__reset { padding: 0 8px; font-size: 13px; }
   .wz__b { padding: 10px 8px 18px 16px; }
   .wz__f { padding: 12px 16px; }
   .wz__t { font-size: 30px; }

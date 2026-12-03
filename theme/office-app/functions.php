@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_APP_VERSION', '0.187.0' );
+define( 'OFFICE_APP_VERSION', '0.188.0' );
 define( 'OFFICE_APP_DIR', __DIR__ );
 
 require_once __DIR__ . '/inc/color-scheme.php';

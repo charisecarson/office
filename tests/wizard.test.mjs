@@ -167,3 +167,34 @@ test('обязательные ответы: срок и последствия;
   Object.assign(a, { when: '', date: '2030-01-20', im: ['0'] });
   assert.deepEqual(W.missing(a), []);
 });
+
+test('сброс разбора: недоступен на чистом первом шаге и после сохранения, доступен при изменениях и на дальнейших шагах', () => {
+  const sv = server();
+  const sPrev = W.fresh(sv);
+  assert.equal(W.canReset(sPrev), false);
+  sPrev.prev[0].on = false;
+  assert.equal(W.canReset(sPrev), true);
+  sPrev.prev[0].on = true;
+  assert.equal(W.canReset(sPrev), false);
+  sPrev.step = 'list';
+  assert.equal(W.canReset(sPrev), true);
+
+  const svEmpty = { ...server(), rows: [] };
+  const sList = W.fresh(svEmpty);
+  sList.step = 'list';
+  assert.equal(W.canReset(sList), false);
+  sList.lines = '  \n  ';
+  assert.equal(W.canReset(sList), false);
+  sList.lines = 'Позвонить врачу';
+  assert.equal(W.canReset(sList), true);
+  sList.lines = '';
+  sList.projs = [10];
+  assert.equal(W.canReset(sList), true);
+  sList.projs = [];
+  sList.ans['n:дело'] = W.emptyAnswer('d');
+  assert.equal(W.canReset(sList), true);
+  sList.saved = true;
+  assert.equal(W.canReset(sList), false);
+  assert.equal(W.canReset(null), false);
+});
+
