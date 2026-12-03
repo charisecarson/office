@@ -1,6 +1,6 @@
 <?php
 /**
- * REST: чек-листы и их пункты.
+ * REST: разделы единого чек-листа проекта и их пункты.
  *
  * @package Office\Core
  */
@@ -14,8 +14,9 @@ use Office\Core\Text;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * POST /checklists, PATCH/DELETE /checklists/{id}, POST /checklist-items (в чек-лист или в проект), PATCH/DELETE /checklist-items/{id},
- * POST /checklist-items/reorder, GET /nodes/{id}/checklists, GET /projects/{id}/checklists, GET /checklists/active.
+ * POST /checklists (раздел проекта, `task_id` привязывает к задаче), PATCH/DELETE /checklists/{id}, POST /checklist-items (в раздел
+ * или в проект), PATCH/DELETE /checklist-items/{id}, POST /checklist-items/reorder, GET /nodes/{id}/checklists,
+ * GET /projects/{id}/checklists, GET /checklists/active. Только команде: клиенту чек-листов нет (ТЗ, 11.6).
  */
 final class Checklists extends Base {
 
@@ -56,7 +57,13 @@ final class Checklists extends Base {
 					'methods'             => 'PATCH',
 					'callback'            => array( $this, 'rename' ),
 					'permission_callback' => array( $this, 'can_manage' ),
-					'args'                => array( 'title' => self::line_arg( Store::TITLE_MAX ) ),
+					'args'                => array(
+						'title'   => self::line_arg( Store::TITLE_MAX, false ),
+						'task_id' => array(
+							'type'    => array( 'integer', 'null' ),
+							'minimum' => 1,
+						),
+					),
 				),
 				array(
 					'methods'             => \WP_REST_Server::DELETABLE,
@@ -124,10 +131,6 @@ final class Checklists extends Base {
 					'args'                => array(
 						'text'    => self::line_arg( Store::TEXT_MAX, false ),
 						'done'    => array( 'type' => 'boolean' ),
-						'note_id' => array(
-							'type'    => array( 'integer', 'null' ),
-							'minimum' => 1,
-						),
 						'task_id' => array(
 							'type'    => array( 'integer', 'null' ),
 							'minimum' => 1,
@@ -148,7 +151,7 @@ final class Checklists extends Base {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'for_node' ),
-				'permission_callback' => array( $this, 'can_read' ),
+				'permission_callback' => array( $this, 'can_manage' ),
 				'args'                => array( 'id' => self::id_arg() ),
 			)
 		);
@@ -166,7 +169,7 @@ final class Checklists extends Base {
 	}
 
 	/**
-	 * Чек-листы задачи.
+	 * Разделы чек-листа проекта; у задачи и подзадачи её разделы идут первыми.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
@@ -176,15 +179,11 @@ final class Checklists extends Base {
 		if ( is_wp_error( $node ) ) {
 			return $node;
 		}
-		// Чек-лист проекта виден только команде: клиенту его, как и скрытое, не существует.
-		if ( 0 === $node['depth'] && ! office_can_manage() ) {
-			return self::not_found( 'Не найдено. Обнови страницу.' );
-		}
-		return rest_ensure_response( Store::for_reader( $node['id'], get_current_user_id() ) );
+		return rest_ensure_response( Store::for_node( $node['id'] ) );
 	}
 
 	/**
-	 * Незавершённые чек-листы проекта.
+	 * Разделы чек-листа проекта.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
@@ -194,11 +193,11 @@ final class Checklists extends Base {
 		if ( ! office_can_read_project( get_current_user_id(), $id ) ) {
 			return self::not_found( 'Проект не найден.' );
 		}
-		return rest_ensure_response( Store::open_in_project( $id ) );
+		return rest_ensure_response( Store::for_node( $id ) );
 	}
 
 	/**
-	 * Чек-листы задач «В работе» по всем проектам.
+	 * Разделы задач «В работе» и «Дедлайн» по всем проектам.
 	 */
 	public function active(): \WP_REST_Response {
 		return rest_ensure_response( Store::active( get_current_user_id() ) );
@@ -217,7 +216,8 @@ final class Checklists extends Base {
 		if ( is_wp_error( $check ) ) {
 			return $check;
 		}
-		$list = Store::create( (int) $request['node_id'], $title );
+		$task = $request->has_param( 'task_id' ) ? (int) $request['task_id'] : null;
+		$list = Store::create( (int) $request['node_id'], $title, $task );
 		if ( is_wp_error( $list ) ) {
 			return $list;
 		}
@@ -227,19 +227,31 @@ final class Checklists extends Base {
 	}
 
 	/**
-	 * Переименование.
+	 * Правка раздела: название у свободного, привязка к задаче (`task_id`, null — отвязать).
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function rename( \WP_REST_Request $request ) {
-		$title = (string) $request['title'];
-		$check = self::check_line( $title, Store::TITLE_MAX, 'Название' );
-		return is_wp_error( $check ) ? $check : self::respond( Store::rename( (int) $request['id'], $title ) );
+		$fields = array();
+		if ( $request->has_param( 'title' ) ) {
+			$fields['title'] = (string) $request['title'];
+			$check           = self::check_line( $fields['title'], Store::TITLE_MAX, 'Название' );
+			if ( is_wp_error( $check ) ) {
+				return $check;
+			}
+		}
+		if ( $request->has_param( 'task_id' ) ) {
+			$fields['task_id'] = (int) $request['task_id'];
+		}
+		if ( ! $fields ) {
+			return Db::bad( 'office_nothing', 'Нечего сохранять.' );
+		}
+		return self::respond( Store::update( (int) $request['id'], $fields ) );
 	}
 
 	/**
-	 * Удаление чек-листа.
+	 * Удаление раздела.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
@@ -249,8 +261,8 @@ final class Checklists extends Base {
 	}
 
 	/**
-	 * Новый пункт: в чек-лист `checklist_id` или, для чек-листа проекта, в проект `node_id` (первый чек-лист проекта,
-	 * при его отсутствии новый; см. Store::add_project_item()). Нужен ровно один из двух параметров.
+	 * Новый пункт: в раздел `checklist_id` или в проект `node_id` (первый свободный раздел проекта, при его отсутствии новый; см.
+	 * Store::add_project_item()). Нужен ровно один из двух параметров.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
@@ -267,7 +279,7 @@ final class Checklists extends Base {
 		$list_id = (int) $request->get_param( 'checklist_id' );
 		$node_id = (int) $request->get_param( 'node_id' );
 		if ( ( $list_id > 0 ) === ( $node_id > 0 ) ) {
-			return Db::bad( 'office_bad_target', 'Укажи чек-лист или проект.' );
+			return Db::bad( 'office_bad_target', 'Укажи раздел или проект.' );
 		}
 		$item = $list_id ? Store::add_item( $list_id, $text, $task_id ) : Store::add_project_item( $node_id, $text, $task_id );
 		if ( is_wp_error( $item ) ) {
@@ -295,9 +307,6 @@ final class Checklists extends Base {
 		}
 		if ( null !== $request->get_param( 'done' ) ) {
 			$fields['done'] = (bool) $request['done'];
-		}
-		if ( $request->has_param( 'note_id' ) ) {
-			$fields['note_id'] = (int) $request['note_id'];
 		}
 		if ( $request->has_param( 'task_id' ) ) {
 			$fields['task_id'] = (int) $request['task_id'];

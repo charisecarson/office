@@ -245,8 +245,8 @@ check('счётчик карточек в ответе', hostBefore.counts.cards
 check('карточки в порядке стены', [...hostBefore.markdown.matchAll(/^### Карточка: (.*?) \[/gm)].map((m) => m[1]).join('|') === (await wall(project.id)).cards.map((c) => c.title).join('|'), hostBefore.markdown);
 check('тип записан словом: данные, ссылка, контакт, промт', ['[ссылка]', '[контакт]', '[промт]', '[данные]'].every((t) => hostBefore.markdown.includes(t)), hostBefore.markdown);
 check('блок промта выгружен ограждённым блоком', hostBefore.markdown.includes('```prompt title="Проверка"\nПроверь разметку формы.\n```'));
-const structure = (await exportOf(project.id, 'structure')).data;
-check('«Структура» сводную не выгружает', !structure.markdown.includes('Информация') && structure.counts.cards === 0, structure);
+const brief = (await exportOf(project.id, 'content')).data;
+check('«Скопировать проект» сводную не выгружает', !brief.markdown.includes('Информация') && brief.counts.cards === 0, brief);
 const taskExport = (await exportOf(task.id, 'full')).data;
 check('экспорт задачи без сводной', !taskExport.markdown.includes('Информация') && taskExport.counts.cards === 0);
 const dirExport = (await exportOf(dir, 'full')).data;

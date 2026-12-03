@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="cold")document.documentElement.dataset.theme=t}catch{}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Макеты · Онлайн-офис</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="parts.css">
+<link rel="stylesheet" href="index.css">
+</head>
+<body data-page="index">
+<main class="main" id="main">
+  <div class="mbar">
+    <button class="ibtn" type="button" id="navOpen" aria-label="Открыть меню"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="logo" aria-hidden="true"><svg width="24" height="24"><use href="#i-logo"/></svg></span>
+    <span>Онлайн-офис</span>
+  </div>
+  <header class="top"><div class="top__lead"><h1 class="period">Макеты</h1></div></header>
+  <div class="idx">
+    <a href="home.html"><b>Главная</b><span>Быстрая запись, быстрые ссылки, статистика, дела в работе, тепловая карта</span></a>
+    <a href="projects.html"><b>Проекты</b><span>Группы, карточки и список, окно «Создать проект»</span></a>
+    <a href="project.html"><b>Проект</b><span>Направления в две колонки, перетаскивание, быстрый переход по проектам</span></a>
+    <a href="task.html"><b>Задача</b><span>Сгруппированные кнопки, подзадачи, быстрый переход по задачам</span></a>
+    <a href="calendar.html"><b>Календарь</b><span>Неделя, день, месяц</span></a>
+    <a href="home.html?nav=open"><b>Раскрытое меню</b><span>Меню с подписями и списком проектов; кнопка в левом верхнем углу сворачивает и разворачивает</span></a>
+  </div>
+  <p class="idx__n">Тема переключается кнопкой в левом меню: светлая, тёмная, холодная. Выбор запоминается и действует на всех экранах.</p>
+</main>
+<script src="nav.js"></script>
+<script src="parts.js"></script>
+</body>
+</html>

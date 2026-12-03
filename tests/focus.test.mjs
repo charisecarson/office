@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validMinutes, parseFocus, clock, progress, stage, thoughtBody } from '../src/js/focus-state.js';
+import { validMinutes, parseFocus, parseLog, logEntry, spentMinutes, clock, progress, stage, thoughtBody, parsePlace, clampPlace } from '../src/js/focus-state.js';
 
 const origin = 'https://office.example';
-const ok = { task: 7, title: 'Главная', url: '/task/7/', start: 1000, end: 301000, miss: 0 };
+const ok = { task: 7, title: 'Главная', url: '/task/7/', start: 1000, end: 301000, miss: 0, logged: false };
 
 test('длина: 5–45 с шагом 5', () => {
   assert.ok([5, 25, 45].every(validMinutes));
@@ -50,4 +50,60 @@ test('мысль: абзацы, HTML экранируется', () => {
     html: '<p>Позвонить &lt;b&gt;маме&lt;/b&gt;</p><p>купить хлеб &amp; молоко</p>',
     md: 'Позвонить <b>маме</b>\n\nкупить хлеб & молоко',
   });
+});
+
+test('признак «отрезок записан»: только true, у старого состояния без него — false', () => {
+  const { logged, ...old } = ok;
+  assert.equal(logged, false);
+  assert.equal(parseFocus(JSON.stringify(old), origin).logged, false);
+  assert.equal(parseFocus(JSON.stringify({ ...ok, logged: true }), origin).logged, true);
+  assert.equal(parseFocus(JSON.stringify({ ...ok, logged: 'да' }), origin).logged, false);
+});
+
+test('фактические минуты: до остановки, не дольше длины сессии', () => {
+  const s = { task: 7, start: 1000000, end: 1000000 + 25 * 60000 };
+  assert.equal(spentMinutes(s, s.start + 12 * 60000), 12);
+  assert.equal(spentMinutes(s, s.start + 12 * 60000 + 29000), 12);
+  assert.equal(spentMinutes(s, s.start + 12 * 60000 + 30000), 13);
+  assert.equal(spentMinutes(s, s.end + 3600000), 25);
+  assert.equal(spentMinutes(s, s.start - 5000), 0);
+});
+
+test('запись для сервера: задача, начало в секундах, минуты; без задачи и короче полминуты — нет', () => {
+  const s = { task: 7, start: 1763370000123, end: 1763370000123 + 25 * 60000 };
+  assert.deepEqual(logEntry(s, s.end + 1), { task: 7, start: 1763370000, minutes: 25 });
+  assert.deepEqual(logEntry(s, s.start + 40000), { task: 7, start: 1763370000, minutes: 1 });
+  assert.equal(logEntry(s, s.start + 29000), null);
+  assert.equal(logEntry({ ...s, task: null }, s.end), null);
+  assert.equal(logEntry(null, s.end), null);
+});
+
+test('очередь записей: мусор отбрасывается, повторы схлопываются, не больше 20', () => {
+  const e = { task: 7, start: 1763370000, minutes: 25 };
+  assert.deepEqual(parseLog(JSON.stringify([e, e, { ...e, start: e.start + 1 }])), [e, { ...e, start: e.start + 1 }]);
+  assert.deepEqual(parseLog(JSON.stringify([{ ...e, extra: '<b>' }])), [e]);
+  const bad = [null, 5, 'x', { ...e, task: 0 }, { ...e, task: '7' }, { ...e, start: 1.5 }, { ...e, minutes: 0 }, { ...e, minutes: 46 }, { ...e, minutes: '25' }];
+  assert.deepEqual(parseLog(JSON.stringify(bad)), []);
+  ['не json', 'null', '{"task":7}', null].forEach((raw) => assert.deepEqual(parseLog(raw), []));
+  const many = Array.from({ length: 30 }, (_, i) => ({ ...e, start: e.start + i }));
+  assert.equal(parseLog(JSON.stringify(many)).length, 20);
+  assert.equal(parseLog(JSON.stringify(many)).at(-1).start, e.start + 29);
+});
+
+test('положение карточки: верное принимается, мусор сводится к умолчанию', () => {
+  assert.deepEqual(parsePlace('{"x":120.4,"y":300,"min":true}'), { x: 120, y: 300, min: true });
+  assert.deepEqual(parsePlace('{"min":true}'), { x: null, y: null, min: true });
+  assert.deepEqual(parsePlace('{"x":10,"min":false}'), { x: null, y: null, min: false });
+  assert.deepEqual(parsePlace('{"x":"1","y":[2],"min":"yes"}'), { x: null, y: null, min: false });
+  assert.deepEqual(parsePlace('{"x":1e9,"y":5}'), { x: null, y: null, min: false });
+  assert.equal(parsePlace('не json'), null);
+  assert.equal(parsePlace('null'), null);
+  assert.equal(parsePlace(null), null);
+});
+
+test('положение карточки: за край окна не выходит', () => {
+  assert.deepEqual(clampPlace(100, 100, 332, 120, 1440, 900), { x: 100, y: 100 });
+  assert.deepEqual(clampPlace(-50, -9, 332, 120, 1440, 900), { x: 8, y: 8 });
+  assert.deepEqual(clampPlace(5000, 5000, 332, 120, 1440, 900), { x: 1100, y: 772 });
+  assert.deepEqual(clampPlace(300, 300, 332, 120, 200, 100), { x: 8, y: 8 });
 });

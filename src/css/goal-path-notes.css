@@ -1,0 +1,150 @@
+/* Вкладка «Заметки» страницы «Путь к цели»: быстрый ввод, поиск и фильтры, карточки, форма с редактором, теги.
+   Только токены; цвет тега — --pj-1…--pj-6 через .gp-c1…6. Срочность несут и цвет, и подпись с значком.
+   При наведении меняются фон и цвет, без движения. */
+.gn { display: grid; gap: var(--gap); min-width: 0; }
+.gn-quick, .gn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.gn-quick .gn-in { flex: 1 1 260px; width: auto; min-width: 0; }
+.gn-bar { padding: 10px 12px; border-radius: var(--r); background: var(--surface); box-shadow: var(--sh-1); }
+.gn-search { flex: 1 1 200px; width: auto; min-width: 0; }
+.gn-sel { flex: 0 1 190px; width: auto; min-width: 0; }
+.gn-bar .input, .gn-quick .input, .gn-form .input { background: var(--field); }
+.gp .gz-btn, .dialog--gp .gz-btn { background: color-mix(in srgb, var(--ink) 11%, var(--surface)); }
+.gp .gz-btn:hover, .dialog--gp .gz-btn:hover { background: var(--lane-2); }
+.gp .gz-btn.gp-danger:hover { background: var(--red-bg); color: var(--red); }
+.gp .gz-btn:disabled:hover, .dialog--gp .gz-btn:disabled:hover { background: color-mix(in srgb, var(--ink) 11%, var(--surface)); }
+.gn-fav { display: inline-flex; align-items: center; gap: 6px; }
+.gn-fav .icon { width: 14px; height: 14px; fill: none; stroke: currentColor; }
+.gn-fav[aria-pressed="true"], .gn-fav[aria-pressed="true"]:hover { background: var(--solid); color: var(--on-solid); }
+.gn-fav[aria-pressed="true"] .icon { fill: currentColor; }
+.gn-bar .gz-btn .icon { margin-right: 6px; vertical-align: -2px; fill: none; stroke: currentColor; }
+.gn-pin { color: var(--ink-2); font-size: var(--fz-sm); white-space: nowrap; }
+.gn-count { margin: 0; color: var(--ink-2); font-size: var(--fz-sm); }
+.gn-count:empty { display: none; }
+.gn-quick .gz-btn:focus-visible, .gn-bar .gz-btn:focus-visible, .gn-chip--pick:focus-visible, .gn-seg__b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.gn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: stretch; gap: var(--gap); margin: 0; padding: 0; list-style: none; }
+.gn-note { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px; border-radius: var(--r); background: var(--surface); box-shadow: var(--sh-1); }
+.gn-note.is-fav { background: var(--field); }
+.gn-note__t { min-width: 0; margin: 0; font-size: var(--fz-h); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.gn-note__a { display: flex; align-items: center; gap: 2px; min-width: 0; margin: auto -6px -4px; padding-top: 2px; border-top: 1px solid var(--line); }
+.gn-note__a .gp-ib { width: 28px; height: 28px; }
+.gn-note__a .gn-star { margin-left: auto; }
+.gn-grip { cursor: grab; touch-action: none; }
+.gn-note.is-drag { opacity: .55; }
+.gn-note.is-over { box-shadow: inset 0 3px 0 var(--accent), var(--sh-1); }
+.gn-note.is-over-end { box-shadow: inset 0 -3px 0 var(--accent), var(--sh-1); }
+.gn-hint { margin: 0; color: var(--ink-2); font-size: var(--fz-sm); }
+.gn-hint:empty { display: none; }
+.gn-urg { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px 0 6px; border-radius: var(--r-pill); background: var(--ub); color: var(--ink); font-size: var(--fz-sm); font-weight: 600; line-height: 1.6; }
+.gn-urg .icon { width: 14px; height: 14px; fill: none; stroke: var(--uc); }
+.gn-urg--1 { --uc: var(--amber); --ub: var(--lane); }
+.gn-urg--2 { --uc: var(--red); --ub: var(--red-bg); }
+.gn-star[aria-pressed="true"] { color: var(--amber); }
+.gn-star[aria-pressed="true"] .icon { fill: currentColor; }
+.gn-note__f { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.gn-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.gn-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 10px 1px 8px; border: 0; border-radius: var(--r-pill); background: var(--lane); color: var(--ink); font: inherit; font-size: var(--fz-sm); overflow-wrap: anywhere; }
+.gn-chip .gp-swatch { width: 10px; height: 10px; }
+.gn-chip--pick { height: 30px; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
+.gn-chip--pick:hover { background: var(--lane-2); }
+.gn-chip--pick[aria-pressed="true"], .gn-chip--pick[aria-pressed="true"]:hover { background: var(--solid); color: var(--on-solid); }
+
+/* Описание: абзацы, списки, пункты с галочками (по образцу «Общего списка» без линий между строками). */
+.gn-rich { min-width: 0; font-size: var(--fz-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.gn-rich p { margin: 0; }
+.gn-rich > * + *, .gn-rich li + li { margin-top: 4px; }
+.gn-rich :where(ul, ol) { margin: 0; padding-left: 1.4em; }
+.gn-rich ul { list-style: disc; }
+.gn-rich ol { list-style: decimal; }
+.gn-rich ul.gn-tasks { padding-left: 0; list-style: none; }
+.gn-rich mark { border-radius: 4px; }
+.gn-rich code { font-family: var(--font-mono); font-size: .92em; }
+.gn-rich a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.gn-rich a:hover { color: var(--ink); }
+.gn-task { display: flex; align-items: flex-start; gap: 9px; list-style: none; }
+.gn-task__box { flex: none; margin: 2px 0 0; }
+.gn-task__t { min-width: 0; }
+.gn-task[data-checked="true"] .gn-task__t { color: var(--ink-3); text-decoration: line-through; }
+
+/* Форма заметки: над списком, редактор с короткой панелью под полем. */
+.gn-slot:empty { display: none; }
+.gn-form { display: grid; gap: 14px; padding: 16px 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--sh-2); min-width: 0; }
+.gn-form .gn-in { width: 100%; }
+.gn-ed { min-width: 0; border-radius: var(--r); background: var(--field); box-shadow: inset 0 0 0 1px var(--line); }
+.gn-ed:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.gn-ed__b { padding: 12px 14px; color: var(--ink-2); }
+.gn-ed__tb { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; min-width: 0; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.gn-ed__tb .toolbar { position: static; margin: 0; padding: 0; border: 0; background: none; gap: 1px; }
+.gn-ed__tb .toolbar__gap { width: 6px; }
+.gn-ed__tb .tool { min-width: 30px; height: 30px; padding: 0 4px; }
+.gn-ed__tb .tool[aria-pressed="true"] { background: var(--lane-2); color: var(--ink); }
+.gn-ed .editor__body.prose { min-height: 120px; padding: 10px 14px 12px; font-size: var(--fz-note); line-height: 1.4; overflow-wrap: anywhere; }
+.gn-ed .editor__body .ProseMirror { min-height: 100px; outline: 0; caret-color: var(--accent); }
+.gn-ed .prose > *, .gn-ed .ProseMirror > * { max-width: none; }
+.gn-ed .prose p, .gn-ed .ProseMirror p { margin: 0; }
+.gn-ed .prose > * + *, .gn-ed .ProseMirror > * + *, .gn-ed .ProseMirror li + li { margin-top: 4px; }
+.gn-ed .ProseMirror :where(ul, ol) { margin: 0; padding-left: 1.4em; }
+.gn-ed .ProseMirror ul { list-style: disc; }
+.gn-ed .ProseMirror ol { list-style: decimal; }
+.gn-ed .ProseMirror ul[data-type="taskList"] { padding-left: 0; list-style: none; }
+.gn-ed .ProseMirror li[data-type="taskItem"] { display: flex; align-items: flex-start; gap: 9px; }
+.gn-ed .ProseMirror li[data-type="taskItem"] > label { margin-top: 2px; }
+.gn-ed .ProseMirror mark { border-radius: 4px; }
+.gn-ed .ProseMirror > p:only-child:has(> br:only-child)::before { content: "Описание: текст, списки, пункты с галочками"; position: absolute; color: var(--ink-3); pointer-events: none; }
+.gn-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--lane); justify-self: start; }
+.gn-seg__b { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: inherit; font-weight: 500; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
+.gn-seg__b:hover { background: var(--hover); color: var(--ink); }
+.gn-seg__b[aria-checked="true"], .gn-seg__b[aria-checked="true"]:hover { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--sh-1); }
+.gn-form .gn-chips--pick { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r); background: var(--lane); justify-self: start; }
+.gn-form .gn-chip--pick { background: none; }
+.gn-form .gn-chip--pick:hover { background: var(--hover); }
+.gn-form .gn-chip--pick[aria-pressed="true"], .gn-form .gn-chip--pick[aria-pressed="true"]:hover { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--sh-1); }
+
+/* Кнопки страницы в тёплой теме — фон как у «Настроек» над заголовком */
+:root[data-theme="light"] .gp .gz-btn:not(.gn-fav[aria-pressed="true"]),
+:root[data-theme="light"] .dialog--gp .gz-btn { background: var(--lane-2); color: var(--ink-2); }
+:root[data-theme="light"] .gp .gz-btn:not(.gn-fav[aria-pressed="true"]):not(.gp-danger):hover,
+:root[data-theme="light"] .dialog--gp .gz-btn:hover { background: var(--lane-3); color: var(--ink); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .gp .gz-btn:not(.gn-fav[aria-pressed="true"]),
+  :root:not([data-theme]) .dialog--gp .gz-btn { background: var(--lane-2); color: var(--ink-2); }
+  :root:not([data-theme]) .gp .gz-btn:not(.gn-fav[aria-pressed="true"]):not(.gp-danger):hover,
+  :root:not([data-theme]) .dialog--gp .gz-btn:hover { background: var(--lane-3); color: var(--ink); }
+}
+
+/* Свой выпадающий список (goal-path-select.js) */
+.gs { position: relative; display: block; min-width: 0; }
+.gs__b { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.gs__t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs__b .icon { flex: none; fill: none; stroke: currentColor; color: var(--ink-2); }
+.gs__b:hover, .gs.is-open .gs__b { background: var(--lane); }
+.gs__b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gs__l { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 100%; max-width: min(360px, 90vw); max-height: 280px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border-radius: var(--r); background: var(--field); box-shadow: var(--sh-2), inset 0 0 0 1px var(--line); }
+.gs__l[hidden] { display: none; }
+.gs.is-up .gs__l { top: auto; bottom: calc(100% + 4px); }
+.gs__o { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; padding: 6px 10px; border-radius: var(--r-s); color: var(--ink); font-size: var(--fz-sm); cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
+.gs__o span { min-width: 0; overflow-wrap: anywhere; }
+.gs__o:hover, .gs__o.is-cur { background: var(--hover); }
+.gs__o.is-on { font-weight: 600; background: var(--lane); }
+.gs__o.is-on:hover, .gs__o.is-on.is-cur { background: var(--lane-2); }
+.gs__o .icon { flex: none; fill: none; stroke: currentColor; }
+
+/* Окно «Теги заметок». */
+.gn-tagrow { flex-wrap: wrap; gap: 8px 12px; justify-content: flex-start; }
+.gn-tagrow .gp-swatch { width: 14px; height: 14px; }
+.gn-tagname { flex: 1 1 160px; width: auto; min-width: 0; background: var(--field); }
+.gn-tagrow .gp-color { width: 28px; height: 28px; font-size: 12px; }
+.gn-tagrow .gp-colors { gap: 6px; }
+.gn-tagadd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.gn-tagadd .gn-in { flex: 1 1 200px; width: auto; min-width: 0; background: var(--field); }
+.gn-tagadd .gp-color { width: 28px; height: 28px; font-size: 12px; }
+
+@media (max-width: 760px) {
+  .gp > .gz-tabs { display: flex; justify-self: stretch; }
+  .gp > .gz-tabs .gz-tab { flex: 1 1 0; justify-content: center; padding: 0 8px; }
+  .gn-list { grid-template-columns: 1fr; }
+  .gn-sel { flex: 1 1 140px; }
+  .gn-form { padding: 14px 12px; }
+  .gn-seg { display: flex; justify-self: stretch; }
+  .gn-seg__b { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
+}

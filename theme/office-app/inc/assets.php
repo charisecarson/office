@@ -30,7 +30,7 @@ add_action(
 		wp_enqueue_style( 'office-app', $app, array(), $ver );
 
 		[ $phone, $ver ] = office_asset( 'phone.css' );
-		wp_enqueue_style( 'office-phone', $phone, array( 'office-app' ), $ver, '(max-width: 720px)' );
+		wp_enqueue_style( 'office-phone', $phone, array( 'office-app' ), $ver, '(max-width: 760px)' );
 
 		[ $js, $ver ] = office_asset( 'app.js' );
 		wp_enqueue_script_module( 'office-app', $js, array(), $ver );
@@ -65,11 +65,13 @@ remove_action( 'template_redirect', 'wp_shortlink_header', 11 );
  */
 function office_app_config(): string {
 	$config = array(
-		'rest'  => untrailingslashit( rest_url( 'office/v1' ) ),
-		'nonce' => wp_create_nonce( 'wp_rest' ),
-		'home'  => home_url( '/' ),
-		'user'  => get_current_user_id(),
-		'tags'  => office_can_manage() ? Office\Core\Card_Tags::all() : array(),
+		'rest'      => untrailingslashit( rest_url( 'office/v1' ) ),
+		'nonce'     => wp_create_nonce( 'wp_rest' ),
+		'home'      => home_url( '/' ),
+		'user'      => get_current_user_id(),
+		'today'     => wp_date( 'Y-m-d' ),
+		'tags'      => office_can_manage() ? Office\Core\Card_Tags::all() : array(),
+		'toolIcons' => office_can_manage() ? Office\Core\Tools::ICONS : array(),
 	);
 	return (string) wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 }

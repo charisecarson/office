@@ -1,25 +1,36 @@
 const COOKIE = 'office_theme';
-const DARK_COLOR = '#151515';
-const LIGHT_COLOR = '#F4EFE6';
+const THEMES = ['light', 'dark', 'cold'];
+const COLORS = { light: '#F4EFE6', dark: '#242529', cold: '#F3F4F6' };
+const LABELS = { light: 'Светлая тема', dark: 'Тёмная тема', cold: 'Холодная тема' };
 
 const systemDark = () => matchMedia('(prefers-color-scheme: dark)');
 
-function current() {
+export function currentTheme() {
   const set = document.documentElement.dataset.theme;
-  if (set === 'dark' || set === 'light') return set;
+  if (THEMES.includes(set)) return set;
   return systemDark().matches ? 'dark' : 'light';
 }
 
+export function nextTheme(theme) {
+  return THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+}
+
+// Кнопка показывает значок и название темы, на которую переключит.
 function paint(buttons) {
-  const dark = current() === 'dark';
-  buttons.forEach((b) => b.setAttribute('aria-pressed', String(dark)));
+  const next = nextTheme(currentTheme());
+  buttons.forEach((b) => {
+    b.dataset.next = next;
+    b.setAttribute('aria-label', LABELS[next]);
+    const tip = b.querySelector('.rail__t');
+    if (tip) tip.textContent = LABELS[next];
+  });
 }
 
 function setMeta(theme) {
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
   const meta = document.createElement('meta');
   meta.name = 'theme-color';
-  meta.content = theme === 'dark' ? DARK_COLOR : LIGHT_COLOR;
+  meta.content = COLORS[theme];
   document.head.append(meta);
 }
 
@@ -35,7 +46,7 @@ export function initTheme() {
   paint(buttons);
 
   buttons.forEach((b) => b.addEventListener('click', () => {
-    const next = current() === 'dark' ? 'light' : 'dark';
+    const next = nextTheme(currentTheme());
     document.documentElement.dataset.theme = next;
     save(next);
     setMeta(next);

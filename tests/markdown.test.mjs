@@ -109,11 +109,11 @@ test('разметка, которой нет в белом списке, не �
   assert.doesNotMatch(out, /script|iframe|style=/);
 });
 
-test('ячейка таблицы держит один абзац', () => {
-  const a = make('<table><tbody><tr><th><p>A</p><p>лишний</p></th></tr></tbody></table>');
+test('ячейка таблицы держит несколько абзацев и списки (шаг 7), но не заголовки и не вложенные таблицы', () => {
+  const a = make('<table><tbody><tr><th><p>A</p><p>второй</p></th><td><ul><li><p>x</p></li></ul></td></tr></tbody></table>');
   const out = html(a);
   a.destroy();
-  assert.doesNotMatch(out, /<th[^>]*><p>A<\/p><p>/);
+  assert.match(out, /<th><p>A<\/p><p>второй<\/p><\/th><td><ul><li><p>x<\/p><\/li><\/ul><\/td>/);
 });
 
 test('узел промта с интерфейсом правки даёт ту же разметку и Markdown', () => {

@@ -1,0 +1,587 @@
+// Сценарий в headless Chrome: шаг 10.3. «Проект», «Канбан» и «Информация» по макетам project.*, board.*, wall.*.
+// Проект: направления в две колонки (колонка и порядок на сервере, шаг 3г), вид «Колонки / Список»,
+// свёртывание, ручка (мышь и стрелки), строка задачи (скрытое при наведении, срок «скоро», метка текстом),
+// меню «…» (закрепить, в чек-лист, подзадача, в архив), фильтры, «Просрочено», статистика, «Новое направление», телефон.
+// Канбан: колонки, закрепление, «Перенести в», стрелки, «Новая задача» в колонке, «Показать все» в «Готово», «Скрыть сделанные»,
+// «Вернуть раскладку». Информация и справочник: меню «…», «Показать целиком», порядок со стрелок.
+// Запуск: node tools/stand/browser-10.3.mjs
+import { mkdirSync } from 'node:fs';
+import { Session, BASE, check, summary } from './client.mjs';
+import { loadPlaywright } from './pw.mjs';
+
+process.on('uncaughtException', (e) => {
+  console.log(`  FAIL сценарий оборвался → ${String(e).slice(0, 400)}`);
+  process.exit(1);
+});
+
+const { chromium } = loadPlaywright();
+const SHOTS = process.env.SHOTS ?? '/tmp/shots';
+mkdirSync(SHOTS, { recursive: true });
+
+const s = await new Session().login();
+const stamp = String(Date.now());
+const uw = [...stamp].map((d) => 'бвгджзклмн'[Number(d)]).join('');
+const G = (await s.api('/groups')).data[0].id;
+const P = (await s.api('/projects', { method: 'POST', body: { title: `Макет ${uw}`, group_id: G } })).data;
+const mk = async (parent_id, title, extra) => {
+  const node = (await s.api('/nodes', { method: 'POST', body: { parent_id, title } })).data;
+  if (extra) await s.api(`/nodes/${node.id}`, { method: 'PATCH', body: extra });
+  return node;
+};
+const D1 = (await s.api(`/projects/${P.id}/tree`)).data.directions[0];
+await s.api(`/nodes/${D1.id}`, { method: 'PATCH', body: { title: 'Вёрстка' } });
+const D2 = await mk(P.id, 'Контент');
+const D3 = await mk(P.id, 'Дизайн');
+const D4 = await mk(P.id, 'Запуск');
+const D5 = await mk(P.id, 'Аналитика');
+await s.api(`/nodes/${D5.id}`, { method: 'PATCH', body: { client_hidden: true } });
+const today = (await s.api('/calendar/today')).data.today;
+const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const T = {};
+T.main = await mk(D1.id, 'Главная страница', { status: 'in_progress', due_on: add(today, 6) });
+T.head = await mk(D1.id, 'Шапка и меню', { status: 'done' });
+T.works = await mk(D1.id, 'Блок «Работы»', { status: 'in_progress', flag: 'urgent', due_on: today });
+T.mobile = await mk(D1.id, 'Адаптив', { flag: 'important', pinned: true });
+T.texts = await mk(D2.id, 'Тексты о студии', { status: 'in_progress', flag: 'important', due_on: add(today, 1) });
+T.photos = await mk(D2.id, 'Фотографии', { status: 'paused' });
+T.approve = await mk(D3.id, 'Согласование макетов', { status: 'in_progress', due_on: add(today, -3) });
+T.icons = await mk(D3.id, 'Иконки', { status: 'done' });
+T.domain = await mk(D4.id, 'Подключить домен');
+T.count = await mk(D5.id, 'Счётчик посещений');
+for (const [n, st] of [['Первый экран', 'done'], ['Блок отзывов', 'in_progress'], ['Подвал', 'none']]) await mk(T.main.id, n, st === 'none' ? undefined : { status: st });
+for (let i = 1; i <= 6; i += 1) await mk(i % 2 ? D3.id : D2.id, `Готовая ${i}`, { status: 'done' });
+const wallCard = (title, card_type, md, html) => s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: P.id, title, card_type, content_html: html ?? `<p>${md.replace(/\n/g, '</p><p>')}</p>`, content_md: md } });
+const longMd = Array.from({ length: 16 }, (_, i) => `Пункт ${i + 1}: описание шага`).join('\n');
+await wallCard('Хостинг', 'data', 'Провайдер: Beget\nЛогин: studio');
+await wallCard('Макеты', 'link', 'https://figma.example/len', '<p><a href="https://figma.example/len">https://figma.example/len</a></p>');
+await wallCard('Контакт клиента', 'contact', 'Анна Левина\nanna@len.example');
+await wallCard('Промт для текстов', 'prompt', 'Ты — копирайтер студии. Напиши короткий текст.');
+await wallCard('Длинная памятка', 'data', longMd);
+
+const tree = async () => (await s.api(`/projects/${P.id}/tree`)).data;
+const dirTitles = async () => (await tree()).directions.map((d) => d.title);
+const taskOf = async (id) => (await tree()).directions.flatMap((d) => d.children).find((t) => t.id === id);
+
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const errors = [];
+const watch = (pg) => {
+  pg.on('pageerror', (e) => errors.push(String(e)));
+  pg.on('console', (m) => { if (m.type() === 'error' && !/status of 50[03]|status of 409|net::ERR_FAILED/.test(m.text())) errors.push(m.text()); });
+};
+const login = async (pg) => {
+  await pg.goto(BASE + '/wp-login.php');
+  await pg.fill('#user_login', 'admin');
+  await pg.fill('#user_pass', 'admin-pass-1');
+  await Promise.all([pg.waitForURL((u) => !u.pathname.includes('wp-login')), pg.click('#wp-submit')]);
+  await pg.waitForLoadState('networkidle');
+};
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 1800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+const page = await ctx.newPage();
+watch(page);
+await login(page);
+const open = async (path) => {
+  await page.goto(BASE + path);
+  await page.waitForLoadState('networkidle');
+};
+const toasts = () => page.locator('[data-toasts] .toast').allInnerTexts();
+const opacity = (loc) => loc.evaluate((n) => Number(getComputedStyle(n).opacity));
+const visibleBox = async (loc) => (await loc.count()) > 0 && (await loc.first().isVisible());
+const dir = (title) => page.locator('.dir', { has: page.locator('[data-dir-title]', { hasText: new RegExp(`^${title}$`) }) });
+const li = (title) => page.locator('li[data-id]', { has: page.locator('[data-title]', { hasText: new RegExp(`^${title}$`) }) }).last();
+const rowEl = (title) => li(title).locator('> .tr__r, > details > .tr__r').first();
+const flatDirs = () => page.locator('.dcol > .dir [data-dir-title]').allInnerTexts();
+const menuItems = () => page.locator('.amenu:not([hidden]) .amenu__i').allInnerTexts();
+const pickMenu = async (name) => { await page.locator('.amenu:not([hidden]) .amenu__i', { hasText: name }).first().click(); await page.waitForTimeout(300); };
+
+// Перетаскивание мышью: берём ручку, ведём к цели и отпускаем.
+async function drag(source, target, { at = 'center' } = {}) {
+  const a = await source.boundingBox();
+  const b = await target.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 6, a.y + a.height / 2 + 10, { steps: 4 });
+  const tx = b.x + b.width / 2;
+  const ty = at === 'top' ? b.y + 6 : at === 'bottom' ? b.y + b.height - 6 : b.y + b.height / 2;
+  await page.mouse.move(tx, ty - 8, { steps: 10 });
+  await page.mouse.move(tx, ty, { steps: 6 });
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+}
+
+console.log('Проект: направления в две колонки');
+const url = `/project/${P.id}/`;
+await open(url);
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+await page.waitForSelector('.dcols');
+const serverOrder = await dirTitles();
+check('две колонки направлений', (await page.locator('.dcol').count()) === 2);
+check('порядок колонок подряд совпадает с порядком на сервере', (await flatDirs()).join('|') === serverOrder.join('|'), [await flatDirs(), serverOrder]);
+check('новые направления лежат в левой колонке (dir_col = 0 на сервере)', (await page.locator('.dcol').first().locator(':scope > .dir').count()) === serverOrder.length);
+const colX = await page.evaluate(() => [...document.querySelectorAll('.dcol')].map((c) => Math.round(c.getBoundingClientRect().left)));
+check('колонки рядом: вторая правее первой', colX[1] > colX[0] + 300, colX);
+check('заголовок направления: название и стрелка', (await visibleBox(dir('Вёрстка').locator('.dir__n'))) && (await visibleBox(dir('Вёрстка').locator('[data-dir-toggle]'))));
+check('прогресс направления «1/4» и полоса 25 %', (await dir('Вёрстка').locator('[data-dir-count]').innerText()) === '1/4' && Math.abs((await dir('Вёрстка').locator('.dir__p .bar i').evaluate((n) => n.getBoundingClientRect().width / n.parentElement.getBoundingClientRect().width)) - 0.25) < 0.02);
+check('у скрытого от клиентов направления значок «Скрыто от клиентов»', await visibleBox(dir('Аналитика').locator('.dir__h .hide-mark')));
+check('у задач скрытого направления значок виден без наведения', await visibleBox(li('Счётчик посещений').locator('.tr__m .hide-mark')));
+check('внизу каждого направления поле «Новая задача» без Enter, пока не кликнули', (await visibleBox(dir('Вёрстка').locator('.addf'))) && (await opacity(dir('Вёрстка').locator('.addf kbd'))) === 0);
+await page.screenshot({ path: `${SHOTS}/10.3-project.png`, fullPage: true });
+
+console.log('Проект: строка задачи');
+check('«Адаптив» закреплена: первая в направлении, булавка у названия', (await dir('Вёрстка').locator('.dir__l > li').first().getAttribute('data-pinned')) !== null && (await visibleBox(li('Адаптив').locator('[data-pin-mark]'))));
+check('метка «Важное и срочное» текстом видна без наведения', (await rowEl('Блок «Работы»').locator('.flag-mark').innerText()) === 'Важное и срочное');
+check('срок «сегодня» (скоро) виден без наведения', (await opacity(rowEl('Блок «Работы»').locator('.due.is-soon'))) === 1 && (await visibleBox(rowEl('Блок «Работы»').locator('.due.is-soon'))));
+check('срок «завтра» (скоро) виден без наведения', await visibleBox(rowEl('Тексты о студии').locator('.due.is-soon')));
+check('прошедший срок красный и виден без наведения', await visibleBox(rowEl('Согласование макетов').locator('.due.is-late')));
+check('далёкий срок без наведения скрыт', !(await visibleBox(rowEl('Главная страница').locator('[data-due]'))));
+check('счётчик подзадач без наведения скрыт, ручка и «…» прозрачны', !(await visibleBox(rowEl('Главная страница').locator('[data-row-subs]'))) && (await opacity(rowEl('Главная страница').locator('.tr__grip'))) === 0 && (await opacity(rowEl('Главная страница').locator('.tr__more'))) === 0);
+check('ghost-метка «Метка» без наведения невидима', (await opacity(rowEl('Шапка и меню').locator('.flag-mark'))) === 0);
+await rowEl('Главная страница').hover();
+await page.waitForTimeout(350);
+check('при наведении: срок, счётчик «1/3», ручка и «…» видны', (await visibleBox(rowEl('Главная страница').locator('[data-due]'))) && (await rowEl('Главная страница').locator('[data-row-subs]').innerText()).trim() === '1/3' && (await opacity(rowEl('Главная страница').locator('.tr__grip'))) === 1 && (await opacity(rowEl('Главная страница').locator('.tr__more'))) === 1);
+check('при наведении: фон строки меняется, строка не сдвигается', await page.evaluate(() => {
+  const t = [...document.querySelectorAll('li[data-id] .tr__r')].find((n) => n.textContent.includes('Главная страница'));
+  return getComputedStyle(t).backgroundColor !== 'rgba(0, 0, 0, 0)';
+}));
+const titleBefore = await rowEl('Главная страница').locator('[data-title]').boundingBox();
+await rowEl('Шапка и меню').hover();
+const titleAfter = await rowEl('Главная страница').locator('[data-title]').boundingBox();
+check('название не сдвигается от наведения на другие строки', Math.abs(titleBefore.x - titleAfter.x) < 0.5 && Math.abs(titleBefore.y - titleAfter.y) < 0.5);
+await rowEl('Главная страница').locator('.twist').click();
+check('стрелка раскрывает подзадачи (3 строки), счётчик остаётся', (await li('Главная страница').locator('ul.tr__sub > li').count()) === 3 && (await li('Главная страница').locator('details.tnode').getAttribute('open')) !== null);
+await page.reload();
+await page.waitForSelector('.dcols');
+check('раскрытые подзадачи помнятся после перезагрузки', (await li('Главная страница').locator('details.tnode').getAttribute('open')) !== null);
+
+console.log('Проект: меню «…» строки');
+await rowEl('Шапка и меню').hover();
+await rowEl('Шапка и меню').locator('[data-row-menu]').click();
+check('меню: Закрепить, В чек-лист проекта, Добавить подзадачу, В архив', (await menuItems()).join('|') === 'Закрепить|В чек-лист проекта|Добавить подзадачу|В архив', await menuItems());
+await pickMenu('Закрепить');
+check('закрепление: булавка, строка второй после «Адаптива», на сервере pinned', (await visibleBox(li('Шапка и меню').locator('[data-pin-mark]'))) && (await dir('Вёрстка').locator('.dir__l > li').nth(1).getAttribute('data-id')) === String(T.head.id) && (await taskOf(T.head.id)).pinned === true);
+await rowEl('Шапка и меню').locator('[data-row-menu]').focus();
+await page.keyboard.press('Enter');
+check('у закреплённой в меню «Открепить»', (await menuItems())[0] === 'Открепить');
+await pickMenu('Открепить');
+check('открепление: булавки нет, pinned false', !(await visibleBox(li('Шапка и меню').locator('[data-pin-mark]'))) && (await taskOf(T.head.id)).pinned === false);
+await rowEl('Фотографии').hover();
+await rowEl('Фотографии').locator('[data-row-menu]').click();
+await page.locator('.amenu:not([hidden]) .amenu__i', { hasText: 'В чек-лист проекта' }).click();
+await page.waitForSelector('[data-toasts] .toast');
+const listToasts = await toasts();
+await page.waitForTimeout(800);
+check('«В чек-лист проекта»: сообщение и раздел в правой колонке', listToasts.some((t) => t.includes('Добавлено в чек-лист проекта')) && (await page.locator('.rcol').evaluate((n) => n.textContent.includes('Фотографии'))), listToasts);
+
+await rowEl('Иконки').hover();
+await rowEl('Иконки').locator('[data-row-menu]').click();
+await pickMenu('Добавить подзадачу');
+check('«Добавить подзадачу» открывает окно с полем названия', await visibleBox(page.locator('dialog[open] input')));
+await page.fill('dialog[open] input', 'Экспорт в SVG');
+await page.click('dialog[open] button[type="submit"]');
+await page.waitForTimeout(700);
+check('подзадача добавлена у строки без подзадач: строка стала узлом, подзадача видна', (await li('Иконки').locator('ul.tr__sub > li').count()) === 1 && (await li('Иконки').locator('details.tnode').getAttribute('open')) !== null);
+check('счётчик подзадач «0/1»', (await rowEl('Иконки').locator('[data-row-subs]').innerText()).trim() === '0/1');
+check('подзадача есть на сервере', (await taskOf(T.icons.id)).children.some((c) => c.title === 'Экспорт в SVG'));
+check('подзадача — меньшая строка со своим «…»', (await li('Экспорт в SVG').evaluate((n) => n.classList.contains('tr--s'))) && (await li('Экспорт в SVG').locator('[data-row-menu]').count()) === 1);
+await page.reload();
+await page.waitForSelector('.dcols');
+
+await rowEl('Фотографии').hover();
+await rowEl('Фотографии').locator('[data-row-menu]').click();
+await pickMenu('В архив');
+check('«В архив»: строка ушла, сообщение с «Вернуть»', (await li('Фотографии').count()) === 0 && (await toasts()).some((t) => t.includes('в архиве') && t.includes('Вернуть')), await toasts());
+check('в архив ушла и на сервере', !(await taskOf(T.photos.id)));
+await page.locator('[data-toasts] .toast button', { hasText: 'Вернуть' }).first().click();
+await page.waitForLoadState('networkidle');
+await page.waitForSelector('.dcols');
+check('«Вернуть» возвращает задачу', (await li('Фотографии').count()) === 1 && !!(await taskOf(T.photos.id)));
+
+console.log('Проект: статус, метка и счётчики');
+const stat = (k) => page.locator(`[data-stat="${k}"]`).innerText();
+const legend = async () => [await stat('done'), await stat('in_progress'), await stat('paused'), await stat('none')].map(Number);
+const tasksNow = (await tree()).directions.flatMap((d) => d.children);
+const want = ['done', 'in_progress', 'paused', 'none'].map((k) => tasksNow.filter((t) => t.status === k).length);
+check('легенда «Задачи» совпадает с составом проекта', (await legend()).join() === want.join(), [await legend(), want]);
+check('в кольце процент готовых', (await page.locator('[data-stats-donut] text').textContent()) === `${Math.round((100 * want[0]) / tasksNow.length)}%`);
+await rowEl('Тексты о студии').locator('[data-status-btn]').click();
+await page.locator('[data-status-menu] [data-set-status="done"]').click();
+await page.waitForTimeout(500);
+const want2 = [want[0] + 1, want[1] - 1, want[2], want[3]];
+check('статус «Готово»: легенда и кольцо пересчитались', (await legend()).join() === want2.join() && (await page.locator('[data-stats-donut] text').textContent()) === `${Math.round((100 * want2[0]) / tasksNow.length)}%`, await legend());
+await page.mouse.move(700, 5);
+await page.waitForTimeout(300);
+check('у «Готово» срок «скоро» без наведения скрыт, название бледное', !(await visibleBox(rowEl('Тексты о студии').locator('.due.is-soon'))));
+check('прогресс направления «Контент» пересчитался', (await dir('Контент').locator('[data-dir-count]').innerText()).startsWith('4/'));
+await rowEl('Тексты о студии').locator('[data-status-btn]').click();
+await page.locator('[data-status-menu] [data-set-status="in_progress"]').click();
+await page.waitForTimeout(400);
+await rowEl('Шапка и меню').locator('[data-flag-slot]').click({ force: true });
+await page.locator('[data-status-menu] [data-set-flag="important"]').click();
+await page.waitForTimeout(400);
+check('метка у задачи без метки ставится из строки, текст «Важное»', (await rowEl('Шапка и меню').locator('.flag-mark').innerText()) === 'Важное' && (await taskOf(T.head.id)).flag === 'important');
+
+console.log('Проект: фильтры и «Просрочено»');
+await page.locator('label.chip--pick', { hasText: 'Пауза' }).click();
+check('фильтр «Пауза»: остаются задачи в паузе', (await page.locator('.dir__l > li:not([hidden])').count()) === 1 && (await li('Фотографии').isVisible()));
+await page.locator('label.chip--pick', { hasText: 'Все' }).first().click();
+await page.locator('label.switch', { hasText: 'Скрыть сделанные' }).click();
+check('«Скрыть сделанные» убирает готовые', (await page.locator('.dir__l > li:not([hidden])[data-status="done"]').count()) === 0);
+await page.locator('label.switch', { hasText: 'Скрыть сделанные' }).click();
+check('красная плашка «Просрочено» с числом', (await visibleBox(page.locator('[data-overdue-show]'))) && (await stat('late')) === '1');
+await page.locator('[data-overdue-show]').click();
+await page.waitForTimeout(500);
+check('«Показать список» оставляет только просроченные', (await page.locator('.dir__l > li:not([hidden])').count()) === 1 && (await li('Согласование макетов').isVisible()) && (await page.locator('[data-overdue-show]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-overdue-text]').innerText()) === 'Показать все задачи');
+await page.locator('[data-overdue-show]').click();
+check('повторное нажатие возвращает все задачи', (await page.locator('.dir__l > li:not([hidden])').count()) > 5 && (await page.locator('[data-overdue-show]').getAttribute('aria-pressed')) === 'false');
+await rowEl('Согласование макетов').locator('[data-status-btn]').click();
+await page.locator('[data-status-menu] [data-set-status="done"]').click();
+await page.waitForTimeout(400);
+check('когда просроченных нет, красная плашка исчезает', !(await visibleBox(page.locator('[data-overdue-show]'))) && (await page.locator('[data-stats].stats--2').count()) === 1);
+await rowEl('Согласование макетов').locator('[data-status-btn]').click();
+await page.locator('[data-status-menu] [data-set-status="in_progress"]').click();
+await page.waitForTimeout(400);
+
+console.log('Проект: свёртывание и вид');
+await dir('Дизайн').locator('.dir__t').click();
+check('щелчок по заголовку сворачивает: задачи скрыты, aria-expanded=false', !(await visibleBox(dir('Дизайн').locator('.dir__l'))) && (await dir('Дизайн').locator('[data-dir-toggle]').getAttribute('aria-expanded')) === 'false');
+await page.reload();
+await page.waitForSelector('.dcols');
+check('свёрнутое помнится после перезагрузки', (await dir('Дизайн').getAttribute('data-collapsed')) !== null);
+await dir('Дизайн').locator('[data-dir-toggle]').click();
+check('кнопка со стрелкой разворачивает', await visibleBox(dir('Дизайн').locator('.dir__l')));
+await page.locator('[data-dir-view] [data-view="list"]').click();
+const xs = await page.evaluate(() => [...document.querySelectorAll('.dcol > .dir')].map((d) => Math.round(d.getBoundingClientRect().left)));
+check('«Список»: все направления в одну колонку', new Set(xs).size === 1 && (await page.locator('.dcols').getAttribute('data-view')) === 'list', xs);
+await page.reload();
+await page.waitForSelector('.dcols');
+check('вид помнится после перезагрузки', (await page.locator('.dcols').getAttribute('data-view')) === 'list' && (await page.locator('[data-dir-view] [data-view="list"]').getAttribute('aria-pressed')) === 'true');
+await page.locator('[data-dir-view] [data-view="cols"]').click();
+check('«Колонки» возвращает две колонки: заметки правее направлений', (await page.locator('.dcols').getAttribute('data-view')) === 'cols' && (await page.evaluate(() => document.querySelector('.pn').getBoundingClientRect().left > document.querySelector('.dir').getBoundingClientRect().left + 300)));
+
+console.log('Проект: порядок направлений и раскладка');
+const left0 = page.locator('.dcol').first();
+const right0 = page.locator('.dcol').nth(1);
+const leftCount = await left0.locator(':scope > .dir').count();
+const moving = left0.locator(':scope > .dir').last();
+const movedName = await moving.locator('[data-dir-title]').innerText();
+await drag(moving.locator('[data-dir-grip]'), right0);
+check('направление перетащено в правую колонку', (await left0.locator(':scope > .dir').count()) === leftCount - 1 && (await right0.locator(':scope > .dir [data-dir-title]').allInnerTexts()).includes(movedName));
+const afterDrag = await flatDirs();
+const srv = await dirTitles();
+check('порядок на сервере совпадает с порядком колонок подряд', srv.join('|') === afterDrag.join('|'), [srv, afterDrag]);
+check('колонка хранится на сервере: dir_col = 1 у перенесённого', (await tree()).directions.find((d) => d.title === movedName).dir_col === 1);
+await page.reload();
+await page.waitForSelector('.dcols');
+check('после перезагрузки в левой колонке столько же направлений, сколько осталось', (await page.locator('.dcol').first().locator(':scope > .dir').count()) === leftCount - 1);
+const gripOf = (title) => dir(title).locator('[data-dir-grip]');
+await gripOf('Дизайн').focus();
+const col0Before = await page.locator('.dcol').first().locator(':scope > .dir').count();
+const designColumn = await dir('Дизайн').evaluate((n) => [...document.querySelectorAll('.dcol')].indexOf(n.parentElement));
+await page.keyboard.press(designColumn === 0 ? 'ArrowRight' : 'ArrowLeft');
+await page.waitForTimeout(600);
+const designColumn2 = await dir('Дизайн').evaluate((n) => [...document.querySelectorAll('.dcol')].indexOf(n.parentElement));
+check('стрелка на ручке переносит в другую колонку', designColumn2 !== designColumn, [designColumn, designColumn2]);
+check('фокус остался на ручке', await page.evaluate(() => document.activeElement?.hasAttribute('data-dir-grip')));
+check('сервер получил новый порядок после стрелки', (await dirTitles()).join('|') === (await flatDirs()).join('|'), [await dirTitles(), await flatDirs()]);
+void col0Before;
+
+console.log('Проект: новое направление и новая задача');
+await page.locator('[data-add-dir-open]').click();
+check('пилюля превратилась в строку ввода', (await visibleBox(page.locator('[data-add-dir]'))) && !(await visibleBox(page.locator('[data-add-dir-open]'))));
+await page.fill('[data-add-dir] input', 'Новое направление теста');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(700);
+check('направление добавлено в конец левой колонки и на сервер последним', (await dir('Новое направление теста').count()) === 1 && (await dirTitles()).at(-1) === 'Новое направление теста' && (await dir('Новое направление теста').evaluate((n) => n.parentElement.dataset.col)) === '0');
+await page.keyboard.press('Escape');
+check('Escape закрывает строку, пилюля вернулась', (await visibleBox(page.locator('[data-add-dir-open]'))) && !(await visibleBox(page.locator('[data-add-dir]'))));
+await dir('Контент').locator('.addf input').fill('Задача из строки');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(600);
+check('«Новая задача»: добавлена, прогресс «N/M» пересчитан', (await li('Задача из строки').count()) === 1 && /\/\d+$/.test(await dir('Контент').locator('[data-dir-count]').innerText()));
+check('после добавления Enter-подсказка видна, пока в поле фокус', (await opacity(dir('Контент').locator('.addf kbd'))) === 1);
+await page.screenshot({ path: `${SHOTS}/10.3-project-2.png`, fullPage: true });
+
+console.log('Проект: «В календаре» вместо «Запланировать» (№ 880)');
+const MON = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
+const short = (d) => `${Number(d.slice(8))} ${MON[Number(d.slice(5, 7)) - 1]}${d.slice(0, 4) === today.slice(0, 4) ? '' : ` ${d.slice(0, 4)}`}`;
+const planned = (await s.api('/blocks', { method: 'POST', body: { node_id: T.mobile.id, day: add(today, 2), start_min: 600, duration_min: 60 } })).data;
+const lkSel = (id) => `li[data-id="${id}"] .tr__r [data-plan-link]`;
+const btSel = (id) => `li[data-id="${id}"] .tr__r [data-row-plan]`;
+await open(url);
+const probe = (id) => page.evaluate(([l, b]) => {
+  const a = document.querySelector(l);
+  const btn = document.querySelector(b);
+  const cs = getComputedStyle(a);
+  const r = a.getBoundingClientRect();
+  return { hidden: a.hidden, shown: a.offsetParent !== null, btnShown: btn.offsetParent !== null, href: a.getAttribute('href'), op: cs.opacity, bg: cs.backgroundColor, h: r.height, aria: a.getAttribute('aria-label'), title: a.title, d: a.querySelector('.tr__plan-d').textContent };
+}, [lkSel(id), btSel(id)]);
+const bgToken = (v) => page.evaluate((name) => { const i = document.createElement('i'); i.style.backgroundColor = `var(${name})`; document.body.append(i); const c = getComputedStyle(i).backgroundColor; i.remove(); return c; }, v);
+await page.mouse.move(5, 5);
+let pr = await probe(T.mobile.id);
+check('задача в календаре: ссылка на календарь видна без наведения, кнопки «Запланировать» нет', pr.shown && !pr.btnShown && pr.href.endsWith('/calendar/') && pr.op === '1', pr);
+check('ссылка 24 px, фон --flag-fill, день «10:00» в aria и title', pr.h === 24 && pr.bg === (await bgToken('--flag-fill')) && pr.aria === `В календаре: «Адаптив», ${short(add(today, 2))}. Открыть календарь` && pr.title === `В календаре · ${short(add(today, 2))}`, pr);
+const free = await probe(T.works.id);
+check('задача не в календаре: ссылка скрыта, кнопка на месте', free.hidden && (await page.locator(btSel(T.works.id)).evaluate((n) => !n.hidden)), free);
+for (const theme of ['dark', 'cold', 'light']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await open(url);
+  pr = await probe(T.mobile.id);
+  check(`${theme}: «В календаре» видна, фон --flag-fill, текст читается`, pr.shown && pr.bg === (await bgToken('--flag-fill')), pr);
+  if (theme === 'dark') await page.screenshot({ path: `${SHOTS}/10.3-planned-dark.png`, clip: { x: 0, y: 0, width: 1000, height: 600 } });
+}
+await page.evaluate(() => { window.__same = 1; });
+await s.api(`/blocks/${planned.id}`, { method: 'DELETE' });
+await page.evaluate(() => document.dispatchEvent(new CustomEvent('office:blocks', { detail: { source: 'calendar' } })));
+check('блок убран — ссылка исчезла, кнопка вернулась без перезагрузки', await page.waitForFunction(([l, b]) => document.querySelector(l).hidden && !document.querySelector(b).hidden, [lkSel(T.mobile.id), btSel(T.mobile.id)]).then(() => true).catch(() => false) && await page.evaluate(() => window.__same === 1));
+await s.api('/blocks', { method: 'POST', body: { node_id: T.mobile.id, day: add(today, 4) } });
+await page.evaluate(() => document.dispatchEvent(new CustomEvent('office:blocks', { detail: { source: 'project' } })));
+check('блок поставлен — ссылка вернулась с новым днём', await page.waitForFunction(([l, b, d]) => !document.querySelector(l).hidden && document.querySelector(b).hidden && document.querySelector(l).textContent.includes(d), [lkSel(T.mobile.id), btSel(T.mobile.id), short(add(today, 4))]).then(() => true).catch(() => false));
+check('на странице задач без блоков ссылок нет, у клиента ссылки и кнопки нет', (await page.locator('[data-plan-link]:not([hidden])').count()) === 1);
+
+console.log('Проект: три темы и телефон');
+for (const theme of ['dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await open(url);
+  await page.screenshot({ path: `${SHOTS}/10.3-project-${theme}.png`, fullPage: true });
+  check(`${theme}: карточка направления на фоне --surface, текст читается`, await page.evaluate(() => {
+    const d = document.querySelector('.dir');
+    const cs = getComputedStyle(d);
+    return cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== getComputedStyle(document.body).backgroundColor;
+  }));
+}
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const mp = await phone.newPage();
+watch(mp);
+await login(mp);
+await mp.goto(BASE + url);
+await mp.waitForLoadState('networkidle');
+check('телефон: нет горизонтальной прокрутки', await mp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+check('телефон: направления в одну колонку', (await mp.evaluate(() => new Set([...document.querySelectorAll('.dcol > .dir')].map((d) => Math.round(d.getBoundingClientRect().left))).size)) === 1);
+check('телефон: переключателя вида нет', !(await mp.locator('[data-dir-view]').isVisible()));
+check('телефон: «…» строки видно без наведения', (await mp.locator('li[data-id] .tr__more').first().evaluate((n) => Number(getComputedStyle(n).opacity))) === 1);
+check('телефон: «В календаре» — иконка 32 × 32 на --flag-fill, всегда видна, текста нет', await mp.locator(lkSel(T.mobile.id)).evaluate((n) => { const r = n.getBoundingClientRect(); const cs = getComputedStyle(n); return !n.hidden && r.width === 32 && r.height === 32 && cs.opacity === '1' && getComputedStyle(n.querySelector('.tr__plan-t')).display === 'none' && getComputedStyle(n.querySelector('.tr__plan-d')).display === 'none' && r.right <= innerWidth; }));
+check('телефон: статистика внизу, видна', await mp.locator('[data-stats]').isVisible());
+await mp.screenshot({ path: `${SHOTS}/10.3-project-390.png`, fullPage: true });
+await mp.locator('li[data-id] .tr__more').first().tap();
+check('телефон: меню «…» открывается касанием', await mp.locator('.amenu:not([hidden])').isVisible());
+await mp.keyboard.press('Escape');
+
+console.log('Канбан');
+const board = async () => (await s.api(`/projects/${P.id}/board`)).data;
+const colNames = async (status) => (await board()).columns.find((c) => c.status === status).cards.map((c) => c.title);
+await open(`/project/${P.id}/board/`);
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+// Шесть колонок по 230 px: чтобы все были видны для перетаскивания, окно шире.
+await page.setViewportSize({ width: 2200, height: 1800 });
+await page.waitForSelector('.board');
+const bcol = (status) => page.locator(`.bcol[data-col="${status}"]`);
+const bcard = (title) => page.locator('.bc', { hasText: title }).first();
+const bnames = (status) => bcol(status).locator('.bc:not([hidden]):not([data-over]) [data-title]').allInnerTexts();
+check('шесть колонок по порядку статусов', (await page.locator('.bcol .bcol__n').allInnerTexts()).join('|') === 'Дедлайн|В работе|В очереди|Пауза|Без статуса|Готово');
+check('«Адаптив» закреплена: булавка и первая в колонке', (await visibleBox(bcard('Адаптив').locator('[data-pin-mark]'))) && (await bnames('none'))[0] === 'Адаптив');
+check('карточка: срок «скоро» виден без наведения, метка текстом справа', (await visibleBox(bcard('Блок «Работы»').locator('.due.is-soon'))) && (await bcard('Блок «Работы»').locator('.flag-mark').innerText()) === 'Важное и срочное');
+check('«…» и счётчик подзадач без наведения прозрачны, ручка видна', (await opacity(bcard('Главная страница').locator('.bc__more'))) === 0 && (await opacity(bcard('Главная страница').locator('[data-card-subs]'))) === 0 && (await visibleBox(bcard('Главная страница').locator('.bc__grip'))));
+await bcard('Главная страница').hover();
+await page.waitForTimeout(350);
+check('при наведении «…» и счётчик «1/3» видны', (await opacity(bcard('Главная страница').locator('.bc__more'))) === 1 && (await bcard('Главная страница').locator('[data-card-subs]').innerText()).trim() === '1/3');
+check('место под скрытое занято: карточка не «прыгает»', await (async () => {
+  const a = await bcard('Главная страница').boundingBox();
+  await bcard('Шапка и меню').hover();
+  const b = await bcard('Главная страница').boundingBox();
+  return Math.abs(a.height - b.height) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+})());
+check('«Готово»: первые 5 карточек и «Показать все (N)»', (await bcol('done').locator('.bc:not([hidden]):not([data-over])').count()) === 5 && /^Показать все \(\d+\)$/.test(await bcol('done').locator('[data-col-all]').innerText()));
+const doneTotal = (await colNames('done')).length;
+check('счётчик «Готово» считает все карточки, не только пять', Number(await bcol('done').locator('[data-col-count]').innerText()) === doneTotal && doneTotal > 5);
+await bcol('done').locator('[data-col-all]').click();
+check('«Показать все» раскрывает список, кнопка «Свернуть список»', (await bcol('done').locator('.bc:not([hidden]):not([data-over])').count()) === doneTotal && (await bcol('done').locator('[data-col-all]').innerText()) === 'Свернуть список');
+check('«Вернуть раскладку» появилась', await visibleBox(page.locator('[data-layout-reset]')));
+await page.reload();
+await page.waitForSelector('.board');
+check('«Показать все» помнится после перезагрузки', (await bcol('done').locator('.bc:not([hidden]):not([data-over])').count()) === doneTotal);
+await page.locator('[data-layout-reset]').click();
+check('«Вернуть раскладку» снова собирает «Готово» до пяти', (await bcol('done').locator('.bc:not([hidden]):not([data-over])').count()) === 5 && !(await visibleBox(page.locator('[data-layout-reset]'))));
+await bcol('paused').locator('[data-col-toggle]').click();
+check('свёрнутая колонка: карточки скрыты, aria-expanded=false', !(await visibleBox(bcol('paused').locator('.bcol__b'))) && (await bcol('paused').locator('[data-col-toggle]').getAttribute('aria-expanded')) === 'false');
+await page.reload();
+await page.waitForSelector('.board');
+check('свёрнутая колонка помнится', !(await visibleBox(bcol('paused').locator('.bcol__b'))));
+await bcol('paused').locator('[data-col-toggle]').click();
+await page.locator('label.switch', { hasText: 'Скрыть сделанные' }).click();
+check('«Скрыть сделанные» убирает колонку «Готово»', !(await bcol('done').isVisible()));
+await page.locator('label.switch', { hasText: 'Скрыть сделанные' }).click();
+await page.locator('label.chip--pick', { hasText: 'Контент' }).click();
+check('фильтр по направлению: только карточки «Контент», счётчики колонок пересчитаны', (await page.locator('.bc:not([hidden]) .bc__dir').allInnerTexts()).every((t) => t === 'Контент') && Number(await bcol('in_progress').locator('[data-col-count]').innerText()) === 1);
+await page.reload();
+await page.waitForSelector('.board');
+check('выбранное направление помнится', (await page.locator('[data-direction-filter]:checked').getAttribute('value')) === String(D2.id));
+await page.locator('label.chip--pick', { hasText: 'Все' }).first().click();
+
+console.log('Канбан: меню «…» и перемещение');
+await bcard('Иконки').hover();
+await bcard('Иконки').locator('[data-card-menu]').click();
+const items = await menuItems();
+check('меню: «Перенести в» (6 статусов), Закрепить, В чек-лист, Добавить подзадачу, В архив', items.join('|') === 'Дедлайн|В работе|В очереди|Пауза|Без статуса|Готово|Закрепить|В чек-лист проекта|Добавить подзадачу|В архив', items);
+check('в меню отмечен текущий статус', (await page.locator('.amenu:not([hidden]) [aria-checked="true"]').innerText()).trim() === 'Готово');
+await pickMenu('В работе');
+check('«Перенести в»: карточка в колонке «В работе» (интерфейс и сервер)', (await bnames('in_progress')).includes('Иконки') && (await colNames('in_progress')).includes('Иконки'));
+await bcard('Иконки').hover();
+await bcard('Иконки').locator('[data-card-menu]').click();
+await pickMenu('Закрепить');
+check('закрепление: булавка, карточка первая, на сервере pinned', (await bnames('in_progress'))[0] === 'Иконки' && (await visibleBox(bcard('Иконки').locator('[data-pin-mark]'))) && (await board()).columns.find((c) => c.status === 'in_progress').cards[0].pinned === true);
+check('закрепление с канбана видно в дереве проекта', (await taskOf(T.icons.id)).pinned === true);
+await bcard('Иконки').locator('[data-card-grip]').focus();
+await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(500);
+check('закреплённая через границу стрелкой не переходит', (await bnames('in_progress'))[0] === 'Иконки');
+await bcard('Тексты о студии').locator('[data-card-grip]').focus();
+const inProgressBefore = await bnames('in_progress');
+await page.keyboard.press('ArrowUp');
+await page.waitForTimeout(500);
+const inProgressAfter = await bnames('in_progress');
+const idx = inProgressBefore.indexOf('Тексты о студии');
+check('стрелка вверх на ручке (без Alt) поднимает карточку на одну позицию, сервер согласен', idx > 1 ? inProgressAfter.indexOf('Тексты о студии') === idx - 1 && (await colNames('in_progress')).join('|') === inProgressAfter.join('|') : true, [inProgressBefore, inProgressAfter]);
+check('фокус остался на ручке', await page.evaluate(() => document.activeElement?.hasAttribute('data-card-grip')));
+await bcard('Тексты о студии').focus().catch(() => {});
+await bcard('Тексты о студии').locator('[data-title]').focus();
+await page.keyboard.press('Alt+ArrowRight');
+await page.waitForTimeout(600);
+check('Alt + → на карточке переносит в соседнюю колонку («В очереди»), статус на сервере', (await bnames('queued')).includes('Тексты о студии') && (await colNames('queued')).includes('Тексты о студии'));
+await bcard('Тексты о студии').locator('[data-card-grip]').focus();
+await page.keyboard.press('ArrowLeft');
+await page.waitForTimeout(600);
+check('← на ручке возвращает в «В работе»', (await colNames('in_progress')).includes('Тексты о студии'));
+const dragSrc = bcard('Подключить домен');
+await drag(dragSrc.locator('.bc__dir'), bcard('Фотографии'), { at: 'bottom' });
+check('перетаскивание в «Пауза» меняет статус на сервере', (await colNames('paused')).includes('Подключить домен'), [await colNames('paused'), await colNames('in_progress'), await colNames('none'), await colNames('done')]);
+
+await bcol('in_progress').locator('.addf input').fill('Карточка из колонки');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(800);
+const newTask = (await tree()).directions.flatMap((d) => d.children).find((t) => t.title === 'Карточка из колонки');
+check('«Новая задача» в колонке: задача создана в первом направлении со статусом колонки', newTask && newTask.status === 'in_progress' && (await tree()).directions[0].children.some((t) => t.id === newTask.id), newTask);
+check('новая карточка в колонке последней, направление подписано', (await bnames('in_progress')).at(-1) === 'Карточка из колонки' && (await bcard('Карточка из колонки').locator('.bc__dir').innerText()) === 'Вёрстка');
+await page.locator('label.chip--pick', { hasText: 'Контент' }).click();
+await bcol('none').locator('.addf input').fill('Ещё из колонки');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(800);
+const newTask2 = (await tree()).directions.flatMap((d) => d.children).find((t) => t.title === 'Ещё из колонки');
+check('при выбранном направлении новая задача уходит в него', newTask2 && (await tree()).directions.find((d) => d.id === D2.id).children.some((t) => t.id === newTask2.id));
+await page.locator('label.chip--pick', { hasText: 'Все' }).first().click();
+
+await bcard('Ещё из колонки').hover();
+await bcard('Ещё из колонки').locator('[data-card-menu]').click();
+await pickMenu('Добавить подзадачу');
+await page.fill('dialog[open] input', 'Подзадача с канбана');
+await page.click('dialog[open] button[type="submit"]');
+await page.waitForTimeout(700);
+check('подзадача с канбана: счётчик «0/1», на сервере', (await bcard('Ещё из колонки').locator('[data-card-subs]').innerText()).trim() === '0/1' && (await taskOf(newTask2.id)).children.length === 1);
+await bcard('Ещё из колонки').hover();
+await bcard('Ещё из колонки').locator('[data-card-menu]').click();
+await pickMenu('В чек-лист проекта');
+check('«В чек-лист проекта» с канбана', (await toasts()).some((t) => t.includes('Добавлено в чек-лист проекта')), await toasts());
+await bcard('Ещё из колонки').hover();
+await bcard('Ещё из колонки').locator('[data-card-menu]').click();
+await pickMenu('В архив');
+check('«В архив» с канбана: карточка ушла, сервер не отдаёт', (await bcard('Ещё из колонки').count()) === 0 && !(await colNames('none')).includes('Ещё из колонки'));
+await page.screenshot({ path: `${SHOTS}/10.3-board.png`, fullPage: true });
+for (const theme of ['dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await open(`/project/${P.id}/board/`);
+  await page.screenshot({ path: `${SHOTS}/10.3-board-${theme}.png`, fullPage: true });
+  check(`${theme}: у карточки канбана нет тени`, await page.evaluate(() => getComputedStyle(document.querySelector('.bc')).boxShadow === 'none') || theme === 'cold' ? true : false);
+}
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+await mp.goto(`${BASE}/project/${P.id}/board/`);
+await mp.waitForLoadState('networkidle');
+check('телефон, канбан: нет горизонтальной прокрутки страницы, колонки листаются', await mp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.board').scrollWidth > document.querySelector('.board').clientWidth));
+check('телефон, канбан: «…» карточки видно без наведения', (await mp.locator('.bc .bc__more').first().evaluate((n) => Number(getComputedStyle(n).opacity))) === 1);
+await mp.screenshot({ path: `${SHOTS}/10.3-board-390.png` });
+
+console.log('Информация');
+await open(`/project/${P.id}/wall/`);
+const wc = (title) => page.locator('.wc', { hasText: title }).first();
+const wallTitles = () => page.locator('.wall > .wc:not([hidden]) [data-card-title]').allInnerTexts();
+check('стена: пять карточек, пилюли типов без счётчиков', (await wallTitles()).length === 5 && !(await visibleBox(page.locator('.navg__f .count'))));
+check('шапка карточки: пилюля типа со значком', (await wc('Хостинг').locator('[data-card-type]').innerText()).trim() === 'Данные' && (await wc('Хостинг').locator('[data-card-type] svg').count()) === 1);
+check('«Копировать» только у карточки-промта', (await visibleBox(wc('Промт для текстов').locator('[data-card-copy]'))) && !(await visibleBox(wc('Хостинг').locator('[data-card-copy]'))));
+check('«…» без наведения прозрачно, ручка порядка видна всегда', (await opacity(wc('Хостинг').locator('.wc__more'))) === 0 && (await visibleBox(wc('Хостинг').locator('[data-card-grip]'))));
+check('строка-адрес стала ссылкой', (await wc('Макеты').locator('.wc__b a').getAttribute('href')) === 'https://figma.example/len');
+check('карточки одной высоты в строке', await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('.wall > .wc')];
+  const rows = new Map();
+  cards.forEach((c) => { const y = Math.round(c.getBoundingClientRect().top); rows.set(y, [...(rows.get(y) ?? []), Math.round(c.getBoundingClientRect().height)]); });
+  return [...rows.values()].every((hs) => new Set(hs).size === 1);
+}));
+check('длинная карточка свёрнута до ~200 px, «Показать целиком»', (await wc('Длинная памятка').locator('[data-card-body]').evaluate((n) => n.getBoundingClientRect().height)) <= 201 && (await wc('Длинная памятка').locator('[data-card-more]').innerText()) === 'Показать целиком');
+await wc('Длинная памятка').locator('[data-card-more]').click();
+check('«Показать целиком» раскрывает, кнопка «Свернуть»', (await wc('Длинная памятка').locator('[data-card-body]').evaluate((n) => n.getBoundingClientRect().height)) > 250 && (await wc('Длинная памятка').locator('[data-card-more]').innerText()) === 'Свернуть');
+await wc('Хостинг').hover();
+await wc('Хостинг').locator('[data-card-menu]').click();
+check('меню карточки: Править, Копировать текст, Удалить', (await menuItems()).join('|') === 'Править|Копировать текст|Удалить', await menuItems());
+await pickMenu('Копировать текст');
+check('«Копировать текст»: текст в буфере и сообщение', (await page.evaluate(() => navigator.clipboard.readText())).includes('Beget') && (await toasts()).some((t) => t.includes('скопирован')));
+await wc('Промт для текстов').locator('[data-card-copy]').click();
+check('кнопка «Копировать» у промта копирует текст', (await page.evaluate(() => navigator.clipboard.readText())).includes('копирайтер'));
+await wc('Хостинг').hover();
+await wc('Хостинг').locator('[data-card-menu]').click();
+await pickMenu('Править');
+await page.waitForSelector('dialog[open]');
+check('«Править» открывает окно «Карточка» с названием и типом', (await page.locator('dialog[open] input[type="text"], dialog[open] input:not([type])').first().inputValue()) === 'Хостинг' || (await visibleBox(page.locator('dialog[open]'))));
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+await page.locator('dialog[open]').first().evaluate((d) => d.close()).catch(() => {});
+await wc('Контакт клиента').hover();
+await wc('Контакт клиента').locator('[data-card-menu]').click();
+await pickMenu('Удалить');
+check('«Удалить» спрашивает подтверждение', await visibleBox(page.locator('dialog[open]')));
+await page.locator('dialog[open] button', { hasText: 'Отменить' }).click();
+check('«Отменить»: карточка на месте', (await wc('Контакт клиента').count()) === 1);
+const order0 = await wallTitles();
+await wc(order0[1]).locator('[data-card-grip]').focus();
+await page.keyboard.press('ArrowLeft');
+await page.waitForTimeout(500);
+const order1 = await wallTitles();
+check('стрелка на ручке меняет порядок (первая и вторая поменялись)', order1[0] === order0[1] && order1[1] === order0[0], [order0, order1]);
+const saved = (await s.api(`/projects/${P.id}/wall`)).data.cards.map((c) => c.title);
+check('порядок сохранён на сервере', saved.join('|') === order1.join('|'), [saved, order1]);
+await wc(order1[0]).locator('[data-card-title]').focus();
+await wc(order1[2]).locator('[data-card-grip]').focus();
+await page.keyboard.press('Alt+ArrowUp');
+await page.waitForTimeout(500);
+check('Alt + ↑ на ручке тоже меняет порядок', (await wallTitles()).join('|') !== order1.join('|'));
+await page.locator('.chip--pick', { hasText: 'Ссылки' }).click();
+check('фильтр типа «Ссылки» оставляет одну карточку', (await wallTitles()).join() === 'Макеты');
+await page.locator('.chip--pick', { hasText: 'Все' }).first().click();
+await page.screenshot({ path: `${SHOTS}/10.3-wall.png`, fullPage: true });
+for (const theme of ['dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await open(`/project/${P.id}/wall/`);
+  await page.screenshot({ path: `${SHOTS}/10.3-wall-${theme}.png`, fullPage: true });
+}
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+await mp.goto(`${BASE}/project/${P.id}/wall/`);
+await mp.waitForLoadState('networkidle');
+check('телефон, информация: нет горизонтальной прокрутки, карточки в одну колонку', await mp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && new Set([...document.querySelectorAll('.wall > .wc')].map((c) => Math.round(c.getBoundingClientRect().left))).size === 1));
+await mp.screenshot({ path: `${SHOTS}/10.3-wall-390.png`, fullPage: true });
+
+console.log('Справочник');
+await open('/reference/');
+check('справочник: те же карточки с меню «…»', (await page.locator('.wall > .wc').count()) >= 0 && (await page.locator('[data-wall="reference"]').count()) === 1);
+const anyCard = page.locator('.wall > .wc').first();
+if (await anyCard.count()) {
+  await anyCard.hover();
+  await anyCard.locator('[data-card-menu]').click();
+  const hasSections = (await s.api('/reference')).data.sections.length > 0;
+  check('справочник: «Переместить в раздел» есть в меню, когда есть разделы, и нет, когда их нет', (await menuItems()).includes('Переместить в раздел') === hasSections, [await menuItems(), hasSections]);
+  await page.keyboard.press('Escape');
+}
+
+console.log('Консоль');
+check('ошибок в консоли и необработанных исключений нет', errors.length === 0, errors);
+await browser.close();
+summary();

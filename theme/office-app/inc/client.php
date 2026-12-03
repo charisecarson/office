@@ -1,6 +1,6 @@
 <?php
 /**
- * Клиентский режим чтения: экраны, строки дерева, заметки и чек-листы без элементов правки.
+ * Клиентский режим чтения: экраны, строки дерева и заметки без элементов правки.
  * Клиенту отдаются только готовые данные: проекты из project_members и заметки с признаком «виден клиенту».
  *
  * @package Office\App
@@ -38,8 +38,11 @@ function office_app_client_screen( string $name, int $id ): array {
 		case 'reference':
 		case 'project-board':
 		case 'project-wall':
-		case 'task-prompts':
+		case 'project-tool':
+		case 'project-files':
 		case 'plan':
+		case 'calendar':
+		case 'projects':
 			return office_app_make_screen( 'forbidden', 'Нет доступа', 403 );
 
 		default:
@@ -99,12 +102,11 @@ function office_app_client_task_screen( int $id ): array {
 		200,
 		'projects',
 		array(
-			'project'    => Office\Core\Projects::get( $row['project_id'] ),
-			'task'       => Office\Core\Nodes::shape( $row ),
-			'path'       => array_map( array( Office\Core\Nodes::class, 'shape' ), Office\Core\Nodes::ancestors( $id, $map ) ),
-			'children'   => Office\Core\Nodes::branch( $id ),
-			'notes'      => Office\Core\Notes::visible_to( Office\Core\Notes::for_node( $id ), $user ),
-			'checklists' => Office\Core\Checklists::for_reader( $id, $user ),
+			'project'  => Office\Core\Projects::get( $row['project_id'] ),
+			'task'     => Office\Core\Nodes::shape( $row ),
+			'path'     => array_map( array( Office\Core\Nodes::class, 'shape' ), Office\Core\Nodes::path( $id, $map ) ),
+			'children' => Office\Core\Nodes::branch( $id ),
+			'notes'    => Office\Core\Notes::visible_to( Office\Core\Notes::for_node( $id ), $user ),
 		)
 	);
 }
@@ -161,43 +163,4 @@ function office_client_note( array $note ): void {
 	echo '<div class="prose">' . $note['view'] . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
 	printf( '<p class="note__meta">%s</p>', esc_html( 'Изменена ' . office_when( $note['updated_at'] ) ) );
 	echo '</div></article>';
-}
-
-/**
- * Чек-лист в режиме чтения: пункты без правки, ссылка на заметку — только если заметка видна клиенту.
- *
- * @param array<string,mixed> $checklist Чек-лист с пунктами.
- */
-function office_client_checklist( array $checklist ): void {
-	$id    = (int) $checklist['id'];
-	$total = count( $checklist['items'] );
-	$done  = count( array_filter( $checklist['items'], static fn( $i ) => $i['done'] ) );
-	printf( '<section class="block" aria-labelledby="cl-title-%1$d">', (int) $id );
-	echo '<div class="block__head">';
-	printf( '<h2 class="section-title" id="cl-title-%d">%s</h2>', (int) $id, esc_html( (string) $checklist['title'] ) );
-	printf( '<span class="block__meta">%s</span>', $total ? esc_html( $done . ' из ' . $total ) : '' );
-	echo '</div>';
-	printf(
-		'<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="%d" aria-valuenow="%d" aria-label="Выполнено пунктов"><span class="progress__bar" style="width:%s%%"></span></div>',
-		(int) $total,
-		(int) $done,
-		esc_attr( $total ? number_format( $done / $total * 100, 2, '.', '' ) : '0' )
-	);
-	echo '<ul>';
-	foreach ( $checklist['items'] as $item ) {
-		echo '<li class="row">';
-		printf( '<input class="check" type="checkbox" disabled aria-label="%s"%s>', esc_attr( (string) $item['text'] ), ! empty( $item['done'] ) ? ' checked' : '' );
-		printf( '<span class="row__text"%s>%s</span>', ! empty( $item['done'] ) ? ' data-done' : '', esc_html( (string) $item['text'] ) );
-		if ( $item['note_id'] ) {
-			printf(
-				'<a class="row__link" href="#note-%d" aria-label="%s" title="%s">%s</a>',
-				(int) $item['note_id'],
-				esc_attr( 'Открыть пост «' . (string) $item['note_title'] . '»' ),
-				esc_attr( 'Пост «' . (string) $item['note_title'] . '»' ),
-				office_icon( 'note', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			);
-		}
-		echo '</li>';
-	}
-	echo '</ul></section>';
 }

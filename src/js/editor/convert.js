@@ -1,5 +1,6 @@
 import { Editor } from '@tiptap/core';
 import { createExtensions } from './schema.js';
+import { normalizeMdTables } from './table-paste.js';
 
 let editor = null;
 
@@ -30,7 +31,7 @@ function normalize(md) {
  */
 export function noteFromMarkdown(md) {
   editor ??= new Editor({ element: document.createElement('div'), extensions: createExtensions(), content: '' });
-  editor.commands.setContent(normalize(md), { contentType: 'markdown', emitUpdate: false });
+  editor.commands.setContent(normalizeMdTables(normalize(md)), { contentType: 'markdown', emitUpdate: false });
   return { html: editor.getHTML(), md: editor.getMarkdown() };
 }
 

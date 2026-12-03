@@ -13,7 +13,7 @@ use Office\Core\Importer;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * GET /export/{id}?mode=structure|full, POST /import.
+ * GET /export/{id}?mode=content|full, POST /import.
  */
 final class Exchange extends Base {
 
@@ -33,7 +33,7 @@ final class Exchange extends Base {
 					'mode' => array(
 						'type'    => 'string',
 						'enum'    => Exporter::MODES,
-						'default' => 'structure',
+						'default' => 'content',
 					),
 				),
 			)

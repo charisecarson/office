@@ -43,6 +43,8 @@ define( 'WP_DEBUG', true );
 define( 'WP_DEBUG_LOG', '$STAND/debug.log' );
 define( 'WP_DEBUG_DISPLAY', false );
 define( 'DISALLOW_FILE_EDIT', true );
+// Только стенд: тестовая страница-инструмент «Пустышка» (в релизе флага нет).
+define( 'OFFICE_DEV_TOOLS', true );
 define( 'WP_HOME', 'http://127.0.0.1:$PORT' );
 define( 'WP_SITEURL', 'http://127.0.0.1:$PORT' );
 if ( ! defined( 'ABSPATH' ) ) { define( 'ABSPATH', __DIR__ . '/' ); }

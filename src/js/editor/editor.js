@@ -1,13 +1,19 @@
-import { Editor } from '@tiptap/core';
+import { Editor, createDocument } from '@tiptap/core';
 import { createExtensions } from './schema.js';
+import { cleanHtml, htmlText, bareText, prettyHtml, MAX_HTML, CELL_BG } from './clean.js';
+import { createVoice, speechApi, joinFragment, errorInfo, micEnv } from './voice.js';
+import { voicePlugin, voiceKey } from './voice-plugin.js';
+import { mergeWith, splitVertical, splitHorizontal, inHeaderRow } from './table.js';
 import { api } from '../api.js';
 import { toast } from '../toast.js';
 import { el, icon } from '../text.js';
-import { inputDialog, infoDialog, button } from '../dialog.js';
+import { inputDialog, infoDialog, button, choose, customDialog } from '../dialog.js';
+
+export const CELL_BG_NAMES = { grey: 'Серый', yellow: 'Жёлтый', sand: 'Песочный', red: 'Красный', green: 'Зелёный', teal: 'Бирюзовый', blue: 'Синий', violet: 'Фиолетовый' };
 
 const MAX_UPLOAD = 20 * 1024 * 1024;
 
-function tool(name, label, tip, run, { active, text, blockOnly } = {}) {
+function tool(name, label, tip, run, { active, text, blockOnly, glyph } = {}) {
   const b = el('button', text ? 'tool tool--text' : 'tool');
   b.type = 'button';
   b.dataset.tool = name;
@@ -16,7 +22,7 @@ function tool(name, label, tip, run, { active, text, blockOnly } = {}) {
     b.append(document.createTextNode(label));
   } else {
     b.setAttribute('aria-label', label);
-    b.append(icon(name));
+    b.append(icon(glyph ?? name));
   }
   b.dataset.tip = tip || label;
   if (blockOnly) b.dataset.blockOnly = '';
@@ -33,7 +39,7 @@ function gap() {
 function normalizeUrl(raw) {
   const value = raw.trim();
   if (!value) return '';
-  if (/^(https?:|mailto:)/i.test(value)) return value;
+  if (/^(https?:|mailto:|tel:)/i.test(value)) return value;
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return `mailto:${value}`;
   return `https://${value}`;
@@ -43,11 +49,15 @@ function normalizeUrl(raw) {
  * Монтирует редактор в host: панель, таблица, тело.
  * opts: nodeId, html, onChange(), onSubmit(); images: false — без изображений (справочник: у него нет файлов);
  * where: ['задачи', 'задаче'] — чьи файлы показывает окно выбора изображения; minimal: true — для комментариев: без выделения,
- * линии, картинок, таблицы, сворачиваемого блока и промта; label — подпись поля для чтения с экрана.
+ * линии, картинок, таблицы, сворачиваемого блока, промта, галочек и исходного кода; label — подпись поля для чтения с экрана;
+ * light: true — для «Общего списка»: абзацы, списки, галочки, ссылки, выделение; панель короткая и ставится в opts.toolbarHost
+ * (если он есть), без таблицы, картинок, промтов, сворачиваемых блоков и исходного кода; voice: true добавляет к лёгкой панели
+ * голосовой ввод (без параметра его нет ни у лёгкого, ни у минимального вида); prompt: true добавляет к лёгкому виду блок промта.
  */
 export function mountEditor(host, opts) {
   const minimal = opts.minimal === true;
-  const images = opts.images !== false && !minimal;
+  const light = opts.light === true;
+  const images = opts.images !== false && !minimal && !light;
   const [whereOf, whereIn] = opts.where ?? ['задачи', 'задаче'];
   const toolbar = el('div', 'toolbar');
   toolbar.setAttribute('role', 'toolbar');
@@ -57,7 +67,16 @@ export function mountEditor(host, opts) {
   tableTools.setAttribute('aria-label', 'Таблица');
   tableTools.hidden = true;
   const body = el('div', 'editor__body prose');
-  host.append(toolbar, tableTools, body);
+  const code = el('textarea', 'editor__source');
+  code.hidden = true;
+  code.spellcheck = false;
+  code.setAttribute('aria-label', 'Исходный код (HTML)');
+  if (light) {
+    (opts.toolbarHost ?? host).append(toolbar);
+    host.append(body);
+  } else {
+    host.append(toolbar, tableTools, body, code);
+  }
 
   let editor;
   const chain = () => editor.chain().focus();
@@ -162,6 +181,9 @@ export function mountEditor(host, opts) {
   const styleLabel = el('span', '', 'Абзац');
   styleSummary.append(styleLabel, icon('chev-down', 'icon--sm'));
   styleSummary.dataset.tip = 'Стиль текста';
+  styleSummary.addEventListener('click', (e) => {
+    if (styleSummary.hasAttribute('aria-disabled')) e.preventDefault();
+  });
   const styleList = el('div', 'menu__list');
   const styles = [
     ['Абзац', () => chain().setParagraph().run(), () => editor.isActive('paragraph')],
@@ -184,6 +206,56 @@ export function mountEditor(host, opts) {
     if (!styleMenu.contains(e.target)) styleMenu.open = false;
   });
 
+  // Голосовой ввод: только в полном редакторе и только если браузер умеет распознавать речь.
+  const Recognition = minimal || (light && opts.voice !== true) ? null : speechApi();
+  const voiceTool = Recognition
+    ? tool('voice', 'Голосовой ввод', 'Голосовой ввод. Распознавание выполняет браузер', () => toggleVoice(), { active: () => voice?.active === true, glyph: 'mic' })
+    : null;
+  const voiceDot = el('span', 'voice-dot');
+  voiceDot.hidden = true;
+  voiceDot.setAttribute('aria-hidden', 'true');
+  voiceDot.append(el('i', 'voice-dot__pulse'), document.createTextNode('Говорите…'));
+  const voiceLive = el('span', 'sr');
+  voiceLive.setAttribute('role', 'status');
+  voiceLive.setAttribute('aria-live', 'polite');
+  let voice = null;
+  const setInterim = (text) => {
+    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(voiceKey, text).setMeta('addToHistory', false));
+  };
+  const stopVoice = () => voice?.stop();
+  const toggleVoice = () => {
+    if (!voice) {
+      voice = createVoice({
+        Recognition,
+        onFinal: (text) => {
+          if (source !== null || editor.isDestroyed) return;
+          const { $from } = editor.state.selection;
+          const before = $from.parent.textBetween(0, $from.parentOffset, '\n', ' ');
+          const piece = joinFragment(before, text, { code: $from.parent.type.spec.code === true });
+          if (piece) editor.commands.insertContent({ type: 'text', text: piece });
+        },
+        onInterim: (text) => setInterim(text),
+        onState: (on) => {
+          voiceDot.hidden = !on;
+          voiceLive.textContent = on ? 'Говорите… Идёт запись голоса' : 'Запись остановлена';
+          syncToolbar();
+        },
+        onError: async (code) => {
+          const info = errorInfo(code, code === 'not-allowed' ? await micEnv() : {});
+          if (info) toast(info.text, 'error', null, { sticky: code !== 'no-speech', code: info.code });
+        },
+      });
+    }
+    if (voice.active) voice.stop();
+    else if (source === null) voice.start();
+  };
+  host.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !voice?.active) return;
+    e.preventDefault();
+    e.stopPropagation();
+    voice.stop();
+  });
+
   const tools = [
     tool('bold', 'Жирный', 'Жирный, Ctrl+B', () => chain().toggleBold().run(), { active: () => editor.isActive('bold') }),
     tool('italic', 'Курсив', 'Курсив, Ctrl+I', () => chain().toggleItalic().run(), { active: () => editor.isActive('italic') }),
@@ -192,8 +264,9 @@ export function mountEditor(host, opts) {
     tool('code', 'Код в строке', 'Код в строке', () => chain().toggleCode().run(), { active: () => editor.isActive('code') }),
     tool('link', 'Ссылка', 'Ссылка, Ctrl+K', editLink, { active: () => editor.isActive('link') }),
     gap(),
-    tool('list', 'Список', 'Список', () => chain().toggleBulletList().run(), { active: () => editor.isActive('bulletList'), blockOnly: true }),
-    tool('list-ol', 'Нумерованный список', 'Нумерованный список', () => chain().toggleOrderedList().run(), { active: () => editor.isActive('orderedList'), blockOnly: true }),
+    tool('list', 'Список', 'Список', () => chain().toggleBulletList().run(), { active: () => editor.isActive('bulletList') }),
+    tool('list-ol', 'Нумерованный список', 'Нумерованный список', () => chain().toggleOrderedList().run(), { active: () => editor.isActive('orderedList') }),
+    ...(minimal ? [] : [tool('checks', 'Список с галочками', 'Список с галочками', () => chain().toggleTaskList().run(), { active: () => editor.isActive('taskList'), blockOnly: true })]),
     tool('quote', 'Цитата', 'Цитата', () => chain().toggleBlockquote().run(), { active: () => editor.isActive('blockquote'), blockOnly: true }),
     tool('codeblock', 'Блок кода', 'Блок кода', () => chain().toggleCodeBlock().run(), { active: () => editor.isActive('codeBlock'), blockOnly: true }),
     ...(minimal ? [] : [tool('hr', 'Линия', 'Линия', () => chain().setHorizontalRule().run(), { blockOnly: true })]),
@@ -212,25 +285,175 @@ export function mountEditor(host, opts) {
     }, { text: true, blockOnly: true, active: () => editor.isActive('details') }),
     tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') }),
   );
-  toolbar.append(styleMenu, gap(), ...tools, ...(minimal ? [] : [blocks]));
-
-  const tableButtons = [
-    ['row-add', 'Добавить строку', () => chain().addRowAfter().run()],
-    ['col-add', 'Добавить столбец', () => chain().addColumnAfter().run()],
+  const sourceTool = tool('source', 'Исходный код (HTML)', 'Исходный код (HTML)', () => toggleSource(), { active: () => source !== null });
+  sourceTool.replaceChildren(document.createTextNode('HTML'));
+  const lightTools = [
+    tool('bold', 'Жирный', 'Жирный, Ctrl+B', () => chain().toggleBold().run(), { active: () => editor.isActive('bold') }),
+    tool('italic', 'Курсив', 'Курсив, Ctrl+I', () => chain().toggleItalic().run(), { active: () => editor.isActive('italic') }),
+    tool('mark', 'Выделение', 'Выделение', () => chain().toggleHighlight().run(), { active: () => editor.isActive('highlight') }),
+    tool('link', 'Ссылка', 'Ссылка, Ctrl+K', editLink, { active: () => editor.isActive('link') }),
+    gap(),
+    tool('checks', 'Список с галочками', 'Список с галочками', () => chain().toggleTaskList().run(), { active: () => editor.isActive('taskList') }),
+    tool('list', 'Список', 'Список', () => chain().toggleBulletList().run(), { active: () => editor.isActive('bulletList') }),
+    tool('list-ol', 'Нумерованный список', 'Нумерованный список', () => chain().toggleOrderedList().run(), { active: () => editor.isActive('orderedList') }),
+    ...(opts.prompt === true ? [gap(), tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') })] : []),
   ];
-  tableButtons.forEach(([name, label, run]) => {
-    const b = tool(name, label, label, run);
-    tableTools.append(b);
+  // Микрофон — последний в панели; надпись «Говорите…» лежит поверх (position: absolute) и остальные кнопки не сдвигает.
+  const voiceGroup = voiceTool ? el('span', 'toolbar__voice') : null;
+  voiceGroup?.append(voiceTool, voiceDot, voiceLive);
+  if (light) toolbar.append(...lightTools, ...(voiceGroup ? [gap(), voiceGroup] : []));
+  else toolbar.append(styleMenu, gap(), ...tools, ...(minimal ? [] : [blocks, sourceTool]), ...(voiceGroup ? [gap(), voiceGroup] : []));
+
+  const menus = [];
+  const closeMenus = (except = null) => menus.forEach((m) => {
+    if (m !== except) m.open = false;
   });
-  tableTools.append(gap());
-  [['Удалить строку', () => chain().deleteRow().run()], ['Удалить столбец', () => chain().deleteColumn().run()]].forEach(([label, run]) => {
-    const b = el('button', 'tool tool--text', label);
-    b.type = 'button';
-    b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', run);
-    tableTools.append(b);
+  const tableMenu = (name, label, items) => {
+    const menu = el('details', 'menu');
+    menu.dataset.tool = name;
+    const summary = el('summary', 'tool tool--text');
+    summary.append(document.createTextNode(label), icon('chev-down', 'icon--sm'));
+    const list = el('div', 'menu__list');
+    const buttons = items.map(([key, text, run, can]) => {
+      const item = el('button', 'menu__item', text);
+      item.type = 'button';
+      item.dataset.tool = key;
+      item.addEventListener('mousedown', (e) => e.preventDefault());
+      item.addEventListener('click', () => {
+        menu.open = false;
+        run();
+      });
+      list.append(item);
+      return [item, can];
+    });
+    const refresh = () => buttons.forEach(([item, test]) => {
+      item.disabled = test ? !test() : false;
+    });
+    summary.addEventListener('click', refresh);
+    menu.addEventListener('toggle', () => {
+      if (!menu.open) return;
+      closeMenus(menu);
+      refresh();
+    });
+    menu.append(summary, list);
+    menus.push(menu);
+    return menu;
+  };
+  const can = (command) => () => command(editor.state);
+  const runCommand = (command, fail) => () => {
+    if (!command(editor.state, editor.view.dispatch)) toast(fail, 'error');
+    editor.commands.focus();
+  };
+  tableTools.append(
+    tableMenu('table-row', 'Строка', [
+      ['row-above', 'Вставить строку выше', () => chain().addRowBefore().run()],
+      ['row-below', 'Вставить строку ниже', () => chain().addRowAfter().run()],
+      ['row-del', 'Удалить строку', () => chain().deleteRow().run()],
+    ]),
+    tableMenu('table-col', 'Столбец', [
+      ['col-left', 'Вставить столбец слева', () => chain().addColumnBefore().run()],
+      ['col-right', 'Вставить столбец справа', () => chain().addColumnAfter().run()],
+      ['col-del', 'Удалить столбец', () => chain().deleteColumn().run()],
+    ]),
+    tableMenu('table-cell', 'Ячейка', [
+      ['merge-right', 'Объединить с правой', runCommand(mergeWith('right'), 'Справа нет ячейки той же высоты.'), can(mergeWith('right'))],
+      ['merge-down', 'Объединить с нижней', runCommand(mergeWith('down'), 'Снизу нет ячейки той же ширины.'), can(mergeWith('down'))],
+      ['split-h', 'Разделить по горизонтали', runCommand(splitHorizontal(), 'Ячейку не удалось разделить.')],
+      ['split-v', 'Разделить по вертикали', runCommand(splitVertical(), 'Ячейку не удалось разделить.')],
+      ['cell-props', 'Свойства ячейки…', () => cellProps()],
+    ]),
+    tableMenu('table-table', 'Таблица', [
+      ['table-props', 'Свойства таблицы…', () => tableProps()],
+      ['table-del', 'Удалить таблицу', () => chain().deleteTable().run()],
+    ]),
+  );
+  document.addEventListener('click', (e) => {
+    if (!tableTools.contains(e.target)) closeMenus();
   });
-  tableTools.append(gap(), tool('trash', 'Удалить таблицу', 'Удалить таблицу', () => chain().deleteTable().run()));
+
+  const pick = (name, value, label, checked, swatch = null) => {
+    const wrap = el('label', 'chip chip--pick');
+    const input = el('input', 'sr');
+    input.type = 'radio';
+    input.name = name;
+    input.value = value;
+    input.checked = checked;
+    wrap.append(input);
+    if (swatch !== null) {
+      const dot = el('span', 'swatch');
+      if (swatch) dot.dataset.bg = swatch;
+      wrap.append(dot);
+    }
+    wrap.append(document.createTextNode(label));
+    return wrap;
+  };
+  const fieldset = (legend, kids) => {
+    const box = el('fieldset', 'field');
+    box.append(el('legend', 'field__label', legend));
+    const row = el('div', 'picks');
+    row.append(...kids);
+    box.append(row);
+    return box;
+  };
+  const formDialog = (title, fill, apply) => {
+    closeMenus();
+    const { dialog, form, body: box, foot } = customDialog(title);
+    dialog.classList.add('dialog--table');
+    fill(box);
+    const cancel = button('Отменить');
+    const submit = button('Применить', 'primary', 'submit');
+    foot.append(cancel, submit);
+    cancel.addEventListener('click', () => dialog.close());
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      apply(new FormData(form));
+      dialog.close();
+    });
+    dialog.addEventListener('close', () => editor.commands.focus());
+    dialog.showModal();
+    submit.focus();
+  };
+  const cellProps = () => {
+    const attrs = editor.getAttributes(editor.isActive('tableHeader') ? 'tableHeader' : 'tableCell');
+    formDialog('Свойства ячейки', (box) => {
+      box.append(
+        fieldset('Выравнивание текста', [
+          pick('align', '', 'По левому краю', !attrs.align || attrs.align === 'left'),
+          pick('align', 'center', 'По центру', attrs.align === 'center'),
+          pick('align', 'right', 'По правому краю', attrs.align === 'right'),
+        ]),
+        fieldset('Цвет фона', [
+          pick('bg', '', 'Без фона', !attrs.background, ''),
+          ...CELL_BG.map((key) => pick('bg', key, CELL_BG_NAMES[key], attrs.background === key, key)),
+        ]),
+      );
+    }, (data) => {
+      chain().setCellAttribute('align', data.get('align') || null).setCellAttribute('background', data.get('bg') || null).run();
+    });
+  };
+  const tableProps = () => {
+    const header = inHeaderRow(editor.state);
+    formDialog('Свойства таблицы', (box) => {
+      const row = el('label', 'check-row');
+      const input = el('input', 'check');
+      input.type = 'checkbox';
+      input.name = 'header';
+      input.checked = header;
+      row.append(input, el('span', '', 'Первая строка — заголовки столбцов'));
+      box.append(row, el('p', 'dialog__text', 'Таблица всегда во всю ширину поста.'));
+    }, (data) => {
+      if (Boolean(data.get('header')) !== header) chain().toggleHeaderRow().run();
+    });
+  };
+
+  let source = null;
+
+  // Backspace в пустом пункте с галочкой убирает галочку: пункт становится абзацем.
+  const removeEmptyCheck = () => {
+    const { selection } = editor.state;
+    if (!selection.empty || !editor.isActive('taskItem') || selection.$from.parent.content.size > 0) return false;
+    return editor.commands.liftListItem('taskItem');
+  };
 
   const syncToolbar = () => {
     const all = [...toolbar.querySelectorAll('[data-tool]')];
@@ -240,19 +463,109 @@ export function mountEditor(host, opts) {
     const current = styles.find(([, , test]) => test());
     styleLabel.textContent = current ? current[0] : 'Абзац';
     const inTable = editor.isActive('table');
-    tableTools.hidden = !inTable;
-    toolbar.querySelectorAll('[data-block-only]').forEach((b) => {
-      b.disabled = inTable;
+    tableTools.hidden = !inTable || source !== null;
+    if (tableTools.hidden) closeMenus();
+    all.forEach((b) => {
+      if (b !== sourceTool) b.disabled = source !== null || (inTable && 'blockOnly' in b.dataset);
+    });
+    styleSummary.toggleAttribute('aria-disabled', source !== null);
+    if (source !== null && voice?.active) voice.stop();
+  };
+
+  // Режим «Исходный код»: поле с HTML вместо редактора. Возврат проверяет код той же очисткой, что у сервера:
+  // если что-то пришлось бы убрать или текст не помещается в редактор, код остаётся как есть и показывается сообщение.
+  const showSource = (text, initial = text) => {
+    source = { initial };
+    code.value = text;
+    body.hidden = true;
+    code.hidden = false;
+    styleMenu.open = false;
+    syncToolbar();
+  };
+  const hideSource = () => {
+    source = null;
+    code.hidden = true;
+    body.hidden = false;
+    syncToolbar();
+  };
+  const enterSource = () => {
+    const text = prettyHtml(cleanHtml(editor.getHTML()).html);
+    showSource(text);
+    code.focus();
+    code.setSelectionRange(0, 0);
+    code.scrollTop = 0;
+  };
+  const check = (text) => {
+    if (text.length > MAX_HTML) return { fatal: 'Код длиннее миллиона знаков: столько в пост не помещается.' };
+    const { html, removed } = cleanHtml(text);
+    let doc;
+    try {
+      doc = createDocument(html, editor.schema);
+    } catch {
+      return { fatal: 'Код не удалось разобрать.' };
+    }
+    if (bareText(doc.textContent) !== htmlText(html)) {
+      return { fatal: 'Часть текста пропала бы: она стоит там, где редактор текст не держит (например, абзац внутри блока промта рядом с <pre>).', removed };
+    }
+    return { html, removed };
+  };
+  const leaveSource = async () => {
+    if (source === null) return true;
+    if (code.value === source.initial) {
+      hideSource();
+      return true;
+    }
+    const result = check(code.value);
+    if (!result.fatal && !result.removed.length) {
+      editor.commands.setContent(result.html, { emitUpdate: true });
+      hideSource();
+      return true;
+    }
+    const list = el('ul', 'dialog__list');
+    (result.removed ?? []).forEach((r) => list.append(el('li', '', r)));
+    const text = result.fatal ?? 'В коде есть то, чего пост не хранит. Это будет убрано:';
+    const choice = await choose({
+      title: 'Код не применён',
+      text: result.fatal && result.removed?.length ? `${text} Кроме того, будет убрано:` : text,
+      content: list.childElementCount ? list : null,
+      choices: [
+        { label: 'Вернуться к коду', value: 'stay', kind: result.fatal ? 'primary' : 'ghost' },
+        ...(result.fatal ? [] : [{ label: 'Убрать и применить', value: 'apply', kind: 'primary' }]),
+      ],
+    });
+    if (choice === 'apply') {
+      editor.commands.setContent(result.html, { emitUpdate: true });
+      hideSource();
+      return true;
+    }
+    code.focus();
+    return false;
+  };
+  const toggleSource = () => {
+    if (source === null) enterSource();
+    else leaveSource().then((ok) => {
+      if (ok) editor.commands.focus();
     });
   };
+  code.addEventListener('input', () => opts.onChange?.());
+  code.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      opts.onSubmit?.();
+    }
+  });
 
   editor = new Editor({
     element: body,
-    extensions: createExtensions({ nodeViews: true }),
+    extensions: createExtensions({ nodeViews: true, light, minimal, prompt: opts.prompt === true }),
     content: opts.html || '',
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': opts.label ?? 'Текст поста', spellcheck: 'false' },
       handleKeyDown: (_view, event) => {
+        if (light && event.key === 'Backspace' && !event.ctrlKey && !event.metaKey && !event.altKey && removeEmptyCheck()) {
+          event.preventDefault();
+          return true;
+        }
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
           event.preventDefault();
           opts.onSubmit?.();
@@ -283,15 +596,44 @@ export function mountEditor(host, opts) {
     onTransaction: syncToolbar,
     onUpdate: () => opts.onChange?.(),
   });
+  editor.registerPlugin(voicePlugin());
   syncToolbar();
 
   return {
-    html: () => editor.getHTML(),
+    // В режиме кода, пока его правят, html() — сам код: по нему видно, что пост изменён, и он уходит в черновик.
+    html: () => (source !== null && code.value !== source.initial ? code.value : editor.getHTML()),
     markdown: () => editor.getMarkdown(),
     isEmpty: () => editor.isEmpty,
-    setHtml: (html) => editor.commands.setContent(html || '', { emitUpdate: true }),
-    focus: (end = false) => editor.commands.focus(end ? 'end' : 'start'),
-    destroy: () => editor.destroy(),
+    // «Общий список»: сколько пунктов с галочками и сколько из них отмечено.
+    checks: () => {
+      let done = 0;
+      let total = 0;
+      editor.state.doc.descendants((node) => {
+        if (node.type.name === 'taskItem') {
+          total += 1;
+          if (node.attrs.checked) done += 1;
+        }
+      });
+      return { done, total };
+    },
+    setHtml: (html) => {
+      if (source !== null) hideSource();
+      editor.commands.setContent(html || '', { emitUpdate: true });
+    },
+    // Код из черновика: открывается в режиме кода без проверки, проверка — при возврате.
+    setSource: (text) => {
+      if (source === null) enterSource();
+      code.value = String(text ?? '');
+      opts.onChange?.();
+    },
+    source: () => (source !== null && code.value !== source.initial ? code.value : null),
+    leaveSource,
+    focus: (end = false) => (source !== null ? code.focus() : editor.commands.focus(end ? 'end' : 'start')),
+    stopVoice,
+    destroy: () => {
+      stopVoice();
+      editor.destroy();
+    },
   };
 }
 

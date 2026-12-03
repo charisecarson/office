@@ -37,4 +37,18 @@ final class Text {
 	public static function length( string $value ): int {
 		return mb_strlen( $value, 'UTF-8' );
 	}
+
+	/**
+	 * Имя человека в подписях (посты, комментарии, письма): имя пользователя, а при пустом — отображаемое имя. Псевдоним
+	 * (никнейм) здесь не используется: он нужен только приветствию на главной.
+	 *
+	 * @param \WP_User|false|null $user Пользователь.
+	 */
+	public static function person( $user ): string {
+		if ( ! $user instanceof \WP_User ) {
+			return '';
+		}
+		$name = self::line( (string) $user->first_name );
+		return '' !== $name ? $name : self::line( (string) $user->display_name );
+	}
 }

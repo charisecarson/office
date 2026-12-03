@@ -21,12 +21,16 @@ foreach ( $office_wall['sections'] ?? array() as $office_s ) {
 	);
 }
 $office_sections = (string) wp_json_encode( $office_list, JSON_UNESCAPED_UNICODE );
-$office_filters  = static function () use ( $office_wall, $office_is_wall ): void {
+$office_filters  = static function () use ( $office_wall, $office_is_wall, $office_project ): void {
 	office_wall_filters( $office_wall, $office_is_wall );
+	if ( $office_is_wall && $office_project ) {
+		echo '<div class="filters__end">';
+		office_io_button( 'project', (int) $office_project['id'] );
+		echo '</div>';
+	}
 };
 ?>
-<main class="main main--soft<?php echo $office_is_wall ? ' main--board' : ''; ?>" id="main" data-wall="<?php echo esc_attr( $office_scope ); ?>"<?php echo $office_is_wall ? ' data-project="' . (int) $office_project['id'] . '"' : ' data-sections="' . esc_attr( $office_sections ) . '"'; ?>>
-	<div class="page page--wide">
+<main class="main<?php echo $office_is_wall ? '' : ' main--soft'; ?>" id="main" data-wall="<?php echo esc_attr( $office_scope ); ?>"<?php echo $office_is_wall ? ' data-project="' . (int) $office_project['id'] . '"' : ' data-sections="' . esc_attr( $office_sections ) . '"'; ?>>
 
 		<?php if ( $office_is_wall ) : ?>
 			<?php
@@ -38,32 +42,51 @@ $office_filters  = static function () use ( $office_wall, $office_is_wall ): voi
 					'tasks'   => (int) $office_project['tasks'],
 					'dirs'    => (int) $office_project['dirs'],
 					'filters' => $office_filters,
+					'actions' => 'office_wall_new_button',
 				)
 			);
 			?>
 		<?php else : ?>
-			<header class="page-head">
-				<div class="page-head__top">
-					<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-				</div>
-				<div class="page-head__title-row">
-					<h1 class="page-title">Справочник</h1>
-				</div>
-				<p class="page-head__meta">Общие карточки для всех проектов: промты, ссылки, контакты, данные.</p>
-				<?php $office_filters(); ?>
+			<?php office_mbar(); ?>
+
+			<div class="pathbar">
+				<nav aria-label="Путь">
+					<ol class="crumbs">
+						<li><a href="<?php echo esc_url( home_url( '/' ) ); ?>">Главная</a></li>
+					</ol>
+				</nav>
+			</div>
+
+			<header class="ttl">
+				<h1 class="page-title">Справочник</h1>
+				<span class="ttl__meta"><span data-wall-stat><?php echo esc_html( office_count( (int) $office_wall['total'], 'карточка', 'карточки', 'карточек' ) ); ?></span> · общие для всех проектов: промты, ссылки, контакты, данные</span>
+				<div class="ttl__a"><?php office_wall_reference_actions(); ?></div>
 			</header>
+
+			<div class="navg navg--ref" role="group" aria-label="Фильтры">
+				<div class="navg__f"><?php $office_filters(); ?></div>
+			</div>
+
+			<div class="page page--wide">
 		<?php endif; ?>
 
 		<p class="empty" data-wall-empty<?php echo $office_wall['total'] ? ' hidden' : ''; ?>>
-			<?php echo $office_is_wall ? 'В информации проекта пока нет карточек: доступы, ссылки, контакты и промты проекта.' : 'В справочнике пока нет карточек: промты, ссылки и данные, которые нужны в любом проекте.'; ?>
-			Добавь первую кнопкой «Новая карточка».
+			<?php echo $office_is_wall ? 'В информации проекта пока нет карточек: доступы, ссылки, контакты и промты проекта. Добавь первую кнопкой «Новая карточка». Заметки к проекту — в колонке справа.' : 'В справочнике пока нет карточек: промты, ссылки и данные, которые нужны в любом проекте. Добавь первую кнопкой «Новая карточка».'; ?>
 		</p>
 
-		<div class="wall" data-wall-grid>
+		<div class="wall<?php echo $office_is_wall ? '' : ' wall--ref'; ?>" data-wall-grid>
 			<?php array_map( 'office_wall_card', $office_wall['cards'] ); ?>
 		</div>
+		<?php if ( ! $office_is_wall ) : ?>
+		<div class="wall__none" data-wall-nomatch hidden>
+			<p>Нет подходящих карточек</p>
+			<button class="sbtn" type="button" data-wall-reset>Сбросить фильтры</button>
+		</div>
+		<?php endif; ?>
 
+	<?php if ( ! $office_is_wall ) : ?>
 	</div>
+	<?php endif; ?>
 </main>
 
 <?php
@@ -72,7 +95,8 @@ if ( $office_is_wall ) {
 		'parts/project-side',
 		array(
 			'project_id' => (int) $office_project['id'],
-			'toggle'     => true,
+			'screen'     => 'board',
+			'blocks'     => $office_project['blocks'] ?? array(),
 		)
 	);
 }

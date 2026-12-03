@@ -51,10 +51,8 @@ test('пример из ТЗ, 8.3: структура, статусы, метк�
   assert.equal(main.children[0].status, 'paused');
   assert.equal(main.children[0].depth, 3);
 
-  assert.equal(main.checklists.length, 1);
-  assert.equal(main.checklists[0].title, 'Блоки');
-  assert.deepEqual(main.checklists[0].items.map((i) => [i.text, i.done, i.noteTitle]), [['Шапка', true, null], ['Форма записи', false, 'Поля формы']]);
-  assert.equal(main.checklists[0].items[1].linked, true);
+  assert.deepEqual(main.checklists, [], 'чек-листы в импорт не входят');
+  assert.ok(warnings.some((w) => /Чек-лист «Блоки» не импортируется \(пунктов: 2\)/.test(w.text)));
 
   assert.equal(main.notes.length, 1);
   assert.equal(main.notes[0].title, 'Поля формы');
@@ -69,8 +67,9 @@ test('пример из ТЗ, 8.3: структура, статусы, метк�
   assert.equal(counts.directions, 1);
   assert.equal(counts.tasks, 4);
   assert.equal(counts.notes, 1);
-  assert.equal(counts.items, 2);
-  assert.deepEqual(warnings, []);
+  assert.equal(counts.items, 0);
+  assert.equal(counts.checklists, 0);
+  assert.equal(warnings.length, 1);
   assert.equal(counts.cards, 1);
   assert.deepEqual(root.cards.map((c) => [c.title, c.type, c.md]), [['Доступы к хостингу', 'data', 'Панель: https://example.com/panel']]);
 });
@@ -149,22 +148,21 @@ test('заголовки внутри ограждённых блоков не �
   assert.match(root.children[0].notes[0].md, /### Задача: внутри блока/);
 });
 
-test('свободный текст под задачей — заметка без заголовка, пункты без заголовка — чек-лист по умолчанию', () => {
-  const { root } = parseMarkdown('### Задача: А\nОписание в одну строку.\n- [ ] первое\n- [x] второе\n\nещё текст', { depth: 1 });
+test('свободный текст под задачей — заметка без заголовка, пункты без заголовка пропускаются с предупреждением', () => {
+  const { root, warnings } = parseMarkdown('### Задача: А\nОписание в одну строку.\n- [ ] первое\n- [x] второе\n\nещё текст', { depth: 1 });
   const task = root.children[0];
   assert.equal(task.notes.length, 1);
   assert.equal(task.notes[0].title, null);
   assert.equal(task.notes[0].md, 'Описание в одну строку.\n\nещё текст');
-  assert.equal(task.checklists[0].title, 'Чек-лист');
-  assert.deepEqual(task.checklists[0].items.map((i) => [i.text, i.done]), [['первое', false], ['второе', true]]);
+  assert.deepEqual(task.checklists, []);
+  assert.ok(warnings.some((w) => /Чек-лист «Чек-лист» не импортируется \(пунктов: 2\)/.test(w.text)));
 });
 
-test('пункты и текст прямо в месте назначения-задаче', () => {
+test('пункты и текст прямо в месте назначения-задаче: текст — пост, пункты пропущены', () => {
   const { root, warnings } = parseMarkdown('Вот список:\n\n- [ ] один\n- [ ] два', { depth: 2 });
-  assert.equal(root.checklists.length, 1);
-  assert.equal(root.checklists[0].items.length, 2);
+  assert.equal(root.checklists.length, 0);
   assert.equal(root.notes.length, 1, 'вступление чата тоже становится заметкой задачи');
-  assert.equal(warnings.length, 0);
+  assert.equal(warnings.length, 1);
 });
 
 test('текст вне заголовков в проекте пропускается с предупреждением', () => {
@@ -192,9 +190,6 @@ test('проверка места назначения: задача прямо 
   r = parseMarkdown('# Проект: П\n## Направление: Н', { depth: 1 });
   assert.ok(r.errors.some((e) => /Проект вставить нельзя/.test(e.text)));
 
-  r = parseMarkdown('#### Чек-лист: Х\n- [ ] а', { depth: 1 });
-  assert.equal(r.errors.length, 1);
-
   r = parseMarkdown('## Заметка: Х\nтекст', { depth: 1 });
   assert.equal(r.errors.length, 1);
 });
@@ -210,7 +205,7 @@ test('задача из экспорта задачи вставляется п�
   const { root } = parseMarkdown('### Задача: Вложенная [В работе]\n#### Чек-лист: Х\n- [ ] а', { depth: 2 });
   assert.equal(root.children[0].depth, 3);
   assert.equal(root.children[0].status, 'in_progress');
-  assert.equal(root.children[0].checklists[0].items.length, 1);
+  assert.deepEqual(root.children[0].checklists, []);
 });
 
 test('у направления нет статуса, заметок и текста', () => {
@@ -219,18 +214,17 @@ test('у направления нет статуса, заметок и тек�
   assert.ok(warnings.length >= 2);
 });
 
-test('ссылка пункта на заметку не найдена: остаётся текстом', () => {
+test('чек-лист задачи пропускается с предупреждением, ссылки на посты не разбираются', () => {
   const { root, warnings } = parseMarkdown('### Задача: А\n#### Чек-лист: Х\n- [ ] Форма → заметка «Нет такой»', { depth: 1 });
-  const item = root.children[0].checklists[0].items[0];
-  assert.equal(item.noteTitle, null);
-  assert.equal(item.text, 'Форма → заметка «Нет такой»');
-  assert.ok(warnings.some((w) => /не найдена/.test(w.text)));
+  assert.deepEqual(root.children[0].checklists, []);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0].text, /Чек-лист «Х» не импортируется \(пунктов: 1\)/);
 });
 
-test('ссылка на уже существующую заметку места назначения', () => {
+test('чек-лист в месте назначения-задаче тоже пропускается', () => {
   const { root, warnings } = parseMarkdown('#### Чек-лист: Х\n- [ ] Форма → заметка «Поля»', { depth: 2, existingNotes: ['Поля'] });
-  assert.equal(root.checklists[0].items[0].noteTitle, 'Поля');
-  assert.deepEqual(warnings, []);
+  assert.deepEqual(root.checklists, []);
+  assert.equal(warnings.length, 1);
 });
 
 test('обёртка из блока кода снимается, вступление не нужно', () => {
@@ -246,12 +240,11 @@ test('другая версия формата — предупреждение'
   assert.ok(warnings.some((w) => /v2/.test(w.text)));
 });
 
-test('пустая заметка и строки вне формата в чек-листе пропускаются с предупреждением', () => {
+test('пустая заметка пропускается с предупреждением, чек-лист с мусорными строками тоже пропущен целиком', () => {
   const { root, warnings } = parseMarkdown('### Задача: А\n#### Заметка: Пустая\n\n#### Чек-лист: Х\n- [ ] ок\nпросто строка\n- обычный пункт', { depth: 1 });
   assert.equal(root.children[0].notes.length, 0);
-  assert.equal(root.children[0].checklists[0].items.length, 1);
-  assert.equal(warnings.filter((w) => /строка пропущена/.test(w.text)).length, 2);
-  assert.ok(warnings.some((w) => /пустая/.test(w.text)));
+  assert.deepEqual(root.children[0].checklists, []);
+  assert.equal(warnings.filter((w) => /не импортируется/.test(w.text)).length, 1);
 });
 
 test('изображения не из файлов приложения — предупреждение', () => {
@@ -394,7 +387,7 @@ test('buildPayload: заметки через переданный перево�
   const task = dir.children[0];
   assert.equal(task.status, 'done');
   assert.deepEqual(task.notes, [{ title: 'Н1', pinned: true, html: '<p>текст</p>', md: 'текст' }]);
-  assert.deepEqual(task.checklists, [{ title: 'Л', items: [{ text: 'п', done: true, note_title: null }] }]);
+  assert.deepEqual(task.checklists, []);
 });
 
 test('слова «Пост», «Информация» и «→ пост» понимаются наравне со старыми', () => {
@@ -405,35 +398,26 @@ test('слова «Пост», «Информация» и «→ пост» по
   const task = root.children[0].children[0];
   assert.equal(task.notes[0].title, 'Поля формы');
   assert.equal(task.notes[0].pinned, true);
-  assert.equal(task.checklists[0].items[0].linked, true);
+  assert.deepEqual(task.checklists, []);
 });
 
-test('несвязанная ссылка остаётся текстом с тем словом, которое написали', () => {
+test('в чек-листе слова «заметка» и «пост» не разбираются: чек-лист пропускается', () => {
   const { root, warnings } = parseMarkdown('### Задача: А\n#### Чек-лист: Х\n- [ ] Форма → пост «Нет такого»');
-  assert.equal(root.children[0].checklists[0].items[0].text, 'Форма → пост «Нет такого»');
-  assert.ok(warnings.some((w) => /пост «Нет такого» в этой задаче не найден,/.test(w.text)));
+  assert.deepEqual(root.children[0].checklists, []);
+  assert.equal(warnings.filter((w) => /не импортируется/.test(w.text)).length, 1);
 });
 
-test('доска промтов: вид, отметки, текст с заголовками и кодом', () => {
+test('старый файл с блоком «Промт:»: раздел пропущен с предупреждением, остальное разобрано', () => {
   const md = [
     '### Задача: Лендинги',
     '',
     '#### Промт: Базовый [общий]',
     'Сделай лендинг.',
-    '',
-    '# Роль',
-    '```html',
-    '#### Пост: не заголовок',
     '```',
-    '\\#### Пост: экранированный заголовок',
-    '',
-    '#### Промт: КПТ, тревога [запущен]',
-    'Женщина, 33–36 лет.',
+    '#### Пост: внутри кода',
+    '```',
     '',
     '#### Промпт: Гламур [частный] [улучшен]',
-    '',
-    '#### Промт: На улучшение [дополнительный]',
-    'Доведи до уровня студии.',
     '',
     '#### Пост: Итог',
     'Текст поста.',
@@ -441,54 +425,56 @@ test('доска промтов: вид, отметки, текст с заго�
   const { root, errors, warnings, counts } = parseMarkdown(md, { depth: 1 });
   assert.deepEqual(errors, []);
   const task = root.children[0];
-  assert.equal(counts.prompts, 4);
-  assert.deepEqual(task.prompts.map((p) => [p.title, p.kind, p.used, p.improved]), [
-    ['Базовый', 'common', false, false],
-    ['КПТ, тревога', 'private', true, false],
-    ['Гламур', 'private', true, true],
-    ['На улучшение', 'extra', false, false],
-  ]);
-  assert.equal(task.prompts[0].text, 'Сделай лендинг.\n\n# Роль\n```html\n#### Пост: не заголовок\n```\n#### Пост: экранированный заголовок');
-  assert.equal(task.notes.length, 1);
-  assert.ok(warnings.some((w) => w.text.includes('«Гламур» нет текста')));
+  assert.equal('prompts' in task, false);
+  assert.equal('prompts' in counts, false);
+  assert.equal(warnings.filter((w) => w.text.includes('Доски промтов больше нет')).length, 2);
+  assert.deepEqual(task.notes.map((n) => n.title), ['Итог']);
 
-  const payload = buildPayload(root, 5, (text) => ({ html: `<p>${text}</p>`, md: text }));
-  assert.deepEqual(payload.content.children[0].prompts[1], { title: 'КПТ, тревога', kind: 'private', text: 'Женщина, 33–36 лет.', used: true, improved: false });
-  assert.equal('prompts' in payload.content, false);
-});
-
-test('доска промтов: только у задачи, название обязательно', () => {
-  const inProject = parseMarkdown('## Направление: А\n\n### Промт: Мимо\nтекст', { depth: 0 });
-  assert.ok(inProject.errors.some((e) => e.text.includes('Доска промтов есть только у задач')));
-  const noTitle = parseMarkdown('#### Промт: [общий]\nтекст', { depth: 2 });
-  assert.ok(noTitle.errors.some((e) => e.text.includes('нет названия')));
-  const direct = parseMarkdown('#### Промт: Прямо в задачу\nтекст', { depth: 2 });
+  const direct = parseMarkdown('## Направление: А\n\n### Промт: Мимо\nтекст', { depth: 0 });
   assert.deepEqual(direct.errors, []);
-  assert.equal(direct.root.prompts[0].kind, 'private');
+  assert.equal(direct.warnings.length, 1);
+  const payload = buildPayload(root, 5, (text) => ({ html: `<p>${text}</p>`, md: text }));
+  assert.equal('prompts' in payload.content.children[0], false);
 });
 
-test('чек-лист проекта: место назначения — проект, у направления нельзя', () => {
+test('чек-лист проекта и направления пропускается: ни ошибки, ни пунктов', () => {
   let r = parseMarkdown('## Чек-лист: Запуск\n- [x] Домен\n- [ ] Метрика', { depth: 0 });
   assert.equal(r.errors.length, 0);
-  assert.equal(r.root.checklists.length, 1);
-  assert.equal(r.root.checklists[0].title, 'Запуск');
-  assert.deepEqual(r.root.checklists[0].items.map((i) => [i.text, i.done]), [['Домен', true], ['Метрика', false]]);
-  assert.equal(r.counts.checklists, 1);
-  assert.equal(r.counts.items, 2);
+  assert.deepEqual(r.root.checklists, []);
+  assert.equal(r.counts.checklists, 0);
+  assert.equal(r.counts.items, 0);
+  assert.match(r.warnings[0].text, /Чек-лист «Запуск» не импортируется \(пунктов: 2\)/);
 
   r = parseMarkdown('# Проект: П\n\n## Чек-лист: Запуск\n- [ ] Домен', { depth: 0 });
   assert.equal(r.errors.length, 0);
-  assert.equal(r.root.checklists.length, 1);
+  assert.deepEqual(r.root.checklists, []);
 
   r = parseMarkdown('### Чек-лист: Х\n- [ ] а', { depth: 1 });
-  assert.equal(r.errors.length, 1);
-  assert.match(r.errors[0].text, /направления чек-листов нет/);
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.warnings.length, 1);
 });
 
-test('чек-лист проекта: ссылка на пост остаётся текстом, даже если пост того же проекта есть', () => {
+test('чек-лист не мешает постам того же проекта', () => {
   const { root, warnings } = parseMarkdown('## Пост: Поля\nтекст\n\n## Чек-лист: Х\n- [ ] Форма → пост «Поля»', { depth: 0 });
-  const item = root.checklists[0].items[0];
-  assert.equal(item.noteTitle, null);
-  assert.equal(item.text, 'Форма → пост «Поля»');
+  assert.deepEqual(root.checklists, []);
+  assert.equal(root.notes.length, 1);
   assert.equal(warnings.length, 1);
+});
+
+test('статусы «В очереди» и «Дедлайн» в хвостовых скобках, прежние слова принимаются', () => {
+  const text = [
+    '### Задача: А [В очереди]',
+    '### Задача: Б [дедлайн] [срочное]',
+    '### Задача: В [ДЕДЛАЙН]',
+    '### Задача: Г [в работе]',
+    '### Задача: Д [Пауза]',
+    '### Задача: Е [Готово]',
+    '### Задача: Ж [без статуса]',
+  ].join('\n');
+  const { root, errors } = parseMarkdown(text, { depth: 1 });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(root.children.map((n) => [n.title, n.status, n.flag]), [
+    ['А', 'queued', 'none'], ['Б', 'deadline', 'urgent'], ['В', 'deadline', 'none'],
+    ['Г', 'in_progress', 'none'], ['Д', 'paused', 'none'], ['Е', 'done', 'none'], ['Ж', 'none', 'none'],
+  ]);
 });

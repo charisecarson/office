@@ -1,0 +1,265 @@
+<?php
+/**
+ * REST: страницы-инструменты проекта.
+ *
+ * @package Office\Core
+ */
+
+namespace Office\Core\Rest;
+
+use Office\Core\Step_Links;
+use Office\Core\Tools as Store;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * GET /projects/{id}/tools, PATCH /projects/{id}/tools/{key}, GET и PATCH /projects/{id}/tools/{key}/values,
+ * GET /projects/{id}/tools/{key}/export, POST /projects/{id}/tools/{key}/import. Всё только для office_manage: клиенту 403.
+ * Запись в архивный проект — 409; страница не из реестра или выключенная в проекте — 404.
+ */
+final class Tools extends Base {
+
+	private const KEY = '(?P<key>[a-z][a-z0-9-]{1,39})';
+
+	/**
+	 * Регистрирует маршруты.
+	 */
+	public function register(): void {
+		$ids  = array( 'id' => self::id_arg() );
+		$base = '/projects/(?P<id>\d+)/tools/' . self::KEY;
+
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/tools',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'index' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => $ids,
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			$base,
+			array(
+				'methods'             => 'PATCH',
+				'callback'            => array( $this, 'toggle' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => $ids + array(
+					'enabled' => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			$base . '/values',
+			array(
+				'args' => $ids,
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'values' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+				),
+				array(
+					'methods'             => 'PATCH',
+					'callback'            => array( $this, 'write' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+					'args'                => array(
+						'values' => array(
+							'type'                 => 'object',
+							'required'             => true,
+							'maxProperties'        => Store::BATCH_MAX,
+							'additionalProperties' => array(
+								'type'      => array( 'string', 'null' ),
+								'maxLength' => Store::VALUE_MAX * 2,
+							),
+						),
+					),
+				),
+			)
+		);
+
+		foreach ( array_keys( Step_Links::PAGES ) as $page ) {
+			register_rest_route(
+				self::NS,
+				'/projects/(?P<id>\d+)/tools/' . $page . '/planned',
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => function ( \WP_REST_Request $request ) use ( $page ) {
+						return $this->planned( $request, $page );
+					},
+					'permission_callback' => array( $this, 'can_manage' ),
+					'args'                => $ids,
+				)
+			);
+		}
+
+		register_rest_route(
+			self::NS,
+			$base . '/export',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'export' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => $ids,
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			$base . '/import',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'import' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => $ids + array(
+					'markdown'  => array(
+						'type'      => 'string',
+						'required'  => true,
+						'maxLength' => max( Store::IMPORT_MAX, Store::PAGE_CHARS ) * 2,
+					),
+					'apply'     => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+					'overwrite' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+					'token'     => array(
+						'type'      => 'string',
+						'default'   => '',
+						'maxLength' => 64,
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Страницы реестра и какие включены в проекте.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function index( \WP_REST_Request $request ) {
+		$project = self::project_node( (int) $request['id'], false );
+		return is_wp_error( $project ) ? $project : rest_ensure_response( Store::for_project( $project['id'] ) );
+	}
+
+	/**
+	 * Включает или выключает страницу в проекте.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function toggle( \WP_REST_Request $request ) {
+		$project = self::project_node( (int) $request['id'] );
+		if ( is_wp_error( $project ) ) {
+			return $project;
+		}
+		$result = Store::set_enabled( $project['id'], (string) $request['key'], (bool) $request['enabled'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Значения страницы.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function values( \WP_REST_Request $request ) {
+		$inst = self::inst( $request, false );
+		return is_wp_error( $inst ) ? $inst : rest_ensure_response( Store::values( $inst ) );
+	}
+
+	/**
+	 * Запись значений: ключ => строка или null (удалить).
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function write( \WP_REST_Request $request ) {
+		$inst = self::inst( $request, true );
+		if ( is_wp_error( $inst ) ) {
+			return $inst;
+		}
+		$result = Store::write( $inst, (array) $request['values'], get_current_user_id() );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Шаги «Пути к цели», которые текущий пользователь поставил в календарь.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @param string           $page    Ключ страницы.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function planned( \WP_REST_Request $request, string $page = Step_Links::PAGE ) {
+		$project = self::project_node( (int) $request['id'], false );
+		if ( is_wp_error( $project ) ) {
+			return $project;
+		}
+		if ( ! Store::instance( $project['id'], $page ) ) {
+			return self::not_found( 'Страница не включена в проекте. Обнови страницу.' );
+		}
+		return rest_ensure_response(
+			array(
+				'today' => \Office\Core\Calendar::today(),
+				'steps' => (object) Step_Links::planned( get_current_user_id(), $project['id'], $page ),
+			)
+		);
+	}
+
+	/**
+	 * Выгрузка в Markdown.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function export( \WP_REST_Request $request ) {
+		$inst = self::inst( $request, false );
+		if ( is_wp_error( $inst ) ) {
+			return $inst;
+		}
+		$project = self::project_node( $inst['project_id'], false );
+		return is_wp_error( $project ) ? $project : rest_ensure_response( Store::export( $inst, $project ) );
+	}
+
+	/**
+	 * Импорт Markdown: без apply — предпросмотр, с apply — запись.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function import( \WP_REST_Request $request ) {
+		$apply = (bool) $request['apply'];
+		$inst  = self::inst( $request, $apply );
+		if ( is_wp_error( $inst ) ) {
+			return $inst;
+		}
+		$result = Store::import( $inst, (string) $request['markdown'], $apply, (bool) $request['overwrite'], get_current_user_id(), (string) $request['token'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Включённая страница проекта из запроса.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @param bool             $write   Нужна ли запись (архивный проект — 409).
+	 * @return array{id:int,project_id:int,key:string,page:\Office\Core\Tool_Page}|\WP_Error
+	 */
+	private static function inst( \WP_REST_Request $request, bool $write ) {
+		$project = self::project_node( (int) $request['id'], $write );
+		if ( is_wp_error( $project ) ) {
+			return $project;
+		}
+		$inst = Store::instance( $project['id'], (string) $request['key'] );
+		return $inst ? $inst : self::not_found( 'Страница не включена в проекте. Обнови страницу.' );
+	}
+}

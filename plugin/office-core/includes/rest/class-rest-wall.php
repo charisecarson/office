@@ -80,6 +80,23 @@ final class Wall extends Base {
 
 		register_rest_route(
 			self::NS,
+			'/reference/cards/(?P<id>\d+)/favorite',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'favorite' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'       => self::id_arg(),
+					'favorite' => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/notes/reorder',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -154,6 +171,17 @@ final class Wall extends Base {
 	 */
 	public function move( \WP_REST_Request $request ) {
 		$result = Store::move( (int) $request['id'], (int) $request['section_id'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Отметка «избранное» у карточки справочника.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function favorite( \WP_REST_Request $request ) {
+		$result = Store::favorite( (int) $request['id'], (bool) $request['favorite'] );
 		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 

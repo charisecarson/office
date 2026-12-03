@@ -2,3 +2,16 @@
 @import "./tokens.css";
 @import "./fonts.css";
 @import "./app.css";
+@import "./shell.css";
+@import "./home.css";
+@import "./project.css";
+@import "./checklist.css";
+@import "./task.css";
+@import "./calendar.css";
+@import "./general-list.css";
+@import "./tool.css";
+@import "./goal-path.css";
+@import "./goal-path-plate.css";
+@import "./goal-path-notes.css";
+@import "./wall-page.css";
+@import "./wizard.css";

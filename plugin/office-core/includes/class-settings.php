@@ -22,6 +22,19 @@ final class Settings {
 	public const DEFAULT_LIMITS = array( 360, 360, 360, 360, 360, 0, 0 );
 	public const DAY_MIN        = 1440;
 
+	/** Части блока «Сегодня» и экраны, где он стоит (ТЗ, 11.4): ключ => включено по умолчанию. */
+	public const TODAY_PARTS   = array(
+		'now'    => true,
+		'plan'   => true,
+		'missed' => true,
+	);
+	public const TODAY_SCREENS = array(
+		'project'  => true,
+		'task'     => true,
+		'board'    => true,
+		'projects' => true,
+	);
+
 	/**
 	 * Лимит хостинга в МБ (upload_max_filesize и post_max_size).
 	 */
@@ -62,7 +75,10 @@ final class Settings {
 	/**
 	 * Календарь: лимит минут на каждый день недели (с понедельника; 0 — выходной) и резерв минут в день.
 	 *
-	 * @return array{limits_min:list<int>,reserve_min:int}
+	 * `today_parts` — что показывает блок «Сегодня», `today_screens` — на каких экранах он стоит (`board` — канбан и
+	 * информация проекта), `reminders` — напоминания о начале блока (ТЗ, 11.4).
+	 *
+	 * @return array{limits_min:list<int>,reserve_min:int,today_parts:array<string,bool>,today_screens:array<string,bool>,reminders:bool}
 	 */
 	public static function calendar(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -71,17 +87,27 @@ final class Settings {
 		foreach ( self::DEFAULT_LIMITS as $i => $default ) {
 			$limits[] = isset( $saved['limits_min'][ $i ] ) ? max( 0, min( self::DAY_MIN, (int) $saved['limits_min'][ $i ] ) ) : $default;
 		}
+		$flags = static function ( array $defaults, mixed $stored ): array {
+			$out = array();
+			foreach ( $defaults as $key => $default ) {
+				$out[ $key ] = is_array( $stored ) && isset( $stored[ $key ] ) ? (bool) $stored[ $key ] : $default;
+			}
+			return $out;
+		};
 		return array(
-			'limits_min'  => $limits,
-			'reserve_min' => max( 0, min( self::DAY_MIN, (int) ( $saved['reserve_min'] ?? 0 ) ) ),
+			'limits_min'    => $limits,
+			'reserve_min'   => max( 0, min( self::DAY_MIN, (int) ( $saved['reserve_min'] ?? 0 ) ) ),
+			'today_parts'   => $flags( self::TODAY_PARTS, $saved['today_parts'] ?? null ),
+			'today_screens' => $flags( self::TODAY_SCREENS, $saved['today_screens'] ?? null ),
+			'reminders'     => (bool) ( $saved['reminders'] ?? true ),
 		);
 	}
 
 	/**
-	 * Сохраняет календарь: можно прислать только лимиты или только резерв. Резерв не больше самого маленького
-	 * лимита рабочего дня (№ 440).
+	 * Сохраняет календарь: можно прислать только часть ключей. Резерв не больше самого маленького лимита рабочего
+	 * дня (№ 440). У `today_parts` и `today_screens` можно прислать часть флажков: остальные не меняются.
 	 *
-	 * @param mixed $input `limits_min` (семь чисел) и/или `reserve_min`.
+	 * @param mixed $input `limits_min` (семь чисел), `reserve_min`, `today_parts`, `today_screens`, `reminders`.
 	 * @return true|\WP_Error
 	 */
 	public static function set_calendar( mixed $input ) {
@@ -103,6 +129,22 @@ final class Settings {
 				return Db::bad( 'office_bad_calendar', 'Резерв: от 0 до 24 часов.' );
 			}
 			$current['reserve_min'] = $reserve;
+		}
+		foreach ( array( 'today_parts' => self::TODAY_PARTS, 'today_screens' => self::TODAY_SCREENS ) as $key => $known ) {
+			if ( ! array_key_exists( $key, $input ) ) {
+				continue;
+			}
+			$flags = $input[ $key ];
+			if ( ! is_array( $flags ) || ! $flags || array_diff_key( $flags, $known ) || array_filter( $flags, static fn( $v ) => ! is_bool( $v ) ) ) {
+				return Db::bad( 'office_bad_calendar', '«Сегодня»: флажки true или false с ключами ' . implode( ', ', array_keys( $known ) ) . '.' );
+			}
+			$current[ $key ] = array_merge( $current[ $key ], $flags );
+		}
+		if ( array_key_exists( 'reminders', $input ) ) {
+			if ( ! is_bool( $input['reminders'] ) ) {
+				return Db::bad( 'office_bad_calendar', 'Напоминания: true или false.' );
+			}
+			$current['reminders'] = $input['reminders'];
 		}
 		$working = array_filter( $current['limits_min'] );
 		if ( $working && $current['reserve_min'] > min( $working ) ) {

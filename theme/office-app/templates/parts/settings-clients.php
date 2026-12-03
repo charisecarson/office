@@ -50,7 +50,7 @@ $office_project_checks = static function ( array $chosen ) use ( $office_project
 	}
 };
 ?>
-<section class="group" aria-labelledby="set-clients-title" data-clients>
+<section class="group" id="set-clients" aria-labelledby="set-clients-title" data-clients>
 	<div class="block__head">
 		<h2 class="section-title" id="set-clients-title">Клиенты <span class="count" data-clients-count><?php echo count( $office_clients ); ?></span></h2>
 	</div>

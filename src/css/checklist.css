@@ -1,0 +1,75 @@
+/* Чек-лист проекта в правой колонке: разделы карточками, полоска прогресса, меню «⋯», (шаг 32, вариант C; ширина колонки — в футере колонки, shell.css).
+   При наведении меняются только фон, цвет и прозрачность. */
+
+[data-checklists] .block__head { gap: 4px; }
+
+.cl-tools { margin: -2px 0 4px; }
+.cl-tools[hidden] { display: none; }
+.cl-lnk {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px;
+  border: 0; background: none; color: var(--ink-2); font-size: var(--fz-sm); font-weight: 500; cursor: pointer;
+  transition: color var(--t-fast);
+}
+.cl-lnk:hover { color: var(--ink); }
+.cl-lnk[aria-pressed="true"] { color: var(--accent); }
+
+[data-checklists] [data-sections] { display: grid; gap: 10px; }
+
+/* Раздел: карточка */
+.sect { --cl-bg: var(--rcol-blk); --cl-hover: color-mix(in srgb, var(--cl-bg), var(--ink) 7%); padding: 6px 6px 8px; border-radius: 16px; background: var(--cl-bg); }
+.sect[data-root] { --cl-bg: var(--rcol-bg); padding: 0; background: none; }
+.sect[data-root] > .sect__h { display: none; }
+
+.sect__h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; padding: 2px 2px 0 8px; cursor: pointer; }
+.sect__t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sect__lk {
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; color: var(--ink-3);
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.sect__lk:hover { background: var(--hover); color: var(--ink); }
+.sect__lk[hidden], .sect__menu [hidden] { display: none; }
+.sect__tw { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--ink-3); }
+.sect__menu { flex: none; }
+.sect__menu .icon-btn { width: 24px; height: 24px; }
+.sect__menu .menu__list { min-width: 220px; cursor: default; }
+.menu__sep { height: 1px; margin: 6px 4px; border: 0; background: var(--line); }
+.menu__item--danger, .menu__item--danger > .icon { color: var(--red); }
+
+.sect__bar { display: block; flex: 0 0 calc(100% - 16px); height: 4px; margin: 4px 8px 6px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; }
+.sect__fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--t-slow) var(--ease); }
+.sect__bar--full .sect__fill { background: var(--green); }
+
+/* Пункт: строка около 32 px, до двух строк текста */
+.block--col .sect [data-items] > .cl-it {
+  position: relative; align-items: flex-start; gap: 10px; min-height: 32px; padding: 5px 8px; border-radius: 10px;
+}
+.block--col .sect [data-items] > .cl-it:hover,
+.block--col .sect [data-items] > .cl-it:focus-within { background: var(--cl-hover); }
+.sect .check { background: var(--cl-bg); }
+.sect .cl-it .row__text {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; cursor: pointer;
+}
+.sect .cl-it:focus-within .row__text { -webkit-line-clamp: unset; }
+.sect .cl-it--task .row__text { text-decoration: underline; text-decoration-color: var(--lane-3); text-underline-offset: 3px; }
+.rcol .sect .check:checked ~ .row__text { color: var(--ink-3); opacity: 1; text-decoration: line-through; text-decoration-color: currentColor; }
+.cl-it input.input { flex: 1; min-width: 0; }
+
+.cl-it__act {
+  position: absolute; top: 2px; right: 4px; display: flex; align-items: center; padding-left: 14px; border-radius: 10px;
+  background: linear-gradient(90deg, transparent, var(--cl-hover) 14px); opacity: 0; pointer-events: none;
+  transition: opacity var(--t-fast);
+}
+.cl-it:hover .cl-it__act, .cl-it:focus-within .cl-it__act { opacity: 1; pointer-events: auto; }
+.cl-it__act [hidden] { display: none; }
+.cl-it__act .icon-btn:hover { color: var(--red); }
+.cl-it__act a.icon-btn:hover { color: var(--ink); }
+.cl-it__act .grip { width: 22px; height: 26px; opacity: 1; }
+
+/* «Новый пункт»: по наведению и фокусу, на устройствах без наведения и в свободном разделе без шапки виден всегда */
+.sect > .add-row[data-section-add] { margin-top: 2px; padding-left: 8px; opacity: 0; transition: opacity var(--t-fast), background-color var(--t-fast), box-shadow var(--t-fast); }
+.sect:hover > .add-row[data-section-add], .sect:focus-within > .add-row[data-section-add], .sect[data-root] > .add-row[data-section-add] { opacity: 1; }
+@media (hover: none), (max-width: 760px) {
+  .sect > .add-row[data-section-add] { opacity: 1; }
+}
+
+[data-checklists][data-hide-done] .cl-it:has(.check:checked) { display: none; }

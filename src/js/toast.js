@@ -1,15 +1,26 @@
-export function toast(message, kind = 'info', action = null) {
+import { icon } from './text.js';
+
+// sticky — сообщение не уходит само: у него крестик, onClose вызывается при любом закрытии. code — технический код мелко
+// под текстом (его можно переслать при ошибке). Возвращает функцию закрытия.
+export function toast(message, kind = 'info', action = null, { sticky = false, onClose = null, code = '' } = {}) {
   const region = document.querySelector('[data-toasts]');
-  if (!region || !message) return;
+  if (!region || !message) return () => {};
 
   const el = document.createElement('div');
   el.className = kind === 'error' ? 'toast toast--error' : 'toast';
   const text = document.createElement('span');
   text.textContent = message;
+  if (code) {
+    const small = document.createElement('small');
+    small.className = 'toast__code';
+    small.textContent = `Код: ${code}`;
+    text.append(small);
+  }
   el.append(text);
 
   const leave = () => {
     if (el.classList.contains('is-leaving')) return;
+    onClose?.();
     el.classList.add('is-leaving');
     el.addEventListener('transitionend', () => el.remove(), { once: true });
     setTimeout(() => el.remove(), 600);
@@ -27,8 +38,21 @@ export function toast(message, kind = 'info', action = null) {
     el.append(button);
   }
 
+  if (sticky) {
+    el.classList.add('toast--sticky');
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast__action toast__close';
+    close.setAttribute('aria-label', 'Закрыть');
+    close.title = 'Закрыть';
+    close.append(icon('x', 'icon--sm'));
+    close.addEventListener('click', leave);
+    el.append(close);
+  }
+
   region.append(el);
-  setTimeout(leave, action ? 8000 : kind === 'error' ? 6000 : 2800);
+  if (!sticky) setTimeout(leave, action ? 8000 : kind === 'error' ? 6000 : 2800);
+  return leave;
 }
 
 // Сообщение для следующей страницы: показывается после перехода.

@@ -13,19 +13,29 @@ $office_projects = $args['data']['projects'];
 $office_tasks    = array_sum( array_column( $office_projects, 'tasks' ) );
 ?>
 <main class="main" id="main">
-	<div class="page">
+	<?php office_mbar(); ?>
 
-		<header class="page-head">
-			<div class="page-head__top">
-				<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-			</div>
-			<div class="page-head__title-row">
-				<h1 class="page-title">Проекты</h1>
-			</div>
-			<p class="page-head__meta">
-				<?php echo esc_html( office_count( count( $office_projects ), 'проект', 'проекта', 'проектов' ) . ', ' . office_count( (int) $office_tasks, 'задача', 'задачи', 'задач' ) ); ?>
-			</p>
-		</header>
+	<section class="setp" aria-label="Сводка">
+		<div class="setp__p">
+			<div class="prop"><span class="prop__l">Проекты</span><span class="prop__v"><?php echo (int) count( $office_projects ); ?></span></div>
+			<div class="prop"><span class="prop__l">Задачи</span><span class="prop__v"><?php echo (int) $office_tasks; ?></span></div>
+		</div>
+	</section>
+
+	<div class="pathbar">
+		<nav aria-label="Путь">
+			<ol class="crumbs">
+				<li aria-current="page">Главная</li>
+			</ol>
+		</nav>
+	</div>
+
+	<header class="ttl">
+		<h1 class="page-title">Проекты</h1>
+		<span class="ttl__meta"><?php echo esc_html( office_count( count( $office_projects ), 'проект', 'проекта', 'проектов' ) . ', ' . office_count( (int) $office_tasks, 'задача', 'задачи', 'задач' ) ); ?></span>
+	</header>
+
+	<div class="page">
 
 		<?php if ( ! $office_projects ) : ?>
 			<section class="group">

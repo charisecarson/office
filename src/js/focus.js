@@ -1,14 +1,20 @@
-import { api } from './api.js';
+import { api, FOCUS_EVENT } from './api.js';
 import { toast } from './toast.js';
 import { customDialog, button as dialogButton } from './dialog.js';
-import { FOCUS_MIN, FOCUS_MAX, FOCUS_STEP, GOAL_MAX, validMinutes, parseFocus, clock, progress, stage, thoughtBody } from './focus-state.js';
+import { baseTitle, setFocusTitle } from './title.js';
+import { FOCUS_MIN, FOCUS_MAX, FOCUS_STEP, GOAL_MAX, validMinutes, parseFocus, parseLog, logEntry, clock, progress, stage, thoughtBody, parsePlace } from './focus-state.js';
+import { minutesLabel } from './calendar-text.js';
+import { attachDrag, paintPlace } from './focus-drag.js';
 
 const KEY = 'office-focus';
+const LOG = 'office-focus-log';
+const UI_KEY = 'office-focus-ui';
 const origin = location.origin;
-const baseTitle = document.title;
 
-const wide = matchMedia('(min-width: 1181px)');
+// Перетаскивание только на планшете и компьютере; на телефоне карточка закреплена внизу экрана.
+const wide = matchMedia('(min-width: 761px)');
 let state = null;
+let place = { x: null, y: null, min: false };
 let ui = null;
 let timer = 0;
 
@@ -28,6 +34,78 @@ function save(next) {
   } catch {
     /* память браузера недоступна: сессия живёт только на этой странице */
   }
+}
+
+function loadPlace() {
+  try {
+    return parsePlace(localStorage.getItem(UI_KEY)) ?? { x: null, y: null, min: false };
+  } catch {
+    return place;
+  }
+}
+
+function savePlace(next) {
+  place = next;
+  try {
+    localStorage.setItem(UI_KEY, JSON.stringify(next));
+  } catch {
+    /* память браузера недоступна: положение живёт только на этой странице */
+  }
+}
+
+// Запись сессии на сервер (шаг 9.4; ТЗ, 11.12). Отрезок сначала встаёт в очередь в памяти браузера, потом уходит на
+// сервер: закрытая вкладка или обрыв связи запись не теряют, она уйдёт при следующем открытии страницы. Повтор той же
+// записи (две вкладки заметили конец сессии разом) сервер второй раз не пишет.
+let memLog = [];
+let flushing = false;
+
+function readLog() {
+  try {
+    return parseLog(localStorage.getItem(LOG));
+  } catch {
+    return memLog;
+  }
+}
+
+function writeLog(list) {
+  memLog = list;
+  try {
+    if (list.length) localStorage.setItem(LOG, JSON.stringify(list));
+    else localStorage.removeItem(LOG);
+  } catch {
+    /* память браузера недоступна: очередь живёт только на этой странице */
+  }
+}
+
+const sameEntry = (a, b) => a.task === b.task && a.start === b.start;
+
+async function flush() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    for (const entry of readLog()) {
+      try {
+        const res = await api('/focus-sessions', { method: 'POST', body: { node_id: entry.task, minutes: entry.minutes, started: entry.start } });
+        if (res?.created) toast(`Фокус-сессия записана: ${minutesLabel(entry.minutes)}.`);
+        document.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: { node_id: entry.task } }));
+      } catch (err) {
+        // Отказ по существу (задачи уже нет, запись устарела) повторять незачем; остальное ждёт следующей страницы.
+        if (err.status !== 400 && err.status !== 404) {
+          toast(`Фокус-сессия пока не записана. ${err.message} Запишу, когда откроешь страницу снова.`, 'error');
+          return;
+        }
+      }
+      writeLog(readLog().filter((e) => !sameEntry(e, entry)));
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
+function record(entry) {
+  if (!entry) return;
+  writeLog(parseLog(JSON.stringify([...readLog(), entry])));
+  flush();
 }
 
 const el = (tag, cls, text) => {
@@ -64,6 +142,17 @@ function plant() {
   return svg;
 }
 
+function icon(name, cls = '') {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', `icon ${cls}`.trim());
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
 function build() {
   const root = el('aside', 'focus');
   root.hidden = true;
@@ -74,19 +163,22 @@ function build() {
   const task = el('a', 'focus__task');
   const text = el('div', 'focus__text');
   text.append(time, task);
+  const grip = el('button', 'grip grip--btn focus__grip');
+  grip.type = 'button';
+  grip.setAttribute('aria-label', 'Переместить карточку');
+  grip.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown ArrowLeft ArrowRight Escape');
+  grip.title = 'Перетащить; стрелки двигают, Esc отменяет';
+  grip.append(icon('grip'));
+  const fold = el('button', 'icon-btn focus__fold');
+  fold.type = 'button';
   const stop = el('button', 'icon-btn focus__stop');
   stop.type = 'button';
   stop.setAttribute('aria-label', 'Остановить сессию');
   stop.title = 'Остановить сессию';
-  const ns = 'http://www.w3.org/2000/svg';
-  const icon = document.createElementNS(ns, 'svg');
-  icon.setAttribute('class', 'icon icon--sm');
-  icon.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS(ns, 'use');
-  use.setAttribute('href', '#i-x');
-  icon.append(use);
-  stop.append(icon);
-  head.append(plant(), text, stop);
+  stop.append(icon('x', 'icon--sm'));
+  const tools = el('div', 'focus__tools');
+  tools.append(fold, stop);
+  head.append(grip, plant(), text, tools);
 
   const run = el('div', 'focus__run');
   const miss = button('', 'btn--soft');
@@ -122,7 +214,23 @@ function build() {
   root.append(head, run, form, done);
   document.body.append(root);
 
-  const parts = { root, time, task, run, miss, form, area, done, select };
+  const parts = { root, time, task, run, miss, form, area, done, select, fold, grip };
+
+  attachDrag({
+    root,
+    handle: grip,
+    enabled: () => wide.matches,
+    get: () => place,
+    set: (next) => {
+      savePlace(next);
+      paintPlace(root, place, wide.matches);
+    },
+  });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => paintPlace(root, place, wide.matches)).observe(root);
+  fold.addEventListener('click', () => {
+    savePlace({ ...place, min: !place.min });
+    render();
+  });
 
   miss.addEventListener('click', () => {
     if (!state) return;
@@ -166,25 +274,15 @@ function build() {
     const minutes = Number(select.value);
     if (!state || !validMinutes(minutes)) return;
     const now = Date.now();
-    save({ ...state, start: now, end: now + minutes * 60000 });
+    if (!state.logged) record(logEntry(state, now));
+    save({ ...state, start: now, end: now + minutes * 60000, logged: false });
     render();
   });
   return parts;
 }
 
-// В правой колонке сверху, если она на экране; иначе (канбан, узкий экран, страницы без колонки) плавающее окошко.
-function place() {
-  if (!ui) return;
-  const scroll = document.querySelector('.side:not(.side--toggle) .side__scroll');
-  if (scroll && wide.matches) {
-    if (scroll.firstElementChild !== ui.root) scroll.prepend(ui.root);
-  } else if (ui.root.parentElement !== document.body) {
-    document.body.append(ui.root);
-  }
-  ui.root.classList.toggle('focus--side', ui.root.parentElement !== document.body);
-}
-
 function end() {
+  if (state && !state.logged) record(logEntry(state, Date.now()));
   save(null);
   render();
 }
@@ -192,19 +290,33 @@ function end() {
 function render() {
   if (!state) {
     if (ui) ui.root.hidden = true;
-    document.title = baseTitle;
+    setFocusTitle(null);
     clearInterval(timer);
     timer = 0;
     return;
   }
   ui ??= build();
-  place();
   const now = Date.now();
   const left = state.end - now;
   const over = left <= 0;
   const p = progress(state, now);
+  // Время вышло: отрезок записывается сразу, не дожидаясь «Закончить».
+  if (over && state.task !== null && !state.logged) {
+    const entry = logEntry(state, now);
+    save({ ...state, logged: true });
+    record(entry);
+  }
 
+  // Время вышло: карточка раскрывается сама, чтобы были видны «Продолжить» и «Закончить».
+  if (over && place.min) savePlace({ ...place, min: false });
   ui.root.hidden = false;
+  ui.root.dataset.min = String(place.min);
+  const foldLabel = place.min ? 'Развернуть карточку' : 'Свернуть карточку';
+  ui.fold.setAttribute('aria-label', foldLabel);
+  ui.fold.setAttribute('aria-expanded', String(!place.min));
+  ui.fold.title = foldLabel;
+  ui.fold.replaceChildren(icon(place.min ? 'chev-up' : 'chev-down', 'icon--sm'));
+  paintPlace(ui.root, place, wide.matches);
   ui.root.dataset.stage = String(stage(p));
   ui.root.dataset.over = String(over);
   ui.root.style.setProperty('--p', String(p));
@@ -217,27 +329,31 @@ function render() {
   ui.run.hidden = over || free;
   ui.done.hidden = !over;
   if (over || free) ui.form.hidden = true;
-  document.title = over ? (Math.floor(now / 1000) % 2 ? '⏰ Время вышло' : baseTitle) : `${clock(left)} · ${baseTitle}`;
+  setFocusTitle(over ? (Math.floor(now / 1000) % 2 ? '⏰ Время вышло' : null) : `${clock(left)} · ${baseTitle}`);
 
   if (!timer) timer = setInterval(render, 1000);
 }
 
-function start(minutes) {
+// Задача сессии: блок «Сегодня» называет её сам (data-focus-task, -title, -url), иначе это задача открытого экрана.
+function start(minutes, from) {
+  const own = from?.closest('[data-focus-task]');
   const main = document.querySelector('main[data-task]');
-  if (!main || !validMinutes(minutes)) return;
+  if ((!own && !main) || !validMinutes(minutes)) return;
   if (state) {
-    toast('Фокус-сессия уже идёт. Закончи её в окошке сессии.');
+    toast('Фокус-сессия уже идёт. Закончи её в карточке сессии.');
     return;
   }
-  const title = (main.querySelector('[data-edit-title]')?.textContent ?? '').trim() || 'Задача';
+  const task = own
+    ? { task: Number(own.dataset.focusTask), title: own.dataset.focusTitle || 'Задача', url: new URL(own.dataset.focusUrl, origin).pathname }
+    : { task: Number(main.dataset.task), title: (main.querySelector('[data-edit-title]')?.textContent ?? '').trim() || 'Задача', url: location.pathname };
   const now = Date.now();
-  save({ task: Number(main.dataset.task), title, url: location.pathname, start: now, end: now + minutes * 60000, miss: 0 });
+  save({ ...task, start: now, end: now + minutes * 60000, miss: 0, logged: false });
   render();
 }
 
-function startFree() {
+function startFree(preset = '') {
   if (state) {
-    toast('Фокус-сессия уже идёт. Закончи её в окошке сессии.');
+    toast('Фокус-сессия уже идёт. Закончи её в карточке сессии.');
     return;
   }
   const { dialog, form, body, foot } = customDialog('Фокус-сессия');
@@ -248,6 +364,7 @@ function startFree() {
   goal.maxLength = GOAL_MAX;
   goal.autocomplete = 'off';
   goal.placeholder = 'Например: составить план недели';
+  goal.value = preset.slice(0, GOAL_MAX);
   goalField.append(goal);
   const lenField = el('label', 'field');
   lenField.append(el('span', 'field__label', 'Сколько минут'));
@@ -275,25 +392,33 @@ function startFree() {
 
 export function initFocus() {
   state = load();
+  place = loadPlace();
   document.addEventListener('click', (e) => {
     const free = e.target.closest('[data-focus-free]');
     if (free) {
       document.getElementById('nav-panel')?.removeAttribute('data-open');
       document.querySelectorAll('[data-nav-toggle]').forEach((t) => t.setAttribute('aria-expanded', 'false'));
-      startFree();
+      startFree(free.dataset.focusGoal ?? '');
       return;
     }
     const item = e.target.closest('[data-focus-start]');
     if (!item) return;
     item.closest('details')?.removeAttribute('open');
-    start(Number(item.dataset.focusStart));
+    start(Number(item.dataset.focusStart), item);
   });
   window.addEventListener('storage', (e) => {
+    if (e.key === UI_KEY) {
+      place = loadPlace();
+      render();
+    }
     if (e.key !== KEY) return;
     state = load();
     render();
   });
   document.addEventListener('visibilitychange', render);
-  wide.addEventListener('change', place);
+  const repaint = () => ui && paintPlace(ui.root, place, wide.matches);
+  wide.addEventListener('change', repaint);
+  window.addEventListener('resize', repaint);
   render();
+  flush();
 }

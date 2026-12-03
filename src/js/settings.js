@@ -7,6 +7,7 @@ import { initClients } from './clients.js';
 import { initTags } from './tags.js';
 
 export function initSettings() {
+  initSections();
   document.querySelector('[data-comment-mail]')?.addEventListener('change', async (e) => {
     const box = e.target;
     try {
@@ -21,7 +22,9 @@ export function initSettings() {
 
   initGroups();
   initCategories();
+  initProjectTypes();
   initCalendar();
+  initTodaySettings();
   initTags();
   initLimit();
   initFilesCheck();
@@ -177,6 +180,26 @@ function initCategories() {
   });
 }
 
+function initProjectTypes() {
+  initNameList({
+    key: 'project-types',
+    path: '/project-types',
+    meta: () => 'не используется',
+    deleteLabel: (name) => `Удалить тип «${name}»`,
+    renamed: 'Тип переименован.',
+    deleted: 'Тип удалён.',
+    onAdd: (li) => { li.dataset.used = '0'; },
+    confirmDelete: (li) => (Number(li.dataset.used) > 0
+      ? confirmDialog({
+        title: `Удалить тип «${li.querySelector('[data-project-type-name]').dataset.saved}»?`,
+        text: `Он указан у проектов: ${li.querySelector('[data-project-type-count]').textContent}. Они останутся без типа.`,
+        ok: 'Удалить',
+        danger: true,
+      })
+      : true),
+  });
+}
+
 // Лимит часов на каждый день недели и резерв: в форме часы, на сервере минуты.
 function initCalendar() {
   const form = document.querySelector('[data-calendar-form]');
@@ -296,4 +319,73 @@ function initFilesCheck() {
       button.disabled = false;
     }
   });
+}
+
+// Блок «Сегодня» и напоминания: каждый переключатель сохраняется сразу, как письма о комментариях.
+function initTodaySettings() {
+  const box = document.querySelector('[data-today-settings]');
+  if (!box) return;
+  box.addEventListener('change', async (e) => {
+    const input = e.target.closest('[data-today-flag]');
+    if (!input) return;
+    const key = input.dataset.todayFlag;
+    const calendar = key === 'reminders' ? { reminders: input.checked } : { [key]: { [input.value]: input.checked } };
+    input.disabled = true;
+    try {
+      const saved = (await api('/settings', { method: 'PATCH', body: { calendar } })).calendar;
+      input.checked = key === 'reminders' ? saved.reminders : saved[key][input.value];
+      toast('Сохранено.');
+    } catch (err) {
+      input.checked = !input.checked;
+      toast(err.message, 'error');
+    } finally {
+      input.disabled = false;
+    }
+  });
+}
+
+// Плашка разделов: подсвечивает раздел, который сейчас у верха страницы; щелчок прокручивает к нему (ссылки-якоря).
+function initSections() {
+  const tabs = [...document.querySelectorAll('[data-set-tab]')];
+  const pairs = tabs.map((tab) => [tab, document.getElementById(tab.dataset.setTab)]).filter(([, section]) => section);
+  if (!pairs.length) return;
+  let held = null;
+  let release = 0;
+  const mark = () => {
+    let current = pairs[0][0];
+    for (const [tab, section] of pairs) {
+      if (section.getBoundingClientRect().top <= 120) current = tab;
+    }
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = pairs.at(-1)[0];
+    if (held) current = held;
+    for (const [tab] of pairs) {
+      if (tab === current) tab.setAttribute('aria-current', 'true');
+      else tab.removeAttribute('aria-current');
+    }
+  };
+  // После щелчка выбранный раздел остаётся подсвеченным до конца прокрутки (нижние разделы до верха не доходят). Плавная
+  // прокрутка идёт тем дольше, чем дальше раздел (до 1,5 с), поэтому удержание снимается по scrollend, а не по таймеру
+  // (№ 572). Запасные пути: прокрутки не было — 900 мс; браузер без scrollend — 300 мс после последнего события scroll.
+  const letGo = () => {
+    held = null;
+    clearTimeout(release);
+  };
+  for (const [tab] of pairs) {
+    tab.addEventListener('click', () => {
+      held = tab;
+      clearTimeout(release);
+      release = setTimeout(letGo, 900);
+      mark();
+    });
+  }
+  window.addEventListener('scroll', () => {
+    if (held) {
+      clearTimeout(release);
+      release = setTimeout(letGo, 300);
+    }
+    mark();
+  }, { passive: true });
+  window.addEventListener('scrollend', () => { if (held) letGo(); });
+  window.addEventListener('resize', mark);
+  mark();
 }

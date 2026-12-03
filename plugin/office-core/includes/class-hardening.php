@@ -263,6 +263,7 @@ final class Hardening {
 	/**
 	 * Заголовки только страниц приложения (№ 307): политика содержимого не даёт выполнить чужой скрипт, даже если он попал
 	 * в страницу, и не пускает запросы на чужие узлы. Выдача файлов получает свои заголовки сама.
+	 * Микрофон разрешён только своему сайту: он нужен голосовому вводу в редакторе (№ 787).
 	 */
 	public static function app_headers(): void {
 		if ( headers_sent() ) {
@@ -273,7 +274,7 @@ final class Hardening {
 			return;
 		}
 		header( "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" );
-		header( 'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()' );
+		header( 'Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()' );
 	}
 
 	/**

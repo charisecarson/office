@@ -47,120 +47,86 @@ function office_client_flag_button( bool $on, bool $small = false ): void {
 }
 
 /**
- * Заметка в ленте задачи.
+ * Пост в ленте задачи (макет `task.*`): в шапке заголовок (имени автора нет) и дата светлым (дата видна при наведении и фокусе), булавка у закреплённого, метка «Скрыт от клиентов» только у
+ * скрытого, меню «…» (Править, Выше / Ниже, Закрепить, Показать / Скрыть клиентам, Удалить), ручка порядка, заголовок, текст. Длинный пост сворачивает
+ * скрипт («Показать целиком»), закреплённый — нет.
  *
  * @param array<string,mixed> $note Заметка из Notes::shape().
  */
 function office_note_article( array $note ): void {
-	$id     = (int) $note['id'];
-	$pinned = ! empty( $note['pinned'] );
+	$id      = (int) $note['id'];
+	$pinned  = ! empty( $note['pinned'] );
+	$visible = ! empty( $note['client_visible'] );
+	$title   = (string) ( $note['title'] ?? '' );
 	printf(
-		'<article class="note" id="note-%1$d" data-note="%1$d" data-excerpt="%2$s"%3$s%4$s>',
+		'<article class="post" id="note-%1$d" tabindex="-1" data-note="%1$d" data-excerpt="%2$s"%3$s%4$s>',
 		(int) $id,
 		esc_attr( (string) $note['excerpt'] ),
 		$pinned ? ' data-pinned' : '',
-		! empty( $note['client_visible'] ) ? ' data-client-visible' : ''
+		$visible ? ' data-client-visible' : ''
 	);
-	printf( '<div class="note__sheet"><div class="note__bar"><span class="note__author" data-note-author>%s</span><div class="note__actions">', esc_html( (string) ( $note['author'] ?? '' ) ) );
+	echo '<div class="post__in" data-note-sheet><div class="post__h">';
+	printf( '<h3 class="post__t" data-note-title%s>%s</h3>', '' !== $title ? '' : ' hidden', esc_html( $title ) );
+	printf( '<time class="post__d" data-note-date datetime="%s">%s</time>', esc_attr( (string) ( $note['created_at'] ?? '' ) ), esc_html( office_when( $note['created_at'] ?? null ) ) );
+	printf( '<span class="tr__pin" data-pin-mark role="img" aria-label="Закреплён" title="Закреплён"%s>%s</span>', $pinned ? '' : ' hidden', office_icon( 'pin', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<span class="post__fl" data-note-hidden%s>%sСкрыт от клиентов</span>', $visible ? ' hidden' : '', office_icon( 'eye-off', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	printf(
-		'<button class="icon-btn" type="button" data-note-edit aria-label="Править" data-tip="Править">%s</button>',
-		office_icon( 'pencil' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		'<button class="icon-btn post__m" type="button" data-note-menu aria-haspopup="menu" aria-expanded="false" aria-label="%s" title="Действия с постом">%s</button>',
+		esc_attr( '' !== $title ? 'Действия с постом «' . $title . '»' : 'Действия с постом' ),
+		office_icon( 'more' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 	printf(
-		'<button class="icon-btn" type="button" data-note-delete aria-label="Удалить" data-tip="Удалить">%s</button>',
-		office_icon( 'trash' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		'<button class="post__g" type="button" data-note-grip aria-label="%s" title="Перетащи, чтобы изменить порядок. С клавиатуры: Alt + ↑ / ↓">%s</button>',
+		esc_attr( '' !== $title ? 'Порядок поста «' . $title . '»: Alt + ↑ / ↓' : 'Порядок поста: Alt + ↑ / ↓' ),
+		office_icon( 'grip' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	printf(
-		'<button class="icon-btn%s" type="button" data-note-pin aria-pressed="%s" aria-label="%s" data-tip="%s">%s</button>',
-		$pinned ? ' is-on' : '',
-		$pinned ? 'true' : 'false',
-		$pinned ? 'Открепить' : 'Закрепить',
-		$pinned ? 'Закреплён. Открепить' : 'Закрепить',
-		office_icon( 'pin' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	);
-	office_client_flag_button( ! empty( $note['client_visible'] ) );
-	echo '</div></div>';
-	printf( '<h3 class="note__title"%s>%s</h3>', ! empty( $note['title'] ) ? '' : ' hidden', esc_html( (string) ( $note['title'] ?? '' ) ) );
-	echo '<div class="note__body"><div class="prose" data-note-body>' . $note['view'] . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
-	echo '<button class="note__more" type="button" data-note-more hidden>Показать полностью</button>';
+	echo '</div>';
+	echo '<div class="post__b"><div class="prose" data-note-body>' . $note['view'] . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+	echo '<button class="post__more" type="button" data-note-more aria-expanded="false" hidden>Показать целиком</button>';
 	echo '</div></article>';
 }
 
 /**
- * Закреп в шапке задачи.
+ * Пункт чек-листа: ручка порядка (кнопка, Alt + ↑ / ↓), отметка, текст, правка, ссылка на задачу проекта (если пункт к ней привязан),
+ * снятие привязки, удаление.
  *
- * @param array<string,mixed> $note Заметка.
+ * @param array<string,mixed> $item Пункт.
  */
-function office_pin_item( array $note ): void {
-	$id    = (int) $note['id'];
-	$title = (string) ( $note['title'] ?? '' );
-	printf( '<details class="pin" data-pin="%d"><summary>', (int) $id );
-	echo office_icon( 'pin', 'icon--sm pin-mark' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	printf( '<span class="pin__title">%s</span>', esc_html( '' !== $title ? $title : (string) $note['excerpt'] ) );
-	if ( '' !== $title ) {
-		printf( '<span class="pin__excerpt">%s</span>', esc_html( (string) $note['excerpt'] ) );
-	}
-	echo office_icon( 'chev-right', 'icon--sm icon--chev' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo '<div class="pin__body prose">' . $note['view']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
-	printf( '<p class="pin__foot"><a class="text-link" href="#note-%d">Показать в ленте</a></p></div></details>', (int) $id );
-}
-
-/**
- * Пункт чек-листа. Ручка порядка — кнопка (Alt + ↑ / ↓). В чек-листе проекта вместо связи с постом ссылка на задачу.
- *
- * @param array<string,mixed> $item    Пункт.
- * @param bool                $project Пункт чек-листа проекта.
- */
-function office_checklist_item( array $item, bool $project = false ): void {
+function office_checklist_item( array $item ): void {
 	$id   = (int) $item['id'];
-	$note = ! $project && $item['note_id'] ? (int) $item['note_id'] : 0;
-	$task = $project && ! empty( $item['task_id'] ) ? (int) $item['task_id'] : 0;
-	printf( '<li class="row" data-item="%d" data-note="%d"%s>', (int) $id, (int) $note, $project ? ' data-task="' . (int) $task . '"' : '' );
-	office_item_grip( (string) $item['text'] );
+	$task = ! empty( $item['task_id'] ) ? (int) $item['task_id'] : 0;
+	$text = (string) $item['text'];
+	printf( '<li class="row cl-it%s" data-item="%d" data-task="%d">', $task ? ' cl-it--task' : '', (int) $id, (int) $task );
 	printf( '<input class="check" type="checkbox" id="ci-%d"%s>', (int) $id, ! empty( $item['done'] ) ? ' checked' : '' );
-	printf( '<label class="row__text" for="ci-%d" data-item-text>%s</label>', (int) $id, esc_html( (string) $item['text'] ) );
+	printf( '<label class="row__text" for="ci-%d" data-item-text title="%s">%s</label>', (int) $id, esc_attr( $text ), esc_html( $text ) );
+	echo '<span class="cl-it__act">';
 	printf(
-		'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-edit aria-label="Изменить текст" title="Изменить текст">%s</button>',
+		'<button class="icon-btn icon-btn--sm" type="button" data-item-edit aria-label="Изменить текст" title="Изменить текст">%s</button>',
 		office_icon( 'pencil', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	if ( $project ) {
-		$label = 'Открыть задачу «' . (string) ( $item['task_title'] ?? '' ) . '»';
-		printf(
-			'<a class="row__link" href="%s" data-item-task aria-label="%s" title="%s"%s>%s</a>',
-			esc_url( (string) ( $item['task_url'] ?? '#' ) ),
-			esc_attr( $label ),
-			esc_attr( $label ),
-			$task ? '' : ' hidden',
-			office_icon( 'arrow-up-right', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		);
-		$unlink = 'Снять привязку к задаче «' . (string) ( $item['task_title'] ?? '' ) . '»';
-		printf(
-			'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-unlink aria-label="%s" title="%s"%s>%s</button>',
-			esc_attr( $unlink ),
-			esc_attr( $unlink ),
-			$task ? '' : ' hidden',
-			office_icon( 'unlink', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		);
-	} elseif ( $note ) {
-		$label = 'Открыть пост «' . (string) $item['note_title'] . '»';
-		printf(
-			'<a class="row__link" href="#note-%d" data-item-note aria-label="%s" title="%s">%s</a>',
-			(int) $note,
-			esc_attr( $label ),
-			esc_attr( 'Пост «' . (string) $item['note_title'] . '»' ),
-			office_icon( 'note', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		);
-	} else {
-		printf(
-			'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-link aria-label="Связать с постом" title="Связать с постом">%s</button>',
-			office_icon( 'note', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		);
-	}
+	$label = 'Открыть задачу «' . (string) ( $item['task_title'] ?? '' ) . '»';
 	printf(
-		'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-item-delete aria-label="Удалить пункт" title="Удалить пункт">%s</button>',
+		'<a class="icon-btn icon-btn--sm" href="%s" data-item-task aria-label="%s" title="%s"%s>%s</a>',
+		esc_url( (string) ( $item['task_url'] ?? '#' ) ),
+		esc_attr( $label ),
+		esc_attr( $label ),
+		$task ? '' : ' hidden',
+		office_icon( 'arrow-up-right', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	$unlink = 'Снять привязку к задаче «' . (string) ( $item['task_title'] ?? '' ) . '»';
+	printf(
+		'<button class="icon-btn icon-btn--sm" type="button" data-item-unlink aria-label="%s" title="%s"%s>%s</button>',
+		esc_attr( $unlink ),
+		esc_attr( $unlink ),
+		$task ? '' : ' hidden',
+		office_icon( 'unlink', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="icon-btn icon-btn--sm" type="button" data-item-delete aria-label="Удалить пункт" title="Удалить пункт">%s</button>',
 		office_icon( 'trash', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	echo '</li>';
+	office_item_grip( $text );
+	echo '</span></li>';
 }
 
 /**
@@ -177,77 +143,254 @@ function office_item_grip( string $text ): void {
 }
 
 /**
- * Чек-лист задачи или проекта в правой колонке. Чек-лист проекта с номером 0 ещё не создан: он появится при первом пункте.
+ * Раздел чек-листа проекта: карточка со сворачиваемой шапкой (у привязанного точка статуса задачи и значок ↗, у свободного
+ * только название; стрелка справа), меню «⋯» с действиями раздела, полоска прогресса, пункты и строка «Новый пункт».
+ * Свободный раздел с названием проекта шапки не имеет. Раздел с номером 0 — заготовка для скрипта.
  *
- * @param array<string,mixed> $checklist Чек-лист с пунктами.
- * @param bool                $project   Чек-лист проекта.
+ * @param array<string,mixed> $section Раздел с пунктами (Checklists::sections()).
+ * @param bool                $open    Раскрыт ли раздел.
+ * @param string              $suffix  Добавка к названию, если у задачи несколько разделов.
  */
-function office_checklist_block( array $checklist, bool $project = false ): void {
-	$id    = (int) $checklist['id'];
-	$total = count( $checklist['items'] );
-	$done  = count( array_filter( $checklist['items'], static fn( $i ) => $i['done'] ) );
-	printf( '<section class="block block--col" data-block="checklist" data-checklist="%1$d" aria-labelledby="cl-title-%1$d">', (int) $id );
-	echo '<div class="block__head">';
-	printf( '<h2 class="section-title" id="cl-title-%d" data-list-title>%s</h2>', (int) $id, esc_html( (string) $checklist['title'] ) );
-	printf( '<span class="block__meta" data-list-meta>%s</span>', $total ? esc_html( $done . ' из ' . $total ) : '' );
-	printf( '<details class="menu menu--end"%s>', $project && 0 === $id ? ' hidden' : '' );
-	echo '<summary class="icon-btn icon-btn--sm" aria-label="Действия с чек-листом" title="Переименовать, добавить чек-лист, удалить">' . office_icon( 'more' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo '<div class="menu__list">';
-	echo '<button class="menu__item" type="button" data-list-rename>Переименовать</button>';
-	echo '<button class="menu__item" type="button" data-list-add>Добавить чек-лист</button>';
-	echo '<button class="menu__item menu__item--gap" type="button" data-list-delete>Удалить чек-лист</button>';
-	echo '</div></details></div>';
+function office_checklist_section( array $section, bool $open = false, string $suffix = '' ): void {
+	$id     = (int) $section['id'];
+	$task   = $section['task'] ?? null;
+	$total  = count( $section['items'] );
+	$done   = count( array_filter( $section['items'], static fn( $i ) => $i['done'] ) );
+	$status = $task ? (string) $task['status'] : 'none';
+	$root   = ! $task && Office\Core\Checklists::PROJECT_TITLE === (string) $section['title'];
 	printf(
-		'<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="%d" aria-valuenow="%d" aria-label="Выполнено пунктов"><span class="progress__bar" style="width:%s%%"></span></div>',
+		'<details class="tnode sect" data-checklist="%1$d" data-task="%2$d"%3$s%4$s>',
+		(int) $id,
+		$task ? (int) $task['id'] : 0,
+		$open || $root ? ' open' : '',
+		$root ? ' data-root' : ''
+	);
+	echo '<summary class="sect__h">';
+	printf(
+		'<span class="st-dot" data-status="%1$s" data-list-dot role="img" aria-label="%2$s" title="%2$s"%3$s></span>',
+		esc_attr( $status ),
+		esc_attr( OFFICE_APP_STATUSES[ $status ] ),
+		$task ? '' : ' hidden'
+	);
+	printf(
+		'<span class="sect__t"><span class="sect__name" data-list-title>%s</span>%s</span>',
+		esc_html( (string) $section['title'] ),
+		'' !== $suffix ? '<span class="row__suffix"> · ' . esc_html( $suffix ) . '</span>' : ''
+	);
+	$label = $task ? 'Открыть задачу «' . (string) $task['title'] . '»' : 'Открыть задачу';
+	printf(
+		'<a class="sect__lk" href="%s" data-list-open aria-label="%s" title="%s"%s>%s</a>',
+		esc_url( $task ? (string) $task['url'] : '#' ),
+		esc_attr( $label ),
+		esc_attr( $label ),
+		$task ? '' : ' hidden',
+		office_icon( 'arrow-up-right', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	echo '<span class="menu menu--end sect__menu">';
+	printf(
+		'<button class="icon-btn icon-btn--sm" type="button" data-list-menu aria-haspopup="true" aria-expanded="false" aria-label="Действия с разделом" title="Действия с разделом">%s</button>',
+		office_icon( 'more' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	echo '<div class="menu__list" data-list-menu-list hidden>';
+	printf(
+		'<a class="menu__item" href="%s" data-list-open-menu%s>%sОткрыть задачу</a>',
+		esc_url( $task ? (string) $task['url'] : '#' ),
+		$task ? '' : ' hidden',
+		office_icon( 'arrow-up-right' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf( '<button class="menu__item" type="button" data-list-rename%s>%sПереименовать</button>', $task ? ' hidden' : '', office_icon( 'pencil' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<button class="menu__item" type="button" data-list-detach%s>%sОтвязать от задачи</button>', $task ? '' : ' hidden', office_icon( 'unlink' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '<hr class="menu__sep">';
+	printf( '<button class="menu__item menu__item--danger" type="button" data-list-delete>%sУдалить раздел</button>', office_icon( 'trash' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '</div></span>';
+	printf( '<span class="twist sect__tw" aria-hidden="true">%s</span>', office_icon( 'chev-right', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf(
+		'<span class="sect__bar%1$s" data-list-sub role="progressbar" aria-valuemin="0" aria-valuemax="%2$d" aria-valuenow="%3$d" aria-label="%4$s" title="%4$s"><span class="sect__fill" style="width:%5$s%%"></span><span class="sr" data-list-sub-text>%6$s</span></span>',
+		$total && $done === $total ? ' sect__bar--full' : '',
 		(int) $total,
 		(int) $done,
-		esc_attr( $total ? number_format( $done / $total * 100, 2, '.', '' ) : '0' )
+		esc_attr( 'Сделано: ' . $done . ' из ' . $total ),
+		esc_attr( $total ? number_format( $done / $total * 100, 2, '.', '' ) : '0' ),
+		esc_html( $done . '/' . $total )
 	);
+	echo '</summary>';
 	echo '<ul data-items>';
-	foreach ( $checklist['items'] as $item ) {
-		office_checklist_item( $item, $project );
+	foreach ( $section['items'] as $item ) {
+		office_checklist_item( $item );
 	}
 	echo '</ul>';
-	echo '<label class="add-row">' . office_icon( 'plus', 'icon--sm' ) . '<input type="text" maxlength="500" autocomplete="off" placeholder="Новый пункт" aria-label="Новый пункт чек-листа" data-item-add><span class="add-row__hint">Enter</span></label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '<label class="add-row" data-section-add>' . office_icon( 'plus', 'icon--sm' ) . '<input type="text" maxlength="500" autocomplete="off" placeholder="Новый пункт" aria-label="Новый пункт раздела" data-item-add><span class="add-row__hint">Enter</span></label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '</details>';
+}
+
+/**
+ * Единый чек-лист проекта: блок со всеми разделами. На экране задачи раздел этой задачи стоит первым и раскрыт, а если его нет —
+ * кнопка «Создать раздел задачи». Остальные разделы раскрыты по памяти браузера (скрипт).
+ *
+ * @param array<int,array<string,mixed>> $sections Разделы (Checklists::for_node()).
+ * @param int                            $task_id  Задача экрана или 0 (проект, канбан, информация).
+ * @param bool|null                      $on       Включён ли блок в настройках проекта (DECISIONS № 809); null — настройки нет (экран задачи).
+ */
+function office_checklist_panel( array $sections, int $task_id = 0, ?bool $on = null ): void {
+	$total = 0;
+	$done  = 0;
+	$count = array();
+	foreach ( $sections as $section ) {
+		$total += count( $section['items'] );
+		$done  += count( array_filter( $section['items'], static fn( $i ) => $i['done'] ) );
+		if ( $section['task_id'] ) {
+			$count[ $section['task_id'] ] = ( $count[ $section['task_id'] ] ?? 0 ) + 1;
+		}
+	}
+	$has_own = $task_id && isset( $count[ $task_id ] );
+	printf(
+		'<section class="block block--col" data-checklists data-project-checklist="%s"%s%s aria-labelledby="cl-title">',
+		esc_attr( Office\Core\Checklists::PROJECT_TITLE ),
+		$task_id ? ' data-pane="check" data-focus-task="' . (int) $task_id . '"' : '',
+		null === $on ? '' : ' data-side-block="checklist"' . ( $on ? '' : ' hidden' )
+	);
+	echo '<div class="block__head">';
+	printf( '<h2 class="section-title" id="cl-title">%s</h2>', esc_html( Office\Core\Checklists::PROJECT_TITLE ) );
+	printf( '<span class="block__meta" data-list-meta>%s</span>', $total ? esc_html( $done . ' из ' . $total ) : '' );
+	echo '<details class="menu menu--end">';
+	echo '<summary class="icon-btn icon-btn--sm" aria-label="Действия с чек-листом проекта" title="Действия с чек-листом проекта">' . office_icon( 'more' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '<div class="menu__list"><button class="menu__item" type="button" data-list-add>' . office_icon( 'plus' ) . 'Добавить раздел</button></div></details></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<div class="cl-tools" data-list-tools%s><button class="cl-lnk" type="button" data-list-hide aria-pressed="false">%s<span data-list-hide-text>Скрыть выполненные</span></button></div>', $sections ? '' : ' hidden', office_icon( 'eye-off', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<p class="block-empty" data-checklist-empty%s>Разделов пока нет. Раздел можно назвать как угодно или привязать к задаче: тогда он называется как она.</p>', $sections ? ' hidden' : '' );
+	echo '<div data-sections>';
+	foreach ( $sections as $section ) {
+		$tid    = (int) ( $section['task_id'] ?? 0 );
+		$suffix = $tid && ( $count[ $tid ] ?? 0 ) > 1 ? (string) ( $section['own_title'] ?? '' ) : '';
+		office_checklist_section( $section, $tid && $tid === $task_id, $suffix );
+	}
+	echo '</div>';
+	if ( $task_id ) {
+		printf( '<div class="block-empty" data-task-create%s><p>У этой задачи нет раздела в чек-листе проекта.</p><button class="btn btn--raised" type="button" data-section-create>%sСоздать раздел задачи</button></div>', $has_own ? ' hidden' : '', office_icon( 'plus' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	} else {
+		printf( '<label class="add-row" data-root-add%s>%s<input type="text" maxlength="500" autocomplete="off" placeholder="Новый пункт" aria-label="Новый пункт чек-листа проекта" data-item-add><span class="add-row__hint">Enter</span></label>', $sections ? ' hidden' : '', office_icon( 'plus', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
 	echo '</section>';
 }
 
 /**
- * Файл задачи.
- *
- * @param array<string,mixed> $file Файл из Files::shape().
+ * Шаблоны для скрипта чек-листа: новый раздел и новый пункт. Скрипт клонирует их, поэтому разметка та же, что у готовых.
  */
-function office_file_row( array $file ): void {
-	printf( '<li class="row file" data-file="%d" data-note="%d">', (int) $file['id'], (int) ( $file['note_id'] ?? 0 ) );
+function office_checklist_templates(): void {
+	echo '<template data-section-template>';
+	office_checklist_section(
+		array(
+			'id'    => 0,
+			'title' => '',
+			'task'  => null,
+			'items' => array(),
+		)
+	);
+	echo '</template><template data-item-template>';
+	office_checklist_item(
+		array(
+			'id'         => 0,
+			'text'       => '',
+			'done'       => false,
+			'task_id'    => null,
+			'task_title' => '',
+			'task_url'   => '#',
+		)
+	);
+	echo '</template>';
+}
+
+/**
+ * Файл во вкладке «Файлы» задачи (mode «task») и проекта (mode «project», шаг К1): одна разметка и одни стили на обе вкладки (шаг К1в).
+ * Чекбокс выбора, значок или миниатюра, имя-ссылка, мета (у задачи — «в посте», у проекта — откуда файл: задача со ссылкой, проект или
+ * пункт сбора материалов), «Скачать», «Удалить файл». Строка нужна и как шаблон для скрипта.
+ *
+ * @param array<string,mixed> $file Файл из Files::shape() (у проекта — из Files::for_project(), с ключом source).
+ * @param string              $mode Вкладка: task или project.
+ */
+function office_file_row( array $file, string $mode = 'task' ): void {
+	$name = (string) $file['name'];
+	$url  = home_url( $file['url'] );
+	printf( '<li class="file" data-file="%d" data-note="%d" data-created="%s">', (int) $file['id'], (int) ( $file['note_id'] ?? 0 ), esc_attr( (string) ( $file['created_at'] ?? '' ) ) );
+	printf(
+		'<label class="file__pick"><input class="check" type="checkbox" data-file-select aria-label="%s"></label>',
+		esc_attr( '' !== $name ? 'Выбрать файл «' . $name . '»' : 'Выбрать файл' )
+	);
 	echo '<span class="file__icon">';
 	if ( ! empty( $file['is_image'] ) ) {
-		printf( '<img src="%s" alt="" loading="lazy">', esc_url( home_url( $file['url'] ) ) );
+		printf( '<img src="%s" alt="" loading="lazy">', esc_url( $url ) );
 	} else {
 		echo office_icon( preg_match( '~^(application/pdf|text/)~', (string) $file['mime'] ) ? 'file-text' : 'file' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 	echo '</span>';
-	$when = office_when( $file['created_at'] );
-	$meta = esc_html( office_file_size( (int) $file['size'] ) . ', ' . $when );
-	if ( ! empty( $file['note_id'] ) ) {
-		$meta .= sprintf( ', <a href="#note-%d">в посте</a>', (int) $file['note_id'] );
+	$when = office_file_size( (int) $file['size'] ) . ', ' . office_when( $file['created_at'] );
+	if ( 'project' === $mode ) {
+		$source = (array) ( $file['source'] ?? array() );
+		if ( 'task' === ( $source['kind'] ?? '' ) ) {
+			$meta = sprintf( '<a href="%s" data-file-source>%s</a> · %s', esc_url( (string) $source['url'] ), esc_html( (string) $source['title'] ), esc_html( $when ) );
+		} elseif ( 'material' === ( $source['kind'] ?? '' ) ) {
+			$meta = esc_html( ( '' !== $source['title'] ? 'Сбор материалов: ' . $source['title'] : 'Сбор материалов' ) . ' · ' . $when );
+		} else {
+			$meta = sprintf( '<a href="%s" data-file-source>Проект</a> · %s', esc_url( (string) ( $source['url'] ?? '#' ) ), esc_html( $when ) );
+		}
+	} else {
+		$meta = esc_html( $when );
+		if ( ! empty( $file['note_id'] ) ) {
+			$meta .= sprintf( ', <a href="#note-%d" data-file-post>в посте</a>', (int) $file['note_id'] );
+		}
 	}
 	printf(
 		'<span class="file__body"><a class="file__name" href="%s" target="_blank" rel="noopener noreferrer">%s</a><span class="file__meta">%s</span></span>',
-		esc_url( home_url( $file['url'] ) ),
-		esc_html( (string) $file['name'] ),
+		esc_url( $url ),
+		esc_html( $name ),
 		$meta // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Собрано выше с экранированием.
 	);
 	printf(
-		'<a class="icon-btn icon-btn--sm row__ghost" href="%s" download="%s" aria-label="Скачать" title="Скачать">%s</a>',
-		esc_url( home_url( $file['url'] ) ),
-		esc_attr( (string) $file['name'] ),
-		office_icon( 'download', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		'<a class="icon-btn" href="%s" download="%s" data-file-download aria-label="%s" title="Скачать">%s</a>',
+		esc_url( $url ),
+		esc_attr( $name ),
+		esc_attr( '' !== $name ? 'Скачать «' . $name . '»' : 'Скачать' ),
+		office_icon( 'download' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 	printf(
-		'<button class="icon-btn icon-btn--sm row__ghost" type="button" data-file-delete aria-label="Удалить файл" title="Удалить файл">%s</button>',
-		office_icon( 'trash', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		'<button class="icon-btn" type="button" data-file-delete aria-label="%s" title="Удалить файл">%s</button>',
+		esc_attr( '' !== $name ? 'Удалить файл «' . $name . '»' : 'Удалить файл' ),
+		office_icon( 'trash' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 	echo '</li>';
+}
+
+/**
+ * Строка «Выбрать все» над списком файлов (общая для вкладок «Файлы» задачи и проекта); скрыта, пока файлов меньше двух.
+ *
+ * @param int $total Сколько файлов в списке сейчас.
+ */
+function office_files_selectall( int $total ): void {
+	printf(
+		'<label class="files__all" data-files-all-row%s><input class="check" type="checkbox" data-files-all><span>Выбрать все</span></label>',
+		$total > 1 ? '' : ' hidden'
+	);
+}
+
+/**
+ * Кнопки вкладки «Файлы» в плашке действий (общие для задачи и проекта): «Удалить файлы (N)» (видна, когда отмечен хотя бы один файл)
+ * и «Удалить все файлы …» (скрыта, когда файлов нет).
+ *
+ * @param string $clear_attr  Атрибут кнопки «Удалить все» (data-pfiles-clear у проекта, data-files-clear у задачи).
+ * @param string $clear_label Текст кнопки «Удалить все».
+ * @param int    $total       Сколько файлов в списке сейчас.
+ */
+function office_files_buttons( string $clear_attr, string $clear_label, int $total ): void {
+	printf(
+		'<button class="sbtn sbtn--danger" type="button" data-files-delete-selected hidden>%s<span data-files-delete-label>Удалить файлы</span></button>',
+		office_icon( 'trash', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="sbtn sbtn--danger" type="button" %s%s>%s%s</button>',
+		esc_attr( $clear_attr ),
+		$total ? '' : ' hidden',
+		office_icon( 'trash', 'icon--sm' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		esc_html( $clear_label )
+	);
 }
 
 /**
@@ -271,7 +414,7 @@ function office_file_size( int $bytes ): string {
 /**
  * Задача с пунктами чек-листов в правой колонке главной и проекта.
  *
- * @param array<string,mixed> $task Задача из Checklists::active() и open_in_project().
+ * @param array<string,mixed> $task Задача из Checklists::active().
  */
 function office_column_task( array $task ): void {
 	$done  = (int) $task['done'];
@@ -323,17 +466,79 @@ function office_column_task( array $task ): void {
 }
 
 /**
- * Заметка проекта в правой колонке.
+ * Заметка проекта в блоке «Заметки проекта» на экране проекта: шапка (шеврон и название, «виден клиенту», карандаш, меню «…»,
+ * ручка порядка), тело. Название — заголовок заметки, без него в свёрнутом виде — начало текста. Тот же разбор и ту же
+ * сортировку на странице задачи покажет `project-notes.js` (шаг 3б плана правок), поэтому разметка не завязана на экран проекта.
  *
  * @param array<string,mixed> $note Заметка.
  */
 function office_snote( array $note ): void {
-	printf( '<article class="snote" data-note="%d"%s>', (int) $note['id'], ! empty( $note['client_visible'] ) ? ' data-client-visible' : '' );
-	echo '<div class="snote__actions">';
+	$title = (string) ( $note['title'] ?? '' );
+	printf( '<article class="snote" id="pnote-%1$d" tabindex="-1" data-note="%1$d"%2$s>', (int) $note['id'], ! empty( $note['client_visible'] ) ? ' data-client-visible' : '' );
+	echo '<div class="snote__h">';
+	echo '<div class="snote__t" data-snote-head>';
+	printf( '<h3 class="snote__title"%s>%s</h3>', '' !== $title ? '' : ' hidden', esc_html( $title ) );
+	printf( '<span class="snote__x"%s>%s</span>', '' === $title ? '' : ' hidden', esc_html( (string) ( $note['excerpt'] ?? '' ) ) );
+	printf( '<button class="dir__tog" type="button" data-snote-toggle aria-expanded="true" aria-label="Свернуть заметку" title="Свернуть">%s</button>', office_icon( 'chev-down', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '</div>';
 	office_client_flag_button( ! empty( $note['client_visible'] ), true );
 	printf( '<button class="icon-btn icon-btn--sm" type="button" data-note-edit aria-label="Править" title="Править">%s</button>', office_icon( 'pencil', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	printf( '<button class="icon-btn icon-btn--sm" type="button" data-note-delete aria-label="Удалить" title="Удалить">%s</button>', office_icon( 'trash', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '<details class="menu menu--end">';
+	printf( '<summary class="icon-btn icon-btn--sm" aria-label="Действия с заметкой" title="Действия с заметкой">%s</summary>', office_icon( 'more' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '<div class="menu__list">';
+	printf( '<button class="menu__item" type="button" data-snote-move="up">%sВыше</button>', office_icon( 'chev-up' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<button class="menu__item" type="button" data-snote-move="down">%sНиже</button>', office_icon( 'chev-down' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<button class="menu__item menu__item--gap" type="button" data-note-delete>%sУдалить</button>', office_icon( 'trash' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '</div></details>';
+	printf( '<button class="dir__grip" type="button" data-snote-grip aria-label="Порядок заметки: Alt + ↑ / ↓" title="Перетащи, чтобы изменить порядок. С клавиатуры: Alt + ↑ / ↓">%s</button>', office_icon( 'grip' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '</div>';
-	printf( '<h3 class="snote__title"%s>%s</h3>', ! empty( $note['title'] ) ? '' : ' hidden', esc_html( (string) ( $note['title'] ?? '' ) ) );
-	echo '<div class="prose" data-note-body>' . $note['view'] . '</div></article>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+	echo '<div class="prose snote__b" data-note-body>' . $note['view'] . '</div></article>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+}
+
+/**
+ * Блок «Заметки проекта»: отдельный блок в сетке списка задач, шапка как у направления. Заметки идут в порядке владелицы
+ * (`Notes::for_node()`), у каждой шеврон, ручка порядка и меню. Если у проекта есть клиенты, у скрытой заметки кнопка
+ * «виден клиенту» на наведении темнеет (`data-has-clients`).
+ *
+ * На странице задачи (`$side`) тот же блок стоит правой колонкой рядом с постами (шаг 3б): сверху навигатор по заметкам
+ * (его собирает `project-notes.js`), без заметок — подсказка и кнопка «Новая заметка».
+ *
+ * @param int  $project_id Проект.
+ * @param bool $side       Вариант для страницы задачи.
+ */
+function office_project_notes( int $project_id, bool $side = false ): void {
+	$notes = Office\Core\Notes::for_node( $project_id );
+	?>
+	<section class="pn<?php echo $side ? ' pn--side' : ''; ?>" data-project-notes aria-labelledby="pn-title">
+		<div class="dir__h">
+			<div class="dir__t" data-pn-head>
+				<h2 class="dir__n" id="pn-title">Заметки проекта</h2>
+				<button class="dir__tog" type="button" data-pn-toggle aria-expanded="true" aria-controls="pn-body" aria-label="Свернуть заметки проекта" title="Свернуть"><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+			</div>
+			<button class="sbtn sbtn--fold" type="button" data-notes-fold aria-expanded="true" aria-controls="pn-body"<?php echo $notes ? '' : ' hidden'; ?>><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-up"/></svg><span data-fold-text>Свернуть заметки</span></button>
+			<button class="icon-btn icon-btn--sm" type="button" data-snote-full aria-label="Новая заметка в редакторе" title="Новая заметка в редакторе"><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+		</div>
+		<div class="pn__b" id="pn-body">
+			<?php if ( $side ) : ?>
+				<nav class="pn__nav" data-pn-nav aria-label="Навигатор по заметкам проекта" hidden></nav>
+			<?php endif; ?>
+			<div class="pn__l" data-snotes<?php echo Office\Core\Projects::client_count( $project_id ) ? ' data-has-clients' : ''; ?>>
+				<?php
+				foreach ( $notes as $note ) {
+					office_snote( $note );
+				}
+				?>
+			</div>
+			<?php if ( $side ) : ?>
+				<div class="pn__e" data-snotes-empty<?php echo $notes ? ' hidden' : ''; ?>>
+					<p>Заметок проекта пока нет. Они общие для всех задач проекта.</p>
+					<button class="sbtn" type="button" data-snote-full><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Новая заметка</button>
+				</div>
+			<?php else : ?>
+				<p class="dir__e" data-snotes-empty<?php echo $notes ? ' hidden' : ''; ?>>Заметок пока нет. Добавь первую кнопкой с плюсом.</p>
+			<?php endif; ?>
+		</div>
+	</section>
+	<template data-snote-template><?php office_snote( office_blank_note() ); ?></template>
+	<?php
 }

@@ -33,11 +33,6 @@ function paint(task) {
   return { id: Number(task.dataset.task), done, total: checks.length };
 }
 
-export function totalProgress(root) {
-  const checks = [...root.querySelectorAll('li[data-task] li[data-item] .check')];
-  return { done: checks.filter((c) => c.checked).length, total: checks.length };
-}
-
 // Какие чек-листы раскрыты, помнит браузер: отдельный набор на проект и на главную.
 function rememberOpen(root) {
   const scope = document.querySelector('main[data-project]')?.dataset.project ?? 'home';

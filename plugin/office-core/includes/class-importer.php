@@ -20,13 +20,12 @@ final class Importer {
 	public const MAX_NOTES   = 500;
 	public const MAX_ITEMS   = 2000;
 	public const MAX_CARDS   = 200;
-	public const MAX_PROMPTS = 300;
 
 	/**
 	 * Создаёт содержимое в узле назначения.
 	 *
 	 * @param int   $dest_id Узел назначения: проект, направление, задача или подзадача.
-	 * @param mixed $content Структура: notes, checklists, children, у проекта ещё cards (карточки сводной), у задачи — prompts (доска промтов).
+	 * @param mixed $content Структура: notes, children (checklists игнорируются: чек-листы в импорт не входят), у проекта ещё cards (карточки сводной).
 	 * @param int   $user_id Автор.
 	 * @return array<string,mixed>|\WP_Error
 	 */
@@ -44,7 +43,6 @@ final class Importer {
 			'notes'   => 0,
 			'items'   => 0,
 			'cards'   => 0,
-			'prompts' => 0,
 			'skipped' => 0,
 		);
 		$plan   = self::plan( $content, $dest['depth'], $budget );
@@ -53,9 +51,6 @@ final class Importer {
 		}
 		if ( $plan['cards'] && Wall::count( 'wall', $dest['id'] ) + count( $plan['cards'] ) > Wall::MAX_CARDS ) {
 			return Db::conflict( 'office_too_many', sprintf( 'На стене не больше %d карточек.', Wall::MAX_CARDS ) );
-		}
-		if ( $plan['prompts'] && Prompts::count( $dest['id'] ) + count( $plan['prompts'] ) > Prompts::MAX_ITEMS ) {
-			return Db::conflict( 'office_too_many', sprintf( 'На доске не больше %d промтов.', Prompts::MAX_ITEMS ) );
 		}
 
 		global $wpdb;
@@ -67,7 +62,6 @@ final class Importer {
 				'cards'      => 0,
 				'checklists' => 0,
 				'items'      => 0,
-				'prompts'    => 0,
 			),
 			'unlinked' => 0,
 			'user'     => $user_id,
@@ -109,7 +103,6 @@ final class Importer {
 			'notes'      => array(),
 			'cards'      => array(),
 			'checklists' => array(),
-			'prompts'    => array(),
 			'children'   => array(),
 		);
 
@@ -181,88 +174,7 @@ final class Importer {
 			);
 		}
 
-		$prompts = $c['prompts'] ?? array();
-		if ( ! is_array( $prompts ) ) {
-			return self::bad( 'Промты: ожидается список.' );
-		}
-		if ( $prompts && $depth < 2 ) {
-			return self::bad( 'Доска промтов есть только у задач и подзадач.' );
-		}
-		if ( count( $prompts ) > Prompts::MAX_ITEMS ) {
-			return self::bad( sprintf( 'На доске не больше %d промтов.', Prompts::MAX_ITEMS ) );
-		}
-		foreach ( $prompts as $prompt ) {
-			if ( ! is_array( $prompt ) ) {
-				return self::bad( 'Промт не разобран.' );
-			}
-			$title = self::title( $prompt['title'] ?? null, false );
-			if ( is_wp_error( $title ) ) {
-				return $title;
-			}
-			$kind = $prompt['kind'] ?? 'private';
-			if ( ! in_array( $kind, Prompts::KINDS, true ) ) {
-				return self::bad( 'Вид промта не распознан.' );
-			}
-			$text = Prompts::clean_text( $prompt['text'] ?? '' );
-			if ( Text::length( $text ) > Prompts::TEXT_MAX ) {
-				return self::bad( sprintf( 'Промт «%s» длиннее %d знаков.', mb_substr( $title, 0, 40, 'UTF-8' ), Prompts::TEXT_MAX ) );
-			}
-			if ( ++$budget['prompts'] > self::MAX_PROMPTS ) {
-				return self::bad( sprintf( 'За один раз можно создать не больше %d промтов.', self::MAX_PROMPTS ) );
-			}
-			$improved         = ! empty( $prompt['improved'] );
-			$out['prompts'][] = array(
-				'title'    => $title,
-				'kind'     => $kind,
-				'text'     => $text,
-				'used'     => $improved || ! empty( $prompt['used'] ),
-				'improved' => $improved,
-			);
-		}
-
-		$lists = $c['checklists'] ?? array();
-		if ( ! is_array( $lists ) ) {
-			return self::bad( 'Чек-листы: ожидается список.' );
-		}
-		if ( $lists && 1 === $depth ) {
-			return self::bad( 'Чек-листы есть у проектов, задач и подзадач.' );
-		}
-		foreach ( $lists as $list ) {
-			if ( ! is_array( $list ) || ! is_array( $list['items'] ?? array() ) ) {
-				return self::bad( 'Чек-лист не разобран.' );
-			}
-			$title = self::title( $list['title'] ?? null, true );
-			if ( is_wp_error( $title ) ) {
-				return $title;
-			}
-			$items = array();
-			foreach ( $list['items'] ?? array() as $item ) {
-				if ( ! is_array( $item ) ) {
-					return self::bad( 'Пункт чек-листа не разобран.' );
-				}
-				$text = Text::line( $item['text'] ?? null );
-				if ( '' === $text ) {
-					++$budget['skipped'];
-					continue;
-				}
-				if ( Text::length( $text ) > Checklists::TEXT_MAX ) {
-					return self::bad( sprintf( 'Пункт чек-листа длиннее %d знаков.', Checklists::TEXT_MAX ) );
-				}
-				if ( ++$budget['items'] > self::MAX_ITEMS ) {
-					return self::bad( sprintf( 'За один раз можно создать не больше %d пунктов.', self::MAX_ITEMS ) );
-				}
-				$link    = Text::line( $item['note_title'] ?? null );
-				$items[] = array(
-					'text'       => $text,
-					'done'       => ! empty( $item['done'] ),
-					'note_title' => '' === $link ? null : $link,
-				);
-			}
-			$out['checklists'][] = array(
-				'title' => $title ?? Checklists::DEFAULT,
-				'items' => $items,
-			);
-		}
+		// Чек-листы в импорт не входят (ТЗ, 11.6; DECISIONS № 429): единый чек-лист проекта ведётся только на сайте.
 
 		$children = $c['children'] ?? array();
 		if ( ! is_array( $children ) ) {
@@ -326,7 +238,7 @@ final class Importer {
 	}
 
 	/**
-	 * Пишет заметки, чек-листы, промты доски и дочерние узлы части структуры под узлом $owner.
+	 * Пишет заметки, чек-листы и дочерние узлы части структуры под узлом $owner.
 	 *
 	 * @param \wpdb               $wpdb  База.
 	 * @param array<string,mixed> $part  Часть плана.
@@ -335,31 +247,12 @@ final class Importer {
 	 * @param bool                $dest  Это место назначения (у него могут быть свои заметки и чек-листы).
 	 */
 	private static function write( \wpdb $wpdb, array $part, array $owner, array &$state, bool $dest ): void {
-		$notes_t = Schema::table( 'notes' );
-		$lists_t = Schema::table( 'checklists' );
-		$items_t = Schema::table( 'checklist_items' );
 		$nodes_t = Schema::table( 'nodes' );
 
-		$titles = array();
-		// У чек-листа проекта ссылок на посты нет: такой пункт остаётся текстом со стрелкой.
-		if ( $dest && $part['checklists'] && 0 !== $owner['depth'] ) {
-			$rows = $wpdb->get_results(
-				$wpdb->prepare( "SELECT id, title FROM $notes_t WHERE scope = 'task' AND node_id = %d AND title IS NOT NULL ORDER BY created_at, id", $owner['id'] ),
-				ARRAY_A
-			);
-			foreach ( $rows ? $rows : array() as $row ) {
-				$titles[ (string) $row['title'] ] ??= (int) $row['id'];
-			}
-		}
-		$fresh = array();
 		foreach ( $part['notes'] as $note ) {
-			$id = Notes::insert( $owner, $note['title'], $note['html'], $note['md'], $state['user'], $note['pinned'] );
+			Notes::insert( $owner, $note['title'], $note['html'], $note['md'], $state['user'], $note['pinned'] );
 			++$state['created']['notes'];
-			if ( null !== $note['title'] ) {
-				$fresh[ $note['title'] ] ??= $id;
-			}
 		}
-		$titles = 0 === $owner['depth'] ? array() : $fresh + $titles;
 
 		if ( $dest && $part['cards'] ) {
 			$pos = Wall::tail( 'wall', $owner['id'] );
@@ -379,80 +272,6 @@ final class Importer {
 				);
 				++$state['created']['cards'];
 			}
-		}
-
-		$list_pos = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $lists_t WHERE node_id = %d", $owner['id'] ) );
-		foreach ( $part['checklists'] as $list ) {
-			Db::ok(
-				$wpdb->insert(
-					$lists_t,
-					array(
-						'node_id'    => $owner['id'],
-						'title'      => $list['title'],
-						'position'   => ++$list_pos,
-						'created_at' => $state['now'],
-						'updated_at' => $state['now'],
-					)
-				)
-			);
-			$list_id = (int) $wpdb->insert_id;
-			++$state['created']['checklists'];
-			$pos = 0;
-			foreach ( $list['items'] as $item ) {
-				$text    = $item['text'];
-				$note_id = null;
-				if ( null !== $item['note_title'] ) {
-					$note_id = $titles[ $item['note_title'] ] ?? null;
-					if ( null === $note_id ) {
-						$text = Text::line( $text . ' → пост «' . $item['note_title'] . '»' );
-						$text = mb_substr( $text, 0, Checklists::TEXT_MAX, 'UTF-8' );
-						++$state['unlinked'];
-					}
-				}
-				$row = array(
-					'checklist_id' => $list_id,
-					'text'         => $text,
-					'is_done'      => $item['done'] ? 1 : 0,
-					'position'     => ++$pos,
-					'created_at'   => $state['now'],
-					'updated_at'   => $state['now'],
-				);
-				if ( $item['done'] ) {
-					$row['done_at'] = $state['now'];
-				}
-				if ( null !== $note_id ) {
-					$row['note_id'] = $note_id;
-				}
-				Db::ok( $wpdb->insert( $items_t, $row ) );
-				++$state['created']['items'];
-			}
-		}
-
-		if ( $part['prompts'] ) {
-			$pos = Prompts::tail( $owner['id'] );
-			foreach ( $part['prompts'] as $prompt ) {
-				Db::ok(
-					$wpdb->insert(
-						Schema::table( 'prompt_items' ),
-						array(
-							'node_id'     => $owner['id'],
-							'kind'        => $prompt['kind'],
-							'title'       => $prompt['title'],
-							'text'        => $prompt['text'],
-							'is_used'     => $prompt['used'] ? 1 : 0,
-							'used_at'     => $prompt['used'] ? $state['now'] : null,
-							'is_improved' => $prompt['improved'] ? 1 : 0,
-							'improved_at' => $prompt['improved'] ? $state['now'] : null,
-							'note'        => '',
-							'position'    => $pos++,
-							'created_at'  => $state['now'],
-							'updated_at'  => $state['now'],
-						)
-					)
-				);
-				++$state['created']['prompts'];
-			}
-			Db::ok( $wpdb->update( $nodes_t, array( 'has_board' => 1 ), array( 'id' => $owner['id'] ), array( '%d' ), array( '%d' ) ) );
 		}
 
 		$position = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $nodes_t WHERE parent_id = %d", $owner['id'] ) );

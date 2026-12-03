@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseList, parseSteps, daysLeft, weight, sectorOf, complete, canDepend, analyse, formatMinutes, totalTime, timeText,
-  parseDraft, serializeDraft, planPayload, emptyAnswer, dateValid, MAX_TASKS, capital, missing,
+  parseList, parseSteps, daysLeft, weight, sectorOf, canDepend, analyse, emptyAnswer, dateValid, MAX_TASKS, capital,
 } from '../src/js/plan-sort.js';
 
 const today = new Date(2026, 10, 13, 15, 30);
@@ -30,14 +29,6 @@ test('список: название с заглавной буквы, ключ 
   assert.equal(capital(''), '');
 });
 
-test('подсказка: чего не хватает до перехода дальше', () => {
-  assert.deepEqual(missing(emptyAnswer()), ['срок', 'последствия', 'время']);
-  assert.deepEqual(missing(ans({ u: '', d: '2026-12-01' })), []);
-  assert.deepEqual(missing(ans({ u: 't', im: [] })), ['последствия']);
-  assert.equal(missing(ans({ u: '', d: '2026-02-31' })).includes('срок'), true);
-  assert.equal(missing(ans()).length === 0, complete(ans()));
-});
-
 test('шаги: строка — шаг, маркеры и номера убираются', () => {
   assert.deepEqual(parseSteps('- позвонить\n2) написать\n  \n• забрать\nпросто строка'), ['позвонить', 'написать', 'забрать', 'просто строка']);
   assert.equal(parseSteps(Array.from({ length: 80 }, (_, i) => `шаг ${i}`).join('\n')).length, 60);
@@ -58,14 +49,6 @@ test('вес и сектор: максимум по последствиям, п
   assert.equal(weight(ans({ im: ['x'] })), 2);
   assert.equal(weight(ans({ im: [] })), 0);
   assert.deepEqual([[0, 2], [5, 4], [6, 2], [3, 1], [5, 1], [6, 0], [6, 1]].map(([d, w]) => sectorOf(d, w)), ['do', 'do', 'plan', 'quick', 'quick', 'drop', 'drop']);
-});
-
-test('заполненность дела', () => {
-  assert.equal(complete(ans()), true);
-  assert.equal(complete(ans({ u: '', d: '2026-11-20' })), true);
-  assert.equal(complete(ans({ u: '' })), false);
-  assert.equal(complete(ans({ im: [] })), false);
-  assert.equal(complete(ans({ f: '' })), false);
 });
 
 test('порядок: сектора, затем срок, вес и исходный номер', () => {
@@ -119,45 +102,4 @@ test('зависимости: ссылки на пропавшие дела от
   const map = new Map([[tasks[0].key, { ...ans(), dep: ['0|нет такого', tasks[0].key] }], [tasks[1].key, ans()]]);
   const r = analyse(tasks, map, today);
   assert.deepEqual(r.rows.map((x) => x.after), [[], []]);
-});
-
-test('время: подписи, суммы и округление', () => {
-  assert.equal(timeText(ans({ f: '60', t: '120' })), '1 ч – 2 ч');
-  assert.equal(timeText(ans({ f: '60', t: '60' })), '1 ч');
-  assert.equal(timeText(ans({ f: '?' })), 'время неизвестно');
-  assert.equal(formatMinutes(45), '45 мин');
-  assert.equal(formatMinutes(90), '1,5 ч');
-  assert.equal(formatMinutes(100), '1,5 ч');
-  assert.equal(formatMinutes(480), '1 дн.');
-  assert.equal(formatMinutes(1440), '3 дн.');
-  const rows = [{ a: ans({ f: '30', t: '60' }) }, { a: ans({ f: '120' }) }, { a: ans({ f: '?' }) }];
-  assert.deepEqual(totalTime(rows), { lo: 150, hi: 180, unknown: 1 });
-});
-
-test('память браузера: верный черновик принимается', () => {
-  const { tasks } = parseList('a\nb');
-  const map = new Map([[tasks[0].key, ans({ im: ['c', 'x'], ix: 'своё', s: '- шаг', dep: [tasks[1].key] })]]);
-  const back = parseDraft(serializeDraft('a\nb', map));
-  assert.equal(back.text, 'a\nb');
-  assert.deepEqual(back.ans.get(tasks[0].key).im, ['c', 'x']);
-  assert.deepEqual(back.ans.get(tasks[0].key).dep, [tasks[1].key]);
-});
-
-test('память браузера: чужое, битое и опасное отклоняется или очищается', () => {
-  ['не json', 'null', '[]', '5', JSON.stringify({ text: 5 }), JSON.stringify({ text: 'x'.repeat(30000) })].forEach((raw) => assert.equal(parseDraft(raw), null, raw));
-  const raw = '{"text":"a","ans":{"__proto__":{"u":"t"},"0|a":{"u":"zzz","d":"2026-02-30","im":["c","bad",5,"c"],"ix":"<b>x</b>","f":"7","t":"?","s":5,"dep":[1,"0|b"]},"0|b":[],"0|c":null}}';
-  const d = parseDraft(raw);
-  assert.equal(Object.getPrototypeOf(d.ans), Map.prototype);
-  const a = d.ans.get('0|a');
-  assert.deepEqual([a.u, a.d, a.f, a.t, a.s], ['', '', '', '?', '']);
-  assert.deepEqual(a.im, ['c']);
-  assert.deepEqual(a.dep, ['0|b']);
-  assert.equal(a.ix, '<b>x</b>');
-});
-
-test('отправка на сервер: порядок, сектор и шаги, без срока, времени и зависимостей', () => {
-  const r = run(['a', 'b'], [ans({ u: 'n', im: ['0'], s: '- один\n- два', f: '60' }), ans({ u: 't', im: ['c'] })]);
-  const payload = planPayload(r);
-  assert.deepEqual(payload, [{ title: 'B', sector: 'do', steps: [] }, { title: 'A', sector: 'drop', steps: ['один', 'два'] }]);
-  assert.ok(payload.every((p) => Object.keys(p).sort().join() === 'sector,steps,title'));
 });

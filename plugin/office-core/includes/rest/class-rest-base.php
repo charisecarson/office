@@ -107,6 +107,24 @@ abstract class Base {
 	}
 
 	/**
+	 * Проект, в который владелица может писать (сбор материалов, оплаты): не проект или чужой id — 404, архивный — 409.
+	 *
+	 * @param int  $id    Проект.
+	 * @param bool $write Нужна ли запись: для чтения архивный проект подходит.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	protected static function project_node( int $id, bool $write = true ) {
+		$node = \Office\Core\Nodes::row( $id );
+		if ( ! $node || 0 !== $node['depth'] ) {
+			return self::not_found( 'Проект не найден. Обнови страницу.' );
+		}
+		if ( $write && \Office\Core\Nodes::is_hidden( $node ) ) {
+			return new \WP_Error( 'office_archived', 'Проект в архиве. Сначала верни.', array( 'status' => 409 ) );
+		}
+		return $node;
+	}
+
+	/**
 	 * Заметка или карточка, которую текущий пользователь может читать; иначе 404.
 	 *
 	 * @param int $id Заметка.

@@ -41,7 +41,7 @@ const nHideSub = await note(tHideSub.id, 'Пост подзадачи скрыт
 const nInB = await note(tInB.id, 'Пост в скрытой группе', `Текст в скрытой группе ${hid}`);
 const fHide = await upload('скрытый.png', png, tHide.id);
 await s.api(`/notes/${nHide.id}`, { method: 'PATCH', body: { content_html: `<p>Текст скрытой задачи ${hid}</p><img src="${fHide.url}" alt="x">`, content_md: `Текст скрытой задачи ${hid}`, updated_at: nHide.updated_at } });
-const list = (await s.api('/checklists', { method: 'POST', body: { node_id: tHide.id, title: 'Этапы скрытой' } })).data;
+const list = (await s.api('/checklists', { method: 'POST', body: { node_id: P.id, task_id: tHide.id } })).data;
 await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: `Пункт скрытой ${hid}` } });
 
 console.log('\nПо умолчанию всё видно (№ 284)');
@@ -104,7 +104,7 @@ check('счётчик подзадач у открытой задачи верн
 check('счётчик задач в открытой группе: 2 дочерних → осталась одна', ct.directions[0].children.length === 1, ct.directions[0].children.length);
 for (const [label, id] of [['скрытая задача', tHide.id], ['подзадача скрытой', tHideSub.id], ['задача в скрытой группе', tInB.id], ['скрытая группа', dirB.id]]) {
   check(`${label}: заметки 404`, (await c.api(`/nodes/${id}/notes`)).status === 404);
-  check(`${label}: чек-листы 404`, (await c.api(`/nodes/${id}/checklists`)).status === 404);
+  check(`${label}: чек-листы закрыты (403, шаг 9.7)`, (await c.api(`/nodes/${id}/checklists`)).status === 403);
 }
 check('пост скрытой задачи: 404', (await c.api(`/notes/${nHide.id}`)).status === 404);
 check('пост подзадачи скрытой: 404', (await c.api(`/notes/${nHideSub.id}`)).status === 404);
@@ -119,7 +119,7 @@ check('тот же файл владелице: 200', r.status === 200, r.status
 console.log('\nКлиент: поиск');
 let q = async (session, word) => (await session.api(`/search?q=${encodeURIComponent(word)}`)).data;
 let found = await q(c, hid);
-check('по слову из скрытого (название и текст) клиент ничего не находит', ['nodes', 'notes', 'cards', 'prompts'].every((g) => found[g].items.length === 0), found.nodes.items.map((i) => i.title));
+check('по слову из скрытого (название и текст) клиент ничего не находит', ['nodes', 'notes', 'cards'].every((g) => found[g].items.length === 0), found.nodes.items.map((i) => i.title));
 found = await q(s, hid);
 check('владелица находит скрытые задачи и посты', found.nodes.items.length >= 3 && found.notes.items.length >= 3, [found.nodes.items.length, found.notes.items.length]);
 found = await q(c, uw);
@@ -178,7 +178,7 @@ p = await page(s, `/project/${P.id}/`);
 check('проект: у скрытой группы data-client-hidden и пункты меню, у открытой нет', /<section[^>]*data-dir="\d+"[^>]*data-client-hidden/.test(p.html) && p.html.includes('data-dir-hide') && p.html.includes('data-dir-show') && p.html.includes('data-hide-mark'));
 check('проект: у скрытой задачи li с data-client-hidden', new RegExp(`<li data-id="${tHide.id}"[^>]*data-client-hidden`).test(p.html));
 p = await page(s, '/settings/');
-check('настройки: схема 15 и число скрытых у проекта', /версия 15/.test(p.html) && new RegExp(`name="projects" value="${P.id}" data-notes="\\d+" data-hidden="[1-9]`).test(p.html), p.html.match(/name="projects" value="\d+" data-notes="\d+" data-hidden="\d+"/g));
+check('настройки: схема 22 и число скрытых у проекта', /версия (2[2-9]|[3-9]\d)/.test(p.html) && new RegExp(`name="projects" value="${P.id}" data-notes="\\d+" data-hidden="[1-9]`).test(p.html), p.html.match(/name="projects" value="\d+" data-notes="\d+" data-hidden="\d+"/g));
 check('настройки: у клиента показан последний вход', p.html.includes('Последний вход:') && p.html.includes('Входов по логину и паролю: 2'));
 r = (await s.api('/projects')).data.find((x) => x.id === P.id);
 check('у владелицы счётчик задач проекта полный: 4', r.tasks === 4, r.tasks);

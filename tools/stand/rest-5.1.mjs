@@ -1,7 +1,7 @@
 // Сценарий живых запросов шага 5.1: клиентский доступ (режим чтения). Схема 4, признак «виден клиенту», управление клиентами,
 // закрытые маршруты, выдача файлов, поиск и экраны клиента.
 // Запуск: node tools/stand/rest-5.1.mjs (стенд поднят через tools/stand/up.sh)
-import { Session, BASE, check, summary } from './client.mjs';
+import { Session, BASE, check, summary, forgetLoginFailures } from './client.mjs';
 
 const s = await new Session().login();
 const stamp = String(Date.now());
@@ -49,12 +49,10 @@ const nProjectHid = await note(P.id, null, `<p>Внутренняя заметк
 const nQ = await note(taskQ.id, 'Чужая', `<p>Чужая видимая ${uw}</p>`);
 const wallCard = (await s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: P.id, title: `Карточка ${uw}`, card_type: 'data', content_html: `<p>${uw}</p>`, content_md: uw } })).data;
 const refCard = (await s.api('/notes', { method: 'POST', body: { scope: 'reference', title: `Справочник ${uw}`, card_type: 'data', content_html: `<p>${uw}</p>`, content_md: uw } })).data;
-const list = (await s.api('/checklists', { method: 'POST', body: { node_id: task.id, title: 'Этапы' } })).data;
+const list = (await s.api('/checklists', { method: 'POST', body: { node_id: P.id, task_id: task.id } })).data;
 const addItem = async (text, note_id) => (await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text } })).data;
 const itemShown = await addItem('Пункт с открытой заметкой');
 const itemHidden = await addItem('Пункт со скрытой заметкой');
-await s.api(`/checklist-items/${itemShown.id}`, { method: 'PATCH', body: { note_id: nShown.id } });
-await s.api(`/checklist-items/${itemHidden.id}`, { method: 'PATCH', body: { note_id: nHidden.id } });
 
 console.log('\nЗначения по умолчанию (№ 236)');
 check('новая заметка задачи и подзадачи видна клиентам', nShown.client_visible === true && nSub.client_visible === true, [nShown.client_visible, nSub.client_visible]);
@@ -121,14 +119,11 @@ check('версии заметки клиенту закрыты (403)', (await 
 r = await c.api(`/nodes/${P.id}/notes`);
 check('заметки проекта: только отмеченная', r.status === 200 && r.data.length === 1 && r.data[0].id === nProject.id, r.data.map?.((n) => n.id));
 r = await c.api(`/nodes/${task.id}/checklists`);
-const items = r.data[0]?.items ?? [];
-check('чек-лист виден, ссылка на скрытую заметку убрана вместе с её названием', r.status === 200 && items.length === 2
-  && items.find((i) => i.id === itemShown.id).note_id === nShown.id
-  && items.find((i) => i.id === itemHidden.id).note_id === null && items.find((i) => i.id === itemHidden.id).note_title === null, items);
+check('чек-листов клиент не видит: 403 и в ответе нет пунктов (шаг 9.7)', r.status === 403 && !JSON.stringify(r.data).includes('Пункт'), r);
 
 console.log('\nКлиент: закрытые маршруты и запись');
 const closed = [
-  ['GET', `/export/${P.id}`], ['GET', `/export/${P.id}?mode=full`], ['GET', `/projects/${P.id}/wall`], ['GET', `/projects/${P.id}/board`],
+  ['GET', `/export/${P.id}`], ['GET', `/export/${P.id}?mode=full`], ['GET', `/export/${P.id}?mode=content`], ['GET', `/projects/${P.id}/wall`], ['GET', `/projects/${P.id}/board`],
   ['GET', '/reference'], ['GET', '/groups'], ['GET', '/settings'], ['GET', '/clients'], ['GET', '/checklists/active'],
   ['GET', `/projects/${P.id}/checklists`], ['GET', `/nodes/${task.id}/files`],
   ['POST', '/projects', { title: 'х', group_id: groups[0].id }], ['POST', '/nodes', { parent_id: dirP.id, title: 'х' }],
@@ -186,10 +181,10 @@ p = await page(c, `/project/${P.id}/`);
 check('проект А: 200, задача и заметка проекта', p.status === 200 && p.html.includes(`Страницы услуг ${uw}`) && p.html.includes(`Заметка проекта ${uw}`));
 check('в проекте нет внутренней заметки, элементов правки и метки', !p.html.includes(hid) && !/data-grip|data-add|data-import|data-export|data-status-btn|data-note-edit|flag/.test(p.html.replace(/<symbol[\s\S]*?<\/symbol>/g, '')), p.html.match(/data-grip|data-add|data-import|data-export|data-status-btn|data-note-edit/));
 p = await page(c, `/task/${task.id}/`);
-check('задача: 200, открытая заметка, чек-лист, подзадача', p.status === 200 && p.html.includes(`Открытый текст ${uw}`) && p.html.includes('Пункт с открытой заметкой') && p.html.includes(`Подзадача ${uw}`));
+check('задача: 200, открытая заметка и подзадача, чек-листа нет', p.status === 200 && p.html.includes(`Открытый текст ${uw}`) && !p.html.includes('Пункт с открытой заметкой') && p.html.includes(`Подзадача ${uw}`));
 check('в задаче нет скрытой заметки, её названия и элементов правки', !p.html.includes(hid) && !p.html.includes('Внутреннее') && !p.html.includes('Пункт со скрытой заметкой</span><a') && !/data-note-edit|data-note-new|data-set-status|data-set-flag|data-item-add|data-note-client/.test(p.html));
 check('у задачи нет метки «Важное и срочное»', !p.html.includes('Важное и срочное'));
-check('чек-лист только для чтения: флажки отключены', /type="checkbox" disabled/.test(p.html) && !/<input class="check" type="checkbox"(?! disabled)/.test(p.html));
+check('у клиента на задаче нет ни одного флажка чек-листа', !/type="checkbox"/.test(p.html.replace(/<symbol[\s\S]*?<\/symbol>/g, '')));
 for (const [path, want, label] of [[`/project/${Q.id}/`, 404, 'чужой проект'], [`/task/${taskQ.id}/`, 404, 'чужая задача'], [`/project/${P.id}/board/`, 403, 'канбан'],
   [`/project/${P.id}/wall/`, 403, 'сводная'], ['/reference/', 403, 'справочник'], ['/settings/', 403, 'настройки'], ['/archive/', 403, 'архив']]) {
   check(`${label}: ${want}`, (await page(c, path)).status === want, (await page(c, path)).status);
@@ -199,11 +194,11 @@ check('поиск: 200, нет флажка архива и карточек', p
 p = await page(c, '/wp-admin/profile.php');
 check('консоль WordPress клиенту закрыта: переход на главную', p.status === 302 && !String(p.location).includes('wp-admin'), p.location);
 p = await page(s, '/settings/');
-check('настройки у владелицы: блок «Клиенты» и схема 15', p.status === 200 && p.html.includes('data-clients') && p.html.includes(login) && /версия 15/.test(p.html));
+check('настройки у владелицы: блок «Клиенты» и схема 22', p.status === 200 && p.html.includes('data-clients') && p.html.includes(login) && /версия (2[2-9]|[3-9]\d)/.test(p.html));
 check('в форме клиентов у проекта указано число открытых заметок', new RegExp(`name="projects" value="${P.id}" data-notes="3"`).test(p.html), [P.id, Q.id, p.html.match(/name="projects" value="\d+" data-notes="\d+"/g)]);
 p = await page(s, `/task/${task.id}/`);
-check('у владелицы переключатель виден, у открытой заметки data-client-visible', p.html.includes('data-note-client') && /data-client-visible/.test(p.html));
-check('у проекта с клиентом включена метка «Скрыт от клиента»', p.html.includes('data-has-clients') && p.html.includes('Скрыт от клиента'));
+check('у владелицы меню поста (переключение видимости в нём), у открытой заметки data-client-visible', p.html.includes('data-note-menu') && /data-client-visible/.test(p.html));
+check('у проекта с клиентом лента помечена, у скрытого поста метка «Скрыт от клиентов»', p.html.includes('data-has-clients') && p.html.includes('Скрыт от клиентов'));
 p = await page(s, `/task/${taskQ.id}/`);
 check('у проекта без клиентов метки нет', !p.html.includes('data-has-clients'));
 
@@ -247,6 +242,7 @@ check('клиента нет в списке', !(await s.api('/clients')).data.s
 failed = false;
 try { await new Session().login(login, newPass); } catch { failed = true; }
 check('вход удалённого клиента невозможен', failed);
+forgetLoginFailures();
 r = await s.api('/clients', { method: 'POST', body: { login: `${login}b`, email: `${login}b@example.com`, password: pass.replace('Pw', 'Qw'), projects: [] } });
 check('клиент без проектов создаётся', r.status === 201 && r.data.projects.length === 0, r.data);
 await s.api(`/clients/${r.data.id}`, { method: 'DELETE' });

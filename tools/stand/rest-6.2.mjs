@@ -28,7 +28,9 @@ const groups = (await s.api('/groups')).data;
 const mkProject = async (title) => (await s.api('/projects', { method: 'POST', body: { title, group_id: groups[0].id } })).data;
 const mk = async (parent_id, title) => (await s.api('/nodes', { method: 'POST', body: { parent_id, title } })).data;
 const P = await mkProject(`Обсуждение ${uw}`);
+await s.api(`/nodes/${P.id}`, { method: 'PATCH', body: { tabs: { talk: true } } });
 const Q = await mkProject(`Чужой ${uw}`);
+await s.api(`/nodes/${Q.id}`, { method: 'PATCH', body: { tabs: { talk: true } } });
 const dirA = (await s.api(`/projects/${P.id}/tree`)).data.directions[0];
 const dirQ = (await s.api(`/projects/${Q.id}/tree`)).data.directions[0];
 const tA = await mk(dirA.id, `Главная ${uw}`);
@@ -147,17 +149,17 @@ await s.api(`/nodes/${tHid.id}`, { method: 'PATCH', body: { client_hidden: false
 
 console.log('\nЭкраны');
 let p = await page(s, `/task/${tA.id}/`);
-check('задача у владелицы: блок обсуждения, вкладка «Обсуждение», редактор монтирует скрипт', p.status === 200 && /data-talk="\d+"/.test(p.html) && p.html.includes('value="talk"') && p.html.includes('data-talk-compose') && p.html.includes('data-block="talk"'));
+check('задача у владелицы: блок обсуждения во вкладке «Обсуждение», редактор монтирует скрипт', p.status === 200 && /data-talk="\d+"/.test(p.html) && p.html.includes('data-v="talk"') && p.html.includes('data-talk-compose') && p.html.includes('data-pane="talk"'));
 check('в ленте свои и клиентские комментарии, у клиентского метка «клиент»', p.html.includes('cmt__role') && p.html.includes('Правка до прочтения'));
 p = await page(c, `/task/${tA.id}/`);
-check('задача у клиента: блок есть, без data-block, свой комментарий «Вы», нет кнопок чужого', p.status === 200 && /data-talk="\d+"/.test(p.html) && !p.html.includes('data-block="talk"') && p.html.includes('>Вы<') && !p.html.includes('data-cmt-delete'));
+check('задача у клиента: блок есть, без вкладок, свой комментарий «Вы», нет меню у чужого и прочитанного', p.status === 200 && /data-talk="\d+"/.test(p.html) && !p.html.includes('data-pane="talk"') && p.html.includes('>Вы<') && !p.html.includes('data-cmt-menu'));
 await s.api(`/nodes/${tHid.id}`, { method: 'PATCH', body: { client_hidden: true } });
 check('скрытая задача клиенту: экран 404', (await page(c, `/task/${tHid.id}/`)).status === 404);
 await s.api(`/nodes/${tHid.id}`, { method: 'PATCH', body: { client_hidden: false } });
 await post(c, tSub.id, '<p>Ещё вопрос</p>');
 p = await page(s, `/project/${P.id}/`);
 check('проект владелицы: метка в строке подзадач/родителя и «N новых» у группы', p.html.includes('talk--new') || p.html.includes('talk--agg'));
-check('главная владелицы: «новых» у проекта; меню: точка вместо числа', (await page(s, '/')).html.includes('pill--new') && (await page(s, '/')).html.includes('nav-new'));
+check('«Все проекты» владелицы: «новых» у проекта; меню: точка вместо числа', (await page(s, '/projects/')).html.includes('class="newc"') && (await page(s, '/')).html.includes('nav-new'));
 await post(s, tSub.id, '<p>Ответ</p>');
 p = await page(c, `/project/${P.id}/`);
 check('проект клиента: метка непрочитанного у задачи с ответом', p.status === 200 && p.html.includes('talk--new'), p.status);
@@ -247,7 +249,7 @@ check('удаление клиента: его отметки и записи п
 
 console.log('\nНастройки');
 p = await page(s, '/settings/');
-check('настройки: схема 15, выключатель писем владелице, выключатель у клиента', /версия 15/.test(p.html) && p.html.includes('data-comment-mail') && p.html.includes('data-client-mail'), p.status);
+check('настройки: схема 22, выключатель писем владелице, выключатель у клиента', /версия (2[2-9]|[3-9]\d)/.test(p.html) && p.html.includes('data-comment-mail') && p.html.includes('data-client-mail'), p.status);
 
 appendFileSync(MAIL, '');
 summary();

@@ -1,0 +1,198 @@
+/* «Задача» по макету docs/design/planner/task.css (шаг 10.4): заголовок с «Фокус», «…» и «Новый пост», вкладки «Посты»,
+   «Обсуждение», «Файлы», правая колонка («В календаре», подзадачи). Цвета только из токенов; при наведении меняются фон, цвет
+   и прозрачность, ничего не сдвигается. Каркас (плашка свойств, путь, заголовок, плашка навигации) — shell.css. */
+
+/* ---------- Заголовок и «…» ---------- */
+
+.shell[data-screen="task"] .ttl .page-title { flex: 0 1 auto; min-width: 0; }
+.shell[data-screen="task"] .ttl { column-gap: 14px; }
+/* Статус-чип стоит сразу за названием: на компьютере строка не переносится, длинное название сжимается и переносит слова */
+@media (min-width: 761px) {
+  .shell[data-screen="task"] .ttl { flex-wrap: nowrap; }
+  .shell[data-screen="task"] .ttl > .menu, .shell[data-screen="task"] .ttl__a { flex: none; }
+}
+.ttl__a .btn--line { gap: 8px; }
+.ttl__a .btn--dur { padding: 0 14px; }
+.ttl__a .btn--line .icon { width: 17px; height: 17px; }
+.menu__item--danger, .menu__item--danger > .icon { color: var(--red); }
+
+/* ---------- Плашка навигации: вкладки и нижняя строка по вкладке ---------- */
+
+.navg__a em { margin-left: 2px; color: var(--ink-3); font-size: 12.5px; font-style: normal; font-variant-numeric: tabular-nums; }
+.navg__a em[hidden], .newc[hidden] { display: none; }
+.navg__a .newc { margin-left: 4px; height: 20px; }
+.navg__a .newc .icon { width: 13px; height: 13px; }
+.tab-side { display: none; }
+
+/* Плашка задачи: слева вкладки проекта (ссылки), разделитель, вкладки задачи. Вид вкладок как у проекта (.navg--project); «Задачи» — раздел, в котором лежит задача, без «уха» */
+.navg--ptabs .navg__a { gap: 9px; }
+.navg--ptabs .navg__a .icon { color: var(--ink-3); transition: color var(--t-fast); }
+.navg--ptabs .navg__a:hover .icon, .navg--ptabs .navg__a[aria-current] .icon { color: var(--ink); }
+.navg--ptabs .navg__a[aria-current] { font-weight: 600; }
+.navg--ptabs .navg__a[aria-current="location"] { background: none; }
+.navg--ptabs .navg__a[aria-current="location"]::before, .navg--ptabs .navg__a[aria-current="location"]::after { display: none; }
+.navg__sep { display: none; flex: none; align-self: center; width: 1px; height: 22px; margin: 0 -4px; background: var(--line-2); }
+.navg__sep--on { display: block; }
+.navg__l { margin-right: 4px; color: var(--ink-3); font-size: 13px; }
+.navg__f .sbtn { height: 32px; }
+
+/* Панели вкладок: до скрипта открыты посты */
+.shell[data-screen="task"]:not([data-view]) .main [data-pane="talk"],
+.shell[data-view="posts"] .main [data-pane="talk"],
+.shell[data-view="talk"] .main [data-pane="posts"],
+.shell:is([data-view="cal"], [data-view="check"], [data-view="subs"]) .main [data-pane] { display: none; }
+.tbody__m > .tfeed, .tbody__m > .talk--t { width: 100%; }
+.shell:is([data-view="cal"], [data-view="check"], [data-view="subs"]) .main .tbody { display: none; }
+.shell[data-screen="task"] .hide-note { margin: 0; }
+
+/* ---------- Основная часть: посты слева, «Заметки проекта» справа (шаг 3б) ----------
+   Колонки 58 / 42 (шаг 3б2); текст постов и заметок без ограничения длины строки.
+   Правая колонка липкая и прокручивается сама, если заметок больше, чем влезает в окно (полоса скрыта, как в боковых колонках).
+   Когда колонка содержимого уже 860 px (телефон, узкое окно), заметки идут одной колонкой под постами, без липкости. */
+
+.tbody { display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); gap: 20px; align-items: start; }
+.tbody__m { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tnotes { position: sticky; top: 16px; min-width: 0; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden auto; scrollbar-width: none; }
+.tnotes::-webkit-scrollbar { display: none; }
+.pn__nav { position: sticky; top: 0; z-index: 2; margin: 0 -2px 4px; padding: 2px 2px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.pn__nav[hidden] { display: none; }
+.pn__nav ul { display: grid; grid-template-columns: minmax(0, 1fr); max-height: min(30vh, 190px); margin: 0; padding: 0; overflow: hidden auto; list-style: none; scrollbar-width: none; }
+.pn__nav ul::-webkit-scrollbar { display: none; }
+.pn__nav a { display: block; padding: 4px 8px; overflow: hidden; border-radius: var(--r-s); color: var(--ink-2); font-size: 14px; line-height: 1.35; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; transition: background-color var(--t-fast), color var(--t-fast); }
+.pn__nav a:hover { background: var(--lane); color: var(--ink); }
+.pn__nav a[aria-current="location"] { background: var(--accent-bg); color: var(--ink); }
+.tnotes > .pn + .pn { margin-top: 16px; }
+.pn--posts .pn__nav { position: static; z-index: auto; margin: 0; padding: 0 0 4px; border-bottom: 0; }
+.pn--posts .pn__nav ul { max-height: min(40vh, 260px); }
+.pn--posts .pn__e { padding-bottom: 6px; }
+.tfeed__add { display: flex; }
+.pn__e { display: grid; justify-items: start; gap: 10px; padding: 4px 8px 10px; color: var(--ink-3); }
+.pn__e p { margin: 0; }
+.pn__e[hidden] { display: none; }
+.pn--side .snote__title { display: -webkit-box; overflow: hidden; font-size: 15px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.snote { transition: background-color .3s; scroll-margin-top: 16px; }
+.snote.is-hl { background: var(--lane); }
+@container main (max-width: 859px) {
+  .tbody { grid-template-columns: minmax(0, 1fr); }
+  .tnotes { position: static; max-height: none; overflow: visible; }
+  .pn__nav { position: static; z-index: auto; }
+}
+
+/* ---------- Посты ---------- */
+
+.tfeed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.tfeed__e { margin: 0; padding: 20px; border: 1.5px dashed var(--line-2); border-radius: var(--r-l); color: var(--ink-3); text-align: center; }
+.tfeed__e[hidden], .post[hidden], .post__in[hidden], .post__t[hidden], .post__fl[hidden], .post__more[hidden] { display: none; }
+/* К посту страница прокручивается с отступом: у html scroll-padding-top 24 px, минус 16 даёт 8 px, соседний пост выше (зазор 12 px) не виден. */
+.post { min-width: 0; padding: 14px 18px 16px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--sh-1); scroll-margin-top: -16px; }
+.post__h { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.post__d { flex: none; color: var(--ink-3); font-size: 13px; }
+/* Дата поста — при наведении на пост и при фокусе внутри него; место под неё занято всегда, шапка не прыгает. Без наведения (телефон) дата видна. */
+@media (hover: hover) {
+  .post__d { opacity: 0; transition: opacity var(--t-fast); }
+  .post:is(:hover, :focus-within) .post__d { opacity: 1; }
+}
+.post__fl { display: inline-flex; align-items: center; flex: none; gap: 6px; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--lane); color: var(--ink-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.post__fl .icon { width: 12px; height: 12px; }
+.post__m { margin-left: auto; color: var(--ink-3); opacity: 0; transition: opacity var(--t-fast), background-color var(--t-fast), color var(--t-fast); }
+.post:is(:hover, :focus-within) .post__m, .post__m[aria-expanded="true"] { opacity: 1; }
+.post__g { display: grid; place-items: center; flex: none; width: 28px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-3); cursor: grab; opacity: 0; touch-action: none; transition: opacity var(--t-fast), background-color var(--t-fast), color var(--t-fast); }
+.post:is(:hover, :focus-within) .post__g, .post__g:focus-visible { opacity: 1; }
+.post__g:hover { background: var(--hover); color: var(--ink); }
+.post__t { flex: 1; min-width: 0; margin: 0; padding: 4px 0; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.post__b { min-width: 0; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.post__b pre, .post__b .table-wrap, .tnotes .prose pre, .tnotes .prose .table-wrap { max-width: 100%; overflow-x: auto; }
+.post__b .prose > *, .tnotes .prose > * { max-width: none; }
+.post__b[data-clamped] { max-height: 200px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); }
+.post__more { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 500; cursor: pointer; transition: color var(--t-fast); }
+.post__more:hover { color: var(--ink); }
+.post.is-new { padding: 0; background: none; box-shadow: none; }
+
+/* ---------- Обсуждение (у владелицы и у клиента одна разметка) ---------- */
+
+.talk--t { display: block; margin-top: 0; }
+.talk__list { gap: 14px; padding: 16px 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--sh-1); }
+.cmt { display: flex; gap: 12px; max-width: none; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.cmt--own { margin-left: 0; background: none; }
+.cmt.is-new::before { display: none; }
+.av { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--solid); color: var(--on-solid); font-size: 13px; font-weight: 600; }
+.av--c { background: var(--lane-3); color: var(--ink); }
+.cmt__c { flex: 1; min-width: 0; }
+.cmt__bar { gap: 10px; }
+.cmt__author { flex-wrap: wrap; gap: 0 10px; }
+.cmt__author small { white-space: nowrap; }
+.cmt__author small { font-size: 13px; }
+.cmt__role { background: var(--lane); }
+.cmt__m { width: 28px; height: 28px; color: var(--ink-3); opacity: 0; transition: opacity var(--t-fast), background-color var(--t-fast), color var(--t-fast); }
+.cmt:is(:hover, :focus-within) .cmt__m, .cmt__m[aria-expanded="true"] { opacity: 1; }
+.cmt__body { padding-top: 2px; line-height: 1.5; overflow-wrap: anywhere; }
+.cmt-sep { color: var(--accent); font-size: 12.5px; font-weight: 500; }
+.cmt-sep::before, .cmt-sep::after { background: var(--line-2); }
+.talk__compose { margin-top: 16px; }
+.talk--t .compose__label { display: none; }
+@media (hover: none) {
+  .post__m, .post__g, .cmt__m { opacity: 1; }
+}
+
+/* ---------- Правая колонка: «В календаре», подзадачи ---------- */
+
+.cal__l { display: grid; gap: 2px; }
+.cal__b { display: flex; align-items: center; gap: 10px; width: calc(100% + 16px); min-height: 36px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-s); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--t-fast); }
+.cal__b:hover { background: var(--lane); }
+.cal__b .icon { flex: none; color: var(--ink-3); }
+.cal__b.is-missed { color: var(--red); }
+.cal__e { margin: 0; color: var(--ink-3); font-size: 14px; }
+.cal__s { margin: 4px 0; color: var(--ink-3); font-size: 13px; }
+.cal__s[hidden] { display: none; }
+.addb { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; margin-top: 2px; padding: 0 12px; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-3); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
+.addb:hover { background: var(--lane); color: var(--ink); }
+.addb .icon { width: 16px; height: 16px; }
+
+.subs { display: grid; gap: 2px; margin: 0 0 4px; padding: 0; list-style: none; }
+.sub { position: relative; }
+.sub.is-ghost { opacity: .4; }
+.sub__r { align-items: flex-start; gap: 4px; min-height: 32px; padding: 2px 0; }
+.sub__r:hover, .sub__r:focus-within { background: none; }
+.sub__r > .tr__grip { position: absolute; top: 4px; left: -18px; }
+.sub__r > .st-btn { margin: 0; }
+.sub__x { display: flex; align-items: flex-start; flex: 1; gap: 6px; min-width: 0; padding-top: 5px; }
+.sub__t { min-width: 0; color: inherit; font-size: 14.5px; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.sub__t:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sub__r[data-done] .sub__t { color: var(--ink-3); }
+.sub__r.is-new .sub__t { font-weight: 600; }
+.sub .tr__pin, .sub .hide-mark { margin-top: 1px; }
+.sub .row__sub--talk { flex: none; margin: 5px 0 0; }
+.sub .row__sub--talk:empty { display: none; }
+.sub__f { flex: none; margin-top: 5px; }
+.sub[data-flag="none"] .sub__f { display: none; }
+.sub__m { flex: none; width: 28px; height: 28px; margin: 1px -6px 0 0; color: var(--ink-3); }
+.sub__m:hover { color: var(--ink); }
+.rcol [data-subtasks] .addf { margin-top: 6px; }
+
+/* ---------- До 1100 px: правая колонка во вкладках «Календарь», «Чек-лист», «Подзадачи» ---------- */
+
+@media (max-width: 1100px) {
+  .shell[data-screen="task"] .tab-side { display: inline-flex; }
+  .shell[data-screen="task"] .navg__sep { display: block; }
+  .shell[data-screen="task"] .pathbar [data-side-toggle] { display: none; }
+  .shell[data-screen="task"] { flex-wrap: wrap; align-content: flex-start; }
+  .shell[data-screen="task"] .main { flex: 1 1 100%; }
+  .shell[data-screen="task"]:not([data-view="cal"], [data-view="check"], [data-view="subs"]) .rcol { display: none; }
+  .shell[data-screen="task"]:is([data-view="cal"], [data-view="check"], [data-view="subs"]) .rcol {
+    display: block; position: static; order: 3; flex: 1 1 calc(100% - var(--rail-w));
+    width: auto; height: auto; margin-left: var(--rail-w); overflow: visible; background: none;
+  }
+  .shell[data-screen="task"] .rcol__in { max-width: 760px; padding: 0 var(--pad) var(--pad); }
+  .shell[data-screen="task"] .rcol__xw, .shell[data-screen="task"] .rcol [data-today-block] { display: none; }
+  .shell[data-view="cal"] .rcol [data-pane]:not([data-pane="cal"]),
+  .shell[data-view="check"] .rcol [data-pane]:not([data-pane="check"]),
+  .shell[data-view="subs"] .rcol [data-pane]:not([data-pane="subs"]) { display: none; }
+}
+
+/* Поле «Новая подзадача»: без фона и подсказки Enter, пока не кликнули */
+.rcol [data-subtasks] .addf { background: none; }
+.rcol [data-subtasks] .addf:focus-within { background: var(--lane); box-shadow: none; }
+.rcol [data-subtasks] .addf kbd { opacity: 0; transition: opacity var(--t-fast); }
+.rcol [data-subtasks] .addf:focus-within kbd { opacity: 1; }
+
+.sbtn--fold { flex: none; }

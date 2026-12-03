@@ -46,63 +46,47 @@ const fields = await note(main.id, 'Поля формы', 'Имя, телефо�
 await note(main.id, null, 'Заметка без заголовка.\n\n\\### Задача: не задача\n\n| Поле | Тип |\n| --- | --- |\n| Имя | текст |');
 await note(sub.id, 'Для подзадачи [закреп]', 'текст подзадачи');
 await note(project.id, 'Доступы', 'Логин и пароль лежат в менеджере паролей.');
-const list = (await s.api('/checklists', { method: 'POST', body: { node_id: main.id, title: 'Блоки' } })).data;
+const list = (await s.api('/checklists', { method: 'POST', body: { node_id: project.id, task_id: main.id } })).data;
 const i1 = (await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Шапка' } })).data;
 await s.api(`/checklist-items/${i1.id}`, { method: 'PATCH', body: { done: true } });
 const i2 = (await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Форма записи' } })).data;
-await s.api(`/checklist-items/${i2.id}`, { method: 'PATCH', body: { note_id: fields.id } });
 await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Путь C:\\temp и стрелка → заметка «не ссылка»' } });
-const defList = (await s.api('/checklists', { method: 'POST', body: { node_id: sub.id } })).data;
+const defList = (await s.api('/checklists', { method: 'POST', body: { node_id: project.id, task_id: sub.id } })).data;
 await s.api('/checklist-items', { method: 'POST', body: { checklist_id: defList.id, text: 'Пункт без названия списка' } });
 
 console.log('\nЭкспорт');
-let r = await exportOf(project.id, 'structure');
-check('структура: 200', r.status === 200, r);
-const structure = [
-  '<!-- office-export v1 -->',
-  `# Проект: ${title}`,
-  '',
-  '## Направление: Вёрстка',
-  '',
-  '### Задача: Страница контактов \\[черновик\\] [В работе] [срочное]',
-  '',
-  '### Задача: Главная страница [В работе]',
-  '',
-  '#### Чек-лист: Блоки',
-  '- [x] Шапка',
-  '- [ ] Форма записи',
-  '- [ ] Путь C:\\\\temp и стрелка \\→ заметка «не ссылка»',
-  '',
-  '#### Задача: Адаптив шапки [Пауза]',
-  '',
-  '##### Чек-лист:',
-  '- [ ] Пункт без названия списка',
-  '',
-  '### Задача: Страница услуг [важное]',
-  '',
-  '## Направление: Пустое',
-  '',
-].join('\n');
-check('структура: точный текст', r.data.markdown === structure, r.data.markdown);
-check('структура: счётчики', r.data.counts.nodes === 7 && r.data.counts.notes === 0 && r.data.counts.checklists === 2 && r.data.counts.items === 4, r.data.counts);
-check('архивная задача не выгружена', !r.data.markdown.includes('Старая страница'));
+let r = await exportOf(project.id, 'content');
+check('«Проект»: 200', r.status === 200, r);
+const content = r.data.markdown;
+check('«Проект»: направления, задачи и подзадачи без статусов и меток', ['## Направление: Вёрстка', '### Задача: Страница контактов \\[черновик\\]\n', '### Задача: Главная страница\n', '#### Задача: Адаптив шапки\n', '### Задача: Страница услуг\n', '## Направление: Пустое'].every((t) => content.includes(t)) && !/\[(В работе|Пауза|срочное|важное)\]/.test(content), content);
+check('«Проект»: чек-листов нет', !content.includes('Чек-лист') && r.data.counts.checklists === 0 && r.data.counts.items === 0, r.data.counts);
+check('«Проект»: посты и заметки на месте', content.includes('## Пост: Доступы') && content.includes('#### Пост: Поля формы [закреп]') && r.data.counts.notes === 4, r.data.counts);
+check('архивная задача не выгружена', !content.includes('Старая страница'));
+
+r = await exportOf(project.id, 'full');
+check('все данные: статусы, метки и чек-листы', r.status === 200 && ['### Задача: Страница контактов \\[черновик\\] [В работе] [срочное]', '### Задача: Главная страница [В работе]', '#### Задача: Адаптив шапки [Пауза]', '### Задача: Страница услуг [важное]', '#### Чек-лист:\n- [x] Шапка\n- [ ] Форма записи', '##### Чек-лист:\n- [ ] Пункт без названия списка'].every((t) => r.data.markdown.includes(t)), r.data.markdown);
+check('все данные: счётчики', r.data.counts.nodes === 7 && r.data.counts.notes === 4 && r.data.counts.checklists === 2 && r.data.counts.items === 4, r.data.counts);
+check('все данные: архивная задача не выгружена', !r.data.markdown.includes('Старая страница'));
 
 r = await exportOf(project.id, 'full');
 const full = r.data.markdown;
 check('полностью: 200', r.status === 200, r);
 check('полностью: заметка проекта сразу под заголовком проекта', full.includes(`# Проект: ${title}\n\n## Пост: Доступы\nЛогин и пароль лежат в менеджере паролей.\n\n## Направление: Вёрстка`), full);
-check('полностью: пункт ссылается на заметку', full.includes('- [ ] Форма записи → пост «Поля формы»'), full);
+check('полностью: пункт без ссылки на заметку (шаг 9.7)', full.includes('- [ ] Форма записи\n') && !full.includes('→ пост'), full);
 check('полностью: закреп и промт', full.includes('#### Пост: Поля формы [закреп]\nИмя, телефон, удобное время.\n\n```prompt title="Проверка вёрстки"\nПроверь разметку формы на доступность.\n```'), full);
 check('полностью: заметка без заголовка и экранирование заголовка с ключевым словом', full.includes('#### Пост:\nЗаметка без заголовка.\n\n\\### Задача: не задача'), full);
 check('полностью: скобки в заголовке заметки экранированы', full.includes('##### Пост: Для подзадачи \\[закреп\\] [закреп]') || full.includes('##### Пост: Для подзадачи \\[закреп\\]'), full);
 check('полностью: заметки и чек-листы идут перед подзадачами', full.indexOf('#### Пост: Поля формы') < full.indexOf('#### Задача: Адаптив шапки'));
-check('полностью: счётчики', r.data.counts.notes === 4, r.data.counts);
 
 r = await exportOf(main.id, 'full');
 check('экспорт задачи начинается с её заголовка на своём уровне', r.data.markdown.startsWith('<!-- office-export v1 -->\n### Задача: Главная страница [В работе]\n'), r.data.markdown.slice(0, 120));
-r = await exportOf(dirOne, 'structure');
+const taskText = r.data.markdown;
+check('«Данные задачи»: подзадача со статусом, чек-лист, посты', ['#### Задача: Адаптив шапки [Пауза]', '#### Чек-лист:\n- [x] Шапка', '#### Пост: Поля формы [закреп]'].every((t) => taskText.includes(t)), taskText);
+const intoTask = parseMarkdown(taskText, { depth: 2 });
+check('«Данные задачи» вставляются внутрь другой задачи без ошибок', intoTask.errors.length === 0 && intoTask.counts.tasks === 2 && intoTask.counts.notes >= 3, [intoTask.errors, intoTask.counts]);
+r = await exportOf(dirOne, 'content');
 check('экспорт направления', r.data.markdown.startsWith('<!-- office-export v1 -->\n## Направление: Вёрстка\n') && !r.data.markdown.includes('Проект:'), r.data.markdown.slice(0, 100));
-r = await exportOf(sub.id, 'structure');
+r = await exportOf(sub.id, 'full');
 check('экспорт подзадачи на уровне 4', r.data.markdown.startsWith('<!-- office-export v1 -->\n#### Задача: Адаптив шапки [Пауза]\n'), r.data.markdown.slice(0, 100));
 r = await exportOf(project.id, 'bogus');
 check('неизвестный режим → 400', r.status === 400, r);
@@ -128,22 +112,23 @@ const roundtrip = async (mode) => {
   const res = await s.api('/import', { method: 'POST', body: payload });
   check(`${mode}: импорт 201`, res.status === 201, res);
   const again = (await exportOf(copy.id, mode)).data.markdown;
-  check(`${mode}: повторный экспорт совпадает с исходным`, again === orig, again === orig ? '' : { orig, again });
+  // Чек-листы в импорт не входят (шаг 9.7): в копии их нет.
+  const expected = orig.replace(/^#{2,6} Чек-лист:[^\n]*\n(?:- \[.\] [^\n]*\n)*\n/gm, '');
+  check(`${mode}: чек-листы ${mode === 'full' ? 'пропущены с предупреждением' : 'в файле не выгружались'}`, parsed.warnings.filter((w) => /не импортируется/.test(w.text)).length === (mode === 'full' ? 2 : 0), parsed.warnings);
+  check(`${mode}: повторный экспорт совпадает с исходным без чек-листов`, again === expected, again === expected ? '' : { expected, again });
   check(`${mode}: до импорта в копии было ${before} узла`, before === 1);
   return { copy, res };
 };
-const rtStructure = await roundtrip('structure');
-check('структура: создано 2 направления и 4 задачи (с подзадачей)', rtStructure.res.data.created.directions === 2 && rtStructure.res.data.created.tasks === 4, rtStructure.res.data);
+const rtContent = await roundtrip('content');
+check('«Проект»: создано 2 направления, 4 задачи (с подзадачей) и 4 поста', rtContent.res.data.created.directions === 2 && rtContent.res.data.created.tasks === 4 && rtContent.res.data.created.notes === 4, rtContent.res.data);
 const rtFull = await roundtrip('full');
-check('полностью: создано 4 заметки', rtFull.res.data.created.notes === 4, rtFull.res.data);
+check('все данные: создано 4 поста', rtFull.res.data.created.notes === 4, rtFull.res.data);
 const copyTree = (await s.api(`/projects/${rtFull.copy.id}/tree`)).data;
 const copyMain = copyTree.directions.flatMap((d) => d.children).find((t) => t.title === 'Главная страница');
 const copyNotes = (await s.api(`/nodes/${copyMain.id}/notes`)).data;
 check('заметка закреплена после импорта', copyNotes.some((n) => n.title === 'Поля формы' && n.pinned));
 check('импортированные заметки скрыты от клиентов (№ 236)', copyNotes.length > 0 && copyNotes.every((n) => n.client_visible === false), copyNotes.map((n) => n.client_visible));
-const lists = (await s.api(`/nodes/${copyMain.id}/checklists`)).data;
-const linked = lists[0].items.find((i) => i.text === 'Форма записи');
-check('ссылка пункта на заметку восстановлена', Boolean(linked?.note_id) && linked.note_title === 'Поля формы', linked);
+check('разделов чек-листа в копии нет', (await s.api(`/projects/${rtFull.copy.id}/checklists`)).data.length === 0);
 check('статус и метка перенесены', copyMain.status === 'in_progress' && copyTree.directions.flatMap((d) => d.children).find((t) => t.title === 'Страница контактов [черновик]')?.flag === 'urgent');
 
 console.log('\nИмпорт: места назначения и проверки');
@@ -169,17 +154,12 @@ r = await s.api('/import', { method: 'POST', body: pay({
   ] }],
   children: [task('Подзадача', { notes: [{ title: 'Внутри', html: '<p>x</p>', md: 'x' }] })],
 }, taskDest.id) });
-check('в задачу: заметки, чек-лист, подзадача', r.status === 201 && r.data.created.notes === 2 && r.data.created.tasks === 1 && r.data.created.checklists === 1 && r.data.created.items === 3, r);
+check('в задачу: заметки и подзадача, чек-лист пропущен', r.status === 201 && r.data.created.notes === 2 && r.data.created.tasks === 1 && r.data.created.checklists === 0 && r.data.created.items === 0, r);
 check('пустая после очистки заметка пропущена и посчитана', r.data.skipped === 1, r.data);
-check('одна ссылка не нашла заметку и осталась текстом', r.data.unlinked === 1, r.data);
 const dn = (await s.api(`/nodes/${taskDest.id}/notes`)).data;
 const fresh = dn.find((n) => n.title === 'Новая');
 check('HTML очищен на сервере', fresh && !/script|evil|<img/.test(fresh.html) && fresh.pinned === true, fresh);
-const dl = (await s.api(`/nodes/${taskDest.id}/checklists`)).data;
-const itemsByText = Object.fromEntries(dl[0].items.map((i) => [i.text, i]));
-check('ссылка на существующую заметку приёмника', itemsByText['на старую']?.note_id === existing.id);
-check('ссылка на заметку из этого же импорта', itemsByText['на новую']?.note_id === fresh.id && itemsByText['на новую'].done === true);
-check('не найденная ссылка осталась текстом', Boolean(itemsByText['без заметки → пост «Нет такой»']), Object.keys(itemsByText));
+check('разделов у проекта после импорта в задачу не прибавилось', (await s.api(`/projects/${project.id}/checklists`)).data.length === 2);
 
 before = await counts(project.id);
 const bad = async (name, body, code = 400) => {
@@ -188,7 +168,6 @@ const bad = async (name, body, code = 400) => {
   check(`${name}: ничего не создано`, (await counts(project.id)) === before);
 };
 await bad('заметка у направления', pay({ notes: [{ title: 'X', html: '<p>x</p>' }] }, impDir));
-await bad('чек-лист у направления', pay({ checklists: [{ title: 'X', items: [] }] }, impDir));
 await bad('неверный статус', pay({ children: [task('A'), task('Б', { status: 'бред' })] }, impDir));
 await bad('пустое название', pay({ children: [task('A'), task('   ')] }, impDir));
 await bad('слишком длинное название', pay({ children: [task('x'.repeat(300))] }, impDir));

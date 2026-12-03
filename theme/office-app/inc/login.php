@@ -15,6 +15,18 @@ add_action(
 	}
 );
 
+// Кнопка показа пароля: WordPress меняет только подпись, состояние для чтения с экрана добавляем сами.
+add_action(
+	'login_footer',
+	static function (): void {
+		wp_print_inline_script_tag(
+			"(()=>{const b=document.querySelector('.wp-hide-pw'),i=document.getElementById('user_pass');if(!b||!i)return;" .
+			"const s=()=>b.setAttribute('aria-pressed',i.type==='text'?'true':'false');s();" .
+			"new MutationObserver(s).observe(i,{attributes:true,attributeFilter:['type']});})();"
+		);
+	}
+);
+
 add_filter( 'login_headerurl', static fn() => home_url( '/' ) );
 add_filter( 'login_headertext', static fn() => get_bloginfo( 'name' ) );
 add_filter( 'login_display_language_dropdown', '__return_false' );

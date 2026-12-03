@@ -1,13 +1,13 @@
-import { api } from './api.js';
+import { api, BLOCKS_EVENT } from './api.js';
 import { toast } from './toast.js';
-import { el } from './text.js';
+import { el, icon } from './text.js';
 import { inputDialog } from './dialog.js';
 import { whenDialog } from './when.js';
 import { blockLabel, dateText, dayLabel, hoursToMinutes, isDate, leftMinutes, minutesLabel, minutesToHours } from './calendar-text.js';
 
-// Экран задачи: пилюли «Срок» и «Оценка», строка «В календаре» с кнопкой «Запланировать» (шаги 9.2 и 9.2.1).
-export function initTaskPlan(main, id, title) {
-  const line = main.querySelector('[data-cal-line]');
+// Экран задачи: пилюли «Срок» и «Оценка», блок «В календаре» с кнопкой «Запланировать» (шаги 9.2, 9.2.1, 10.4).
+export function initTaskPlan(main, id, title, onEstimate = () => {}) {
+  const line = document.querySelector('[data-cal-line]');
   if (!line) return;
   let plan = {};
   try {
@@ -38,8 +38,10 @@ export function initTaskPlan(main, id, title) {
       skipped: `Убрано из календаря: ${dateText(result.date, plan.today)}.`,
     }[result.action]);
     await reload();
+    document.dispatchEvent(new CustomEvent(BLOCKS_EVENT, { detail: { source: 'task' } }));
   };
 
+  // Блок «В календаре» правой колонки (макет `task.*`): строки блоков с днём, временем и длительностью, сводка, «Запланировать».
   const render = () => {
     // Серия повтора видна, пока у неё есть повторы впереди; обычный блок — пока не отмечен.
     const todo = plan.blocks.filter((b) => (b.repeat_kind ? b.open : !b.done));
@@ -47,18 +49,21 @@ export function initTaskPlan(main, id, title) {
     const items = todo.map((b) => {
       const text = blockLabel(b, plan.today);
       const missed = !b.repeat_kind && !b.open;
-      const item = el('button', 'btn btn--raised btn--sm', missed ? `${text} · не сделано` : text);
+      const item = el('button', `cal__b${missed ? ' is-missed' : ''}`);
       item.type = 'button';
       item.dataset.calBlock = String(b.id);
       item.setAttribute('aria-label', `${b.repeat_kind ? 'Повтор' : 'Блок'}: ${text}${missed ? ', не сделано' : ''}. Изменить`);
+      item.append(icon(b.repeat_kind ? 'repeat' : 'calendar', 'icon--sm'), el('span', '', missed ? `${text} · не сделано` : text));
       item.addEventListener('click', () => open(b));
       return item;
     });
-    if (!items.length) items.push(el('span', 'cal-line__text', done ? 'всё сделано' : 'не запланирована'));
-    if (done) items.push(el('span', 'cal-line__text', `сделано блоков: ${done}`));
+    if (!items.length) items.push(el('p', 'cal__e', done ? 'Всё запланированное сделано.' : 'Не запланирована.'));
     list.replaceChildren(...items);
-    sum.textContent = plan.estimate_min ? `распределено ${minutesLabel(plan.planned_min) || '0 ч'} из ${minutesLabel(plan.estimate_min)}` : '';
-    sum.hidden = !plan.estimate_min;
+    const parts = [];
+    if (done) parts.push(`Сделано блоков: ${done}`);
+    if (plan.estimate_min) parts.push(`распределено ${minutesLabel(plan.planned_min) || '0 ч'} из ${minutesLabel(plan.estimate_min)}`);
+    sum.textContent = parts.join(' · ');
+    sum.hidden = !parts.length;
   };
 
   const reload = async () => {
@@ -71,12 +76,16 @@ export function initTaskPlan(main, id, title) {
   };
 
   line.querySelector('[data-cal-add]').addEventListener('click', () => open(null));
+  document.addEventListener(BLOCKS_EVENT, (e) => {
+    if (e.detail?.source !== 'task') reload();
+  });
   render();
 
   initDue(main, id, () => plan.today, status);
   initEstimate(main, id, (minutes) => {
     plan.estimate_min = minutes || null;
     render();
+    onEstimate(minutes);
   });
 }
 
@@ -102,7 +111,7 @@ function initDue(main, id, today, status) {
       const due = node.due_on ?? '';
       input.value = due;
       clear.hidden = !due;
-      summary.querySelector('[data-chip-label]').textContent = due ? `Срок: ${dayLabel(due, today())}` : 'Срок';
+      summary.querySelector('[data-chip-label]').textContent = due ? dayLabel(due, today()) : 'Не задан';
       summary.setAttribute('aria-label', `Срок: ${due ? dayLabel(due, today()) : 'не задан'}. Изменить`);
       summary.toggleAttribute('data-overdue', Boolean(due) && due < today() && status() !== 'done');
       menu.open = false;
@@ -137,7 +146,7 @@ function initEstimate(main, id, onChange) {
       const value = node.estimate_min ?? 0;
       menu.dataset.estimate = String(value);
       menu.querySelectorAll('[data-set-estimate]').forEach((b) => b.toggleAttribute('aria-current', Number(b.dataset.setEstimate) === value));
-      summary.querySelector('[data-chip-label]').textContent = value ? `Оценка: ${minutesLabel(value)}` : 'Оценка';
+      summary.querySelector('[data-chip-label]').textContent = value ? minutesLabel(value) : 'Нет';
       summary.setAttribute('aria-label', `Оценка: ${value ? minutesLabel(value) : 'не задана'}. Изменить`);
       onChange(value);
     } catch (err) {

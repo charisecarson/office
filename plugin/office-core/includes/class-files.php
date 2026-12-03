@@ -20,6 +20,7 @@ final class Files {
 	public const NAME_MAX   = 255;
 	public const PROBE_FILE = 'probe.txt';
 	public const PROBE_BODY = 'office-private-probe';
+	public const BULK_MAX   = 100;
 
 	private const IMAGE_TYPES  = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif' );
 	private const INLINE_TYPES = array( 'application/pdf' );
@@ -34,7 +35,7 @@ final class Files {
 		global $wpdb;
 		$table = Schema::table( 'files' );
 		$row   = $wpdb->get_row(
-			$wpdb->prepare( "SELECT id, project_id, node_id, note_id, token, original_name, mime_type, size_bytes, is_image, created_at FROM $table WHERE id = %d", $id ),
+			$wpdb->prepare( "SELECT id, project_id, node_id, note_id, material_id, token, original_name, mime_type, size_bytes, is_image, created_at FROM $table WHERE id = %d", $id ),
 			ARRAY_A
 		);
 		return $row ? self::cast( $row ) : null;
@@ -52,7 +53,7 @@ final class Files {
 		$notes = Schema::table( 'notes' );
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT f.id, f.project_id, f.node_id, f.note_id, f.token, f.original_name, f.mime_type, f.size_bytes, f.is_image, f.created_at, n.title AS note_title
+				"SELECT f.id, f.project_id, f.node_id, f.note_id, f.material_id, f.token, f.original_name, f.mime_type, f.size_bytes, f.is_image, f.created_at, n.title AS note_title
 				FROM $table f LEFT JOIN $notes n ON n.id = f.note_id
 				WHERE f.node_id = %d ORDER BY f.created_at DESC, f.id DESC",
 				$node_id
@@ -63,14 +64,98 @@ final class Files {
 	}
 
 	/**
+	 * Все файлы проекта для вкладки «Файлы» (шаг К1): файлы самого проекта, его задач и подзадач, пунктов сбора материалов.
+	 * Новые сверху. Файлы архивных задач и архивного проекта не показываются; файлы справочника (без проекта) в проект не попадают.
+	 * В каждом файле source — откуда он: проект, задача (со ссылкой) или пункт сбора материалов.
+	 *
+	 * @param int $project_id Проект.
+	 * @return list<array<string,mixed>>
+	 */
+	public static function for_project( int $project_id ): array {
+		global $wpdb;
+		$table     = Schema::table( 'files' );
+		$notes     = Schema::table( 'notes' );
+		$nodes     = Schema::table( 'nodes' );
+		$materials = Schema::table( 'materials' );
+		$rows      = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT f.id, f.project_id, f.node_id, f.note_id, f.material_id, f.token, f.original_name, f.mime_type, f.size_bytes, f.is_image, f.created_at,
+					n.title AS note_title, s.title AS node_title, s.depth AS node_depth, m.title AS material_title
+				FROM $table f
+				LEFT JOIN $notes n ON n.id = f.note_id
+				LEFT JOIN $nodes s ON s.id = f.node_id
+				LEFT JOIN $materials m ON m.id = f.material_id
+				WHERE f.project_id = %d ORDER BY f.created_at DESC, f.id DESC",
+				$project_id
+			),
+			ARRAY_A
+		);
+		if ( ! $rows ) {
+			return array();
+		}
+		$hidden = Search::hidden_ids();
+		$out    = array();
+		foreach ( $rows as $row ) {
+			if ( isset( $hidden[ (int) $row['node_id'] ] ) ) {
+				continue;
+			}
+			$file   = self::shape( self::cast( $row ), $row['note_title'] ?? null );
+			$depth  = null === $row['node_depth'] ? -1 : (int) $row['node_depth'];
+			$source = array(
+				'kind'  => 'project',
+				'title' => '',
+				'url'   => home_url( '/project/' . $project_id . '/' ),
+			);
+			if ( $depth >= 2 ) {
+				$source = array(
+					'kind'  => 'task',
+					'title' => (string) $row['node_title'],
+					'url'   => home_url( '/task/' . (int) $row['node_id'] . '/' ),
+				);
+			} elseif ( ! empty( $row['material_id'] ) ) {
+				$source['kind']  = 'material';
+				$source['title'] = (string) ( $row['material_title'] ?? '' );
+			}
+			$file['source'] = $source;
+			$out[]          = $file;
+		}
+		return $out;
+	}
+
+	/**
+	 * Файлы пунктов сбора материалов: id пункта => файлы по порядку загрузки.
+	 *
+	 * @param int[] $material_ids Пункты.
+	 * @return array<int,list<array<string,mixed>>>
+	 */
+	public static function for_materials( array $material_ids ): array {
+		if ( ! $material_ids ) {
+			return array();
+		}
+		global $wpdb;
+		$table = Schema::table( 'files' );
+		$rows  = $wpdb->get_results(
+			"SELECT id, project_id, node_id, note_id, material_id, token, original_name, mime_type, size_bytes, is_image, created_at FROM $table WHERE material_id IN (" . Db::ids( $material_ids ) . ') ORDER BY created_at, id',
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( $rows ? $rows : array() as $row ) {
+			$file                                  = self::cast( $row );
+			$out[ (int) $file['material_id'] ][] = self::shape( $file, null );
+		}
+		return $out;
+	}
+
+	/**
 	 * Загрузка файла в задачу или проект.
 	 *
 	 * @param int                 $node_id Узел.
 	 * @param array<string,mixed> $upload  Элемент $_FILES.
 	 * @param int                 $user_id Автор.
+	 * @param int                 $material_id Пункт сбора материалов, если файл прикладывается к нему (шаг 9.5); иначе 0.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public static function upload( int $node_id, array $upload, int $user_id ) {
+	public static function upload( int $node_id, array $upload, int $user_id, int $material_id = 0 ) {
 		$node = Nodes::row( $node_id );
 		if ( ! $node ) {
 			return Rest\Base::not_found( 'Задача не найдена. Обнови страницу.' );
@@ -114,7 +199,7 @@ final class Files {
 		$table = Schema::table( 'files' );
 		$ok    = $wpdb->insert(
 			$table,
-			array(
+			array_filter( array( 'material_id' => $material_id ) ) + array(
 				'project_id'    => $node['project_id'],
 				'node_id'       => $node['id'],
 				'token'         => $token,
@@ -161,6 +246,98 @@ final class Files {
 	}
 
 	/**
+	 * «Удалить все файлы в проекте» (вкладка «Файлы» проекта): удаляет записи и файлы с диска у всего, что вкладка показывает
+	 * (Files::for_project). Файлы архивных задач, которых во вкладке нет, остаются. Посты и пункты сбора материалов не меняются.
+	 *
+	 * @param int $project_id Проект.
+	 * @return array{deleted:int}|\WP_Error
+	 */
+	public static function delete_for_project( int $project_id ) {
+		$ids = array_map( static fn( $f ) => (int) $f['id'], self::for_project( $project_id ) );
+		if ( ! $ids ) {
+			return array( 'deleted' => 0 );
+		}
+		global $wpdb;
+		$table  = Schema::table( 'files' );
+		$list   = Db::ids( $ids );
+		$tokens = $wpdb->get_col( $wpdb->prepare( "SELECT token FROM $table WHERE project_id = %d AND id IN ($list)", $project_id ) );
+		$done   = $wpdb->query( $wpdb->prepare( "DELETE FROM $table WHERE project_id = %d AND id IN ($list)", $project_id ) );
+		if ( false === $done ) {
+			return Rest\Base::db_error();
+		}
+		self::unlink_tokens( $tokens ? $tokens : array() );
+		Nodes::touch( $project_id );
+		return array( 'deleted' => (int) $done );
+	}
+
+	/**
+	 * «Удалить все файлы в задаче»: записи и файлы с диска у всего, что показывает вкладка «Файлы» задачи (Files::for_node).
+	 *
+	 * @param int $node_id Задача или подзадача.
+	 * @return array{deleted:int}|\WP_Error
+	 */
+	public static function delete_for_node( int $node_id ) {
+		return self::remove( array_map( static fn( $f ) => (int) $f['id'], self::for_node( $node_id ) ) );
+	}
+
+	/**
+	 * Массовое удаление выбранных файлов (кнопка «Удалить файлы» во вкладках «Файлы» задачи и проекта): один запрос и одна команда
+	 * DELETE. Все id проверяются заранее по списку того, что вкладка показывает ($allowed): любой лишний, чужой или несуществующий id
+	 * отклоняет весь запрос, ничего не удаляется (404, в data.rejected — какие id не подошли).
+	 *
+	 * @param int[] $ids     Выбранные файлы.
+	 * @param int[] $allowed Файлы, которые можно удалить в этой вкладке.
+	 * @return array{deleted:int}|\WP_Error
+	 */
+	public static function delete_many( array $ids, array $allowed ) {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( $id ) => $id > 0 ) ) );
+		if ( ! $ids ) {
+			return array( 'deleted' => 0 );
+		}
+		if ( count( $ids ) > self::BULK_MAX ) {
+			return Db::bad( 'office_too_many', sprintf( 'За один раз можно удалить не больше %d файлов.', self::BULK_MAX ) );
+		}
+		$rejected = array_values( array_diff( $ids, array_map( 'intval', $allowed ) ) );
+		if ( $rejected ) {
+			return new \WP_Error(
+				'office_not_found',
+				'Некоторых файлов нет в этом списке. Обнови страницу.',
+				array(
+					'status'   => 404,
+					'rejected' => $rejected,
+				)
+			);
+		}
+		return self::remove( $ids );
+	}
+
+	/**
+	 * Удаляет записи одной командой и файлы с диска; id уже проверены вызывающим.
+	 *
+	 * @param int[] $ids Файлы.
+	 * @return array{deleted:int}|\WP_Error
+	 */
+	private static function remove( array $ids ) {
+		if ( ! $ids ) {
+			return array( 'deleted' => 0 );
+		}
+		global $wpdb;
+		$table   = Schema::table( 'files' );
+		$list    = Db::ids( $ids );
+		$tokens  = $wpdb->get_col( "SELECT token FROM $table WHERE id IN ($list)" );
+		$project = (int) $wpdb->get_var( "SELECT project_id FROM $table WHERE id IN ($list) LIMIT 1" );
+		$done    = $wpdb->query( "DELETE FROM $table WHERE id IN ($list)" );
+		if ( false === $done ) {
+			return Rest\Base::db_error();
+		}
+		self::unlink_tokens( $tokens ? $tokens : array() );
+		if ( $project ) {
+			Nodes::touch( $project );
+		}
+		return array( 'deleted' => (int) $done );
+	}
+
+	/**
 	 * Удаляет файлы с диска по токенам (после того, как записи удалены).
 	 *
 	 * @param string[] $tokens Токены.
@@ -186,6 +363,7 @@ final class Files {
 			'id'         => $row['id'],
 			'node_id'    => $row['node_id'],
 			'note_id'    => $row['note_id'],
+			'material_id' => $row['material_id'] ?? null,
 			'note_title' => $note_title,
 			'name'       => $row['original_name'],
 			'mime'       => $row['mime_type'],
@@ -410,6 +588,7 @@ final class Files {
 			'project_id'    => null === $row['project_id'] ? null : (int) $row['project_id'],
 			'node_id'       => null === $row['node_id'] ? null : (int) $row['node_id'],
 			'note_id'       => null === $row['note_id'] ? null : (int) $row['note_id'],
+			'material_id'   => null === ( $row['material_id'] ?? null ) ? null : (int) $row['material_id'],
 			'token'         => (string) $row['token'],
 			'original_name' => (string) $row['original_name'],
 			'mime_type'     => (string) $row['mime_type'],

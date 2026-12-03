@@ -16,7 +16,29 @@ final class Sanitizer {
 
 	public const MAX = 1000000;
 
-	private const FILE_SRC = '~^/file/(\d+)-([0-9a-f]{32})/[^"\s<>]*$~';
+	/**
+	 * Больше ячеек в одной таблице не хранится: лишние строки отбрасываются. Тот же предел — в `editor/clean.js` и при вставке.
+	 */
+	public const MAX_CELLS = 2500;
+
+	private const FILE_SRC = '~^/file/(\d+)-([0-9a-f]{32})/[^"\s<>]*\z~';
+
+	/**
+	 * Невидимые управляющие символы: C0 (кроме табуляции и переводов строк), DEL и C1 (U+007F–U+009F, в том числе U+0085), метки
+	 * направления U+061C, U+200E, U+200F, смена направления U+202A–U+202E и U+2066–U+2069, U+FEFF. U+200D и U+200C остаются:
+	 * без них ломаются эмодзи из нескольких знаков и сложные письменности. Тот же набор — в `editor/clean.js`.
+	 */
+	private const INVISIBLE = '/[\x00-\x08\x0B\x0C\x0E-\x1F\x{007F}-\x{009F}\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]/u';
+
+	/**
+	 * Фон ячейки таблицы: только имена из набора, цвета даёт тема (ТЗ, 7.4). Тот же список — в `editor/clean.js`.
+	 */
+	public const CELL_BG = array( 'grey', 'yellow', 'sand', 'red', 'green', 'teal', 'blue', 'violet' );
+
+	/**
+	 * Выравнивание текста в ячейке.
+	 */
+	public const CELL_ALIGN = array( 'left', 'center', 'right' );
 
 	/**
 	 * Теги, которые остаются в комментарии: то, что умеет облегчённый редактор (ТЗ, 3.9). Таблиц, блоков div, картинок и линий нет.
@@ -24,16 +46,28 @@ final class Sanitizer {
 	private const COMMENT_TAGS = array( 'p', 'br', 'h2', 'h3', 'h4', 'strong', 'em', 's', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote', 'a' );
 
 	/**
+	 * Теги «Общего списка»: абзацы, списки (в том числе с галочками), ссылки, выделение. Заголовков, цитат, кода, таблиц, картинок и блоков нет.
+	 */
+	private const LIST_TAGS = array( 'p', 'br', 'strong', 'em', 's', 'mark', 'code', 'ul', 'ol', 'li', 'a' );
+
+	/**
+	 * Теги длинного текста страницы «Стена»: как у «Общего списка» плюс блок промта (div с data-type и pre).
+	 */
+	private const WALL_TAGS = array( 'p', 'br', 'strong', 'em', 's', 'mark', 'code', 'ul', 'ol', 'li', 'a', 'div', 'pre' );
+
+	/**
 	 * Белый список для wp_kses.
 	 *
-	 * @param bool $comment Профиль комментария: короче списка заметки.
+	 * @param string $profile Профиль: post (заметка), comment (комментарий), list (общий список).
 	 * @return array<string,array<string,bool>>
 	 */
-	private static function allowed( bool $comment = false ): array {
+	private static function allowed( string $profile = 'post' ): array {
 		$span = array(
-			'colspan'  => true,
-			'rowspan'  => true,
-			'colwidth' => true,
+			'colspan'    => true,
+			'rowspan'    => true,
+			'colwidth'   => true,
+			'data-align' => true,
+			'data-bg'    => true,
 		);
 		$all  = array(
 			'p'          => array(),
@@ -47,9 +81,12 @@ final class Sanitizer {
 			'mark'       => array(),
 			'code'       => array(),
 			'pre'        => array(),
-			'ul'         => array(),
+			'ul'         => array( 'data-type' => true ),
 			'ol'         => array(),
-			'li'         => array(),
+			'li'         => array(
+				'data-type'    => true,
+				'data-checked' => true,
+			),
 			'blockquote' => array(),
 			'hr'         => array(),
 			'a'          => array( 'href' => true ),
@@ -72,7 +109,13 @@ final class Sanitizer {
 				'data-title' => true,
 			),
 		);
-		return $comment ? array_intersect_key( $all, array_flip( self::COMMENT_TAGS ) ) : $all;
+		if ( 'comment' === $profile ) {
+			return array_intersect_key( $all, array_flip( self::COMMENT_TAGS ) );
+		}
+		if ( 'wall' === $profile ) {
+			return array_intersect_key( $all, array_flip( self::WALL_TAGS ) );
+		}
+		return 'list' === $profile ? array_intersect_key( $all, array_flip( self::LIST_TAGS ) ) : $all;
 	}
 
 	/**
@@ -80,20 +123,218 @@ final class Sanitizer {
 	 *
 	 * @param string $html    Что прислал клиент.
 	 * @param bool   $comment Профиль комментария: только теги облегчённого редактора.
+	 * @param bool   $list    Профиль общего списка: абзацы, списки с галочками, ссылки, выделение.
+	 * @param bool   $prompt  К профилю общего списка добавляется блок промта (длинный текст страницы «Стена»); без $list не действует.
 	 */
-	public static function clean( string $html, bool $comment = false ): string {
-		$html = wp_check_invalid_utf8( $html );
-		// Управляющие символы и символы смены направления текста (подмена порядка букв в ссылке и тексте).
-		$html = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $html );
-		$html = wp_kses( $html, self::allowed( $comment ), array( 'http', 'https', 'mailto', 'tel' ) );
+	public static function clean( string $html, bool $comment = false, bool $list = false, bool $prompt = false ): string {
+		$html = self::strip_invisible( $html );
+		$html = self::drop_raw_text( $html );
+		$profile = $list ? ( $prompt ? 'wall' : 'list' ) : ( $comment ? 'comment' : 'post' );
+		$html = wp_kses( $html, self::allowed( $profile ), array( 'http', 'https', 'mailto', 'tel' ) );
+		// kses оставляет регистр тегов как был: <TABLE>…</TABLE> без этого не находятся ни парой, ни обёрткой таблицы.
+		$html = (string) preg_replace_callback( '~</?[A-Za-z][A-Za-z0-9]*~', static fn( array $m ): string => strtolower( $m[0] ), $html );
+		$html = self::clean_tables( $html );
 
 		$html = (string) preg_replace_callback( '~<div\b([^>]*)>~i', array( self::class, 'clean_div' ), $html );
 		$html = (string) preg_replace_callback( '~<img\b([^>]*)>~i', array( self::class, 'clean_img' ), $html );
 		$html = (string) preg_replace_callback( '~<a\b([^>]*)>~i', array( self::class, 'clean_link' ), $html );
 		$html = (string) preg_replace_callback( '~<(table|col)\b([^>]*)>~i', array( self::class, 'clean_style' ), $html );
 		$html = (string) preg_replace_callback( '~<(td|th)\b([^>]*)>~i', array( self::class, 'clean_cell' ), $html );
+		$html = (string) preg_replace_callback(
+			'~<(ul|li)\b([^>]*)>~i',
+			static fn( array $m ): string => self::clean_task( $m, $comment ),
+			$html
+		);
 
 		return trim( $html );
+	}
+
+	/**
+	 * Убирает невидимые управляющие символы и их числовые записи (&#x202E; и &#8238;: браузер превратит их обратно в символ).
+	 *
+	 * @param string $text Текст или HTML.
+	 */
+	public static function strip_invisible( string $text ): string {
+		$text = wp_check_invalid_utf8( $text );
+		$text = (string) preg_replace( self::INVISIBLE, '', $text );
+		if ( false === strpos( $text, '&#' ) ) {
+			return $text;
+		}
+		return (string) preg_replace_callback(
+			'~&#(?:[xX]0*([0-9a-fA-F]{1,6})|0*([0-9]{1,7}));?~',
+			static function ( array $m ): string {
+				$code = '' !== ( $m[1] ?? '' ) ? hexdec( $m[1] ) : (int) $m[2];
+				$char = $code > 0 && $code <= 0x10FFFF ? mb_chr( $code, 'UTF-8' ) : '';
+				return '' !== $char && preg_match( self::INVISIBLE, $char ) ? '' : $m[0];
+			},
+			$text
+		);
+	}
+
+	/**
+	 * Markdown, который хранится рядом с HTML (для выгрузки и сравнения версий): без невидимых управляющих символов, без картинок
+	 * не из файлов приложения (в очищенном HTML их нет, и в выгрузке они не должны появиться), не длиннее предела. Строки внутри
+	 * блоков кода не трогаются.
+	 *
+	 * @param string $md  Markdown от редактора.
+	 * @param int    $max Предел в знаках.
+	 */
+	public static function clean_md( string $md, int $max ): string {
+		$md = self::strip_invisible( $md );
+		if ( false !== strpos( $md, '![' ) ) {
+			$fence = null;
+			$lines = explode( "\n", $md );
+			foreach ( $lines as $i => $line ) {
+				if ( preg_match( '#^ {0,3}(`{3,}|~{3,})(.*)$#', $line, $m ) ) {
+					if ( null === $fence ) {
+						$fence = array( $m[1][0], strlen( $m[1] ) );
+					} elseif ( $m[1][0] === $fence[0] && strlen( $m[1] ) >= $fence[1] && '' === trim( $m[2] ) ) {
+						$fence = null;
+					}
+					continue;
+				}
+				if ( null === $fence && false !== strpos( $line, '![' ) ) {
+					$lines[ $i ] = (string) preg_replace( '~!\[[^\]]{0,500}\]\(\s*<?(?!/file/)[^)]*\)~', '', $line );
+				}
+			}
+			$md = implode( "\n", $lines );
+		}
+		return mb_substr( $md, 0, $max, 'UTF-8' );
+	}
+
+	/**
+	 * Теги script и style вместе с содержимым: kses убирает сами теги, а код между ними оставил бы текстом поста. В редакторе
+	 * (`editor/clean.js`) содержимое этих тегов тоже убирается целиком. Без закрывающего тега убирается всё до конца, как в браузере.
+	 * Один проход без ленивой регулярки: на тысячах «<script>» она работала бы квадратично.
+	 *
+	 * @param string $html HTML.
+	 */
+	private static function drop_raw_text( string $html ): string {
+		if ( ! preg_match( '~<(?:script|style)(?=[\s/>])~i', $html ) ) {
+			return $html;
+		}
+		$out = '';
+		$pos = 0;
+		$len = strlen( $html );
+		while ( preg_match( '~<(script|style)(?=[\s/>])~i', $html, $open, PREG_OFFSET_CAPTURE, $pos ) ) {
+			$start = (int) $open[0][1];
+			$out  .= substr( $html, $pos, $start - $pos );
+			$from  = $start + strlen( $open[0][0] );
+			if ( ! preg_match( '~</' . strtolower( $open[1][0] ) . '(?=[\s/>])[^>]*>~i', $html, $close, PREG_OFFSET_CAPTURE, $from ) ) {
+				$pos = $len;
+				break;
+			}
+			$pos = (int) $close[0][1] + strlen( $close[0][0] );
+		}
+		return $out . substr( $html, $pos );
+	}
+
+	/**
+	 * Размер очищенного HTML в знаках: больше MAX не хранится. Проверять нужно после очистки: до неё « < » занимает один знак,
+	 * а после — четыре («&lt;»).
+	 *
+	 * @param string $html Очищенный HTML.
+	 */
+	public static function too_big( string $html ): bool {
+		return mb_strlen( $html, 'UTF-8' ) > self::MAX;
+	}
+
+	/**
+	 * Структура таблиц. Ячейка редактора хранит абзацы и списки, поэтому: вложенные таблицы раскрываются (остаётся текст),
+	 * ячейки и строки вне таблицы убираются, заголовки и код в ячейке становятся абзацами, блоки div, details, цитаты, линии
+	 * и картинки в ячейке убираются. В таблице не больше MAX_CELLS ячеек: лишние строки отбрасываются.
+	 *
+	 * @param string $html HTML после wp_kses.
+	 */
+	private static function clean_tables( string $html ): string {
+		if ( ! preg_match( '~</?(?:table|thead|tbody|tr|td|th|colgroup|col)\b~i', $html ) ) {
+			return $html;
+		}
+		$parts = preg_split( '~(</?(?:table|thead|tbody|tr|td|th|colgroup|col|h[2-4]|blockquote|pre|div|details|summary|hr|img)\b[^>]*>)~i', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( ! is_array( $parts ) ) {
+			return $html;
+		}
+		$structure = array( 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'colgroup', 'col' );
+		$out       = '';
+		$depth     = 0;
+		$cells     = 0;
+		$row_at    = 0;
+		$in_cell   = false;
+		$skipping  = false;
+		foreach ( $parts as $i => $part ) {
+			if ( 0 === $i % 2 ) {
+				if ( ! $skipping ) {
+					$out .= $part;
+				}
+				continue;
+			}
+			if ( ! preg_match( '~^<(/?)([a-z0-9]+)~i', $part, $m ) ) {
+				continue;
+			}
+			$close = '/' === $m[1];
+			$name  = strtolower( $m[2] );
+			if ( 'table' === $name ) {
+				if ( ! $close ) {
+					++$depth;
+					if ( 1 === $depth ) {
+						$out     .= $part;
+						$cells    = 0;
+						$row_at   = strlen( $out );
+						$in_cell  = false;
+						$skipping = false;
+					}
+				} elseif ( $depth > 0 ) {
+					if ( 1 === $depth ) {
+						$out     .= $skipping ? '</tbody></table>' : $part;
+						$skipping = false;
+						$in_cell  = false;
+					}
+					--$depth;
+				}
+				continue;
+			}
+			if ( in_array( $name, $structure, true ) ) {
+				if ( 1 !== $depth ) {
+					if ( $depth > 1 && $close && ! $skipping && in_array( $name, array( 'td', 'th' ), true ) ) {
+						$out .= ' ';
+					}
+					continue;
+				}
+				if ( $skipping ) {
+					continue;
+				}
+				if ( 'tr' === $name && ! $close ) {
+					$row_at = strlen( $out );
+				}
+				if ( 'td' === $name || 'th' === $name ) {
+					$in_cell = ! $close;
+					if ( ! $close && ++$cells > self::MAX_CELLS ) {
+						$out      = substr( $out, 0, $row_at );
+						$skipping = true;
+						$in_cell  = false;
+						continue;
+					}
+				}
+				$out .= $part;
+				continue;
+			}
+			// Блоки, которых в ячейке быть не может.
+			if ( $skipping ) {
+				continue;
+			}
+			if ( $depth >= 1 && $in_cell ) {
+				if ( in_array( $name, array( 'h2', 'h3', 'h4', 'pre' ), true ) ) {
+					$out .= $close ? '</p>' : '<p>';
+				}
+				continue;
+			}
+			$out .= $part;
+		}
+		// Таблица без закрывающего тега: закрывается, иначе обёртка таблицы в render() осталась бы открытой.
+		if ( $depth > 0 ) {
+			$out .= $skipping ? '</tbody></table>' : '</table>';
+		}
+		return $out;
 	}
 
 	/**
@@ -119,7 +360,7 @@ final class Sanitizer {
 	private static function clean_style( array $m ): string {
 		$style = self::attr( $m[2], 'style' );
 		$out   = array();
-		if ( null !== $style && preg_match_all( '~(?:^|;)\s*(width|min-width)\s*:\s*(\d{1,4}(?:\.\d{1,2})?(?:px|%))\s*(?=;|$)~i', html_entity_decode( $style, ENT_QUOTES, 'UTF-8' ), $found, PREG_SET_ORDER ) ) {
+		if ( null !== $style && preg_match_all( '~(?:^|;)\s*(width|min-width)\s*:\s*(\d{1,4}(?:\.\d{1,2})?(?:px|%))\s*(?=;|\z)~i', html_entity_decode( $style, ENT_QUOTES, 'UTF-8' ), $found, PREG_SET_ORDER ) ) {
 			foreach ( $found as $decl ) {
 				$out[] = strtolower( $decl[1] ) . ':' . strtolower( $decl[2] );
 			}
@@ -129,6 +370,7 @@ final class Sanitizer {
 
 	/**
 	 * Ячейка: colspan и rowspan — числа 1–99, colwidth — числа через запятую. Огромный rowspan вешает вёрстку браузера.
+	 * Выравнивание и фон — только значения из CELL_ALIGN и CELL_BG: свой цвет или style в ячейку не попадает.
 	 *
 	 * @param string[] $m Совпадение.
 	 */
@@ -136,15 +378,43 @@ final class Sanitizer {
 		$out = '';
 		foreach ( array( 'colspan', 'rowspan' ) as $name ) {
 			$value = self::attr( $m[2], $name );
-			if ( null !== $value && preg_match( '~^[1-9]\d?$~', $value ) ) {
+			if ( null !== $value && preg_match( '~^[1-9]\d?\z~', $value ) ) {
 				$out .= ' ' . $name . '="' . $value . '"';
 			}
 		}
 		$width = self::attr( $m[2], 'colwidth' );
-		if ( null !== $width && preg_match( '~^\d{1,4}(?:,\d{1,4})*$~', $width ) ) {
+		if ( null !== $width && preg_match( '~^\d{1,4}(?:,\d{1,4})*\z~', $width ) ) {
 			$out .= ' colwidth="' . $width . '"';
 		}
+		$align = self::attr( $m[2], 'data-align' );
+		if ( null !== $align && in_array( $align, self::CELL_ALIGN, true ) ) {
+			$out .= ' data-align="' . $align . '"';
+		}
+		$bg = self::attr( $m[2], 'data-bg' );
+		if ( null !== $bg && in_array( $bg, self::CELL_BG, true ) ) {
+			$out .= ' data-bg="' . $bg . '"';
+		}
 		return '<' . strtolower( $m[1] ) . $out . '>';
+	}
+
+	/**
+	 * Список с галочками: у ul только data-type="taskList", у li — data-type="taskItem" и data-checked true или false.
+	 * Флажок (label, input) редактор рисует сам, в хранимый HTML он не попадает. В комментарии галочек нет.
+	 *
+	 * @param string[] $m       Совпадение.
+	 * @param bool     $comment Профиль комментария.
+	 */
+	private static function clean_task( array $m, bool $comment ): string {
+		$tag  = strtolower( $m[1] );
+		$type = $comment ? null : self::attr( $m[2], 'data-type' );
+		if ( 'ul' === $tag ) {
+			return 'taskList' === $type ? '<ul data-type="taskList">' : '<ul>';
+		}
+		if ( 'taskItem' !== $type ) {
+			return '<li>';
+		}
+		$checked = 'true' === self::attr( $m[2], 'data-checked' ) ? 'true' : 'false';
+		return '<li data-type="taskItem" data-checked="' . $checked . '">';
 	}
 
 	/**
@@ -251,8 +521,8 @@ final class Sanitizer {
 	 * @param string $html Очищенный HTML из базы.
 	 */
 	public static function render( string $html ): string {
-		$html = (string) preg_replace( '~<table\b~', '<div class="table-wrap"><table', $html );
-		$html = (string) preg_replace( '~</table>~', '</table></div>', $html );
+		$html = (string) preg_replace( '~<table\b~i', '<div class="table-wrap"><table', $html );
+		$html = (string) preg_replace( '~</table\s*>~i', '</table></div>', $html );
 		$html = str_replace( '<div data-type="detailsContent">', '<div class="details-body">', $html );
 
 		$html = (string) preg_replace_callback(

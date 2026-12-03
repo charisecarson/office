@@ -117,6 +117,54 @@ final class Notes extends Base {
 
 		register_rest_route(
 			self::NS,
+			'/projects/(?P<id>\d+)/notes/reorder',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'reorder' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'  => self::id_arg(),
+					'ids' => array(
+						'type'              => 'array',
+						'required'          => true,
+						'maxItems'          => 500,
+						'items'             => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => 'rest_sanitize_request_arg',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/nodes/(?P<id>\d+)/notes/reorder',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'reorder_node' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'  => self::id_arg(),
+					'ids' => array(
+						'type'              => 'array',
+						'required'          => true,
+						'maxItems'          => 500,
+						'items'             => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+						'validate_callback' => 'rest_validate_request_arg',
+						'sanitize_callback' => 'rest_sanitize_request_arg',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/notes/(?P<id>\d+)/revisions',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
@@ -150,6 +198,28 @@ final class Notes extends Base {
 	public function show( \WP_REST_Request $request ) {
 		$note = self::readable_note( (int) $request['id'] );
 		return is_wp_error( $note ) ? $note : rest_ensure_response( Store::shape( $note ) );
+	}
+
+	/**
+	 * Порядок заметок проекта: только владелица, список ровно из заметок проекта.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function reorder( \WP_REST_Request $request ) {
+		$result = Store::reorder_root( (int) $request['id'], array_map( 'intval', (array) $request['ids'] ) );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Порядок постов проекта, задачи или подзадачи: только владелица, список ровно из постов узла.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function reorder_node( \WP_REST_Request $request ) {
+		$result = Store::reorder_node( (int) $request['id'], array_map( 'intval', (array) $request['ids'] ) );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 
 	/**

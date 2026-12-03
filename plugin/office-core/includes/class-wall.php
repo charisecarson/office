@@ -23,7 +23,7 @@ final class Wall {
 	 * Стена целиком: карточки по порядку, число карточек по типам.
 	 *
 	 * @param int|null $project_id Проект; null — справочник.
-	 * @return array<string,mixed> project_id, total, types, cards; у справочника ещё sections (с числом карточек) и unsectioned.
+	 * @return array<string,mixed> project_id, total, types, cards; у справочника ещё favorites, sections (с числом карточек) и unsectioned.
 	 */
 	public static function get( ?int $project_id ): array {
 		$cards = self::cards( $project_id );
@@ -40,7 +40,8 @@ final class Wall {
 			'cards'      => $cards,
 		);
 		if ( null === $project_id ) {
-			$out += Sections::with_counts();
+			$out['favorites'] = count( array_filter( $cards, static fn( $c ) => ! empty( $c['favorite'] ) ) );
+			$out             += Sections::with_counts();
 		}
 		return $out;
 	}
@@ -132,6 +133,9 @@ final class Wall {
 			}
 		}
 		$html = Sanitizer::clean( $html );
+		if ( Sanitizer::too_big( $html ) ) {
+			return Db::bad( 'office_too_long', Notes::TOO_LONG );
+		}
 
 		return Db::transaction(
 			static function () use ( $scope, $node, $title, $type, $html, $md, $user_id, $section ) {
@@ -178,6 +182,26 @@ final class Wall {
 			return Db::conflict( 'office_stale', 'Такого раздела нет. Обнови страницу.' );
 		}
 		if ( false === $wpdb->update( $table, array( 'section_id' => $section ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) ) {
+			return Rest\Base::db_error();
+		}
+		return Notes::get( $id );
+	}
+
+	/**
+	 * Отметка «избранное» у карточки справочника. Время правки не меняется (как при переносе в раздел).
+	 *
+	 * @param int  $id       Карточка.
+	 * @param bool $favorite Отметка.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function favorite( int $id, bool $favorite ) {
+		global $wpdb;
+		$table = Schema::table( 'notes' );
+		$found = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id = %d AND scope = 'reference'", $id ) );
+		if ( ! $found ) {
+			return Rest\Base::not_found( 'Карточка не найдена. Обнови страницу.' );
+		}
+		if ( false === $wpdb->update( $table, array( 'is_favorite' => $favorite ? 1 : 0 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) ) {
 			return Rest\Base::db_error();
 		}
 		return Notes::get( $id );

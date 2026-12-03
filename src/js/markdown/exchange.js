@@ -1,9 +1,11 @@
 import { api } from '../api.js';
-import { toast, flash } from '../toast.js';
-import { customDialog, button, infoDialog } from '../dialog.js';
-import { el, count, icon, flagIcon, STATUSES, PROMPT_KIND_LABELS } from '../text.js';
+import { flash } from '../toast.js';
+import { customDialog, button } from '../dialog.js';
+import { el, count, icon, flagMark, STATUSES } from '../text.js';
 import { parseMarkdown, buildPayload } from './parse.js';
 import { CARD_TYPES } from '../cards.js';
+import { copyFromApi } from '../copy-data.js';
+import { ioItems, openIo } from '../io-menu.js';
 
 const KIND = { 0: 'проект', 1: 'направление' };
 const ROWS = 400;
@@ -26,75 +28,47 @@ function projectId() {
   return Number(document.querySelector('[data-project]')?.dataset.project ?? 0);
 }
 
-/**
- * Кнопки «Скопировать как Markdown» и «Импорт» на экранах проекта и задачи (включая меню направлений).
- */
+const copyNode = (nodeId, mode) => copyFromApi(`/export/${nodeId}?mode=${mode}`);
+
+// Меню направления «⋯» одним пунктом «Импорт и экспорт» открывает то же меню, что на страницах (пункты те же, по направлению).
 export function initExchange() {
   document.addEventListener('click', (e) => {
-    const copy = e.target.closest('[data-export-mode]');
-    const open = e.target.closest('[data-import]');
-    if (!copy && !open) return;
-    const menu = e.target.closest('details.menu');
+    const open = e.target.closest('[data-dir-io]');
+    if (!open) return;
+    const menu = open.closest('details.menu');
     if (menu) menu.open = false;
-    const node = Number(e.target.closest('[data-export-node]')?.dataset.exportNode ?? e.target.closest('[data-dir]')?.dataset.dir ?? pageNode());
-    if (copy) copyMarkdown(node, copy.dataset.exportMode);
-    else openImport(node);
+    const dir = Number(open.closest('[data-dir]')?.dataset.dir ?? 0);
+    openIo(menu?.querySelector('summary') ?? open, () => directionIoItems(dir));
   });
 }
 
-const MODE_LABEL = { structure: 'структура', full: 'полностью' };
-
-// Запись в буфер идёт из обработчика клика: Safari не разрешает её после ожидания ответа, поэтому
-// в буфер кладётся обещание текста, а не готовая строка.
-async function copyMarkdown(nodeId, mode) {
-  let result = null;
-  const request = api(`/export/${nodeId}?mode=${mode}`).then((r) => {
-    result = r;
-    return r.markdown;
-  });
-  try {
-    if (window.ClipboardItem && navigator.clipboard?.write) {
-      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': request.then((t) => new Blob([t], { type: 'text/plain' })) })]);
-    } else {
-      await navigator.clipboard.writeText(await request);
-    }
-  } catch {
-    try {
-      await request;
-    } catch (apiErr) {
-      toast(apiErr.message, 'error');
-      return;
-    }
-    showManualCopy(result.markdown);
-    return;
-  }
-  const lines = result.lines;
-  toast(`Скопировано (${MODE_LABEL[mode]}): ${count(lines, 'строка', 'строки', 'строк')}.`);
-  result.warnings.slice(0, 3).forEach((w) => toast(w, 'info'));
-}
-
-// Буфер недоступен (нет HTTPS, запрет браузера): текст остаётся в окне, его можно выделить и скопировать.
-function showManualCopy(markdown) {
-  infoDialog({
-    title: 'Скопируй текст вручную',
-    wide: true,
-    build: (body) => {
-      body.append(el('p', 'dialog__text', 'Браузер не дал записать в буфер обмена. Текст выделен: нажми Ctrl+C.'));
-      const area = el('textarea', 'input import__text');
-      area.readOnly = true;
-      area.rows = 14;
-      area.value = markdown;
-      area.spellcheck = false;
-      body.append(area);
-      setTimeout(() => {
-        area.focus();
-        area.select();
-      }, 0);
-    },
+// Пункты меню «Импорт и экспорт» для проекта (задачи, канбан, информация).
+export function projectIoItems(nodeId) {
+  return ioItems({
+    copy: [['copyProject', () => copyNode(nodeId, 'content')], ['copyProjectAll', () => copyNode(nodeId, 'full')]],
+    guide: { kind: 'tasks' },
+    paste: () => openImport(nodeId),
   });
 }
 
-async function openImport(defaultId) {
+// Для страницы задачи: выгрузка самой задачи со всем, что в ней лежит; вставка добавляет внутрь этой задачи.
+export function taskIoItems(nodeId) {
+  return ioItems({
+    copy: [['copyTask', () => copyNode(nodeId, 'full')]],
+    guide: { kind: 'task' },
+    paste: () => openImport(nodeId),
+  });
+}
+
+function directionIoItems(nodeId) {
+  return ioItems({
+    copy: [['copyDirection', () => copyNode(nodeId, 'content')], ['copyDirectionAll', () => copyNode(nodeId, 'full')]],
+    guide: { kind: 'tasks' },
+    paste: () => openImport(nodeId),
+  });
+}
+
+export async function openImport(defaultId) {
   const pid = projectId();
   const { dialog, body, foot } = customDialog('Импорт из Markdown', { wide: true });
   dialog.classList.add('dialog--import');
@@ -112,7 +86,7 @@ async function openImport(defaultId) {
   area.rows = 9;
   area.spellcheck = false;
   area.autocomplete = 'off';
-  area.placeholder = 'Вставь текст из чата или из «Скопировать как Markdown»';
+  area.placeholder = 'Вставь данные из чата с ИИ или скопированные из этого сайта';
   area.setAttribute('aria-describedby', 'import-hint');
   source.append(area);
   const hint = el('p', 'field__hint', 'Импорт только добавляет новое, существующее не меняется. Ничего не создаётся, пока ты не нажмёшь «Создать».');
@@ -140,6 +114,11 @@ async function openImport(defaultId) {
   let serial = 0;
 
   const destination = () => nodes.get(Number(select.value)) ?? null;
+  // Неявное «Общее» (№ 719) выбрано само; пока место не выбрано руками, текст уровня проекта (выгрузка проекта,
+  // строки «Направление: …», раздел «Информация») переключает «Куда» на проект.
+  let implicitId = 0;
+  let wholeId = 0;
+  let touched = false;
 
   const paint = () => {
     const dest = destination();
@@ -152,7 +131,16 @@ async function openImport(defaultId) {
       return;
     }
     result = parseMarkdown(area.value, { depth: dest.depth, existingNotes: existing.get(dest.id) ?? [] });
-    const total = result.counts.nodes + result.counts.notes + result.counts.cards + result.counts.checklists + result.counts.prompts;
+    if (!touched && dest.id === implicitId) {
+      // Ошибка в задачах проекта или раздел «Информация» (карточки бывают только у проекта) — значит, текст уровня проекта.
+      const whole = parseMarkdown(area.value, { depth: 0, existingNotes: [] });
+      if (!whole.errors.length && (result.errors.length || whole.counts.cards > 0)) {
+        select.value = String(wholeId);
+        paint();
+        return;
+      }
+    }
+    const total = result.counts.nodes + result.counts.notes + result.counts.cards + result.counts.checklists;
     preview.append(summary(result, dest));
     const blocked = result.errors.length > 0;
     if (result.errors.length) preview.append(messages('Нужно исправить', result.errors, 'error'));
@@ -181,6 +169,7 @@ async function openImport(defaultId) {
 
   area.addEventListener('input', schedule);
   select.addEventListener('change', () => {
+    touched = true;
     message.hidden = true;
     paint();
     loadExisting();
@@ -207,7 +196,6 @@ async function openImport(defaultId) {
       if (made.notes) parts.push(count(made.notes, 'пост', 'поста', 'постов'));
       if (made.cards) parts.push(count(made.cards, 'карточка', 'карточки', 'карточек'));
       if (made.checklists) parts.push(count(made.checklists, 'чек-лист', 'чек-листа', 'чек-листов'));
-      if (made.prompts) parts.push(count(made.prompts, 'промт', 'промта', 'промтов'));
       flash(`Создано: ${parts.join(', ') || 'ничего'}.`);
       dialog.close();
       if (dest.depth <= 1 || dest.id === pageNode()) location.reload();
@@ -236,12 +224,18 @@ async function openImport(defaultId) {
     select.replaceChildren();
     add(data.project, 0);
     const walk = (list, depth) => list.forEach((n) => {
-      add(n, depth);
+      add(n, depth, n.implicit ? 'Задачи проекта, без направления' : undefined);
       walk(n.children ?? [], depth + 1);
     });
     walk(data.directions, 1);
     select.disabled = false;
-    select.value = nodes.has(defaultId) ? String(defaultId) : String(data.project.id);
+    // Неявное «Общее» (№ 719): из шапки проекта по умолчанию задачи ложатся прямо в проект, а не новыми направлениями.
+    const implicit = data.directions.find((d) => d.implicit);
+    if (implicit) nodes.get(implicit.id).title = data.project.title;
+    const start = implicit && defaultId === data.project.id ? implicit.id : defaultId;
+    implicitId = implicit && start === implicit.id ? implicit.id : 0;
+    wholeId = data.project.id;
+    select.value = nodes.has(start) ? String(start) : String(data.project.id);
     loadExisting();
     paint();
   } catch (err) {
@@ -259,7 +253,6 @@ function summary(result, dest) {
   if (c.notes) parts.push(count(c.notes, 'пост', 'поста', 'постов'));
   if (c.cards) parts.push(count(c.cards, 'карточка', 'карточки', 'карточек'));
   if (c.checklists) parts.push(`${count(c.checklists, 'чек-лист', 'чек-листа', 'чек-листов')}, ${count(c.items, 'пункт', 'пункта', 'пунктов')}`);
-  if (c.prompts) parts.push(`${count(c.prompts, 'промт', 'промта', 'промтов')} на доске`);
   const p = el('p', 'import__summary');
   if (result.errors.length) {
     p.textContent = 'Создать пока нельзя: исправь отмеченное ниже или выбери другое место.';
@@ -285,7 +278,7 @@ function messages(title, list, kind) {
 }
 
 function excerpt(md) {
-  const text = md.replace(/```[\s\S]*?```/g, ' код ').replace(/[#>*_`~[\]|-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = md.slice(0, 1000).replace(/```[\s\S]*?```/g, ' код ').replace(/[#>*_`~[\]|-]+/g, ' ').replace(/\s+/g, ' ').trim();
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
@@ -319,12 +312,6 @@ function tree(root, title) {
       li.append(el('span', 'imp__title', n.title ? `Пост «${n.title}»` : 'Пост без заголовка'));
       li.append(el('span', 'imp__meta', excerpt(n.md)));
     }));
-    (owner.prompts ?? []).forEach((p) => row(ul, (li) => {
-      li.className = 'imp imp--note';
-      li.append(icon('prompt', 'icon--sm'));
-      li.append(el('span', 'imp__title', `Промт «${p.title}»`));
-      li.append(el('span', 'imp__meta', `${PROMPT_KIND_LABELS[p.kind].toLowerCase()}${p.improved ? ', улучшен' : p.used ? ', запущен' : ''}${p.text ? `. ${excerpt(p.text)}` : ''}`));
-    }));
     owner.children.forEach((c) => {
       const li = row(ul, (item) => {
         item.className = 'imp imp--node';
@@ -337,10 +324,10 @@ function tree(root, title) {
           item.append(icon('list-tree', 'icon--sm'));
         }
         item.append(el('span', 'imp__title', c.title));
-        if (c.depth >= 2 && c.flag !== 'none') item.append(flagIcon(c.flag, true));
+        if (c.depth >= 2 && c.flag !== 'none') item.append(flagMark(c.flag));
         item.append(el('span', 'imp__meta', c.depth === 1 ? KIND[1] : c.depth > 2 ? 'подзадача' : 'задача'));
       });
-      if (li && (c.children.length || c.notes.length || c.checklists.length || c.prompts.length)) {
+      if (li && (c.children.length || c.notes.length || c.checklists.length)) {
         const inner = el('ul', 'import__tree-list');
         li.append(inner);
         walk(c, inner);

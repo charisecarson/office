@@ -14,15 +14,14 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 15;
+	public const VERSION = 34;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
 	 */
 	private const FULLTEXT = array(
-		'notes'        => array( 'ft_text', 'title, content_text' ),
-		'nodes'        => array( 'ft_title', 'title' ),
-		'prompt_items' => array( 'ft_prompt', 'title, text' ),
+		'notes' => array( 'ft_text', 'title, content_text' ),
+		'nodes' => array( 'ft_title', 'title' ),
 	);
 
 	private const OPTION = 'office_db_version';
@@ -88,12 +87,77 @@ final class Schema {
 			if ( $from < 15 ) {
 				Categories::seed();
 			}
+			if ( $from < 17 ) {
+				Project_Types::seed();
+			}
+			if ( $from >= 1 && $from < 19 ) {
+				Checklists::migrate_to_sections();
+			}
+			if ( $from < 20 ) {
+				Activity::start();
+			}
+			if ( $from >= 1 && $from < 22 ) {
+				Projects::seed_side_blocks();
+			}
+
+			if ( $from >= 1 && $from < 24 ) {
+				Notes::seed_positions();
+			}
+
+			if ( $from >= 1 && $from < 25 ) {
+				Nodes::seed_dir_cols();
+			}
+
+			if ( $from >= 1 && $from < 33 ) {
+				self::drop_unused();
+			}
+
+			if ( $from >= 1 && $from < 34 ) {
+				self::drop_psychologists();
+			}
 
 			Roles::install();
 			update_option( self::OPTION, self::VERSION, true );
 		} finally {
 			delete_option( self::LOCK );
 		}
+	}
+
+	/**
+	 * Страница «Сайты психологов» удалена (DECISIONS № 907): её значения и строки включения убираются из базы (по просьбе и с подтверждения
+	 * заказчицы, выгрузку она сохранила). Страницы других видов не затрагиваются.
+	 */
+	private static function drop_psychologists(): void {
+		global $wpdb;
+		$pages  = self::table( 'tool_pages' );
+		$values = self::table( 'tool_values' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->query( $wpdb->prepare( "DELETE v FROM $values v INNER JOIN $pages p ON p.id = v.page_id WHERE p.page_key = %s", 'psychologists' ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM $pages WHERE page_key = %s", 'psychologists' ) );
+		// phpcs:enable
+	}
+
+	/**
+	 * Убирает остатки удалённых функций (DECISIONS № 897): колонку `nodes.has_board` и таблицу «Доски промтов» вместе с
+	 * индексом `ft_prompt`. dbDelta ничего не удаляет, поэтому явно и только если есть что убирать. Таблица с данными
+	 * остаётся нетронутой: пустую убирают, непустую не трогают и пишут об этом в журнал.
+	 */
+	private static function drop_unused(): void {
+		global $wpdb;
+		$nodes = self::table( 'nodes' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+		if ( $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM $nodes LIKE %s", 'has_board' ) ) ) {
+			$wpdb->query( "ALTER TABLE $nodes DROP COLUMN has_board" );
+		}
+		$prompts = self::table( 'prompt_items' );
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $prompts ) ) ) ) {
+			if ( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $prompts" ) ) {
+				$wpdb->query( "DROP TABLE $prompts" );
+			} else {
+				error_log( 'office-core: таблица ' . $prompts . ' не пуста и оставлена: функция «Доска промтов» удалена, данные не нужны коду.' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			}
+		}
+		// phpcs:enable
 	}
 
 	/**
@@ -171,7 +235,6 @@ final class Schema {
 		$files      = self::table( 'files' );
 		$members    = self::table( 'project_members' );
 		$revisions  = self::table( 'note_revisions' );
-		$prompts    = self::table( 'prompt_items' );
 		$comments   = self::table( 'comments' );
 		$reads      = self::table( 'comment_reads' );
 		$notices    = self::table( 'comment_notices' );
@@ -180,6 +243,15 @@ final class Schema {
 		$categories = self::table( 'categories' );
 		$blocks     = self::table( 'blocks' );
 		$marks      = self::table( 'block_marks' );
+		$focus      = self::table( 'focus_sessions' );
+		$types      = self::table( 'project_types' );
+		$materials  = self::table( 'materials' );
+		$payments   = self::table( 'payments' );
+		$links      = self::table( 'links' );
+		$activity   = self::table( 'activity' );
+		$gen_list   = self::table( 'general_list' );
+		$tool_pages = self::table( 'tool_pages' );
+		$tool_vals  = self::table( 'tool_values' );
 
 		$sql = array(
 			"CREATE TABLE $nodes (
@@ -193,13 +265,21 @@ final class Schema {
   color varchar(20) DEFAULT NULL,
   group_id bigint(20) unsigned DEFAULT NULL,
   category_id bigint(20) unsigned DEFAULT NULL,
+  type_id bigint(20) unsigned DEFAULT NULL,
   due_on date DEFAULT NULL,
   estimate_min int(10) unsigned DEFAULT NULL,
   calendar_off tinyint(1) NOT NULL DEFAULT 0,
+  show_materials tinyint(1) NOT NULL DEFAULT 0,
+  show_payments tinyint(1) NOT NULL DEFAULT 0,
+  show_fact tinyint(1) NOT NULL DEFAULT 0,
+  show_links tinyint(1) NOT NULL DEFAULT 0,
+  show_checklist tinyint(1) NOT NULL DEFAULT 1,
+  show_talk tinyint(1) NOT NULL DEFAULT 0,
+  show_files tinyint(1) NOT NULL DEFAULT 0,
   position int(11) NOT NULL DEFAULT 0,
   board_position int(11) NOT NULL DEFAULT 0,
-  has_board tinyint(1) NOT NULL DEFAULT 0,
   client_hidden tinyint(1) NOT NULL DEFAULT 0,
+  dir_col tinyint(1) NOT NULL DEFAULT 0,
   is_pinned tinyint(1) NOT NULL DEFAULT 0,
   is_archived tinyint(1) NOT NULL DEFAULT 0,
   archived_at datetime DEFAULT NULL,
@@ -232,6 +312,7 @@ final class Schema {
   client_visible tinyint(1) NOT NULL DEFAULT 0,
   position int(11) NOT NULL DEFAULT 0,
   section_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  is_favorite tinyint(1) NOT NULL DEFAULT 0,
   created_by bigint(20) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
@@ -242,12 +323,14 @@ final class Schema {
 			"CREATE TABLE $checklists (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   node_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  task_id bigint(20) unsigned DEFAULT NULL,
   title varchar(255) NOT NULL DEFAULT '',
   position int(11) NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
-  KEY node_id (node_id)
+  KEY node_id (node_id),
+  KEY task_id (task_id)
 ) $c;",
 			"CREATE TABLE $items (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -270,6 +353,7 @@ final class Schema {
   project_id bigint(20) unsigned DEFAULT NULL,
   node_id bigint(20) unsigned DEFAULT NULL,
   note_id bigint(20) unsigned DEFAULT NULL,
+  material_id bigint(20) unsigned DEFAULT NULL,
   token char(32) NOT NULL DEFAULT '',
   original_name varchar(255) NOT NULL DEFAULT '',
   mime_type varchar(100) NOT NULL DEFAULT '',
@@ -280,7 +364,8 @@ final class Schema {
   PRIMARY KEY  (id),
   KEY project_id (project_id),
   KEY node_id (node_id),
-  KEY note_id (note_id)
+  KEY note_id (note_id),
+  KEY material_id (material_id)
 ) $c;",
 			"CREATE TABLE $members (
   project_id bigint(20) unsigned NOT NULL,
@@ -327,41 +412,30 @@ final class Schema {
   last_sent_id bigint(20) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (node_id,user_id)
 ) $c;",
-			"CREATE TABLE $prompts (
-  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  node_id bigint(20) unsigned NOT NULL DEFAULT 0,
-  kind varchar(10) NOT NULL DEFAULT 'private',
-  title varchar(255) NOT NULL DEFAULT '',
-  text longtext NOT NULL,
-  is_used tinyint(1) NOT NULL DEFAULT 0,
-  used_at datetime DEFAULT NULL,
-  is_improved tinyint(1) NOT NULL DEFAULT 0,
-  improved_at datetime DEFAULT NULL,
-  chat_url varchar(2000) NOT NULL DEFAULT '',
-  note text NOT NULL,
-  position int(11) NOT NULL DEFAULT 0,
-  created_at datetime NOT NULL,
-  updated_at datetime NOT NULL,
-  PRIMARY KEY  (id),
-  KEY node_id (node_id)
-) $c;",
 			"CREATE TABLE $plan (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  node_id bigint(20) unsigned DEFAULT NULL,
   title varchar(255) NOT NULL DEFAULT '',
-  sector varchar(5) NOT NULL DEFAULT 'plan',
+  sector varchar(5) NOT NULL DEFAULT '',
   is_done tinyint(1) NOT NULL DEFAULT 0,
   category_id bigint(20) unsigned DEFAULT NULL,
   due_on date DEFAULT NULL,
   estimate_min int(10) unsigned DEFAULT NULL,
+  flag varchar(10) DEFAULT NULL,
+  step_ref varchar(64) DEFAULT NULL,
   position int(11) NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
-  KEY user_id (user_id)
+  UNIQUE KEY user_step (user_id,step_ref),
+  KEY step_ref (step_ref),
+  KEY user_id (user_id),
+  KEY node_id (node_id)
 ) $c;",
 			"CREATE TABLE $plan_steps (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  node_id bigint(20) unsigned DEFAULT NULL,
   text varchar(1000) NOT NULL DEFAULT '',
   is_done tinyint(1) NOT NULL DEFAULT 0,
   position int(11) NOT NULL DEFAULT 0,
@@ -405,6 +479,102 @@ final class Schema {
   state varchar(10) NOT NULL DEFAULT 'done',
   PRIMARY KEY  (id),
   UNIQUE KEY block_day (block_id,day)
+) $c;",
+			"CREATE TABLE $focus (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  node_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  day date NOT NULL,
+  minutes smallint(5) unsigned NOT NULL DEFAULT 0,
+  started_at datetime NOT NULL,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY user_start (user_id,node_id,started_at),
+  KEY node_id (node_id)
+) $c;",
+			"CREATE TABLE $activity (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  node_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  day date NOT NULL,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY node_day (node_id,day),
+  KEY user_day (user_id,day)
+) $c;",
+			"CREATE TABLE $gen_list (
+  user_id bigint(20) unsigned NOT NULL,
+  content_html longtext NOT NULL,
+  content_md longtext NOT NULL,
+  content_text longtext NOT NULL,
+  title varchar(100) NOT NULL DEFAULT '',
+  collapsed tinyint(1) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (user_id)
+) $c;",
+			"CREATE TABLE $tool_pages (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  project_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  page_key varchar(40) NOT NULL DEFAULT '',
+  enabled tinyint(1) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY project_page (project_id,page_key)
+) $c;",
+			"CREATE TABLE $tool_vals (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  page_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  project_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  field_key varchar(100) NOT NULL DEFAULT '',
+  value text NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY page_field (page_id,field_key),
+  KEY project_id (project_id)
+) $c;",
+			"CREATE TABLE $types (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(100) NOT NULL DEFAULT '',
+  position int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id)
+) $c;",
+			"CREATE TABLE $materials (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  project_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  title varchar(255) NOT NULL DEFAULT '',
+  note varchar(1000) NOT NULL DEFAULT '',
+  state varchar(10) NOT NULL DEFAULT 'waiting',
+  position int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY project_id (project_id)
+) $c;",
+			"CREATE TABLE $payments (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  project_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  title varchar(255) NOT NULL DEFAULT '',
+  amount bigint(20) unsigned NOT NULL DEFAULT 0,
+  due_on date DEFAULT NULL,
+  state varchar(10) NOT NULL DEFAULT 'planned',
+  paid_on date DEFAULT NULL,
+  position int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY project_id (project_id)
+) $c;",
+			"CREATE TABLE $links (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  before_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  after_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY pair (before_id,after_id),
+  KEY after_id (after_id)
 ) $c;",
 		);
 

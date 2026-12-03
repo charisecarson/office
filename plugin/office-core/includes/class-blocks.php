@@ -127,6 +127,32 @@ final class Blocks {
 	}
 
 	/**
+	 * Сколько у задач и дел блоков, которые ещё держат их открытыми: серии повтора и блоки без отметки. Ключ — `n` и id
+	 * задачи или `i` и id дела.
+	 *
+	 * @param int   $user_id  Пользователь.
+	 * @param int[] $node_ids Задачи.
+	 * @param int[] $item_ids Дела.
+	 * @return array<string,int>
+	 */
+	public static function open_counts( int $user_id, array $node_ids, array $item_ids ): array {
+		global $wpdb;
+		$blocks = Schema::table( 'blocks' );
+		$out    = array();
+		foreach ( array( 'node_id' => array( 'n', $node_ids ), 'item_id' => array( 'i', $item_ids ) ) as $column => $pair ) {
+			$ids = array_values( array_unique( array_filter( array_map( 'intval', $pair[1] ) ) ) );
+			if ( ! $ids ) {
+				continue;
+			}
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT $column AS target, COUNT(*) AS n FROM $blocks WHERE user_id = %d AND (repeat_kind IS NOT NULL OR is_done = 0) AND $column IN (" . Db::ids( $ids ) . ") GROUP BY $column", $user_id ), ARRAY_A );
+			foreach ( $rows ? $rows : array() as $row ) {
+				$out[ $pair[0] . (int) $row['target'] ] = (int) $row['n'];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Отметки повторов: блок => день => состояние.
 	 *
 	 * @param int[]  $block_ids Блоки.
@@ -178,6 +204,44 @@ final class Blocks {
 			'estimate_min' => $node['estimate_min'] ?? null,
 			'planned_min'  => $sum,
 			'blocks'       => $list,
+		);
+	}
+
+	/**
+	 * Какие задачи стоят в календаре: id задачи => число блоков, которые её держат (правило строки «В календаре» экрана
+	 * задачи: серия повтора с повторами впереди и блок без отметки), и ближайший день. Один запрос на все задачи.
+	 *
+	 * @param int $user_id Пользователь.
+	 * @return array{today:string,nodes:array<int,array{blocks:int,next:?string}>}
+	 */
+	public static function planned_nodes( int $user_id ): array {
+		global $wpdb;
+		$blocks = Schema::table( 'blocks' );
+		$today  = Calendar::today();
+		$rows   = $wpdb->get_results( $wpdb->prepare( 'SELECT ' . self::COLS . " FROM $blocks WHERE user_id = %d AND node_id IS NOT NULL ORDER BY day, id", $user_id ), ARRAY_A );
+		$nodes  = array();
+		foreach ( array_map( array( self::class, 'cast' ), $rows ? $rows : array() ) as $row ) {
+			$repeat = null !== $row['repeat_kind'];
+			$open   = self::is_open( $row, $today );
+			if ( ! ( $repeat ? $open : ! $row['is_done'] ) ) {
+				continue;
+			}
+			$next = $repeat ? Calendar::next_on_or_after( $row, $today ) : ( $open ? $row['day'] : null );
+			$id   = (int) $row['node_id'];
+			if ( ! isset( $nodes[ $id ] ) ) {
+				$nodes[ $id ] = array(
+					'blocks' => 0,
+					'next'   => null,
+				);
+			}
+			++$nodes[ $id ]['blocks'];
+			if ( null !== $next && ( null === $nodes[ $id ]['next'] || $next < $nodes[ $id ]['next'] ) ) {
+				$nodes[ $id ]['next'] = $next;
+			}
+		}
+		return array(
+			'today' => $today,
+			'nodes' => $nodes,
 		);
 	}
 
@@ -657,7 +721,7 @@ final class Blocks {
 	private static function check_item( int $user_id, int $item_id ) {
 		global $wpdb;
 		$items = Schema::table( 'plan_items' );
-		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $items WHERE id = %d AND user_id = %d", $item_id, $user_id ) ) ) {
+		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $items WHERE id = %d AND user_id = %d AND node_id IS NULL", $item_id, $user_id ) ) ) {
 			return Rest\Base::not_found( 'Дело не найдено. Обнови страницу.' );
 		}
 		return true;

@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const OFFICE_APP_ROUTES_VERSION = '3';
+const OFFICE_APP_ROUTES_VERSION = '7';
 
 /**
  * Правила адресов. Записи и страницы WordPress не используются.
@@ -16,11 +16,12 @@ const OFFICE_APP_ROUTES_VERSION = '3';
  */
 function office_app_rules(): array {
 	return array(
-		'^project/([0-9]+)/(board|wall)/?$'            => 'index.php?office_screen=project-$matches[2]&office_id=$matches[1]',
+		'^project/([0-9]+)/(board|wall|files)/?$'            => 'index.php?office_screen=project-$matches[2]&office_id=$matches[1]',
+		'^project/([0-9]+)/tool/([a-z][a-z0-9-]{1,39})/?$' => 'index.php?office_screen=project-tool&office_id=$matches[1]&office_tool=$matches[2]',
 		'^project/([0-9]+)/?$'                         => 'index.php?office_screen=project&office_id=$matches[1]',
 		'^task/([0-9]+)/prompts/?$'                    => 'index.php?office_screen=task-prompts&office_id=$matches[1]',
 		'^task/([0-9]+)/?$'                            => 'index.php?office_screen=task&office_id=$matches[1]',
-		'^(archive|reference|search|settings|plan)/?$' => 'index.php?office_screen=$matches[1]',
+		'^(archive|reference|search|settings|plan|projects|calendar)/?$' => 'index.php?office_screen=$matches[1]',
 	);
 }
 
@@ -49,6 +50,7 @@ add_filter(
 	static function ( array $vars ): array {
 		$vars[] = 'office_screen';
 		$vars[] = 'office_id';
+		$vars[] = 'office_tool';
 		return $vars;
 	}
 );
@@ -121,6 +123,11 @@ function office_app_screen(): array {
 		$name = '' === trim( (string) $wp->request, '/' ) && ! is_404() ? 'home' : '404';
 	}
 
+	if ( 'task-prompts' === $name ) {
+		$screen = office_app_old_prompts_redirect( $id );
+		return $screen;
+	}
+
 	if ( ! office_can_manage() ) {
 		$screen = office_app_client_screen( $name, $id );
 		return $screen;
@@ -128,7 +135,11 @@ function office_app_screen(): array {
 
 	switch ( $name ) {
 		case 'home':
-			$screen = office_app_make_screen( 'home', 'Проекты', 200, 'home' );
+			$screen = office_app_make_screen( 'home', 'Главная', 200, 'home' );
+			break;
+
+		case 'projects':
+			$screen = office_app_make_screen( 'projects', 'Все проекты', 200, 'projects' );
 			break;
 
 		case 'settings':
@@ -151,6 +162,14 @@ function office_app_screen(): array {
 			$screen = office_app_wall_screen( $id );
 			break;
 
+		case 'project-files':
+			$screen = office_app_files_screen( $id );
+			break;
+
+		case 'project-tool':
+			$screen = office_app_tool_screen( $id, (string) get_query_var( 'office_tool' ) );
+			break;
+
 		case 'reference':
 			$screen = office_app_make_screen(
 				'wall',
@@ -168,17 +187,18 @@ function office_app_screen(): array {
 			$screen = office_app_task_screen( $id );
 			break;
 
-		case 'task-prompts':
-			$screen = office_app_prompts_screen( $id );
-			break;
-
 		case 'search':
 			$screen = office_app_search_screen();
 			break;
 
-		case 'plan':
-			$screen = office_app_make_screen( 'plan', 'План', 200, 'plan', array( 'items' => Office\Core\Plan::for_user( get_current_user_id() ) ) );
+		case 'calendar':
+			$screen = office_app_make_screen( 'calendar', 'Календарь', 200, 'calendar' );
 			break;
+
+		case 'plan':
+			// Страницы «План» больше нет (шаг 10.7): её список — «Не распределено», мастер — на календаре.
+			wp_safe_redirect( home_url( '/calendar/' ), 301 );
+			exit;
 
 		default:
 			$screen = office_app_make_screen( '404', 'Страница не найдена', 404 );
@@ -201,6 +221,7 @@ function office_app_project_screen( int $id ): array {
 	if ( $project['archived'] ) {
 		return office_app_make_screen( 'gone', $project['title'], 404, 'projects', array( 'kind' => 'Проект' ) );
 	}
+	office_project_tab_gate( $id, 'tasks' );
 	unset( $project['directions'] );
 	return office_app_make_screen(
 		'project',
@@ -212,6 +233,41 @@ function office_app_project_screen( int $id ): array {
 			'directions' => Office\Core\Nodes::tree( $id ),
 		)
 	);
+}
+
+/**
+ * Адрес первой показанной вкладки проекта: «Задачи», «Канбан», «Информация», затем включённые страницы (шаг 46).
+ *
+ * @param int $project_id Проект.
+ */
+function office_project_first_tab_url( int $project_id ): string {
+	$base   = home_url( '/project/' . $project_id . '/' );
+	$hidden = Office\Core\Tools::hidden_tabs( $project_id );
+	$urls   = array(
+		'tasks' => $base,
+		'board' => $base . 'board/',
+		'wall'  => $base . 'wall/',
+	);
+	foreach ( $urls as $key => $url ) {
+		if ( ! in_array( $key, $hidden, true ) ) {
+			return $url;
+		}
+	}
+	$tools = Office\Core\Tools::enabled( $project_id );
+	return $tools ? $base . 'tool/' . $tools[0]['key'] . '/' : $base;
+}
+
+/**
+ * Скрытая в настройках проекта вкладка ведёт на первую оставшуюся (шаг 46). Данные вкладки не удаляются.
+ *
+ * @param int    $project_id Проект.
+ * @param string $tab        tasks, board или wall.
+ */
+function office_project_tab_gate( int $project_id, string $tab ): void {
+	if ( in_array( $tab, Office\Core\Tools::hidden_tabs( $project_id ), true ) ) {
+		wp_safe_redirect( office_project_first_tab_url( $project_id ) );
+		exit;
+	}
 }
 
 /**
@@ -228,6 +284,7 @@ function office_app_board_screen( int $id ): array {
 	if ( $project['archived'] ) {
 		return office_app_make_screen( 'gone', $project['title'], 404, 'projects', array( 'kind' => 'Проект' ) );
 	}
+	office_project_tab_gate( $id, 'board' );
 	unset( $project['directions'] );
 	return office_app_make_screen(
 		'board',
@@ -256,6 +313,7 @@ function office_app_wall_screen( int $id ): array {
 		return office_app_make_screen( 'gone', $project['title'], 404, 'projects', array( 'kind' => 'Проект' ) );
 	}
 	$project['dirs'] = count( $project['directions'] );
+	office_project_tab_gate( $id, 'wall' );
 	unset( $project['directions'] );
 	return office_app_make_screen(
 		'wall',
@@ -268,6 +326,98 @@ function office_app_wall_screen( int $id ): array {
 			'wall'    => Office\Core\Wall::get( $id ),
 		)
 	);
+}
+
+/**
+ * Вкладка «Файлы» проекта (шаг К1): все файлы проекта списком. Выключенная в настройках — как другие скрытые вкладки: уход на первую
+ * показанную. Архивный проект — экран «в архиве».
+ *
+ * @param int $id Проект.
+ * @return array<string,mixed>
+ */
+function office_app_files_screen( int $id ): array {
+	$project = Office\Core\Projects::get( $id );
+	if ( ! $project || ! office_can_read_project( get_current_user_id(), $id ) ) {
+		return office_app_make_screen( '404', 'Страница не найдена', 404 );
+	}
+	if ( $project['archived'] ) {
+		return office_app_make_screen( 'gone', $project['title'], 404, 'projects', array( 'kind' => 'Проект' ) );
+	}
+	if ( empty( $project['tabs']['files'] ) ) {
+		wp_safe_redirect( office_project_first_tab_url( $id ) );
+		exit;
+	}
+	unset( $project['directions'] );
+	return office_app_make_screen(
+		'project-files',
+		'Файлы: ' . $project['title'],
+		200,
+		'projects',
+		array(
+			'project' => $project,
+			'files'   => Office\Core\Files::for_project( $id ),
+		)
+	);
+}
+
+/**
+ * Страница-инструмент проекта. Страница не из реестра или выключенная в проекте — 404, архивный проект — экран «в архиве».
+ *
+ * @param int    $id  Проект.
+ * @param string $key Страница.
+ * @return array<string,mixed>
+ */
+function office_app_tool_screen( int $id, string $key ): array {
+	$project = Office\Core\Projects::get( $id );
+	if ( ! $project || ! office_can_read_project( get_current_user_id(), $id ) ) {
+		return office_app_make_screen( '404', 'Страница не найдена', 404 );
+	}
+	if ( $project['archived'] ) {
+		return office_app_make_screen( 'gone', $project['title'], 404, 'projects', array( 'kind' => 'Проект' ) );
+	}
+	$inst = Office\Core\Tools::instance( $id, $key );
+	if ( ! $inst || ! is_readable( OFFICE_APP_DIR . '/templates/tools/' . $key . '.php' ) ) {
+		return office_app_make_screen( '404', 'Страница не найдена', 404 );
+	}
+	unset( $project['directions'] );
+	return office_app_make_screen(
+		'tool',
+		$inst['page']->title() . ': ' . $project['title'],
+		200,
+		'projects',
+		array(
+			'project' => $project,
+			'tool'    => $key,
+			'title'   => $inst['page']->title(),
+			'values'  => Office\Core\Tools::values( $inst ),
+		)
+	);
+}
+
+/**
+ * Меню задач в крошках: активные задачи всех направлений проекта, по группам-направлениям (архивные не показываются).
+ *
+ * @param int                            $project_id Проект.
+ * @param array<int,array<string,mixed>> $map        Узлы проекта.
+ * @return list<array{title:string,items:list<array<string,mixed>>}>
+ */
+function office_app_task_menu( int $project_id, array $map ): array {
+	$dirs   = Office\Core\Nodes::active_children( $project_id, $map );
+	$hidden = Office\Core\Nodes::implicit_id( $dirs ) > 0;
+	$groups = array();
+	foreach ( $dirs as $dir ) {
+		$items = array_map(
+			static fn( $t ) => $t + array( 'dot' => $t['status'] ),
+			Office\Core\Nodes::active_children( (int) $dir['id'], $map )
+		);
+		if ( $items ) {
+			$groups[] = array(
+				'title' => $hidden ? '' : (string) $dir['title'],
+				'items' => $items,
+			);
+		}
+	}
+	return $groups;
 }
 
 /**
@@ -300,55 +450,31 @@ function office_app_task_screen( int $id ): array {
 		array(
 			'project'    => Office\Core\Projects::get( $row['project_id'] ),
 			'task'       => Office\Core\Nodes::shape( $row, Office\Core\Nodes::is_client_closed( $row, $map ) ),
-			'path'       => array_map( array( Office\Core\Nodes::class, 'shape' ), $ancestors ),
+			'path'       => array_map( array( Office\Core\Nodes::class, 'shape' ), Office\Core\Nodes::path( $id, $map ) ),
 			'children'   => Office\Core\Nodes::branch( $id ),
-			'siblings'   => array_reduce(
-				$ancestors,
-				static fn( $carry, $a ) => 1 === $a['depth'] ? Office\Core\Nodes::active_children( $a['id'], $map ) : $carry,
-				array()
-			),
+			'task_menu'  => office_app_task_menu( $row['project_id'], $map ),
 			'notes'      => Office\Core\Notes::for_node( $id ),
 			'checklists' => Office\Core\Checklists::for_node( $id ),
-			'files'      => Office\Core\Files::for_node( $id ),
 			'plan'       => Office\Core\Blocks::for_node( get_current_user_id(), $id ),
+			'fact'       => Office\Core\Focus::for_node( get_current_user_id(), $id ),
+			'links'      => office_can_manage() ? Office\Core\Links::for_node( $id ) : array(),
 		)
 	);
 }
 
 /**
- * Доска промтов задачи. Задача без доски уводит на экран задачи, архивное — экран «в архиве».
+ * Старый адрес доски промтов (доски больше нет): уводит на задачу, а если задачи нет — на экран 404.
  *
  * @param int $id Узел.
  * @return array<string,mixed>
  */
-function office_app_prompts_screen( int $id ): array {
+function office_app_old_prompts_redirect( int $id ): array {
 	$row = Office\Core\Nodes::row( $id );
-	if ( ! $row || ! office_can_read_project( get_current_user_id(), $row['project_id'] ) ) {
+	if ( ! $row || $row['depth'] < 2 ) {
 		return office_app_make_screen( '404', 'Страница не найдена', 404 );
 	}
-	if ( $row['depth'] < 2 || ! $row['has_board'] ) {
-		wp_safe_redirect( Office\Core\Nodes::url( $row ) );
-		exit;
-	}
-
-	$map       = Office\Core\Nodes::project_rows( $row['project_id'] );
-	$ancestors = Office\Core\Nodes::ancestors( $id, $map );
-	if ( Office\Core\Nodes::is_hidden( $row, $map ) ) {
-		return office_app_make_screen( 'gone', $row['title'], 404, 'projects', array( 'kind' => 'Задача' ) );
-	}
-
-	return office_app_make_screen(
-		'prompts',
-		'Доска промтов: ' . $row['title'],
-		200,
-		'projects',
-		array(
-			'project' => Office\Core\Projects::get( $row['project_id'] ),
-			'task'    => Office\Core\Nodes::shape( $row ),
-			'path'    => array_map( array( Office\Core\Nodes::class, 'shape' ), $ancestors ),
-			'items'   => Office\Core\Prompts::for_node( $id ),
-		)
-	);
+	wp_safe_redirect( Office\Core\Nodes::url( $row ), 301 );
+	exit;
 }
 
 /**

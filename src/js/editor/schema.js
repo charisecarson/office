@@ -5,6 +5,9 @@ import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import { Details, DetailsSummary, DetailsContent } from '@tiptap/extension-details';
+import { TaskList, TaskItem } from '@tiptap/extension-list';
+import { CELL_ALIGN, CELL_BG, spanValue } from './clean.js';
+import { TablePaste, TableToText } from './table-paste.js';
 
 const PROMPT_FENCE = /^```prompt(?:[ \t]+title="((?:[^"\\\n]|\\.)*)")?[ \t]*\n([\s\S]*?)\n```[ \t]*(?:\n|$)/;
 
@@ -188,21 +191,90 @@ const DetailsMd = Details.extend({
 const DetailsSummaryPlain = DetailsSummary.extend({ renderMarkdown: undefined, markdownTokenName: undefined, parseMarkdown: undefined });
 const DetailsContentPlain = DetailsContent.extend({ renderMarkdown: undefined, markdownTokenName: undefined, parseMarkdown: undefined });
 
-const Cell = TableCell.extend({ content: 'paragraph' });
-const HeaderCell = TableHeader.extend({ content: 'paragraph' });
+// Выравнивание и фон ячейки — значения из закрытого набора в data-атрибутах; style ячейки не пишется (его вырезает очистка).
+function cellAttributes() {
+  const span = (name) => ({
+    default: 1,
+    parseHTML: (el) => spanValue(el.getAttribute(name)),
+    renderHTML: (attrs) => ({ [name]: spanValue(attrs[name]) }),
+  });
+  return {
+    colspan: span('colspan'),
+    rowspan: span('rowspan'),
+    align: {
+      default: null,
+      parseHTML: (el) => {
+        const value = (el.getAttribute('data-align') || el.style?.textAlign || el.getAttribute('align') || '').trim().toLowerCase();
+        return CELL_ALIGN.includes(value) && value !== 'left' ? value : null;
+      },
+      renderHTML: (attrs) => (CELL_ALIGN.includes(attrs.align) && attrs.align !== 'left' ? { 'data-align': attrs.align } : {}),
+    },
+    background: {
+      default: null,
+      parseHTML: (el) => (CELL_BG.includes(el.getAttribute('data-bg')) ? el.getAttribute('data-bg') : null),
+      renderHTML: (attrs) => (CELL_BG.includes(attrs.background) ? { 'data-bg': attrs.background } : {}),
+    },
+  };
+}
 
-export function createExtensions({ nodeViews = false } = {}) {
+// Ячейка: абзацы и списки (без заголовков, таблиц, цитат и кода внутри). Раньше был один абзац.
+const CELL_CONTENT = '(paragraph | bulletList | orderedList)+';
+
+const Cell = TableCell.extend({
+  content: CELL_CONTENT,
+  addAttributes() {
+    return { ...this.parent?.(), ...cellAttributes() };
+  },
+});
+const HeaderCell = TableHeader.extend({
+  content: CELL_CONTENT,
+  addAttributes() {
+    return { ...this.parent?.(), ...cellAttributes() };
+  },
+});
+
+const taskLabel = (node, checked) => `${checked ? 'Отмечено' : 'Не отмечено'}: ${node.textContent || 'пустой пункт'}`;
+
+const LINK = {
+  openOnClick: false,
+  autolink: true,
+  protocols: ['http', 'https', 'mailto', 'tel'],
+  HTMLAttributes: { target: null, rel: null, class: null },
+};
+
+// Облегчённый набор «Общего списка»: абзацы, списки, галочки, ссылки, выделение. Без заголовков, цитат, кода, линии, таблиц,
+// картинок, сворачиваемых блоков и промтов; сервер чистит список тем же белым списком (Sanitizer, профиль list).
+function lightExtensions(withPrompt, nodeViews) {
+  return [
+    StarterKit.configure({ heading: false, blockquote: false, codeBlock: false, horizontalRule: false, underline: false, trailingNode: false, link: LINK }),
+    Highlight.configure({ multicolor: false }),
+    TaskList,
+    TaskItem.configure({ nested: true, HTMLAttributes: { 'data-type': 'taskItem' }, a11y: { checkboxLabel: taskLabel } }),
+    ...(withPrompt ? [nodeViews ? Prompt.extend({ addNodeView: () => promptView }) : Prompt] : []),
+    Markdown,
+  ];
+}
+
+// Облегчённый набор комментария клиента (ТЗ, 3.9): то, что оставляет серверный профиль comment. Без таблиц, картинок, промтов,
+// сворачиваемых блоков, галочек, выделения и линии; вставленная таблица становится простым текстом.
+function minimalExtensions() {
+  return [
+    StarterKit.configure({ heading: { levels: [2, 3, 4] }, horizontalRule: false, underline: false, link: LINK }),
+    TableToText,
+    Markdown,
+  ];
+}
+
+// prompt: true — к облегчённому набору добавляется блок промта (длинный текст страницы «Стена»; сервер чистит его профилем wall).
+export function createExtensions({ nodeViews = false, light = false, minimal = false, prompt: withPrompt = false } = {}) {
+  if (light) return lightExtensions(withPrompt, nodeViews);
+  if (minimal) return minimalExtensions();
   const prompt = nodeViews ? Prompt.extend({ addNodeView: () => promptView }) : Prompt;
   return [
     StarterKit.configure({
       heading: { levels: [2, 3, 4] },
       underline: false,
-      link: {
-        openOnClick: false,
-        autolink: true,
-        protocols: ['http', 'https', 'mailto'],
-        HTMLAttributes: { target: null, rel: null, class: null },
-      },
+      link: LINK,
     }),
     Highlight.configure({ multicolor: false }),
     Image.configure({ inline: false, allowBase64: false }),
@@ -210,6 +282,9 @@ export function createExtensions({ nodeViews = false } = {}) {
     TableRow,
     HeaderCell,
     Cell,
+    TablePaste,
+    TaskList,
+    TaskItem.configure({ nested: true, HTMLAttributes: { 'data-type': 'taskItem' }, a11y: { checkboxLabel: taskLabel } }),
     DetailsMd,
     DetailsSummaryPlain,
     DetailsContentPlain,

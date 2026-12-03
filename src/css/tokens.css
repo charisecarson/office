@@ -1,42 +1,109 @@
-/* Переменные стиля. Анимации не отключаются, блока prefers-reduced-motion нет (DECISIONS № 6). */
+/* Переменные стиля: три темы макета (светлая, тёмная, холодная). Анимации не отключаются, блока prefers-reduced-motion нет (DECISIONS № 6).
+   Тема — атрибут data-theme на <html> из куки office_theme; без куки тёмную включает настройка системы.
+   Имена прежней темы (--paper, --sheet, --well, --soft…) остаются алиасами новых токенов для экранов без макета. */
 
 :root {
-  /* Поверхности и текст */
-  --paper: #F4EFE6;
-  --sheet: #FDFBF7;
-  --well: #EFE9DD;
-  --line: #E6DFD1;
-  --line-strong: #C6BAA3;
+  color-scheme: light;
+
+  /* Поверхности и линии */
+  --canvas: #F4EFE6;
+  --surface: #FDFBF7;
+  --field: #FFFFFF;
+  --day-bg: #FDFBF7;
+  --lane: #EFE9DD;
+  --lane-2: #E1D9C9;
+  --lane-3: #D6CDBB;
+  --now-bg: var(--lane);
+  --track: #E1D9C9;
+  --line: #E8E1D3;
+  --line-2: #D6CDBB;
+
+  /* Текст */
   --ink: #1E1B16;
   --ink-2: #514A3E;
-  --ink-3: #6F6758;
+  --ink-3: #6F6757;
   --grey: #A39A86;
   --mark: #F2E79A;
 
-  /* Цвет: синий для ссылок и главных кнопок, красный только для срочного */
+  /* Акцент: синий в светлой, песочный в тёмной */
   --accent: #2B44D6;
-  --accent-ink: #FFFFFF;
+  --accent-h: #2238B8;
+  --accent-bg: #E4E8F8;
+  --accent-soft: #A3AEED;
+  --on-accent: #FFFFFF;
+  --solid: #242529;
+  --on-solid: #FFFFFF;
+  --solid-h: #35353D;
+
+  /* Предупреждение, ошибка, свободное время */
+  --amber: #8A5200;
+  --amber-fill: #EFA43A;
+  --amber-bg: #FFF0D6;
+  --red: #8F2D32;
+  --red-bg: #F0CFC6;
+  --red-bg-h: #E4BBAF;
   --urgent: #C5301B;
+  --green: #8FB580;
+  --free-bg: #DDEBDA;
+  --free-fg: #3F6247;
+  --over-bg: #F3DCAA;
+  --over-fg: #664104;
+  --over-fill: #DDB06A;
+  --over-dh: #EFE5CC;
 
-  /* Статусы: «В работе» синий, остальные в монохроме */
-  --st-none: var(--grey);
+  /* Статусы: «В работе» акцентом, «Готово» зелёный, «Дедлайн» красный, «В очереди» голубой, остальные в монохроме */
+  --st-none: var(--ink-3);
   --st-progress: var(--accent);
-  --st-pause: #c6baa3;
-  --st-done: #a8aed3;
+  --st-pause: #C6BAA3;
+  --st-done: var(--green);
+  --st-deadline: var(--ring-miss);
+  --st-queue: var(--accent-soft);
 
-  --soft: #e1d9c9;
-  --raised: #FFFFFF;
+  /* Правая колонка, левое меню, сообщения */
+  --rcol-bg: #FFFFFF;
+  --rcol-blk: #F8F5EF;
+  --nav-bg: #242529;
+  --nav-tip: #4A4C55;
+  --toast-bg: #242529;
+  --toast-fg: #FFFFFF;
+  --toast-btn: #A3AEED;
+  --navl: var(--lane);
+
+  /* Календарь и мастер (серия 10.5–10.7) */
+  --task-fill: #EFE9DD;
+  --task-line: #E1D9C9;
+  --task-ink: #3B352B;
+  --done-bg: #F7F3EA;
+  --past: #F9F6EF;
+  --grid: #E6DFD0;
+  --link: #8B8373;
+  --bar: #7D7566;
+  --bar-2: #BDB29E;
+  --dash: #CFC6B3;
+  --axis-ink: #6F6757;
+  --ring-miss: #C25A4F;
+  --hatch-c: rgba(30, 27, 22, .05);
+  --pj-1: #C2593F;
+  --pj-2: #3F6FB5;
+  --pj-3: #5F8F5B;
+  --pj-4: #B8892F;
+  --pj-5: #8A5BA8;
+  --pj-6: #3C8F8F;
+
+  --hover: rgba(30, 27, 22, .06);
+  --backdrop: rgba(30, 27, 22, .36);
   --shade: #1E1B16;
-  --title: var(--ink);
-  --press: color-mix(in srgb, var(--ink) 11%, transparent);
-  color-scheme: light;
+  --sh-1: 0 1px 2px rgba(30, 27, 22, .07), 0 3px 10px rgba(30, 27, 22, .05);
+  --sh-2: 0 2px 4px rgba(30, 27, 22, .07), 0 10px 24px rgba(30, 27, 22, .1);
+  --sh-pop: 0 18px 44px rgba(30, 27, 22, .18), 0 2px 6px rgba(30, 27, 22, .06);
 
-  /* Шрифт. У Jost низкие строчные, поэтому кегли на ступень крупнее обычных */
-  --font-ui: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Шрифт: база 15 px по макету. У Jost низкие строчные, поэтому кегли на ступень крупнее обычных */
+  --font: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-ui: var(--font);
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --fz-xs: 13px;
   --fz-sm: 14px;
-  --fz-base: 16px;
+  --fz-base: 15px;
   --fz-note: 16px;
   --fz-h: 17px;
   --fz-title: 34px;
@@ -46,22 +113,19 @@
   --row: 32px;
   --row-lg: 40px;
   --ctl: 32px;
-  --pad: 20px;
+  --pad: 24px;
   --gap: 10px;
   --gap-notes: 18px;
   --gap-section: 28px;
 
-  --r-ctl: 10px;
-  --r-block: 12px;
-  --r-sheet: 18px;
-  --r-panel: 24px;
+  --r-l: 20px;
+  --r: 14px;
+  --r-s: 10px;
+  --r-ctl: var(--r-s);
+  --r-block: var(--r);
+  --r-sheet: var(--r-l);
+  --r-panel: var(--r-l);
   --r-pill: 999px;
-
-  --shadow-sheet: 0 1px 2px color-mix(in srgb, var(--shade) 5%, transparent);
-  --shadow-pop: 0 18px 40px -12px color-mix(in srgb, var(--shade) 28%, transparent),
-                0 2px 8px color-mix(in srgb, var(--shade) 9%, transparent);
-  --shadow-lift: 0 28px 56px -12px color-mix(in srgb, var(--shade) 40%, transparent),
-                 0 4px 12px color-mix(in srgb, var(--shade) 11%, transparent);
 
   --t-fast: 120ms;
   --t-mid: 200ms;
@@ -69,55 +133,265 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 
-  --rail-w: 60px;
-  --side-w: 424px;
+  --rail-w: 64px;
+  --side-w: 344px;
+  --lane-min: 136px;
+
+  /* Календарь: тень карточки дела при наведении */
+  --sh-hover: 0 3px 10px #1E1B1616;
+
+  /* Старые имена */
+  --paper: var(--canvas);
+  --sheet: var(--surface);
+  --well: var(--lane);
+  --line-strong: var(--line-2);
+  --soft: var(--lane-2);
+  --raised: var(--field);
+  --accent-ink: var(--on-accent);
+  --title: var(--ink);
+  --press: color-mix(in srgb, var(--ink) 11%, transparent);
+  --shadow-sheet: var(--sh-1);
+  --shadow-pop: var(--sh-pop);
+  --shadow-lift: var(--sh-pop);
 }
 
-/* Тёмная тема: выбор в куке office_theme (атрибут data-theme на <html>), без выбора — по настройке системы */
 :root[data-theme="dark"] {
-  --paper: #151515;
-  --sheet: #202020;
-  --well: #282828;
-  --line: #2e2e2e;
-  --line-strong: #3e3e3e;
-  --ink: #a2a2a2;
-  --ink-2: #909090;
-  --ink-3: #888888;
-  --grey: #7f7f7f;
-  --mark: #626262;
-  --accent: #689F38;
-  --accent-ink: #0E1230;
-  --urgent: #FF8570;
-  --st-pause: #515151;
-  --st-done: #45623a;
-  --soft: #252525;
-  --raised: #292929;
-  --shade: #000000;
-  --title: #d8d8d8;
   color-scheme: dark;
+  --canvas: #242529;
+  --surface: #35353D;
+  --field: #2B2C32;
+  --day-bg: #35353D;
+  --lane: #3E3F47;
+  --lane-2: #4A4C55;
+  --lane-3: #585A64;
+  --now-bg: var(--soft);
+  --track: #4A4C55;
+  --line: #51525C;
+  --line-2: #55565F;
+  --ink: #F3F1EA;
+  --ink-2: #CDCBC4;
+  --ink-3: #A0A0A6;
+  --grey: #8A8D96;
+  --mark: #6B6038;
+  --accent: #D3AE75;
+  --accent-h: #E3C08B;
+  --accent-bg: #4A4130;
+  --accent-soft: #8A7650;
+  --on-accent: #1E1B16;
+  --solid: #D3AE75;
+  --on-solid: #1E1B16;
+  --solid-h: #E3C08B;
+  --amber: #ECCA87;
+  --amber-fill: #C9A15C;
+  --amber-bg: #7A6955;
+  --red: #E0A29C;
+  --red-bg: #763D33;
+  --red-bg-h: #954739;
+  --urgent: #E0A29C;
+  --green: #8FB580;
+  --free-bg: #3E4A40;
+  --free-fg: #BCE0AE;
+  --over-bg: #5E5438;
+  --over-fg: #F4D58F;
+  --over-fill: #C9A15C;
+  --over-dh: #4E4846;
+  --st-pause: #6A6A72;
+  --st-done: var(--green);
+  --st-deadline: var(--ring-miss);
+  --st-queue: var(--pj-2);
+  --rcol-bg: #2B2C32;
+  --rcol-blk: #35353D;
+  --nav-bg: #242529;
+  --nav-tip: #4A4C55;
+  --toast-bg: #DCDCDC;
+  --toast-fg: #1E1B16;
+  --toast-btn: #6B4E1F;
+  --task-fill: #4B4D57;
+  --task-line: #62646F;
+  --task-ink: #ECE9E1;
+  --done-bg: #2F3037;
+  --past: #2B2C32;
+  --grid: #44454D;
+  --link: #8A8D96;
+  --bar: #8A8D96;
+  --bar-2: #7F828C;
+  --dash: #5A5B64;
+  --axis-ink: #8B8C94;
+  --ring-miss: #D9685D;
+  --hatch-c: rgba(255, 255, 255, .045);
+  --pj-1: #E08A74;
+  --pj-2: #7FA6E0;
+  --pj-3: #8FBF8A;
+  --pj-4: #E0B866;
+  --pj-5: #BC92D6;
+  --pj-6: #6FC4C4;
+  --hover: rgba(255, 255, 255, .08);
+  --backdrop: rgba(0, 0, 0, .55);
+  --shade: #000000;
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .3), 0 3px 10px rgba(0, 0, 0, .2);
+  --sh-2: 0 2px 4px rgba(0, 0, 0, .3), 0 10px 24px rgba(0, 0, 0, .35);
+  --sh-pop: 0 18px 44px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+  --sh-hover: 0 3px 10px rgba(0, 0, 0, .4);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #151515;
-    --sheet: #202020;
-    --well: #282828;
-    --line: #2e2e2e;
-    --line-strong: #3e3e3e;
-    --ink: #a2a2a2;
-    --ink-2: #909090;
-    --ink-3: #888888;
-    --grey: #7f7f7f;
-    --mark: #626262;
-    --accent: #689F38;
-    --accent-ink: #0E1230;
-    --urgent: #FF8570;
-    --st-pause: #515151;
-    --st-done: #45623a;
-    --soft: #252525;
-    --raised: #292929;
-    --shade: #000000;
-    --title: #d8d8d8;
+  :root:not([data-theme]) {
     color-scheme: dark;
+    --canvas: #242529;
+    --surface: #35353D;
+    --field: #2B2C32;
+    --day-bg: #35353D;
+    --lane: #3E3F47;
+    --lane-2: #4A4C55;
+    --lane-3: #585A64;
+    --now-bg: var(--soft);
+    --track: #4A4C55;
+    --line: #51525C;
+    --line-2: #55565F;
+    --ink: #F3F1EA;
+    --ink-2: #CDCBC4;
+    --ink-3: #A0A0A6;
+    --grey: #8A8D96;
+    --mark: #6B6038;
+    --accent: #D3AE75;
+    --accent-h: #E3C08B;
+    --accent-bg: #4A4130;
+    --accent-soft: #8A7650;
+    --on-accent: #1E1B16;
+    --solid: #D3AE75;
+    --on-solid: #1E1B16;
+    --solid-h: #E3C08B;
+    --amber: #ECCA87;
+    --amber-fill: #C9A15C;
+    --amber-bg: #7A6955;
+    --red: #E0A29C;
+    --red-bg: #763D33;
+    --red-bg-h: #954739;
+    --urgent: #E0A29C;
+    --green: #8FB580;
+    --free-bg: #3E4A40;
+    --free-fg: #BCE0AE;
+    --over-bg: #5E5438;
+    --over-fg: #F4D58F;
+    --over-fill: #C9A15C;
+    --over-dh: #4E4846;
+    --st-pause: #6A6A72;
+    --st-done: var(--green);
+    --st-deadline: var(--ring-miss);
+    --st-queue: var(--pj-2);
+    --rcol-bg: #2B2C32;
+    --rcol-blk: #35353D;
+    --nav-bg: #242529;
+    --nav-tip: #4A4C55;
+    --toast-bg: #DCDCDC;
+    --toast-fg: #1E1B16;
+    --toast-btn: #6B4E1F;
+    --task-fill: #4B4D57;
+    --task-line: #62646F;
+    --task-ink: #ECE9E1;
+    --done-bg: #2F3037;
+    --past: #2B2C32;
+    --grid: #44454D;
+    --link: #8A8D96;
+    --bar: #8A8D96;
+    --bar-2: #7F828C;
+    --dash: #5A5B64;
+    --axis-ink: #8B8C94;
+    --ring-miss: #D9685D;
+    --hatch-c: rgba(255, 255, 255, .045);
+    --pj-1: #E08A74;
+    --pj-2: #7FA6E0;
+    --pj-3: #8FBF8A;
+    --pj-4: #E0B866;
+    --pj-5: #BC92D6;
+    --pj-6: #6FC4C4;
+    --hover: rgba(255, 255, 255, .08);
+    --backdrop: rgba(0, 0, 0, .55);
+    --shade: #000000;
+    --sh-1: 0 1px 2px rgba(0, 0, 0, .3), 0 3px 10px rgba(0, 0, 0, .2);
+    --sh-2: 0 2px 4px rgba(0, 0, 0, .3), 0 10px 24px rgba(0, 0, 0, .35);
+    --sh-pop: 0 18px 44px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+    --sh-hover: 0 3px 10px rgba(0, 0, 0, .4);
   }
+}
+
+:root[data-theme="cold"] {
+  color-scheme: light;
+  --r-l: 6px;
+  --canvas: #F3F4F6;
+  --surface: #FFFFFF;
+  --field: #FFFFFF;
+  --day-bg: #FFFFFF;
+  --lane: #E7EDF8;
+  --lane-2: #D1DCEF;
+  --lane-3: #BCCBE6;
+  --now-bg: var(--soft);
+  --track: #D1DCEF;
+  --line: #E0E6F1;
+  --line-2: #C7D2E6;
+  --ink: #111B2E;
+  --ink-2: #34415C;
+  --ink-3: #4C5873;
+  --grey: #8593A0;
+  --mark: #F2E79A;
+  --accent: #1F55C4;
+  --accent-h: #1846A3;
+  --accent-bg: #DCE7FA;
+  --accent-soft: #93B0EA;
+  --on-accent: #FFFFFF;
+  --solid: #103582;
+  --on-solid: #FFFFFF;
+  --solid-h: #1B4499;
+  --amber: #8A5200;
+  --amber-fill: #EFA43A;
+  --amber-bg: #FBEFD6;
+  --red: #8F2D32;
+  --red-bg: #F3DCDD;
+  --red-bg-h: #E8C4C7;
+  --urgent: #C5301B;
+  --green: #7FAE9C;
+  --free-bg: #DCEBE4;
+  --free-fg: #276050;
+  --over-bg: #F3DFB0;
+  --over-fg: #664104;
+  --over-fill: #DDB06A;
+  --over-dh: #EEE6CF;
+  --st-pause: #B5BEC8;
+  --st-done: var(--green);
+  --st-deadline: var(--ring-miss);
+  --st-queue: var(--accent-soft);
+  --rcol-bg: #FFFFFF;
+  --rcol-blk: #EFF3FA;
+  --nav-bg: #152540;
+  --nav-tip: #2D4268;
+  --toast-bg: #152540;
+  --toast-fg: #FFFFFF;
+  --toast-btn: #9DB7DE;
+  --navl: var(--lane-2);
+  --task-fill: #E7EDF8;
+  --task-line: #D1DCEF;
+  --task-ink: #1E2B38;
+  --done-bg: #F5F7FB;
+  --past: #F6F8FC;
+  --grid: #E0E6F1;
+  --link: #8593A0;
+  --bar: #5A6F96;
+  --bar-2: #B3BFCA;
+  --dash: #C5CED7;
+  --axis-ink: #4C5873;
+  --ring-miss: #C25A4F;
+  --hatch-c: rgba(21, 32, 43, .05);
+  --pj-1: #C2593F;
+  --pj-2: #1F55C4;
+  --pj-3: #2E8B7A;
+  --pj-4: #B8892F;
+  --pj-5: #7A5BB0;
+  --pj-6: #1E8CA8;
+  --hover: rgba(16, 53, 130, .07);
+  --backdrop: rgba(21, 32, 43, .4);
+  --shade: #15202B;
+  --sh-1: 0 1px 2px rgba(21, 32, 43, .07), 0 3px 10px rgba(21, 32, 43, .05);
+  --sh-2: 0 2px 4px rgba(21, 32, 43, .07), 0 10px 24px rgba(21, 32, 43, .1);
+  --sh-pop: 0 18px 44px rgba(21, 32, 43, .2), 0 2px 6px rgba(21, 32, 43, .07);
+  --sh-hover: 0 3px 10px #15202B16;
 }

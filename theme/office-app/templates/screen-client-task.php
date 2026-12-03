@@ -1,6 +1,6 @@
 <?php
 /**
- * Задача для клиента: путь, статус, заметки, чек-листы и подзадачи, только чтение.
+ * Задача для клиента: путь, статус, заметки и подзадачи, только чтение (чек-листов у клиента нет).
  *
  * @package Office\App
  *
@@ -13,32 +13,42 @@ $office_task     = $args['data']['task'];
 $office_path     = $args['data']['path'];
 $office_children = $args['data']['children'];
 $office_notes    = $args['data']['notes'];
-$office_lists    = $args['data']['checklists'];
 $office_status   = (string) $office_task['status'];
 $office_done     = count( array_filter( $office_children, static fn( $c ) => 'done' === $c['status'] ) );
-$office_side     = $office_lists || $office_children;
+$office_side     = (bool) $office_children;
 ?>
-<main class="main<?php echo $office_side ? ' main--side' : ''; ?>" id="main">
+<main class="main" id="main">
+	<?php office_mbar( $office_side ); ?>
+	<section class="setp" aria-label="Сводка задачи">
+		<div class="setp__p">
+			<div class="prop"><span class="prop__l">Посты</span><span class="prop__v"><?php echo (int) count( $office_notes ); ?></span></div>
+			<?php if ( $office_children ) : ?>
+				<div class="prop"><span class="prop__l">Подзадачи</span><span class="prop__v"><?php echo (int) $office_done; ?> из <?php echo (int) count( $office_children ); ?></span></div>
+			<?php endif; ?>
+		</div>
+		<?php if ( $office_side ) : ?>
+			<div class="setp__b"><?php office_side_toggle(); ?></div>
+		<?php endif; ?>
+	</section>
+
+	<div class="pathbar">
+		<nav aria-label="Путь">
+			<ol class="crumbs">
+				<?php foreach ( $office_path as $office_a ) : ?>
+					<li><a href="<?php echo esc_url( $office_a['url'] ); ?>"><?php echo esc_html( $office_a['title'] ); ?></a></li>
+				<?php endforeach; ?>
+			</ol>
+		</nav>
+	</div>
+
+	<header class="ttl">
+		<h1 class="page-title"><?php echo esc_html( $office_task['title'] ); ?></h1>
+		<span class="chip chip--static"><span class="st-dot" data-status="<?php echo esc_attr( $office_status ); ?>"></span><?php echo esc_html( OFFICE_APP_STATUSES[ $office_status ] ); ?></span>
+		<?php office_when_menu( $office_task['created_at'], $office_task['updated_at'], true ); ?>
+	</header>
+
 	<div class="page">
 		<div class="page__main">
-
-			<header class="page-head">
-				<div class="page-head__top">
-					<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-					<nav aria-label="Путь">
-						<ol class="crumbs">
-							<?php foreach ( $office_path as $office_a ) : ?>
-								<li><a href="<?php echo esc_url( $office_a['url'] ); ?>"><?php echo esc_html( $office_a['title'] ); ?></a></li>
-							<?php endforeach; ?>
-						</ol>
-					</nav>
-				</div>
-				<div class="page-head__title-row">
-					<h1 class="page-title"><?php echo esc_html( $office_task['title'] ); ?></h1>
-					<span class="chip chip--static"><span class="st-dot" data-status="<?php echo esc_attr( $office_status ); ?>"></span><?php echo esc_html( OFFICE_APP_STATUSES[ $office_status ] ); ?></span>
-					<?php office_when_menu( $office_task['created_at'], $office_task['updated_at'], true ); ?>
-				</div>
-			</header>
 
 			<section class="feed" aria-labelledby="feed-title">
 				<div class="feed__head">
@@ -56,20 +66,16 @@ $office_side     = $office_lists || $office_children;
 				?>
 			</section>
 
-			<?php office_comments_block( (int) $office_task['id'], false ); ?>
+			<?php if ( Office\Core\Projects::tab_on( (int) $office_task['project_id'], 'talk' ) ) : ?>
+				<?php office_comments_block( (int) $office_task['id'], false ); ?>
+			<?php endif; ?>
 
 		</div>
 	</div>
 </main>
 
 <?php if ( $office_side ) : ?>
-<aside class="side" aria-label="Чек-листы и подзадачи">
-	<div class="side__scroll">
-		<?php
-		foreach ( $office_lists as $office_list ) {
-			office_client_checklist( $office_list );
-		}
-		?>
+<?php office_rcol_start( 'Подзадачи', '', false ); ?>
 		<?php if ( $office_children ) : ?>
 			<section class="block" aria-labelledby="sub-title">
 				<div class="block__head">
@@ -85,6 +91,5 @@ $office_side     = $office_lists || $office_children;
 				</ul>
 			</section>
 		<?php endif; ?>
-	</div>
-</aside>
+<?php office_rcol_end(); ?>
 <?php endif; ?>

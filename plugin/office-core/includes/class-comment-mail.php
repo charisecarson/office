@@ -66,6 +66,9 @@ final class Comment_Mail {
 	 * @param int                 $author_id  Автор.
 	 */
 	public static function notify( int $comment_id, array $node, int $author_id ): void {
+		if ( ! Projects::tab_on( (int) $node['project_id'], 'talk' ) ) {
+			return;
+		}
 		foreach ( self::recipients( $node, $author_id ) as $user ) {
 			$sent = self::notice( $node['id'], (int) $user->ID );
 			if ( ! $sent || time() - strtotime( $sent['last_sent_at'] . ' UTC' ) >= self::window() ) {
@@ -88,7 +91,7 @@ final class Comment_Mail {
 	public static function digest( $node_id, $user_id ): void {
 		$node = Nodes::row( (int) $node_id );
 		$user = get_userdata( (int) $user_id );
-		if ( $node && $user && office_can_read_node( (int) $user->ID, $node ) ) {
+		if ( $node && $user && Projects::tab_on( (int) $node['project_id'], 'talk' ) && office_can_read_node( (int) $user->ID, $node ) ) {
 			self::send( $node, $user );
 		}
 	}
@@ -147,11 +150,11 @@ final class Comment_Mail {
 			$author  = get_userdata( (int) $row['author_id'] );
 			$when    = wp_date( 'H:i', strtotime( $row['created_at'] . ' UTC' ) );
 			$text    = Sanitizer::excerpt( Sanitizer::to_text( $row['content_html'] ), self::EXCERPT );
-			$lines[] = ( $author ? $author->display_name : 'Пользователь' ) . ', ' . $when . ': ' . $text;
+			$lines[] = ( $author ? Text::person( $author ) : 'Пользователь' ) . ', ' . $when . ': ' . $text;
 		}
 
 		if ( 1 === count( $rows ) ) {
-			$who     = $author ? $author->display_name : 'Пользователь';
+			$who     = $author ? Text::person( $author ) : 'Пользователь';
 			$subject = $client ? 'Ответ в задаче «' . Text::line( $node['title'] ) . '»' : 'Новый комментарий: ' . $place;
 			$body    = $who . ' пишет в задаче «' . Text::line( $node['title'] ) . '» (проект «' . Text::line( (string) ( $project['title'] ?? '' ) ) . "»):\n\n" . Sanitizer::excerpt( Sanitizer::to_text( $rows[0]['content_html'] ), self::EXCERPT );
 		} else {

@@ -46,7 +46,24 @@ final class Comments {
 		if ( $write && Nodes::is_hidden( $node ) ) {
 			return Db::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
 		}
-		return $node;
+		$gate = self::gate( (int) $node['project_id'], $user_id, $write );
+		return is_wp_error( $gate ) ? $gate : $node;
+	}
+
+	/**
+	 * Обсуждения выключены в настройках проекта (DECISIONS № 882): писать, править и удалять нельзя никому, клиенту закрыто и чтение.
+	 * Владелица читает и отмечает прочитанным; данные не удаляются.
+	 *
+	 * @param int  $project_id Проект.
+	 * @param int  $user_id    Пользователь.
+	 * @param bool $write      Операция меняет комментарии.
+	 * @return true|\WP_Error
+	 */
+	private static function gate( int $project_id, int $user_id, bool $write ) {
+		if ( Projects::tab_on( $project_id, 'talk' ) || ( ! $write && office_can_manage( $user_id ) ) ) {
+			return true;
+		}
+		return Db::conflict( 'office_talk_off', 'Обсуждения в этом проекте отключены. Включить их можно в настройках проекта.' );
 	}
 
 	/**
@@ -85,7 +102,7 @@ final class Comments {
 			if ( ! isset( $names[ $author ] ) ) {
 				$user             = get_userdata( $author );
 				$names[ $author ] = array(
-					'name'   => $user ? (string) $user->display_name : 'Удалённый пользователь',
+					'name'   => $user ? Text::person( $user ) : 'Удалённый пользователь',
 					'client' => $user ? ! user_can( $user, 'office_manage' ) : false,
 				);
 			}
@@ -206,6 +223,10 @@ final class Comments {
 			if ( $node && Nodes::is_hidden( $node ) ) {
 				return Db::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
 			}
+			$gate = self::gate( (int) $row['project_id'], $user_id, true );
+			if ( is_wp_error( $gate ) ) {
+				return $gate;
+			}
 		} else {
 			$row = self::open_own( $id, $user_id, true );
 			if ( is_wp_error( $row ) ) {
@@ -256,6 +277,9 @@ final class Comments {
 	 * @return array<int,array{0:int,1:int}>
 	 */
 	public static function counts( int $project_id, int $user_id ): array {
+		if ( ! Projects::tab_on( $project_id, 'talk' ) ) {
+			return array();
+		}
 		global $wpdb;
 		$table = Schema::table( 'comments' );
 		$reads = Schema::table( 'comment_reads' );
@@ -295,9 +319,10 @@ final class Comments {
 			}
 			$where = ' AND c.project_id IN (' . Db::ids( $projects ) . ')';
 		}
-		$rows = $wpdb->get_results(
+		$nodes = Schema::table( 'nodes' );
+		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT c.project_id, c.node_id, COUNT(*) AS n FROM $table c LEFT JOIN $reads r ON r.node_id = c.node_id AND r.user_id = %d
+				"SELECT c.project_id, c.node_id, COUNT(*) AS n FROM $table c JOIN $nodes pr ON pr.id = c.project_id AND pr.show_talk = 1 LEFT JOIN $reads r ON r.node_id = c.node_id AND r.user_id = %d
 				WHERE c.author_id <> %d AND c.id > COALESCE(r.last_read_id, 0)$where GROUP BY c.project_id, c.node_id",
 				$user_id,
 				$user_id

@@ -92,11 +92,11 @@ check('заметка у подзадачи', r.status === 201, r);
 const nSub = r.data;
 
 console.log('\nЧек-листы');
-r = await s.api('/checklists', { method: 'POST', body: { node_id: task.id } });
-check('чек-лист создаётся с названием по умолчанию', r.status === 201 && r.data.title === 'Чек-лист' && r.data.items.length === 0, r);
+r = await s.api('/checklists', { method: 'POST', body: { node_id: project.id, task_id: task.id } });
+check('раздел задачи создаётся, название — название задачи', r.status === 201 && r.data.title === task.title && r.data.task_id === task.id && r.data.items.length === 0, r);
 const cl = r.data;
 r = await s.api('/checklists', { method: 'POST', body: { node_id: dir } });
-check('чек-лист у направления → 400', r.status === 400, r);
+check('раздел у направления → 400', r.status === 400, r);
 const items = [];
 for (const text of ['Первый', 'Второй', 'Третий']) {
   r = await s.api('/checklist-items', { method: 'POST', body: { checklist_id: cl.id, text } });
@@ -106,10 +106,8 @@ check('три пункта', items.every((i) => i?.id) && items[2].position === 
 r = await s.api(`/checklist-items/${items[0].id}`, { method: 'PATCH', body: { done: true } });
 check('отметка пункта, done_at проставлен', r.status === 200 && r.data.done === true && r.data.done_at, r);
 r = await s.api(`/checklist-items/${items[1].id}`, { method: 'PATCH', body: { note_id: n1.id } });
-check('ссылка на заметку этой же задачи', r.status === 200 && r.data.note_id === n1.id, r);
-check('в пункте есть название заметки', r.data.note_title === 'Первая заметка', r.data);
-r = await s.api(`/checklist-items/${items[2].id}`, { method: 'PATCH', body: { note_id: nSub.id } });
-check('ссылка на чужую заметку → 400', r.status === 400, r);
+check('ссылок пунктов на заметки больше нет (шаг 9.7): правки нет → 400', r.status === 400 && r.data.code === 'office_nothing', r);
+check('в пункте нет полей заметки', !('note_id' in items[1]) && !('note_title' in items[1]), items[1]);
 r = await s.api('/checklist-items/reorder', { method: 'POST', body: { checklist_id: cl.id, ids: [items[2].id, items[0].id, items[1].id] } });
 check('порядок пунктов', r.status === 200 && r.data.items.map((i) => i.id).join() === [items[2].id, items[0].id, items[1].id].join(), r.data);
 r = await s.api('/checklist-items/reorder', { method: 'POST', body: { checklist_id: cl.id, ids: [items[2].id] } });
@@ -117,10 +115,9 @@ check('неполный список порядка → 409', r.status === 409, 
 
 r = await s.api(`/nodes/${task.id}`, { method: 'PATCH', body: { status: 'in_progress' } });
 r = await s.api(`/projects/${project.id}/checklists`);
-check('колонка проекта: задача с незавершёнными пунктами', r.status === 200 && r.data.length === 1 && r.data[0].done === 1 && r.data[0].total === 3, r.data);
-check('в колонке путь «направление»', r.data[0].path.join('/') === project.directions[0].title, r.data[0].path);
+check('чек-лист проекта: раздел задачи со всеми пунктами', r.status === 200 && r.data.length === 1 && r.data[0].task_id === task.id && r.data[0].items.length === 3 && r.data[0].items.filter((i) => i.done).length === 1, r.data);
 r = await s.api('/checklists/active');
-check('главная: задача «В работе» в своём проекте', r.status === 200 && r.data.some((g) => g.project.id === project.id && g.tasks[0].id === task.id), r.data);
+check('главная: раздел задачи «В работе» в своём проекте', r.status === 200 && r.data.some((g) => g.project.id === project.id && g.tasks[0].id === task.id && g.tasks[0].done === 1 && g.tasks[0].total === 3), r.data);
 r = await s.api(`/nodes/${task.id}`, { method: 'PATCH', body: { status: 'paused' } });
 r = await s.api('/checklists/active');
 check('на паузе в «Главной» не показывается', !r.data.some((g) => g.project.id === project.id), r.data);
@@ -128,13 +125,13 @@ r = await s.api(`/projects/${project.id}/tree`);
 const treeTask = r.data.directions[0].children.find((t) => t.id === task.id);
 check('дерево: прогресс чек-листа 1/3', treeTask.checklist.done === 1 && treeTask.checklist.total === 3, treeTask.checklist);
 
-r = await s.api('/checklists', { method: 'POST', body: { node_id: task.id, title: 'Второй список' } });
-check('второй чек-лист', r.status === 201);
+r = await s.api('/checklists', { method: 'POST', body: { node_id: project.id, title: 'Второй список' } });
+check('свободный раздел', r.status === 201);
 const cl2 = r.data;
 r = await s.api(`/checklists/${cl2.id}`, { method: 'PATCH', body: { title: 'Переименован' } });
-check('переименование чек-листа', r.status === 200 && r.data.title === 'Переименован', r);
+check('переименование свободного раздела', r.status === 200 && r.data.title === 'Переименован', r);
 r = await s.api(`/checklists/${cl2.id}`, { method: 'DELETE' });
-check('удаление чек-листа', r.status === 200 && r.data.deleted === true, r);
+check('удаление раздела', r.status === 200 && r.data.deleted === true, r);
 
 console.log('\nФайлы');
 const upload = async (name, type, bytes, nodeId = task.id) => {
@@ -199,7 +196,7 @@ r = await s.api(`/notes/${nImg.id}`, { method: 'DELETE' });
 check('удаление заметки', r.status === 200, r);
 r = await s.api(`/notes/${n1.id}`, { method: 'DELETE' });
 const left = (await s.api(`/checklist-items/${items[1].id}`, { method: 'PATCH', body: { text: 'Второй' } })).data;
-check('после удаления заметки ссылка пункта обнулена', left.note_id === null, left);
+check('после удаления заметки пункт на месте', left.text === 'Второй', left);
 r = await s.api(`/notes/${n1.id}/revisions`);
 check('версии удалённой заметки недоступны', r.status === 404, r.status);
 r = await s.api(`/files/${fHtml.id}`, { method: 'DELETE' });

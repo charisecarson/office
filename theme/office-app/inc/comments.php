@@ -68,48 +68,51 @@ function office_dir_unread( array $dir ): int {
 }
 
 /**
- * Один комментарий. Раскладка та же, что строит скрипт при добавлении (src/js/comments.js).
+ * Один комментарий: кружок с буквой имени, имя, «клиент», время, «Прочитано» / «Не прочитано» у своего и меню «…» (Править —
+ * свой непрочитанный, Удалить — свой или любой у владелицы). Раскладка та же, что строит скрипт (src/js/comments.js).
  *
  * @param array<string,mixed> $c      Комментарий из Comments::for_node().
  * @param bool                $manage Читает владелица.
  */
 function office_comment_item( array $c, bool $manage ): void {
-	$name = $c['mine'] && ! $manage ? 'Вы' : $c['author']['name'];
-	$role = $manage && $c['author']['client'] ? '<span class="cmt__role">клиент</span>' : '';
+	$full   = (string) $c['author']['name'];
+	$name   = $c['mine'] && ! $manage ? 'Вы' : $full;
+	$role   = $manage && $c['author']['client'] ? '<span class="cmt__role">клиент</span>' : '';
+	$edit   = $c['mine'] && ! $c['read'];
+	$delete = $manage || $edit;
+	$letter = function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $full, 0, 1 ) ) : strtoupper( substr( $full, 0, 1 ) );
 	printf(
-		'<article class="cmt%s%s" data-comment="%d"><div class="cmt__bar"><span class="cmt__author">%s%s<small>%s</small></span><span class="cmt__meta" data-cmt-meta>',
+		'<article class="cmt%s%s" data-comment="%d"%s%s><span class="av%s" aria-hidden="true">%s</span><div class="cmt__c"><div class="cmt__bar"><span class="cmt__author">%s%s<small>%s</small></span><span class="cmt__meta" data-cmt-meta>',
 		$c['mine'] ? ' cmt--own' : '',
 		$c['new'] ? ' is-new' : '',
 		(int) $c['id'],
+		$edit ? ' data-can-edit' : '',
+		$delete ? ' data-can-delete' : '',
+		$c['mine'] ? '' : ' av--c',
+		esc_html( $letter ),
 		esc_html( $name ),
 		$role, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- константа.
 		esc_html( office_when( $c['created_at'] ) )
 	);
-	if ( $c['mine'] && $c['read'] ) {
-		echo '<span class="cmt__state">' . office_icon( 'check', 'icon--sm' ) . 'Прочитано</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	} else {
-		if ( $c['mine'] ) {
-			echo '<span class="cmt__state">Не прочитано</span>';
-			echo '<button class="icon-btn icon-btn--sm" type="button" data-cmt-edit aria-label="Править" data-tip="Править">' . office_icon( 'pencil' ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
-		if ( $c['mine'] || $manage ) {
-			echo '<button class="icon-btn icon-btn--sm" type="button" data-cmt-delete aria-label="Удалить" data-tip="Удалить">' . office_icon( 'trash' ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
+	if ( $c['mine'] ) {
+		echo $c['read'] ? '<span class="cmt__state">' . office_icon( 'check', 'icon--sm' ) . 'Прочитано</span>' : '<span class="cmt__state">Не прочитано</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
-	if ( $c['mine'] && $c['read'] && $manage ) {
-		echo '<button class="icon-btn icon-btn--sm" type="button" data-cmt-delete aria-label="Удалить" data-tip="Удалить">' . office_icon( 'trash' ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	if ( $edit || $delete ) {
+		echo '<button class="icon-btn cmt__m" type="button" data-cmt-menu aria-haspopup="menu" aria-expanded="false" aria-label="Действия с комментарием" title="Действия с комментарием">' . office_icon( 'more' ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 	echo '</span></div>';
-	echo '<div class="cmt__body prose" data-cmt-body>' . $c['view'] . '</div></article>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+	echo '<div class="cmt__body prose" data-cmt-body>' . $c['view'] . '</div></div></article>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
 }
 
 /**
- * Блок «Обсуждение» под задачей: лента, линия «Новые» перед первым непрочитанным и место для редактора (его монтирует скрипт).
+ * Блок «Обсуждение»: лента, линия «Новые» перед первым непрочитанным и место для редактора (его монтирует скрипт). На экране
+ * задачи владелицы блок — вкладка (`$tabbed`): заголовка нет, «Новых: N» и «К новым» стоят в плашке навигации.
  *
  * @param int  $node_id Задача.
  * @param bool $manage  Читает владелица.
+ * @param bool $tabbed  Блок во вкладке экрана задачи.
  */
-function office_comments_block( int $node_id, bool $manage ): void {
+function office_comments_block( int $node_id, bool $manage, bool $tabbed = false ): void {
 	$thread   = Office\Core\Comments::for_node( $node_id, get_current_user_id() );
 	$top      = $thread['items'] ? (int) end( $thread['items'] )['id'] : 0;
 	$archived = false;
@@ -118,14 +121,17 @@ function office_comments_block( int $node_id, bool $manage ): void {
 		$archived = true;
 	}
 	printf(
-		'<section class="talk"%s data-talk="%d" data-manage="%d" data-last-id="%d" data-last-read="%d" aria-labelledby="talk-title">',
-		$manage ? ' data-block="talk"' : '', // У клиента нет переключателя блоков: на телефоне обсуждение всегда на экране.
+		'<section class="talk%s" id="talk"%s data-talk="%d" data-manage="%d" data-last-id="%d" data-last-read="%d" aria-label="Обсуждение">',
+		$tabbed ? ' talk--t' : '',
+		$tabbed ? ' data-pane="talk"' : '',
 		(int) $node_id,
 		$manage ? 1 : 0,
 		(int) $top,
 		(int) $thread['last_read']
 	);
-	echo '<div class="feed__head"><h2 class="section-title" id="talk-title">Обсуждение</h2><span data-talk-pill>' . office_new_pill( (int) $thread['unread'] ) . '</span>' . ( $thread['unread'] > 0 ? '<a class="text-link talk__jump" href="#" data-talk-jump>' . office_icon( 'arrow-down', 'icon--sm' ) . 'К новым</a>' : '' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	if ( ! $tabbed ) {
+		echo '<div class="feed__head"><h2 class="section-title">Обсуждение</h2><span data-talk-pill>' . office_new_pill( (int) $thread['unread'] ) . '</span>' . ( $thread['unread'] > 0 ? '<a class="text-link talk__jump" href="#" data-talk-jump>' . office_icon( 'arrow-down', 'icon--sm' ) . 'К новым</a>' : '' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
 	echo '<div class="talk__list" data-talk-list>';
 	if ( ! $thread['items'] ) {
 		echo '<p class="talk__empty" data-talk-empty>' . esc_html( $manage ? 'Переписки пока нет. Первый комментарий увидят клиенты проекта.' : 'Здесь можно задать вопрос по задаче. Ответ придёт на почту.' ) . '</p>';

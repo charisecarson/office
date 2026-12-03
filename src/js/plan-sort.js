@@ -1,14 +1,12 @@
-// Логика мастера «Разобрать дела»: без DOM, чтобы проверять тестами. Правила расчёта — как в практике ZenLib (DECISIONS № 320–321).
+// Расчёт мастера «Определить приоритеты» (wizard-state.js): без DOM, чтобы проверять тестами. Правила расчёта — как в практике ZenLib (DECISIONS № 320–321).
 
 export const MAX_TASKS = 15;
 export const TITLE_MAX = 255;
 export const STEP_MAX = 1000;
 export const STEPS_MAX = 60;
-export const OWN_MAX = 80;
-export const TEXT_MAX = 20000;
 
-export const SECTORS = { do: 'Делать сейчас', quick: 'Быстро закрыть', plan: 'Запланировать', drop: 'Можно отложить' };
 const RANK = { do: 0, quick: 1, plan: 2, drop: 3 };
+const SECTOR_KEYS = ['do', 'quick', 'plan', 'drop'];
 
 export const DUE = [
   { v: 't', label: 'Сегодня', days: 0 },
@@ -27,17 +25,6 @@ export const IMPACT = [
   { v: 'x', label: 'Свой вариант', weight: 2 },
 ];
 
-export const MINUTES = [
-  { v: '30', label: '30 мин', min: 30 },
-  { v: '60', label: '1 ч', min: 60 },
-  { v: '120', label: '2 ч', min: 120 },
-  { v: '240', label: 'полдня', min: 240 },
-  { v: '480', label: 'день', min: 480 },
-  { v: '1440', label: 'несколько дней', min: 1440 },
-  { v: '?', label: 'не знаю', min: null },
-];
-
-const DAY_MIN = 480;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const emptyAnswer = () => ({ u: '', d: '', im: [], ix: '', f: '', t: '', s: '', dep: [] });
@@ -107,19 +94,6 @@ export function weight(a) {
 
 export const sectorOf = (dd, w) => (w >= 2 ? (dd <= 5 ? 'do' : 'plan') : dd <= 5 ? 'quick' : 'drop');
 
-export function complete(a) {
-  return (a.u !== '' || (a.d !== '' && dateValid(a.d))) && a.im.length > 0 && a.f !== '';
-}
-
-// Чего не хватает до перехода дальше: подписи для подсказки под формой дела.
-export function missing(a) {
-  const out = [];
-  if (a.u === '' && !(a.d !== '' && dateValid(a.d))) out.push('срок');
-  if (a.im.length === 0) out.push('последствия');
-  if (a.f === '') out.push('время');
-  return out;
-}
-
 // Предшественники достижимы из start? Нужно, чтобы не замкнуть цикл.
 export function reaches(ans, from, target) {
   const seen = new Set();
@@ -172,86 +146,6 @@ export function analyse(tasks, ans, today) {
   }
 
   const number = new Map(order.map((n, pos) => [n, pos + 1]));
-  const rows = order.map((n) => ({ ...items[n], num: number.get(n), after: items[n].deps.map((p) => number.get(p)).sort((x, y) => x - y), late: Math.floor(eff[n] / 1e6) === 3 }));
+  const rows = order.map((n) => ({ ...items[n], num: number.get(n), after: items[n].deps.map((p) => number.get(p)).sort((x, y) => x - y), late: Math.floor(eff[n] / 1e6) === 3, es: SECTOR_KEYS[Math.min(3, Math.floor(eff[n] / 1e6))] }));
   return { rows, main: rows.filter((r) => !r.late), late: rows.filter((r) => r.late) };
-}
-
-export function minutesLabel(v) {
-  return MINUTES.find((m) => m.v === v)?.label ?? '';
-}
-
-// Подпись длительности дела: «1 ч», «1 ч – 2 ч», «время неизвестно».
-export function timeText(a) {
-  if (a.f === '?' || a.f === '') return 'время неизвестно';
-  if (!a.t || a.t === a.f) return minutesLabel(a.f);
-  return `${minutesLabel(a.f)} – ${minutesLabel(a.t)}`;
-}
-
-const decimal = (n) => String(n).replace('.', ',');
-
-export function formatMinutes(total) {
-  if (total < 60) return `${Math.round(total)} мин`;
-  if (total < DAY_MIN) return `${decimal(Math.round((total / 60) * 2) / 2)} ч`;
-  return `${decimal(Math.round((total / DAY_MIN) * 2) / 2)} дн.`;
-}
-
-// Сумма по делам основного списка: нижняя и верхняя граница; дела без оценки считаются отдельно.
-export function totalTime(rows) {
-  let lo = 0;
-  let hi = 0;
-  let unknown = 0;
-  for (const r of rows) {
-    const from = MINUTES.find((m) => m.v === r.a.f)?.min ?? null;
-    if (from === null) {
-      unknown += 1;
-      continue;
-    }
-    const to = MINUTES.find((m) => m.v === r.a.t)?.min ?? from;
-    lo += from;
-    hi += Math.max(from, to);
-  }
-  return { lo, hi, unknown };
-}
-
-// Память браузера — внешний ввод: принимается только то, что можно разобрать по правилам (как состояние фокус-сессии, № 317).
-export function parseDraft(raw) {
-  let v;
-  try {
-    v = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!v || typeof v !== 'object' || Array.isArray(v) || typeof v.text !== 'string' || v.text.length > TEXT_MAX) return null;
-  const known = (list) => new Set(list.map((x) => x.v));
-  const dues = known(DUE);
-  const impacts = known(IMPACT);
-  const times = known(MINUTES);
-  const ans = new Map();
-  const source = v.ans && typeof v.ans === 'object' && !Array.isArray(v.ans) ? v.ans : {};
-  for (const key of Object.keys(source).slice(0, MAX_TASKS)) {
-    const x = source[key];
-    if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
-    const a = emptyAnswer();
-    if (typeof x.u === 'string' && dues.has(x.u)) a.u = x.u;
-    if (typeof x.d === 'string' && dateValid(x.d)) a.d = x.d;
-    if (Array.isArray(x.im)) a.im = [...new Set(x.im.filter((i) => typeof i === 'string' && impacts.has(i)))];
-    if (typeof x.ix === 'string') a.ix = clip(oneLine(x.ix), OWN_MAX);
-    if (typeof x.f === 'string' && times.has(x.f)) a.f = x.f;
-    if (typeof x.t === 'string' && times.has(x.t)) a.t = x.t;
-    if (typeof x.s === 'string') a.s = x.s.slice(0, TEXT_MAX);
-    if (Array.isArray(x.dep)) a.dep = x.dep.filter((d) => typeof d === 'string' && d.length <= TITLE_MAX + 8).slice(0, MAX_TASKS);
-    ans.set(key, a);
-  }
-  return { text: v.text, ans };
-}
-
-export function serializeDraft(text, ans) {
-  const out = {};
-  for (const [key, a] of ans) out[key] = a;
-  return JSON.stringify({ text, ans: out });
-}
-
-// Что уходит на сервер: название, сектор и шаги в порядке выполнения. Срок, время и зависимости не сохраняются (№ 322).
-export function planPayload(result) {
-  return [...result.main, ...result.late].map((r) => ({ title: r.title, sector: r.q, steps: parseSteps(r.a.s) }));
 }

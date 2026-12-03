@@ -63,7 +63,7 @@ const marks = () => page.locator('.hit mark').allInnerTexts();
 
 console.log('\nСтрока в боковой панели');
 await page.goto(BASE + '/');
-await page.click('.rail__item--projects');
+await page.hover('.rail__item--projects');
 await page.waitForTimeout(500);
 check('панель проектов открыта, в ней строка поиска с подписью для читалки', await page.locator('.nav-panel[data-open] input[name="q"]').isVisible() && (await page.locator('label[for="nav-search-q"]').innerText()).length > 0);
 await page.fill('.nav-panel input[name="q"]', 'страницу');
@@ -92,8 +92,9 @@ check('заметка «Поля формы» найдена по тексту',
 const m = await marks();
 check('подсвечены слова целиком: «страница» в названии, «страницы» во фрагменте, уникальное слово', m.some((x) => x.toLowerCase() === 'страница') && m.some((x) => x.toLowerCase() === 'страницы') && m.some((x) => x === uw), m);
 check('у задачи кружок статуса «В работе», вид «Задача»', (await hits('nodes').first().locator('.st-dot').getAttribute('data-status')) === 'in_progress' && (await hits('nodes').first().locator('.hit__kind').innerText()) === 'Задача');
-check('путь до задачи: проект и направление ссылками', (await hits('nodes').first().locator('.hit__crumb').allInnerTexts()).join('|') === `Сайт ${uw}|Общее`);
-check('путь до заметки заканчивается задачей', (await hits('notes').first().locator('.hit__crumb').allInnerTexts()).join('|') === `Сайт ${uw}|Общее|Главная страница ${uw}`);
+// В проекте одно «Общее»: оно неявное, в пути его нет (DECISIONS № 719).
+check('путь до задачи: проект ссылкой, без неявного «Общее»', (await hits('nodes').first().locator('.hit__crumb').allInnerTexts()).join('|') === `Сайт ${uw}`);
+check('путь до заметки заканчивается задачей', (await hits('notes').first().locator('.hit__crumb').allInnerTexts()).join('|') === `Сайт ${uw}|Главная страница ${uw}`);
 await page.screenshot({ path: `${SHOTS}/search-1920.png` });
 
 console.log('\nПереходы');
@@ -210,6 +211,7 @@ await pp.click('#wp-submit');
 await pp.waitForLoadState('networkidle');
 await pp.goto(BASE + '/');
 await pp.locator('.nav-toggle').first().tap();
+await pp.locator('.rail__item--projects').tap();
 await pp.waitForTimeout(500);
 check('телефон: в меню есть строка поиска, она не уже экрана', await pp.evaluate(() => { const r = document.querySelector('.nav-panel[data-open] input[name="q"]')?.getBoundingClientRect(); return !!r && r.width > 250 && r.right <= window.innerWidth; }));
 await pp.screenshot({ path: `${SHOTS}/search-nav-phone-390.png` });

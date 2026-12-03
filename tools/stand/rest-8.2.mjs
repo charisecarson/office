@@ -127,15 +127,15 @@ check('клиент: в дереве нет client_hidden и preview', ctree.eve
 r = await c.api(`/projects/${P2.id}/tree`);
 check('клиент: дерево чужого проекта — 404', r.status === 404, r.status);
 
-console.log('\nРазметка главной и панели владелицы');
-const html = await (await s.raw('/')).text();
-const sectionA = html.match(new RegExp(`<section class="group dcard" data-group="${GA.id}".*?</section>`, 's'))?.[0] ?? '';
-const homeA = [...sectionA.matchAll(/<li data-id="(\d+)" data-color/g)].map((m) => Number(m[1]));
+console.log('\nРазметка «Всех проектов» (/projects/) и панели владелицы');
+const html = await (await s.raw('/projects/')).text();
+const sectionA = html.match(new RegExp(`<section class="pjg" data-group="${GA.id}".*?</section>`, 's'))?.[0] ?? '';
+const homeA = [...sectionA.matchAll(/<li class="pj" data-id="(\d+)" data-color/g)].map((m) => Number(m[1]));
 check('главная: строки группы в ручном порядке', JSON.stringify(homeA) === JSON.stringify(ids), homeA.slice(0, 5));
 const panelA = html.match(new RegExp(`data-nav-group="${GA.id}".*?</div>`, 's'))?.[0] ?? '';
 const navA = [...panelA.matchAll(/data-nav-project="(\d+)"/g)].map((m) => Number(m[1]));
 check('панель «Проекты»: тот же порядок', JSON.stringify(navA) === JSON.stringify(ids), navA.slice(0, 5));
-const row = html.match(new RegExp(`<li data-id="${P1.id}".*?</li>`, 's'))?.[0] ?? '';
+const row = html.match(new RegExp(`<li class="pj" data-id="${P1.id}".*?</li>`, 's'))?.[0] ?? '';
 check('в строке стрелка дерева (свёрнута), ручка порядка с подписью и пустое дерево', /data-tree-toggle aria-expanded="false" aria-controls="ptree-\d+"/.test(row) && row.includes(`Порядок проекта «Порядок ${uw} 1»: Alt + ↑ / ↓`) && /<div class="ptree" id="ptree-\d+" data-ptree hidden><\/div>/.test(row), row.slice(0, 300));
 
 summary();

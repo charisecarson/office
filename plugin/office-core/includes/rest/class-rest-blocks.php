@@ -9,11 +9,14 @@ namespace Office\Core\Rest;
 
 use Office\Core\Blocks as Store;
 use Office\Core\Calendar;
+use Office\Core\Plan;
+use Office\Core\Project_Watch;
+use Office\Core\Step_Links;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * GET /calendar, GET /calendar/pool, POST /blocks, PATCH/DELETE /blocks/{id}, POST /blocks/{id}/done, POST /blocks/reorder,
+ * GET /calendar, GET /calendar/today, GET /calendar/pool, GET /calendar/projects, POST /blocks, PATCH/DELETE /blocks/{id}, POST /blocks/{id}/done, POST /blocks/reorder,
  * GET /nodes/{id}/blocks. Всё только для office_manage: клиентам календарь закрыт целиком (DECISIONS № 414).
  * Даты проверяет хранилище, а не схема аргументов: формат — ГГГГ-ММ-ДД.
  */
@@ -59,6 +62,26 @@ final class Blocks extends Base {
 
 		register_rest_route(
 			self::NS,
+			'/calendar/today',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => static fn() => rest_ensure_response( Calendar::today_data( get_current_user_id() ) ),
+				'permission_callback' => array( $this, 'can_manage' ),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/calendar/planned',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => static fn() => rest_ensure_response( Store::planned_nodes( get_current_user_id() ) ),
+				'permission_callback' => array( $this, 'can_manage' ),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/calendar/pool',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
@@ -68,6 +91,16 @@ final class Blocks extends Base {
 					'project' => array( 'type' => 'string' ),
 					'status'  => array( 'type' => 'string' ),
 				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/calendar/projects',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => static fn() => rest_ensure_response( Project_Watch::state( get_current_user_id() ) ),
+				'permission_callback' => array( $this, 'can_manage' ),
 			)
 		);
 
@@ -86,6 +119,10 @@ final class Blocks extends Base {
 					'item_id' => array(
 						'type'    => 'integer',
 						'minimum' => 1,
+					),
+					'step'    => array(
+						'type'    => 'string',
+						'pattern' => '^[1-9][0-9]{0,9}\\.[a-z0-9]{4,16}\\.[a-z0-9]{4,16}(@2)?$',
 					),
 					'day'     => $date + array( 'required' => true ),
 				) + $fields,
@@ -219,8 +256,24 @@ final class Blocks extends Base {
 			'node_id' => $request['node_id'],
 			'item_id' => $request['item_id'],
 		);
+		$step   = (string) $request['step'];
+		$made   = false;
+		if ( '' !== $step ) {
+			if ( $fields['node_id'] || $fields['item_id'] ) {
+				return new \WP_Error( 'office_bad_block', 'Блок ставится на шаг, задачу или дело: нужно одно из трёх.', array( 'status' => 400 ) );
+			}
+			$item = Step_Links::item_for( get_current_user_id(), $step );
+			if ( is_wp_error( $item ) ) {
+				return $item;
+			}
+			$fields['item_id'] = $item['id'];
+			$made              = $item['created'];
+		}
 		$block  = Store::create( get_current_user_id(), $fields );
 		if ( is_wp_error( $block ) ) {
+			if ( $made ) {
+				Plan::delete( get_current_user_id(), (int) $fields['item_id'] );
+			}
 			return $block;
 		}
 		$response = rest_ensure_response( $block );

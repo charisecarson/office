@@ -93,7 +93,7 @@ export async function startEdit(host, note, opts) {
   const surface = el('div');
   const foot = el('div', 'editor__foot');
   const info = el('p', 'editor__info');
-  const infoMeta = el('span');
+  const infoMeta = el('span', 'editor__when');
   const infoDraft = el('span');
   info.append(infoMeta, infoDraft);
   const versions = el('button', 'btn btn--ghost', 'Версии');
@@ -109,8 +109,21 @@ export async function startEdit(host, note, opts) {
   root.append(...(sectionRow ? [sectionRow] : []), ...(typeRow ? [typeRow] : []), title, surface, foot);
   host.replaceChildren(root);
 
+  // Одна дата у значка часов: изменения, если пост правили, иначе создания; обе — в подсказке.
   const setMeta = () => {
-    infoMeta.textContent = note ? `Создана ${when(note.created_at)}, изменена ${when(note.updated_at)}` : (card ? 'Новая карточка' : 'Новый пост');
+    if (!note) {
+      infoMeta.replaceChildren(document.createTextNode(card ? 'Новая карточка' : 'Новый пост'));
+      infoMeta.removeAttribute('data-tip');
+      infoMeta.removeAttribute('tabindex');
+      infoMeta.removeAttribute('aria-label');
+      return;
+    }
+    const edited = Boolean(note.updated_at) && note.updated_at !== note.created_at;
+    const full = `Создана ${when(note.created_at)}${edited ? `, изменена ${when(note.updated_at)}` : ''}`;
+    infoMeta.replaceChildren(icon('clock', 'icon--sm'), document.createTextNode(when(edited ? note.updated_at : note.created_at)));
+    infoMeta.dataset.tip = full;
+    infoMeta.tabIndex = 0;
+    infoMeta.setAttribute('aria-label', full);
   };
   setMeta();
 
@@ -128,7 +141,8 @@ export async function startEdit(host, note, opts) {
         infoDraft.replaceChildren();
         return;
       }
-      const ok = saveDraft(key, { title: title.value, html: ed.html(), md: ed.markdown(), type: currentType(), base, at: new Date().toISOString() });
+      const code = ed.source();
+      const ok = saveDraft(key, { title: title.value, html: ed.html(), md: ed.markdown(), type: currentType(), base, at: new Date().toISOString(), ...(code !== null ? { source: code } : {}) });
       infoDraft.replaceChildren(icon('check', 'icon--sm'), document.createTextNode(ok ? `Черновик сохранён в ${clock(new Date())}` : 'Черновик не сохранён: нет места в браузере'));
     }, 500);
   };
@@ -178,7 +192,8 @@ export async function startEdit(host, note, opts) {
     if (choice === 'draft') {
       title.value = draft.title ?? '';
       if (card && draft.type in CARD_TYPES) setType(draft.type);
-      ed.setHtml(draft.html);
+      if (typeof draft.source === 'string') ed.setSource(draft.source);
+      else ed.setHtml(draft.html);
     } else if (choice === 'server') {
       clearDraft(key);
     }
@@ -194,6 +209,8 @@ export async function startEdit(host, note, opts) {
 
   async function doSave(force = null) {
     if (saving) return;
+    ed.stopVoice();
+    if (!(await ed.leaveSource())) return;
     const html = ed.html();
     if (card && !title.value.trim()) {
       toast('У карточки должен быть заголовок.', 'error');

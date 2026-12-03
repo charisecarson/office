@@ -18,9 +18,10 @@ final class Notes {
 
 	public const TITLE_MAX      = 255;
 	public const KEEP_REVISIONS = 10;
+	public const TOO_LONG       = 'Текст слишком большой: после очистки он длиннее 1 000 000 знаков. Сократи его.';
 	public const SCOPES         = array( 'task', 'wall', 'reference' );
 
-	public const COLS = 'id, scope, project_id, node_id, title, card_type, content_html, content_md, content_text, is_pinned, client_visible, position, section_id, created_by, created_at, updated_at';
+	public const COLS = 'id, scope, project_id, node_id, title, card_type, content_html, content_md, content_text, is_pinned, client_visible, position, section_id, is_favorite, created_by, created_at, updated_at';
 
 	/**
 	 * Строка заметки из базы.
@@ -53,7 +54,7 @@ final class Notes {
 	}
 
 	/**
-	 * Заметки узла в порядке создания.
+	 * Заметки узла в порядке владелицы (`position`; шаги 3а и 3в плана правок), при равных — по дате создания.
 	 *
 	 * @param int $node_id Узел.
 	 * @return list<array<string,mixed>>
@@ -63,7 +64,7 @@ final class Notes {
 		$table = Schema::table( 'notes' );
 		$cols  = self::COLS;
 		$rows  = $wpdb->get_results(
-			$wpdb->prepare( "SELECT $cols FROM $table WHERE scope = 'task' AND node_id = %d ORDER BY created_at, id", $node_id ),
+			$wpdb->prepare( "SELECT $cols FROM $table WHERE scope = 'task' AND node_id = %d ORDER BY position, created_at, id", $node_id ),
 			ARRAY_A
 		);
 		return array_map( static fn( $r ) => self::shape( self::cast( $r ) ), $rows ? $rows : array() );
@@ -108,6 +109,9 @@ final class Notes {
 		if ( Sanitizer::is_blank( $html ) ) {
 			return Db::bad( 'office_empty', 'Пост пустой.' );
 		}
+		if ( Sanitizer::too_big( $html ) ) {
+			return Db::bad( 'office_too_long', self::TOO_LONG );
+		}
 
 		return Db::transaction(
 			static function () use ( $node, $title, $html, $md, $user_id ) {
@@ -147,7 +151,7 @@ final class Notes {
 			'content_text'   => Sanitizer::to_text( $html ),
 			'is_pinned'      => $pinned ? 1 : 0,
 			'client_visible' => $visible && ! $card ? 1 : 0,
-			'position'       => $card['position'] ?? 0,
+			'position'       => $card['position'] ?? self::root_tail( $node, $card ),
 			'section_id'     => $card['section'] ?? 0,
 			'created_by'     => $user_id,
 			'created_at'     => $now,
@@ -162,7 +166,93 @@ final class Notes {
 	}
 
 	/**
-	 * Все заметки проекта по узлам, в порядке создания. Для экспорта.
+	 * Место новой заметки проекта, задачи или подзадачи: в конец списка. У карточек сводной и справочника своя позиция.
+	 *
+	 * @param array<string,mixed> $node Узел заметки.
+	 * @param array<string,mixed> $card Данные карточки (пусто у заметки).
+	 */
+	private static function root_tail( array $node, array $card ): int {
+		if ( $card || ! $node['id'] ) {
+			return 0;
+		}
+		global $wpdb;
+		$table = Schema::table( 'notes' );
+		return 1 + (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $table WHERE scope = 'task' AND node_id = %d", $node['id'] ) );
+	}
+
+	/**
+	 * Порядок заметок проекта (перетаскивание и стрелки): то же, что reorder_node(), но только для корня проекта.
+	 *
+	 * @param int       $project_id Проект.
+	 * @param list<int> $ids        Заметки проекта в новом порядке.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function reorder_root( int $project_id, array $ids ) {
+		return self::reorder_node( $project_id, $ids, true );
+	}
+
+	/**
+	 * Порядок заметок узла (проекта, задачи, подзадачи). Список должен совпадать с заметками узла: иначе 409 и страницу надо обновить.
+	 *
+	 * @param int       $node_id   Узел.
+	 * @param list<int> $ids       Заметки узла в новом порядке.
+	 * @param bool      $root_only Допустим только корень проекта (старый маршрут `/projects/{id}/notes/reorder`).
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function reorder_node( int $node_id, array $ids, bool $root_only = false ) {
+		$node = self::target( $node_id );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		if ( $root_only && 0 !== (int) $node['depth'] ) {
+			return Db::bad( 'office_bad_target', 'Порядок задаётся у заметок проекта.' );
+		}
+		$given = array_map( 'intval', $ids );
+
+		global $wpdb;
+		$table = Schema::table( 'notes' );
+
+		return Db::transaction(
+			static function () use ( $wpdb, $table, $node_id, $given ) {
+				$existing = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT id FROM $table WHERE scope = 'task' AND node_id = %d FOR UPDATE", $node_id ) ) );
+				$sorted   = $given;
+				sort( $sorted );
+				sort( $existing );
+				if ( $sorted !== $existing || count( array_unique( $given ) ) !== count( $given ) ) {
+					return Db::conflict( 'office_stale', 'Состав постов изменился. Обнови страницу.' );
+				}
+				foreach ( $given as $i => $id ) {
+					Db::ok( $wpdb->update( $table, array( 'position' => $i + 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) );
+				}
+				return array( 'ids' => $given );
+			}
+		);
+	}
+
+	/**
+	 * Миграция схемы 24: у каждого узла заметки получают позиции 1..n в том порядке, в котором лежали на экране
+	 * (`position`, дата создания, id), поэтому порядок не меняется и ничего не теряется.
+	 */
+	public static function seed_positions(): void {
+		global $wpdb;
+		$table = Schema::table( 'notes' );
+		$rows  = $wpdb->get_results( "SELECT id, node_id, position FROM $table WHERE scope = 'task' ORDER BY node_id, position, created_at, id", ARRAY_A );
+		$node  = null;
+		$i     = 0;
+		foreach ( $rows ? $rows : array() as $row ) {
+			if ( $node !== (int) $row['node_id'] ) {
+				$node = (int) $row['node_id'];
+				$i    = 0;
+			}
+			++$i;
+			if ( (int) $row['position'] !== $i ) {
+				$wpdb->update( $table, array( 'position' => $i ), array( 'id' => (int) $row['id'] ), array( '%d' ), array( '%d' ) );
+			}
+		}
+	}
+
+	/**
+	 * Все заметки проекта по узлам, в порядке владелицы (`position`). Для экспорта.
 	 *
 	 * @param int $project_id Проект.
 	 * @return array<int,list<array<string,mixed>>>
@@ -172,7 +262,7 @@ final class Notes {
 		$table = Schema::table( 'notes' );
 		$cols  = self::COLS;
 		$rows  = $wpdb->get_results(
-			$wpdb->prepare( "SELECT $cols FROM $table WHERE scope = 'task' AND project_id = %d ORDER BY created_at, id", $project_id ),
+			$wpdb->prepare( "SELECT $cols FROM $table WHERE scope = 'task' AND project_id = %d ORDER BY node_id, position, created_at, id", $project_id ),
 			ARRAY_A
 		);
 		$out   = array();
@@ -247,6 +337,9 @@ final class Notes {
 					$html = isset( $fields['content_html'] ) ? Sanitizer::clean( $fields['content_html'] ) : $note['content_html'];
 					if ( ! $is_card && Sanitizer::is_blank( $html ) ) {
 						return Db::bad( 'office_empty', 'Пост пустой.' );
+					}
+					if ( Sanitizer::too_big( $html ) ) {
+						return Db::bad( 'office_too_long', self::TOO_LONG );
 					}
 					$title = array_key_exists( 'title', $fields ) ? $fields['title'] : $note['title'];
 					if ( $is_card && null === $title ) {
@@ -375,7 +468,7 @@ final class Notes {
 		static $names = array();
 		if ( ! isset( $names[ $user_id ] ) ) {
 			$user              = $user_id > 0 ? get_userdata( $user_id ) : false;
-			$names[ $user_id ] = $user ? (string) $user->display_name : '';
+			$names[ $user_id ] = Text::person( $user );
 		}
 		return $names[ $user_id ];
 	}
@@ -397,7 +490,6 @@ final class Notes {
 			'position'       => $row['position'],
 			'html'           => $row['content_html'],
 			'view'           => Sanitizer::render( $row['content_html'] ),
-			'md'             => $row['content_md'],
 			'excerpt'        => Sanitizer::excerpt( $row['content_text'] ),
 			'pinned'         => $row['is_pinned'],
 			'client_visible' => $row['client_visible'],
@@ -405,8 +497,13 @@ final class Notes {
 			'created_at'     => Db::iso( $row['created_raw'] ),
 			'updated_at'     => Db::iso( $row['updated_raw'] ),
 		);
+		// Markdown для обмена и сравнения версий нужен только владелице: клиент получает очищенный HTML, а Markdown мог разойтись с ним.
+		if ( office_can_manage() ) {
+			$out['md'] = $row['content_md'];
+		}
 		if ( 'reference' === $row['scope'] ) {
 			$out['section_id'] = $row['section_id'];
+			$out['favorite']   = $row['is_favorite'];
 		}
 		return $out;
 	}
@@ -514,14 +611,13 @@ final class Notes {
 	}
 
 	/**
-	 * Markdown от редактора: без управляющих символов, не длиннее предела.
+	 * Markdown от редактора: без невидимых управляющих символов и картинок не из файлов приложения (в HTML очистка их убрала),
+	 * не длиннее предела.
 	 *
 	 * @param string $md Текст.
 	 */
 	private static function clean_md( string $md ): string {
-		$md = wp_check_invalid_utf8( $md );
-		$md = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $md );
-		return mb_substr( $md, 0, Sanitizer::MAX, 'UTF-8' );
+		return Sanitizer::clean_md( $md, Sanitizer::MAX );
 	}
 
 	/**
@@ -535,6 +631,7 @@ final class Notes {
 			$row[ $key ] = (int) $row[ $key ];
 		}
 		$row['section_id']     = (int) ( $row['section_id'] ?? 0 );
+		$row['is_favorite']    = (bool) (int) ( $row['is_favorite'] ?? 0 );
 		$row['scope']          = (string) $row['scope'];
 		$row['card_type']      = null === $row['card_type'] || '' === $row['card_type'] ? null : (string) $row['card_type'];
 		$row['title']          = null === $row['title'] || '' === $row['title'] ? null : (string) $row['title'];

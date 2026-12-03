@@ -24,7 +24,7 @@ const upload = async (nodeId, name) => {
   return s.api('/files', { method: 'POST', form });
 };
 const note = (node, text) => s.api('/notes', { method: 'POST', body: { node_id: node, title: text, content_html: `<p>${text}</p>`, content_md: text } });
-const list = (node, text) => s.api('/checklists', { method: 'POST', body: { node_id: node, title: text } });
+const list = (project, task) => s.api('/checklists', { method: 'POST', body: { node_id: project, task_id: task } });
 const alive = async (project) => {
   const set = new Set();
   const walk = (a) => a.forEach((x) => { set.add(x.id); walk(x.children ?? []); });
@@ -40,7 +40,7 @@ const Ld = await mk(L.id, 'Живая группа');
 const Lt = await mk(Ld.id, 'Живая задача');
 const Lnote = (await note(Lt.id, 'Живая заметка')).data;
 const Lfile = (await upload(Lt.id, 'живой.txt')).data;
-await list(Lt.id, 'Живой чек-лист');
+await list(L.id, Lt.id);
 // Целиком архивный проект с содержимым.
 const A = await mkProject('Архивный');
 const Ad = await mk(A.id, 'Группа А');
@@ -48,7 +48,7 @@ const At = await mk(Ad.id, 'Задача А');
 const As = await mk(At.id, 'Подзадача А');
 const Anote = (await note(At.id, 'Заметка А')).data;
 const Afile = (await upload(At.id, 'архив-а.txt')).data;
-const Alist = (await list(At.id, 'Чек-лист А')).data;
+const Alist = (await list(A.id, At.id)).data;
 await s.api('/checklist-items', { method: 'POST', body: { checklist_id: Alist.id, text: 'Пункт А' } });
 // Проект с архивной группой (внутри — архивная задача) и архивной задачей и подзадачей в живом.
 const B = await mkProject('Смешанный');
@@ -66,7 +66,7 @@ await s.api(`/nodes/${Bt4.id}/restore`, { method: 'POST' });
 const goneIds = [A.id, Ad.id, At.id, As.id, Bd1.id, Bt1.id, Bt2.id, Bs3.id];
 const idList = goneIds.join(',');
 const archivedBefore = n('select count(*) from wp_office_nodes where is_archived = 1');
-const orphansSql = `select (select count(*) from wp_office_notes where node_id is not null and node_id not in (select id from wp_office_nodes)) + (select count(*) from wp_office_checklists where node_id not in (select id from wp_office_nodes)) + (select count(*) from wp_office_checklist_items where checklist_id not in (select id from wp_office_checklists)) + (select count(*) from wp_office_files where node_id is not null and node_id not in (select id from wp_office_nodes))`;
+const orphansSql = `select (select count(*) from wp_office_notes where node_id is not null and node_id not in (select id from wp_office_nodes)) + (select count(*) from wp_office_checklists where node_id not in (select id from wp_office_nodes) or (task_id is not null and task_id not in (select id from wp_office_nodes))) + (select count(*) from wp_office_checklist_items where checklist_id not in (select id from wp_office_checklists)) + (select count(*) from wp_office_files where node_id is not null and node_id not in (select id from wp_office_nodes))`;
 const orphans0 = n(orphansSql);
 check('в архиве несколько узлов, включая вложенные в архивные', archivedBefore >= 5, archivedBefore);
 const diskBefore = allOnDisk();
@@ -110,7 +110,7 @@ const diskAfter = allOnDisk();
 check('файлы архивного убраны с диска, чужие и живые на месте', diskAfter.length === diskBefore.length - 2 && n(`select count(*) from wp_office_files where id = ${Lfile.id}`) === 1);
 check('висячих записей не появилось', n(orphansSql) === orphans0, [n(orphansSql), orphans0]);
 const liveL = await alive(L.id);
-check('живой проект цел: группа, задача, заметка, файл, чек-лист', liveL.has(Ld.id) && liveL.has(Lt.id) && n(`select count(*) from wp_office_notes where id = ${Lnote.id}`) === 1 && n(`select count(*) from wp_office_checklists where node_id = ${Lt.id}`) === 1);
+check('живой проект цел: группа, задача, заметка, файл, чек-лист', liveL.has(Ld.id) && liveL.has(Lt.id) && n(`select count(*) from wp_office_notes where id = ${Lnote.id}`) === 1 && n(`select count(*) from wp_office_checklists where task_id = ${Lt.id}`) === 1);
 const liveB = await alive(B.id);
 check('в смешанном проекте живое осталось: группа, задача, вернувшаяся из архива задача', liveB.has(Bd2.id) && liveB.has(Bt3.id) && liveB.has(Bt4.id) && !liveB.has(Bd1.id) && !liveB.has(Bt2.id) && !liveB.has(Bs3.id));
 check('вернувшаяся из архива задача не удалена и не в архиве', n(`select is_archived from wp_office_nodes where id = ${Bt4.id}`) === 0);

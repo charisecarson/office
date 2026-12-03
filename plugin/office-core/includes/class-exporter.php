@@ -15,10 +15,16 @@ defined( 'ABSPATH' ) || exit;
 final class Exporter {
 
 	public const VERSION = 1;
-	public const MODES   = array( 'structure', 'full' );
+	/**
+	 * Режимы: content — направления с задачами, посты и заметки, без статусов, меток и чек-листов; full — все данные ветки:
+	 * ещё статусы, метки, чек-листы и (у проекта) карточки «Информации». Данные страниц-инструментов (Путь к цели, Стена) не входят ни в один.
+	 */
+	public const MODES = array( 'content', 'full' );
 
 	private const STATUS = array(
+		'queued'      => 'В очереди',
 		'in_progress' => 'В работе',
+		'deadline'    => 'Дедлайн',
 		'paused'      => 'Пауза',
 		'done'        => 'Готово',
 	);
@@ -26,24 +32,18 @@ final class Exporter {
 		'important' => 'важное',
 		'urgent'    => 'срочное',
 	);
-	private const KIND   = array(
-		'common'  => 'общий',
-		'private' => 'частный',
-		'extra'   => 'дополнительный',
-	);
-
 	private const KEYWORD_HEADING = '/^#{1,6}[ \t]+(?:(?:Проект|Направление|Задача|Чек-лист|Заметка|Пост|Карточка|Промт|Промпт):|Сводная|Информация[ \t]*$)/iu';
 
 	/**
 	 * Markdown ветки.
 	 *
 	 * @param array<string,mixed> $node Корень выгрузки.
-	 * @param string              $mode structure или full.
+	 * @param string              $mode content или full.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function build( array $node, string $mode ) {
 		if ( ! in_array( $mode, self::MODES, true ) ) {
-			return Db::bad( 'office_bad_mode', 'Режим: structure или full.' );
+			return Db::bad( 'office_bad_mode', 'Режим: content или full.' );
 		}
 		$map = Nodes::project_rows( $node['project_id'] );
 		if ( ! isset( $map[ $node['id'] ] ) ) {
@@ -68,9 +68,8 @@ final class Exporter {
 		$ctx = array(
 			'map'      => $map,
 			'children' => $children,
-			'lists'    => Checklists::for_project( $node['project_id'] ),
-			'notes'    => $full ? Notes::for_project( $node['project_id'] ) : array(),
-			'prompts'  => $full ? Prompts::for_project( $node['project_id'] ) : array(),
+			'lists'    => $full ? Checklists::export_map( $node['project_id'] ) : array(),
+			'notes'    => Notes::for_project( $node['project_id'] ),
 			'full'     => $full,
 			'blocks'   => array(),
 			'counts'   => array(
@@ -79,13 +78,20 @@ final class Exporter {
 				'checklists' => 0,
 				'items'      => 0,
 				'cards'      => 0,
-				'prompts'    => 0,
 			),
 			'warnings' => array(),
+			'lossy'    => array(
+				'notes' => 0,
+				'cards' => 0,
+			),
 		);
 		self::emit( $ctx, $map[ $node['id'] ] );
 		if ( $full && 0 === $node['depth'] ) {
 			self::emit_wall( $ctx, Wall::rows( $node['id'] ) );
+		}
+		$lossy = self::lossy_warning( $ctx['lossy'] );
+		if ( null !== $lossy ) {
+			array_unshift( $ctx['warnings'], $lossy );
 		}
 
 		$text = '<!-- office-export v' . self::VERSION . " -->\n" . implode( "\n\n", $ctx['blocks'] ) . "\n";
@@ -96,6 +102,79 @@ final class Exporter {
 			'lines'    => substr_count( $text, "\n" ),
 			'warnings' => $ctx['warnings'],
 		);
+	}
+
+	/**
+	 * Есть ли в очищенном HTML таблица, которая в Markdown упрощается: объединённые ячейки (colspan, rowspan), цвет фона, несколько
+	 * абзацев или список в ячейке. Таблица Markdown хранит одну строку текста в ячейке и не знает ни объединения, ни цвета.
+	 *
+	 * @param string $html Очищенный HTML заметки или карточки.
+	 */
+	public static function has_lossy_table( string $html ): bool {
+		if ( false === stripos( $html, '<table' ) ) {
+			return false;
+		}
+		if ( preg_match( '~<t[dh]\b[^>]{0,300}\s(?:colspan|rowspan|data-bg)=~i', $html ) ) {
+			return true;
+		}
+		$parts = preg_split( '~(</?t[dh]\b[^>]*>|<p\b|<ul\b|<ol\b)~i', $html, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+		$in    = false;
+		$paras = 0;
+		foreach ( is_array( $parts ) ? $parts : array() as $part ) {
+			if ( '<' !== $part[0] ) {
+				continue;
+			}
+			$tag = strtolower( substr( $part, 0, 4 ) );
+			if ( '<td' === substr( $tag, 0, 3 ) || '<th' === substr( $tag, 0, 3 ) ) {
+				$in    = true;
+				$paras = 0;
+			} elseif ( '</td' === $tag || '</th' === $tag ) {
+				$in = false;
+			} elseif ( $in && '<p' === substr( $tag, 0, 2 ) ) {
+				if ( ++$paras > 1 ) {
+					return true;
+				}
+			} elseif ( $in ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Предупреждение о таблицах, которые Markdown упрощает; null, если таких нет.
+	 *
+	 * @param array{notes:int,cards:int} $lossy Сколько постов и карточек с такими таблицами попало в выгрузку.
+	 */
+	private static function lossy_warning( array $lossy ): ?string {
+		if ( ! $lossy['notes'] && ! $lossy['cards'] ) {
+			return null;
+		}
+		$where = array();
+		if ( $lossy['notes'] ) {
+			$where[] = $lossy['notes'] . ' ' . self::plural( $lossy['notes'], 'пост', 'поста', 'постов' );
+		}
+		if ( $lossy['cards'] ) {
+			$where[] = $lossy['cards'] . ' ' . self::plural( $lossy['cards'], 'карточка', 'карточки', 'карточек' );
+		}
+		return 'Таблицы с объединением и цветом в Markdown упрощаются: объединение ячеек и цвет теряются, абзацы и списки в ячейке сливаются в одну строку (' . implode( ', ', $where ) . ').';
+	}
+
+	/**
+	 * Склонение по числу.
+	 *
+	 * @param int    $n   Число.
+	 * @param string $one 1 пост.
+	 * @param string $few 2–4 поста.
+	 * @param string $many 5 постов.
+	 */
+	private static function plural( int $n, string $one, string $few, string $many ): string {
+		$m100 = $n % 100;
+		$m10  = $n % 10;
+		if ( $m100 >= 11 && $m100 <= 14 ) {
+			return $many;
+		}
+		return 1 === $m10 ? $one : ( $m10 >= 2 && $m10 <= 4 ? $few : $many );
 	}
 
 	/**
@@ -195,6 +274,9 @@ final class Exporter {
 			}
 			$md   = self::guard( $md );
 			$type = Card_Tags::word( (string) $card['card_type'] );
+			if ( '' !== trim( $md ) && self::has_lossy_table( (string) $card['content_html'] ) ) {
+				++$ctx['lossy']['cards'];
+			}
 
 			$ctx['blocks'][] = '### Карточка: ' . self::esc_title( (string) $card['title'] ) . ' [' . $type . ']' . ( '' === trim( $md ) ? '' : "\n" . $md );
 			++$ctx['counts']['cards'];
@@ -202,7 +284,7 @@ final class Exporter {
 	}
 
 	/**
-	 * Выводит узел и всё внутри него: сначала чек-листы, заметки и промты доски, затем дочерние узлы.
+	 * Выводит узел и всё внутри него: сначала чек-листы и заметки, затем дочерние узлы.
 	 *
 	 * @param array<string,mixed> $ctx Состояние выгрузки.
 	 * @param array<string,mixed> $row Узел.
@@ -217,10 +299,10 @@ final class Exporter {
 		};
 		$head = self::hashes( $level ) . ' ' . $word . ': ' . self::esc_title( self::node_title( $row, $ctx['map'] ) );
 		if ( $depth >= 2 ) {
-			if ( isset( self::STATUS[ (string) $row['status'] ] ) ) {
+			if ( $ctx['full'] && isset( self::STATUS[ (string) $row['status'] ] ) ) {
 				$head .= ' [' . self::STATUS[ $row['status'] ] . ']';
 			}
-			if ( isset( self::FLAG[ (string) $row['flag'] ] ) ) {
+			if ( $ctx['full'] && isset( self::FLAG[ (string) $row['flag'] ] ) ) {
 				$head .= ' [' . self::FLAG[ $row['flag'] ] . ']';
 			}
 			if ( ! empty( $row['is_pinned'] ) ) {
@@ -230,29 +312,19 @@ final class Exporter {
 		$ctx['blocks'][] = $head;
 		++$ctx['counts']['nodes'];
 
-		$notes = $ctx['full'] ? ( $ctx['notes'][ $row['id'] ] ?? array() ) : array();
+		$notes = $ctx['notes'][ $row['id'] ] ?? array();
 		$leaf  = self::hashes( $level + 1 );
 
-		$titles = array();
-		foreach ( $notes as $note ) {
-			if ( null !== $note['title'] ) {
-				$titles[ $note['id'] ] = $note['title'];
-			}
-		}
-
-		// Чек-листы бывают у проекта, задачи и подзадачи; привязка пункта проекта к задаче в обмен не входит, остаётся текст.
+		// Свободные разделы идут под проектом, раздел задачи под задачей; привязка пункта к задаче в обмен не входит, остаётся текст.
 		if ( 1 !== $depth ) {
 			foreach ( $ctx['lists'][ $row['id'] ] ?? array() as $list ) {
 				$lines = array();
 				foreach ( $list['items'] as $item ) {
-					$text = self::esc_item( $item['text'] );
-					if ( $ctx['full'] && $item['note_id'] && isset( $titles[ $item['note_id'] ] ) ) {
-						$text .= ' → пост «' . $titles[ $item['note_id'] ] . '»';
-					}
-					$lines[] = '- [' . ( $item['done'] ? 'x' : ' ' ) . '] ' . $text;
+					$lines[] = '- [' . ( $item['done'] ? 'x' : ' ' ) . '] ' . self::esc_item( $item['text'] );
 					++$ctx['counts']['items'];
 				}
-				$name            = Checklists::DEFAULT === $list['title'] ? '' : ' ' . self::esc_title( $list['title'] );
+				// Раздел задачи называется как задача и стоит под ней: название не пишется.
+				$name            = null !== $list['task_id'] || Checklists::DEFAULT === $list['title'] ? '' : ' ' . self::esc_title( $list['title'] );
 				$ctx['blocks'][] = $leaf . ' Чек-лист:' . $name . ( $lines ? "\n" . implode( "\n", $lines ) : '' );
 				++$ctx['counts']['checklists'];
 			}
@@ -270,24 +342,13 @@ final class Exporter {
 			if ( '' === trim( $md ) ) {
 				continue;
 			}
+			if ( self::has_lossy_table( (string) $note['content_html'] ) ) {
+				++$ctx['lossy']['notes'];
+			}
 			$name            = null === $note['title'] ? '' : ' ' . self::esc_title( $note['title'] );
 			$pin             = $note['is_pinned'] && $depth >= 2 ? ' [закреп]' : '';
 			$ctx['blocks'][] = $leaf . ' Пост:' . $name . $pin . "\n" . $md;
 			++$ctx['counts']['notes'];
-		}
-
-		// Доска промтов: вид пишется всегда, отметки — только поставленные; ссылка на чат и заметка в обмен не входят.
-		foreach ( $depth >= 2 && $row['has_board'] ? ( $ctx['prompts'][ $row['id'] ] ?? array() ) : array() as $prompt ) {
-			$head = $leaf . ' Промт: ' . self::esc_title( $prompt['title'] ) . ' [' . self::KIND[ $prompt['kind'] ] . ']';
-			if ( $prompt['used'] ) {
-				$head .= ' [запущен]';
-			}
-			if ( $prompt['improved'] ) {
-				$head .= ' [улучшен]';
-			}
-			$text            = self::guard( $prompt['text'] );
-			$ctx['blocks'][] = $head . ( '' === trim( $text ) ? '' : "\n" . $text );
-			++$ctx['counts']['prompts'];
 		}
 
 		foreach ( $ctx['children'][ $row['id'] ] ?? array() as $child ) {

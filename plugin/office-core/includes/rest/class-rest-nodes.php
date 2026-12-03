@@ -13,7 +13,7 @@ use Office\Core\Projects;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * POST /nodes, PATCH /nodes/{id}, POST /nodes/{id}/move, /archive, /restore, DELETE /nodes/{id}, POST /archive/purge.
+ * POST /nodes, PATCH /nodes/{id}, POST /nodes/{id}/move, POST /projects/{id}/directions/layout, /archive, /restore, DELETE /nodes/{id}, POST /archive/purge.
  * Срок, оценка, категория и «не показывать в календаре» — в PATCH /nodes/{id} (шаг 9.2).
  */
 final class Nodes extends Base {
@@ -54,13 +54,23 @@ final class Nodes extends Base {
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'has_board'     => array( 'type' => 'boolean' ),
 						'client_hidden' => array( 'type' => 'boolean' ),
 						'pinned'        => array( 'type' => 'boolean' ),
 						'due_on'        => array( 'type' => array( 'string', 'null' ) ),
 						'estimate_min'  => array( 'type' => array( 'integer', 'null' ) ),
 						'category_id'   => array( 'type' => array( 'integer', 'null' ) ),
+						'type_id'       => array( 'type' => array( 'integer', 'null' ) ),
 						'calendar_off'  => array( 'type' => 'boolean' ),
+						'blocks'        => array(
+							'type'                 => 'object',
+							'properties'           => array_fill_keys( array_keys( Projects::BLOCKS ), array( 'type' => 'boolean' ) ),
+							'additionalProperties' => false,
+						),
+						'tabs'          => array(
+							'type'                 => 'object',
+							'properties'           => array_fill_keys( array_keys( Projects::TABS ), array( 'type' => 'boolean' ) ),
+							'additionalProperties' => false,
+						),
 					),
 				),
 				array(
@@ -94,6 +104,21 @@ final class Nodes extends Base {
 						'minimum' => 1,
 						'default' => null,
 					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/directions/layout',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'layout' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'    => self::id_arg(),
+					'left'  => self::ids_arg(),
+					'right' => self::ids_arg(),
 				),
 			)
 		);
@@ -161,20 +186,20 @@ final class Nodes extends Base {
 
 	/**
 	 * Правка названия, статуса, метки, цвета проекта, группы, признака доски промтов, скрытия от клиентов, срока, оценки,
-	 * категории проекта и признака «не показывать в календаре».
+	 * категории проекта, признака «не показывать в календаре» и блоков правой колонки проекта.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
 		$fields = array();
-		foreach ( array( 'title', 'status', 'flag', 'color', 'group_id', 'has_board', 'client_hidden', 'pinned', 'calendar_off' ) as $key ) {
+		foreach ( array( 'title', 'status', 'flag', 'color', 'group_id', 'client_hidden', 'pinned', 'calendar_off', 'blocks', 'tabs' ) as $key ) {
 			if ( null !== $request->get_param( $key ) ) {
 				$fields[ $key ] = $request->get_param( $key );
 			}
 		}
 		// Срок, оценку и категорию можно очистить: null в запросе — «убрать», отсутствие ключа — «не менять».
-		foreach ( array( 'due_on', 'estimate_min', 'category_id' ) as $key ) {
+		foreach ( array( 'due_on', 'estimate_min', 'category_id', 'type_id' ) as $key ) {
 			if ( $request->has_param( $key ) ) {
 				$fields[ $key ] = $request->get_param( $key );
 			}
@@ -200,6 +225,16 @@ final class Nodes extends Base {
 		return self::respond(
 			Store::move( (int) $request['id'], (int) $request['parent_id'], null === $before ? null : (int) $before )
 		);
+	}
+
+	/**
+	 * Раскладка направлений проекта: левая колонка и нижняя строка правой, порядок внутри каждой.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function layout( \WP_REST_Request $request ) {
+		return self::respond( Store::layout( (int) $request['id'], array_map( 'intval', (array) $request['left'] ), array_map( 'intval', (array) $request['right'] ) ) );
 	}
 
 	/**
@@ -230,6 +265,25 @@ final class Nodes extends Base {
 	 */
 	public function delete( \WP_REST_Request $request ) {
 		return self::respond( Store::delete( (int) $request['id'], (string) $request['confirm'] ) );
+	}
+
+	/**
+	 * Схема обязательного списка id.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function ids_arg(): array {
+		return array(
+			'type'              => 'array',
+			'required'          => true,
+			'maxItems'          => 500,
+			'items'             => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+			),
+			'validate_callback' => 'rest_validate_request_arg',
+			'sanitize_callback' => 'rest_sanitize_request_arg',
+		);
 	}
 
 	/**

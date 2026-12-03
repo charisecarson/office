@@ -1,12 +1,15 @@
 <?php
 /**
- * Шапка проекта: путь, действия (в том числе срок, категория и «не показывать в календаре»), название и группа с правкой
- * на месте, вкладки. Общая для задач, канбана и информации.
- * Строку фильтров выводит сам экран через $args['filters'].
+ * Каркас экрана проекта: путь с кнопками «Настройки» и «Свернуть колонку», заголовок с правкой на месте и плашка навигации
+ * (с версии 1.78 верхней плашки настроек нет: её поля — в окне «Настройки проекта», DECISIONS № 578).
+ * Общий для задач, канбана, информации и страниц-инструментов (вкладки после «Информации», № 723–728); высоты плашки, пути,
+ * заголовка и положение плашки навигации у вкладок одинаковы.
+ * Строку фильтров выводит сам экран через $args['filters'], у «Информации» кнопку справа в заголовке — через $args['actions'],
+ * у «Задач» переключатель «Карточки / Список» справа от закладок — через $args['view'].
  *
  * @package Office\App
  *
- * @var array{project:array<string,mixed>,tab:string,tasks:int,dirs:int,filters:callable} $args Параметры.
+ * @var array{project:array<string,mixed>,tab:string,tasks:int,dirs:int,filters:callable,actions?:callable,view?:callable} $args Параметры.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -28,55 +31,118 @@ foreach ( Office\Core\Categories::all() as $office_c ) {
 		$office_category = $office_c['name'];
 	}
 }
-$office_base = home_url( '/project/' . $office_pid . '/' );
-$office_tabs = array(
-	'tasks' => array( 'Задачи', $office_base ),
-	'board' => array( 'Канбан', $office_base . 'board/' ),
-	'wall'  => array( 'Информация', $office_base . 'wall/' ),
-);
+$office_types     = Office\Core\Project_Types::all();
+$office_type_id   = (int) ( $office_project['type_id'] ?? 0 );
+$office_type_name = Office\Core\Project_Types::name( $office_type_id );
+$office_main_tabs = office_project_main_tabs( $office_pid );
+$office_tabs      = office_project_tabs( $office_project );
+$office_tools     = Office\Core\Tools::for_project( $office_pid );
+$office_hidden    = Office\Core\Tools::hidden_tabs( $office_pid );
+// «Обсуждения» и «Файлы» включаются в настройках проекта (по умолчанию выключены, шаг К1, № 882); ряд вкладок собирает общий office_project_tabs().
+$office_extra     = $office_project['tabs'] ?? array( 'talk' => false, 'files' => false );
+$office_chev      = office_icon( 'chev-down', 'icon--sm icon--chev' );
+// Быстрый переход к другому проекту: активные проекты в порядке списка «Проекты», архивные не показываются (№ 731).
+$office_switch = Office\Core\Projects::visible( get_current_user_id() );
+office_mbar( true );
 ?>
-<header class="page-head">
-	<div class="page-head__top">
-		<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-		<nav aria-label="Путь">
-			<ol class="crumbs">
-				<li><a href="<?php echo esc_url( home_url( '/' ) ); ?>">Проекты</a></li>
-			</ol>
-		</nav>
-		<div class="page-head__actions">
-			<?php office_export_menu( $office_pid ); ?>
-			<details class="menu menu--end">
-				<summary class="icon-btn" aria-label="Действия с проектом" title="Действия с проектом"><?php echo office_icon( 'more' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
-				<div class="menu__list">
-					<button class="menu__item" type="button" data-import><?php echo office_icon( 'import' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Импорт из Markdown</button>
-					<button class="menu__item" type="button" data-project-due="<?php echo esc_attr( $office_due ); ?>" data-today="<?php echo esc_attr( wp_date( 'Y-m-d' ) ); ?>"><?php echo office_icon( 'calendar' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="menu__item-text">Срок проекта…<small data-project-due-label><?php echo esc_html( $office_due ? office_day_label( $office_due ) : 'не задан' ); ?></small></span></button>
-					<button class="menu__item" type="button" data-project-category="<?php echo (int) ( $office_project['category_id'] ?? 0 ); ?>"><?php echo office_icon( 'tag' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="menu__item-text">Категория…<small data-project-category-label><?php echo esc_html( '' !== $office_category ? $office_category : 'без категории' ); ?></small></span></button>
-					<button class="menu__item menu__item--nowrap" type="button" data-project-calendar="<?php echo $office_off ? '0' : '1'; ?>"><?php echo office_icon( $office_off ? 'calendar' : 'calendar-off' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span data-project-calendar-label><?php echo $office_off ? 'Показывать в календаре' : 'Не показывать в календаре'; ?></span></button>
-					<button class="menu__item menu__item--gap" type="button" data-project-archive><?php echo office_icon( 'archive' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button>
-				</div>
-			</details>
-		</div>
-	</div>
-
-	<div class="page-head__title-row">
-		<h1 class="page-title" data-edit-title data-node="<?php echo (int) $office_pid; ?>"><?php echo esc_html( $office_project['title'] ); ?></h1>
-
-		<details class="menu" data-group-menu>
-			<summary class="chip" aria-label="<?php echo esc_attr( 'Группа: ' . ( $office_group['name'] ?? 'без группы' ) . '. Изменить' ); ?>"><span data-group-name><?php echo esc_html( $office_group['name'] ?? 'Без группы' ); ?></span><?php echo office_icon( 'chev-down', 'icon--sm icon--chev' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
-			<div class="menu__list">
-				<?php foreach ( $office_groups as $office_g ) : ?>
-					<button class="menu__item" type="button" data-group-id="<?php echo (int) $office_g['id']; ?>"<?php echo $office_g['id'] === $office_project['group_id'] ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $office_g['name'] ); ?><?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
-				<?php endforeach; ?>
-			</div>
-		</details>
-		<?php office_when_menu( $office_project['created_at'] ?? null, $office_project['activity_at'], false ); ?>
-	</div>
-
-	<nav class="tabs" aria-label="Разделы проекта">
-		<?php foreach ( $office_tabs as $office_key => $office_tab ) : ?>
-			<a class="tabs__item" href="<?php echo esc_url( $office_tab[1] ); ?>"<?php echo $office_key === $args['tab'] ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $office_tab[0] ); ?></a>
-		<?php endforeach; ?>
+<div class="pathbar">
+	<nav aria-label="Путь">
+		<ol class="crumbs">
+			<li>
+				<a href="<?php echo esc_url( home_url( '/projects/' ) ); ?>">Проекты</a>
+				<?php if ( count( $office_switch ) > 1 ) : ?>
+					<?php office_crumb_menu( array( array( 'title' => '', 'items' => array_map( static fn( $p ) => $p + array( 'dot' => $p['color'] ?? 'none' ), $office_switch ) ) ), array( $office_pid ), 'Переключить проект', 'Другие проекты' ); ?>
+				<?php endif; ?>
+			</li>
+		</ol>
 	</nav>
+	<?php office_path_actions( 'Настройки проекта' ); ?>
+</div>
 
-	<?php call_user_func( $args['filters'] ); ?>
+<header class="ttl">
+	<h1 class="page-title" data-edit-title data-node="<?php echo (int) $office_pid; ?>"><?php echo esc_html( $office_project['title'] ); ?></h1>
+	<?php
+	if ( isset( $args['actions'] ) ) {
+		echo '<div class="ttl__a">';
+		call_user_func( $args['actions'] );
+		echo '</div>';
+	}
+	?>
 </header>
+
+<div class="navg navg--project<?php echo 'wall' === $args['tab'] || 'files' === $args['tab'] || str_starts_with( $args['tab'], 'tool:' ) ? ' navg--nocount' : ''; ?>" role="group" aria-label="Разделы и фильтры">
+	<div class="navg__top">
+		<nav class="navg__t" aria-label="Разделы проекта">
+			<?php office_project_tab_links( $office_tabs, $args['tab'] ); ?>
+		</nav>
+		<?php if ( isset( $args['view'] ) ) : ?>
+			<div class="navg__s"><?php call_user_func( $args['view'] ); ?></div>
+		<?php endif; ?>
+	</div>
+	<div class="navg__f">
+		<?php call_user_func( $args['filters'] ); ?>
+	</div>
+</div>
+
+<dialog class="dialog dialog--set" id="item-settings" data-psettings aria-labelledby="item-settings-title">
+	<div class="dialog__form">
+		<div class="dialog__body">
+			<h2 class="dialog__title" id="item-settings-title">Настройки проекта</h2>
+			<div class="sets">
+				<div class="prop">
+					<span class="prop__l">Группа</span>
+					<details class="menu" data-group-menu>
+						<summary class="prop__v prop__v--w" style="--w:128px" aria-label="<?php echo esc_attr( 'Группа: ' . ( $office_group['name'] ?? 'без группы' ) . '. Изменить' ); ?>"><span class="prop__t" data-group-name><?php echo esc_html( $office_group['name'] ?? 'Без группы' ); ?></span><?php echo $office_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+						<div class="menu__list">
+							<?php foreach ( $office_groups as $office_g ) : ?>
+								<button class="menu__item" type="button" data-group-id="<?php echo (int) $office_g['id']; ?>"<?php echo $office_g['id'] === $office_project['group_id'] ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $office_g['name'] ); ?><?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+							<?php endforeach; ?>
+						</div>
+					</details>
+				</div>
+				<div class="prop">
+					<span class="prop__l">Тип</span>
+					<details class="menu" data-type-menu>
+						<summary class="prop__v prop__v--w" style="--w:140px"<?php echo '' !== $office_type_name ? ' data-type' : ''; ?> aria-label="<?php echo esc_attr( 'Тип проекта: ' . ( '' !== $office_type_name ? $office_type_name : 'не задан' ) . '. Изменить' ); ?>"><span class="prop__t" data-type-name><?php echo esc_html( '' !== $office_type_name ? $office_type_name : 'Тип не задан' ); ?></span><?php echo $office_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+						<div class="menu__list">
+							<button class="menu__item" type="button" data-type-id="0"<?php echo $office_type_id ? '' : ' aria-current="true"'; ?>>Без типа<?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+							<?php foreach ( $office_types as $office_t ) : ?>
+								<button class="menu__item" type="button" data-type-id="<?php echo (int) $office_t['id']; ?>"<?php echo $office_t['id'] === $office_type_id ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $office_t['name'] ); ?><?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+							<?php endforeach; ?>
+							<?php if ( ! $office_types ) : ?>
+								<p class="menu__note">Типов пока нет. Список — в настройках, раздел «Типы проектов».</p>
+							<?php endif; ?>
+						</div>
+					</details>
+				</div>
+				<div class="prop">
+					<span class="prop__l">Категория</span>
+					<button class="prop__v prop__v--w" style="--w:140px" type="button" data-project-category="<?php echo (int) ( $office_project['category_id'] ?? 0 ); ?>" aria-label="Категория проекта. Изменить"><span class="prop__t" data-project-category-label><?php echo esc_html( '' !== $office_category ? $office_category : 'Без категории' ); ?></span><?php echo $office_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+				</div>
+				<div class="prop">
+					<span class="prop__l">Срок</span>
+					<button class="prop__v prop__v--w" style="--w:132px" type="button" data-project-due="<?php echo esc_attr( $office_due ); ?>" data-today="<?php echo esc_attr( wp_date( 'Y-m-d' ) ); ?>" aria-label="Срок проекта. Изменить"><?php echo office_icon( 'clock', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="prop__t" data-project-due-label><?php echo esc_html( $office_due ? office_day_label( $office_due ) : 'Не задан' ); ?></span><?php echo $office_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+				</div>
+				<div class="prop">
+					<span class="prop__l">В календаре</span>
+					<button class="swt swt--v swt--w" style="--w:170px" type="button" role="switch" aria-checked="<?php echo $office_off ? 'false' : 'true'; ?>" data-project-calendar="<?php echo $office_off ? '0' : '1'; ?>"><i></i><span data-project-calendar-label><?php echo $office_off ? 'Не показывать' : 'Показывать'; ?></span></button>
+				</div>
+			</div>
+			<fieldset class="sets__blocks" data-tabs-of="<?php echo (int) $office_pid; ?>" data-tools-of="<?php echo (int) $office_pid; ?>">
+				<legend class="sets__h">Вкладки и страницы проекта<?php office_info_tip( 'tip-set-tabs', 'Выключенное прячется в проекте, данные не удаляются. Хотя бы одна основная вкладка должна остаться. Страницы-инструменты клиенты не видят.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+				<?php foreach ( $office_main_tabs as $office_k => $office_t ) : ?>
+					<label class="sets__ck"><input class="check" type="checkbox" data-set-tab="tab-<?php echo esc_attr( $office_k ); ?>" data-tab-key="<?php echo esc_attr( $office_k ); ?>" data-tab-title="<?php echo esc_attr( $office_t[0] ); ?>"<?php checked( ! in_array( $office_k, $office_hidden, true ) ); ?>><span><?php echo esc_html( $office_t[0] ); ?></span></label>
+				<?php endforeach; ?>
+				<?php foreach ( $office_tools as $office_tool ) : ?>
+					<label class="sets__ck"><input class="check" type="checkbox" data-set-tool="<?php echo esc_attr( $office_tool['key'] ); ?>" data-tool-title="<?php echo esc_attr( $office_tool['title'] ); ?>"<?php checked( $office_tool['enabled'] ); ?>><span><?php echo esc_html( $office_tool['title'] ); ?><?php if ( '' !== $office_tool['note'] ) : ?><?php office_info_tip( 'tip-set-tool-' . $office_tool['key'], $office_tool['note'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php endif; ?></span></label>
+				<?php endforeach; ?>
+				<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="talk"<?php checked( $office_extra['talk'] ); ?>><span>Обсуждения<?php office_info_tip( 'tip-set-talk', 'Обсуждение под задачами проекта: вкладка, счётчики новых комментариев и письма о них. Выключено для всех, и для клиентов тоже. Комментарии не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
+				<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="files"<?php checked( $office_extra['files'] ); ?>><span>Файлы<?php office_info_tip( 'tip-set-files', 'Вкладка «Файлы» в проекте: все файлы проекта и его задач одним списком. Сами файлы не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
+			</fieldset>
+			<?php office_block_switches( $office_project, array( 'checklist', 'materials', 'payments', 'fact', 'links' ), 'Клиенты эти блоки не видят. Данные блока не удаляются при отключении.' ); ?>
+			<div class="sets__blocks sets__acts"><button class="menu__item menu__item--danger" type="button" data-project-archive><?php echo office_icon( 'archive' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button></div>
+			<p class="sets__note sets__dates">Создан <b><?php echo esc_html( office_when( $office_project['created_at'] ?? null ) ); ?></b> · Изменён <b data-when-changed><?php echo esc_html( office_when( $office_project['activity_at'] ) ); ?></b></p>
+		</div>
+		<div class="dialog__foot"><button class="btn btn--ink" type="button" data-settings-close>Готово</button></div>
+	</div>
+</dialog>

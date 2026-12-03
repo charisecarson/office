@@ -15,6 +15,20 @@ const OFFICE_APP_FLAGS = array(
 );
 
 /**
+ * Метка текстом: «Важное», «Важное и срочное»; у задачи без метки — «Метка», её видно только при наведении.
+ *
+ * @param string $flag Метка: urgent, important или none.
+ */
+function office_flag_mark( string $flag ): string {
+	$flag = isset( OFFICE_APP_FLAGS[ $flag ] ) ? $flag : 'none';
+	return sprintf(
+		'<span class="flag-mark" data-flag="%s">%s</span>',
+		esc_attr( $flag ),
+		esc_html( 'none' === $flag ? 'Метка' : OFFICE_APP_FLAGS[ $flag ] )
+	);
+}
+
+/**
  * Пустой узел для шаблонов скриптов.
  *
  * @param int $depth Глубина.
@@ -145,10 +159,10 @@ function office_tree_row( array $node, bool $nest = true, bool $to_list = false,
 	echo office_talk_pill( $node ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 	printf(
-		'<button class="row__flag" type="button" data-flag-btn data-flag-slot aria-haspopup="menu" aria-label="%1$s" title="%2$s"><svg class="icon icon--sm flag" data-flag="%3$s" aria-hidden="true"><use href="#i-flag"/></svg></button>',
+		'<button class="row__flag" type="button" data-flag-btn data-flag-slot aria-haspopup="menu" aria-label="%1$s" title="%2$s">%3$s</button>',
 		esc_attr( 'Метка: ' . $flag_label . '. Изменить' ),
 		esc_attr( $flag_label ),
-		esc_attr( isset( OFFICE_APP_FLAGS[ $flag ] ) ? $flag : 'none' )
+		office_flag_mark( $flag ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 
 	if ( $to_list && office_can_manage() ) {
@@ -190,7 +204,227 @@ function office_tree_row( array $node, bool $nest = true, bool $to_list = false,
 }
 
 /**
- * Секция направления: заголовок с меню и перетаскиванием, задачи, строка добавления.
+ * Срок задачи для строки проекта: пилюля с часами. «Скоро» (сегодня и завтра) и «просрочено» видны всегда, остальные
+ * сроки — при наведении. У задачи «Готово» подсветку снимает стиль по `data-status` у строки.
+ *
+ * @param string|null $due    Срок ГГГГ-ММ-ДД.
+ * @param string      $status Статус задачи.
+ */
+function office_due_chip( ?string $due, string $status ): string {
+	if ( ! $due || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $due ) ) {
+		return '';
+	}
+	$today = wp_date( 'Y-m-d' );
+	$past  = $due < $today;
+	$soon  = ! $past && $due <= gmdate( 'Y-m-d', strtotime( $today . ' 00:00:00 UTC' ) + DAY_IN_SECONDS );
+	$word  = office_day_label( $due );
+	$label = in_array( $word, array( 'сегодня', 'завтра' ), true ) ? $word : office_short_date( $due );
+	return sprintf(
+		'<span class="due tr__h tr__d%s" data-due%s data-day="%s" title="%s">%s%s</span>',
+		$past ? ' is-late' : ( $soon ? ' is-soon' : '' ),
+		$past ? ' data-past' : '',
+		esc_attr( $word ),
+		esc_attr( ( $past && 'done' !== $status ? 'Срок прошёл: ' : 'Срок: ' ) . $word ),
+		office_icon( 'clock', 'icon--sm' ),
+		esc_html( $label )
+	);
+}
+
+/**
+ * Какие задачи стоят в календаре: один запрос на страницу (то же правило, что у блока «В календаре» экрана задачи).
+ *
+ * @param int $id Задача.
+ * @return array{blocks:int,next:?string}|null
+ */
+function office_planned_info( int $id ): ?array {
+	static $data = null;
+	if ( null === $data ) {
+		$data = office_can_manage() ? Office\Core\Blocks::planned_nodes( get_current_user_id() ) : array( 'nodes' => array() );
+	}
+	return $data['nodes'][ $id ] ?? null;
+}
+
+/**
+ * Ссылка «В календаре» рядом с кнопкой «Запланировать»: видна, когда у задачи есть блок; `tree.js` и `project.js`
+ * переключают её при смене блоков.
+ *
+ * @param int    $id    Задача.
+ * @param string $title Название.
+ */
+function office_planned_link( int $id, string $title ): void {
+	$info = office_planned_info( $id );
+	$next = $info['next'] ?? null;
+	$when = $next ? office_short_date( $next ) : '';
+	$more = ( $info['blocks'] ?? 0 ) > 1 ? ' и ещё ' . ( $info['blocks'] - 1 ) : '';
+	printf(
+		'<a class="tr__plan tr__plan--on" href="%1$s" data-plan-link%2$s title="%3$s" aria-label="%4$s">%5$s<span class="tr__plan-t">В календаре</span><span class="tr__plan-d">%6$s</span></a>',
+		esc_url( home_url( '/calendar/' ) ),
+		$info ? '' : ' hidden',
+		esc_attr( 'В календаре' . ( $when ? ' · ' . $when . $more : '' ) ),
+		esc_attr( 'В календаре: «' . $title . '»' . ( $when ? ', ' . $when . $more : '' ) . '. Открыть календарь' ),
+		office_icon( 'calendar', 'icon--sm' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		esc_html( $when ? '· ' . $when : '' )
+	);
+}
+
+/**
+ * Строка задачи или подзадачи на экране проекта (макет `project.*`): ручка, статус, название, закрепление, стрелка
+ * подзадач, справа сжатая группа — счётчики, значок «Скрыто от клиентов», срок, «N новых», метка — и меню «…».
+ * Разметка и атрибуты те же, что у `office_tree_row()`, поэтому дерево (`tree.js`) работает с обеими.
+ *
+ * @param array<string,mixed> $node Узел из Nodes::tree().
+ */
+function office_task_row( array $node ): void {
+	$id       = (int) $node['id'];
+	$status   = (string) $node['status'];
+	$flag     = (string) $node['flag'];
+	$label    = OFFICE_APP_STATUSES[ $status ] ?? OFFICE_APP_STATUSES['none'];
+	$children = $node['children'];
+	$check    = $node['checklist'];
+	$subs     = $node['subtasks'];
+	$tag      = $children ? 'summary' : 'div';
+	$pinned   = ! empty( $node['pinned'] );
+	$preview  = (string) ( $node['preview'] ?? '' );
+	$title    = (string) $node['title'];
+	$small    = (int) $node['depth'] > 2;
+
+	printf( '<li%s data-id="%d" data-status="%s" data-flag="%s"%s%s>', $small ? ' class="tr--s"' : '', (int) $id, esc_attr( $status ), esc_attr( $flag ), ! empty( $node['client_hidden'] ) ? ' data-client-hidden' : '', $pinned ? ' data-pinned' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	if ( $children ) {
+		echo '<details class="tnode">';
+	}
+	printf( '<%s class="tr__r%s"%s>', $tag, office_talk_is_new( $node ) ? ' is-new' : '', 'done' === $status ? ' data-done' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- имя тега из двух вариантов.
+	printf(
+		'<button class="tr__grip" type="button" data-grip="%d" aria-label="%s" title="Перетащи, чтобы изменить порядок. С клавиатуры: Alt + ↑ / ↓">%s</button>',
+		(int) ( $node['parent_id'] ?? 0 ),
+		esc_attr( '' !== $title ? 'Порядок: «' . $title . '». Alt + ↑ / ↓' : 'Порядок. Alt + ↑ / ↓' ),
+		office_icon( 'grip' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="st-btn" type="button" data-status-btn aria-haspopup="menu" aria-label="%s" title="%s"><span class="st-dot" data-status="%s"></span></button>',
+		esc_attr( 'Статус: ' . $label . '. Изменить' ),
+		esc_attr( $label ),
+		esc_attr( $status )
+	);
+	printf( '<span class="tr__tt"><a class="tr__t" href="%s" data-title>%s</a>', esc_url( $node['url'] ), esc_html( $title ) );
+	printf(
+		'<span class="tr__pin" data-pin-mark role="img" aria-label="Закреплено" title="Закреплено"%s>%s</span>',
+		$pinned ? '' : ' hidden',
+		office_icon( 'pin', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	if ( '' !== $preview ) {
+		printf(
+			'<button class="row__peek tr__peek" type="button" data-peek-btn aria-label="%s" aria-haspopup="true">%s</button>',
+			esc_attr( 'Начало поста: ' . $title ),
+			office_icon( 'info', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		);
+	}
+	echo '<span class="twist tr__tw">' . ( $children ? office_icon( 'chev-right', 'icon--sm' ) : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf(
+		'<button class="row__flag tr__f" type="button" data-flag-btn data-flag-slot aria-haspopup="menu" aria-label="%1$s" title="%2$s">%3$s</button>',
+		esc_attr( 'Метка: ' . ( OFFICE_APP_FLAGS[ $flag ] ?? OFFICE_APP_FLAGS['none'] ) . '. Изменить' ),
+		esc_attr( OFFICE_APP_FLAGS[ $flag ] ?? OFFICE_APP_FLAGS['none'] ),
+		office_flag_mark( $flag ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="tr__plan" type="button" data-row-plan aria-label="%1$s"%3$s>%2$s<span class="tr__plan-t">Запланировать</span></button>',
+		esc_attr( '' !== $title ? 'Запланировать «' . $title . '»' : 'Запланировать' ),
+		office_icon( 'calendar', 'icon--sm' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		null !== office_planned_info( $id ) ? ' hidden' : ''
+	);
+	office_planned_link( $id, $title );
+	echo '</span>';
+	echo '<span class="tr__sp"></span><span class="tr__m">';
+
+	echo '<span class="due tr__h tr__c row__sub--check" data-row-check';
+	if ( $check['total'] > 0 ) {
+		printf( ' title="%s">%s%d/%d</span>', esc_attr( sprintf( 'Чек-лист: %d из %d', $check['done'], $check['total'] ) ), office_icon( 'list', 'icon--sm' ), (int) $check['done'], (int) $check['total'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	} else {
+		echo ' hidden></span>';
+	}
+	echo '<span class="due tr__h tr__s" data-row-subs';
+	if ( $subs['total'] > 0 ) {
+		printf( ' title="%s">%s%d/%d</span>', esc_attr( sprintf( 'Подзадачи: готово %d из %d', $subs['done'], $subs['total'] ) ), office_icon( 'list-tree', 'icon--sm' ), (int) $subs['done'], (int) $subs['total'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	} else {
+		echo ' hidden></span>';
+	}
+	echo office_hide_mark(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo office_due_chip( $node['due_on'] ?? null, $status ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo office_talk_pill( $node ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '</span>';
+	printf(
+		'<button class="icon-btn icon-btn--sm tr__more" type="button" data-row-menu aria-haspopup="menu" aria-expanded="false" aria-label="%s" title="Действия">%s</button>',
+		esc_attr( '' !== $title ? 'Действия с задачей «' . $title . '»' : 'Действия с задачей' ),
+		office_icon( 'more' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf( '</%s>', $tag ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+	if ( '' !== $preview ) {
+		echo '<template data-peek>' . $preview . '</template>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML поста очищен Sanitizer при сохранении и в preview().
+	}
+	if ( $children ) {
+		printf( '<ul class="tr__sub" data-list data-parent="%d">', (int) $id );
+		foreach ( $children as $child ) {
+			office_task_row( $child );
+		}
+		echo '</ul></details>';
+	}
+	echo '</li>';
+}
+
+/**
+ * Строка подзадачи в правой колонке задачи (макет `task.*`): ручка при наведении, статус, название, булавка у закреплённой,
+ * значок «Скрыто от клиентов», «N новых», метка текстом (только если задана) и меню «…» (Закрепить, Запланировать, Выше,
+ * Ниже, В архив). Атрибуты те же, что у `office_task_row()`, поэтому дерево (`tree.js`) работает и с ней.
+ *
+ * @param array<string,mixed> $node Узел из Nodes::branch().
+ */
+function office_sub_row( array $node ): void {
+	$id     = (int) $node['id'];
+	$status = (string) $node['status'];
+	$flag   = (string) $node['flag'];
+	$label  = OFFICE_APP_STATUSES[ $status ] ?? OFFICE_APP_STATUSES['none'];
+	$pinned = ! empty( $node['pinned'] );
+	$title  = (string) $node['title'];
+	printf( '<li class="sub" data-id="%d" data-status="%s" data-flag="%s"%s%s>', (int) $id, esc_attr( $status ), esc_attr( $flag ), ! empty( $node['client_hidden'] ) ? ' data-client-hidden' : '', $pinned ? ' data-pinned' : '' );
+	printf( '<div class="tr__r sub__r%s"%s>', office_talk_is_new( $node ) ? ' is-new' : '', 'done' === $status ? ' data-done' : '' );
+	printf(
+		'<button class="tr__grip" type="button" data-grip="%d" aria-label="%s" title="Перетащи, чтобы изменить порядок. С клавиатуры: Alt + ↑ / ↓">%s</button>',
+		(int) ( $node['parent_id'] ?? 0 ),
+		esc_attr( '' !== $title ? 'Порядок: «' . $title . '». Alt + ↑ / ↓' : 'Порядок. Alt + ↑ / ↓' ),
+		office_icon( 'grip' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="st-btn" type="button" data-status-btn aria-haspopup="menu" aria-label="%s" title="%s"><span class="st-dot" data-status="%s"></span></button>',
+		esc_attr( 'Статус: ' . $label . '. Изменить' ),
+		esc_attr( $label ),
+		esc_attr( $status )
+	);
+	printf( '<span class="sub__x"><a class="sub__t" href="%s" data-title>%s</a>', esc_url( $node['url'] ), esc_html( $title ) );
+	printf(
+		'<span class="tr__pin" data-pin-mark role="img" aria-label="Закреплена" title="Закреплена"%s>%s</span>',
+		$pinned ? '' : ' hidden',
+		office_icon( 'pin', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	echo office_hide_mark(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '</span>';
+	echo office_talk_pill( $node ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf(
+		'<button class="row__flag sub__f" type="button" data-flag-btn data-flag-slot aria-haspopup="menu" aria-label="%1$s" title="%2$s">%3$s</button>',
+		esc_attr( 'Метка: ' . ( OFFICE_APP_FLAGS[ $flag ] ?? OFFICE_APP_FLAGS['none'] ) . '. Изменить' ),
+		esc_attr( OFFICE_APP_FLAGS[ $flag ] ?? OFFICE_APP_FLAGS['none'] ),
+		office_flag_mark( $flag ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="icon-btn icon-btn--sm sub__m" type="button" data-row-menu aria-haspopup="menu" aria-expanded="false" aria-label="%s" title="Действия">%s</button>',
+		esc_attr( '' !== $title ? 'Действия с подзадачей «' . $title . '»' : 'Действия с подзадачей' ),
+		office_icon( 'more' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	echo '</div></li>';
+}
+
+/**
+ * Карточка направления (макет `project.*`): заголовок с названием и стрелкой свёртывания, значок «Скрыто от клиентов»,
+ * прогресс «готово / всего», меню «…» и ручка; внутри задачи и строка «Новая задача».
  *
  * @param array<string,mixed> $dir Направление из Nodes::tree().
  */
@@ -199,42 +433,46 @@ function office_direction( array $dir ): void {
 	$title = (string) $dir['title'];
 	$tasks = $dir['children'];
 	$done  = count( array_filter( $tasks, static fn( $t ) => 'done' === $t['status'] ) );
+	$all   = count( $tasks );
+	$pct   = $all ? round( 100 * $done / $all, 2 ) : 0;
 	?>
-	<section class="group dcard" id="d<?php echo (int) $id; ?>" data-dir="<?php echo (int) $id; ?>"<?php echo ! empty( $dir['client_hidden'] ) ? ' data-client-hidden' : ''; ?> aria-labelledby="d<?php echo (int) $id; ?>-title">
-		<div class="dcard__head">
-			<button class="icon-btn icon-btn--sm dcard__toggle" type="button" data-dir-toggle aria-expanded="true" aria-controls="d<?php echo (int) $id; ?>-list" aria-label="<?php echo esc_attr( 'Свернуть группу «' . $title . '»' ); ?>" title="Свернуть"><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
-			<h2 class="section-title" id="d<?php echo (int) $id; ?>-title" data-dir-title><?php echo esc_html( $title ); ?></h2>
-			<span class="dcard__count" data-dir-count><?php echo count( $tasks ); ?></span>
+	<section class="dir" id="d<?php echo (int) $id; ?>" data-dir="<?php echo (int) $id; ?>"<?php echo ! empty( $dir['client_hidden'] ) ? ' data-client-hidden' : ''; ?><?php echo ! empty( $dir['implicit'] ) ? ' data-implicit' : ''; ?> aria-labelledby="d<?php echo (int) $id; ?>-title">
+		<div class="dir__h">
+			<div class="dir__t" data-dir-head>
+				<h2 class="dir__n" id="d<?php echo (int) $id; ?>-title" data-dir-title><?php echo esc_html( $title ); ?></h2>
+				<button class="dir__tog" type="button" data-dir-toggle aria-expanded="true" aria-controls="d<?php echo (int) $id; ?>-list" aria-label="<?php echo esc_attr( 'Свернуть направление «' . $title . '»' ); ?>" title="Свернуть"><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+			</div>
 			<?php echo office_hide_mark(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			<?php echo office_new_pill( office_dir_unread( $dir ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-			<span class="block__meta" data-dir-meta><?php echo $done ? esc_html( office_count( $done, 'готова', 'готовы', 'готовы' ) ) : ''; ?></span>
+			<span class="dir__p" data-dir-meta title="<?php echo esc_attr( sprintf( 'Готово %d из %d', $done, $all ) ); ?>"><span class="bar"><i style="width:<?php echo esc_attr( (string) $pct ); ?>%"></i></span><b data-dir-count><?php echo (int) $done; ?>/<?php echo (int) $all; ?></b></span>
 			<details class="menu menu--end">
-				<summary class="icon-btn icon-btn--sm" aria-label="<?php echo esc_attr( 'Действия с группой «' . $title . '»' ); ?>" title="Действия с группой"><?php echo office_icon( 'more' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+				<summary class="icon-btn icon-btn--sm" aria-label="<?php echo esc_attr( 'Действия с направлением «' . $title . '»' ); ?>" title="Действия с направлением"><?php echo office_icon( 'more' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
 				<div class="menu__list">
 					<button class="menu__item" type="button" data-task-new><?php echo office_icon( 'plus' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Новая задача</button>
+					<button class="menu__item" type="button" data-dir-side><?php echo office_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span data-dir-side-label><?php echo ! empty( $dir['dir_col'] ) ? 'В левую колонку' : 'В правую колонку'; ?></span></button>
 					<button class="menu__item" type="button" data-dir-rename><?php echo office_icon( 'pencil' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Переименовать</button>
 					<button class="menu__item" type="button" data-dir-hide><?php echo office_icon( 'eye-off' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Скрыть от клиентов</button>
 					<button class="menu__item" type="button" data-dir-show><?php echo office_icon( 'eye' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Показать клиентам</button>
-					<button class="menu__item" type="button" data-export-mode="structure"><?php echo office_icon( 'copy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Копировать как Markdown: структура</button>
-					<button class="menu__item" type="button" data-export-mode="full"><?php echo office_icon( 'copy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Копировать как Markdown: полностью</button>
-					<button class="menu__item" type="button" data-import><?php echo office_icon( 'import' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Импорт из Markdown</button>
+					<button class="menu__item" type="button" data-dir-io aria-haspopup="menu"><?php echo office_icon( 'import' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Импорт и экспорт</button>
 					<button class="menu__item menu__item--gap" type="button" data-dir-archive><?php echo office_icon( 'archive' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button>
 				</div>
 			</details>
-			<button class="grip grip--btn" type="button" data-dir-grip aria-label="<?php echo esc_attr( 'Порядок группы «' . $title . '»: Alt + ↑ / ↓' ); ?>" title="Перетащи, чтобы изменить порядок групп. С клавиатуры: Alt + ↑ / ↓"><?php echo office_icon( 'grip' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+			<button class="dir__grip" type="button" data-dir-grip aria-label="<?php echo esc_attr( 'Порядок направления «' . $title . '»: Alt + ↑ / ↓, Alt + ← / →' ); ?>" title="Перетащи, чтобы изменить порядок. С клавиатуры: Alt + стрелки"><?php echo office_icon( 'grip' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 		</div>
-		<ul class="tree" id="d<?php echo (int) $id; ?>-list" data-list data-parent="<?php echo (int) $id; ?>" data-sort-group="tasks">
-			<?php
-			foreach ( $tasks as $task ) {
-				office_tree_row( $task, true, true, true );
-			}
-			?>
-		</ul>
-		<form class="add-row" data-add data-parent="<?php echo (int) $id; ?>"<?php echo $tasks ? ' hidden' : ''; ?>>
-			<?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-			<input type="text" name="title" maxlength="255" autocomplete="off" placeholder="Название новой задачи" aria-label="<?php echo esc_attr( 'Новая задача в группе «' . $title . '»' ); ?>">
-			<span class="add-row__hint">Enter</span>
-		</form>
+		<div class="dir__b">
+			<ul class="tree dir__l" id="d<?php echo (int) $id; ?>-list" data-list data-parent="<?php echo (int) $id; ?>" data-sort-group="tasks">
+				<?php
+				foreach ( $tasks as $task ) {
+					office_task_row( $task );
+				}
+				?>
+			</ul>
+			<form class="addf" data-add data-parent="<?php echo (int) $id; ?>">
+				<?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<input type="text" name="title" maxlength="255" autocomplete="off" placeholder="Новая задача" aria-label="<?php echo esc_attr( 'Новая задача в направлении «' . $title . '»' ); ?>">
+				<kbd>Enter</kbd>
+			</form>
+		</div>
 	</section>
 	<?php
 }
@@ -255,7 +493,7 @@ function office_status_menu(): void {
 	$first = true;
 	foreach ( OFFICE_APP_FLAGS as $key => $label ) {
 		printf(
-			'<button class="menu__item%4$s" type="button" role="menuitemradio" aria-checked="false" data-set-flag="%1$s"><svg class="icon icon--sm flag" data-flag="%1$s" aria-hidden="true"><use href="#i-flag"/></svg>%2$s%3$s</button>',
+			'<button class="menu__item%4$s" type="button" role="menuitemradio" aria-checked="false" data-set-flag="%1$s">%2$s%3$s</button>',
 			esc_attr( $key ),
 			esc_html( $label ),
 			office_icon( 'check', 'icon--current' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

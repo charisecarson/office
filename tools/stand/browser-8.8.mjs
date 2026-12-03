@@ -1,5 +1,5 @@
-// Сценарий в headless Chrome: шаг 8.8. Тёмная тема: кнопка в левом меню между «Архивом» и «Настройками», кука office_theme на устройстве,
-// без куки тема следует за системой, атрибут data-theme приходит с сервера, страница входа, мусор в куке игнорируется.
+// Сценарий в headless Chrome: шаги 8.8 и 10.1. Темы (светлая, тёмная, холодная): кнопка в рельсе между «Архивом» и «Настройками» по кругу, кука office_theme
+// на устройстве, без куки тема следует за системой, атрибут data-theme приходит с сервера, страница входа, мусор в куке игнорируется.
 // Запуск: node tools/stand/browser-8.8.mjs
 import { mkdirSync } from 'node:fs';
 import { Session, BASE, check, summary } from './client.mjs';
@@ -25,7 +25,8 @@ const task = (await s.api('/nodes', { method: 'POST', body: { parent_id: dir.id,
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const errors = [];
 const LIGHT = 'rgb(244, 239, 230)';
-const DARK = 'rgb(21, 21, 21)';
+const DARK = 'rgb(36, 37, 41)';
+const COLD = 'rgb(243, 244, 246)';
 
 async function open(colorScheme, viewport = { width: 1440, height: 1000 }) {
   const ctx = await browser.newContext({ viewport, colorScheme });
@@ -51,8 +52,8 @@ console.log('Вход: без куки тема по системе');
   const { ctx, page } = await open('dark');
   check('страница входа при тёмной системе тёмная', (await bodyBg(page)) === DARK);
   check('на странице входа нет атрибута data-theme', (await attr(page)) === null);
-  const logo = await page.locator('.login h1 a').evaluate((n) => getComputedStyle(n).backgroundColor);
-  check('логотип входа рисуется цветом текста (виден в тёмной теме)', logo === 'rgb(216, 216, 216)');
+  const logo = await page.locator('.login h1 a').evaluate((n) => getComputedStyle(n, '::before').backgroundColor);
+  check('логотип входа рисуется цветом текста (виден в тёмной теме)', logo === 'rgb(243, 241, 234)');
   await page.screenshot({ path: `${SHOTS}/8.8-login-dark.png` });
   await ctx.close();
 }
@@ -68,16 +69,16 @@ console.log('Главная: система светлая, куки нет');
   await login(page);
   check('фон светлый, data-theme нет', (await bodyBg(page)) === LIGHT && (await attr(page)) === null);
   check('theme-color: две метки по системе', (await page.locator('meta[name="theme-color"]').count()) === 2);
-  check('кнопка одна, подпись «Тёмная тема», не нажата', (await btn(page).count()) === 1 && (await btn(page).getAttribute('aria-label')) === 'Тёмная тема' && (await btn(page).getAttribute('aria-pressed')) === 'false');
+  check('кнопка одна, подпись «Тёмная тема», не нажата', (await btn(page).count()) === 1 && (await btn(page).getAttribute('aria-label')) === 'Тёмная тема' && (await btn(page).getAttribute('data-next')) === 'dark');
   const order = await page.evaluate(() => {
-    const items = [...document.querySelectorAll('.rail > .rail__item, .rail > .rail__spacer')];
+    const items = [...document.querySelectorAll('.rail > .rail__item, .rail > .rail__gap')];
     const i = (sel) => items.findIndex((n) => n.matches(sel));
-    return [i('[href$="/archive/"]'), i('.rail__spacer'), i('[data-theme-toggle]'), i('[href$="/settings/"]')];
+    return [i('[href$="/archive/"]'), i('.rail__gap'), i('[data-theme-toggle]'), i('[href$="/settings/"]')];
   });
-  check('порядок: архив → пружина → тема → настройки', order[0] >= 0 && order[0] < order[1] && order[1] < order[2] && order[2] === order[3] - 1 && order[3] === order[2] + 1);
+  check('порядок: архив → пустое место → тема → настройки', order[0] >= 0 && order[0] < order[1] && order[1] < order[2] && order[2] === order[3] - 1);
   const vis = await page.evaluate(() => ({
-    moon: getComputedStyle(document.querySelector('.icon--to-dark')).display,
-    sun: getComputedStyle(document.querySelector('.icon--to-light')).display,
+    moon: getComputedStyle(document.querySelector('.icon--moon')).display,
+    sun: getComputedStyle(document.querySelector('.icon--sun')).display,
   }));
   check('в светлой теме видна луна, солнца нет', vis.moon !== 'none' && vis.sun === 'none');
   await page.screenshot({ path: `${SHOTS}/8.8-home-light.png` });
@@ -85,8 +86,8 @@ console.log('Главная: система светлая, куки нет');
   await btn(page).click();
   check('после нажатия data-theme=dark, фон тёмный', (await attr(page)) === 'dark' && (await bodyBg(page)) === DARK);
   check('кука office_theme=dark на устройстве', (await cookie(ctx)) === 'dark');
-  check('кнопка нажата, видно солнце', (await btn(page).getAttribute('aria-pressed')) === 'true' && (await page.locator('.icon--to-light').evaluate((n) => getComputedStyle(n).display)) !== 'none');
-  check('theme-color: одна метка, тёмная', (await page.locator('meta[name="theme-color"]').count()) === 1 && (await page.locator('meta[name="theme-color"]').getAttribute('content')) === '#151515');
+  check('кнопка предлагает холодную, видна снежинка', (await btn(page).getAttribute('data-next')) === 'cold' && (await page.locator('.icon--snow').evaluate((n) => getComputedStyle(n).display)) !== 'none');
+  check('theme-color: одна метка, тёмная', (await page.locator('meta[name="theme-color"]').count()) === 1 && (await page.locator('meta[name="theme-color"]').getAttribute('content')) === '#242529');
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/8.8-home-dark.png` });
 
@@ -94,25 +95,27 @@ console.log('Главная: система светлая, куки нет');
   check('сервер сам отдаёт data-theme="dark" (без мигания)', /<html[^>]*data-theme="dark"/.test(html));
   await page.reload();
   await page.waitForLoadState('networkidle');
-  check('после перезагрузки тема сохранилась', (await attr(page)) === 'dark' && (await btn(page).getAttribute('aria-pressed')) === 'true');
+  check('после перезагрузки тема сохранилась', (await attr(page)) === 'dark' && (await btn(page).getAttribute('data-next')) === 'cold');
 
-  for (const [name, path] of [['project', `/project/${P.id}/`], ['settings', '/settings/'], ['plan', '/plan/'], ['reference', '/reference/'], ['search', '/search/']]) {
+  for (const [name, path] of [['project', `/project/${P.id}/`], ['settings', '/settings/'], ['calendar', '/calendar/'], ['reference', '/reference/'], ['search', '/search/']]) {
     await page.goto(BASE + path);
     await page.waitForLoadState('networkidle');
     check(`${name}: тёмный фон`, (await bodyBg(page)) === DARK);
     await page.screenshot({ path: `${SHOTS}/8.8-${name}-dark.png` });
   }
-  const tabs = await page.goto(BASE + `/project/${P.id}/`).then(() => page.locator('.tabs__item:not([aria-current])').first().evaluate((n) => ({ c: getComputedStyle(n).color, bg: getComputedStyle(n.parentElement).backgroundColor })));
+  const tabs = await page.goto(BASE + `/project/${P.id}/`).then(() => page.locator('.navg__a:not([aria-current])').first().evaluate((n) => ({ c: getComputedStyle(n).color, bg: getComputedStyle(n.parentElement).backgroundColor })));
   check('вкладки: текст отличается от фона плашки', tabs.c !== tabs.bg);
   const h1 = await page.locator('h1.page-title').first().evaluate((n) => getComputedStyle(n).color);
-  check('заголовок H1 в тёмной теме #d8d8d8', h1 === 'rgb(216, 216, 216)');
+  check('заголовок H1 в тёмной теме цвета текста', h1 === 'rgb(243, 241, 234)');
   const taskUrl = (await s.api(`/nodes/${task.id}`)).data.url ?? `/task/${task.id}/`;
   await page.goto(taskUrl.startsWith('http') ? taskUrl : BASE + taskUrl);
   await page.waitForLoadState('networkidle');
   await page.screenshot({ path: `${SHOTS}/8.8-task-dark.png` });
 
   await btn(page).click();
-  check('второе нажатие возвращает светлую тему и куку light', (await attr(page)) === 'light' && (await bodyBg(page)) === LIGHT && (await cookie(ctx)) === 'light');
+  check('второе нажатие включает холодную тему и куку cold', (await attr(page)) === 'cold' && (await bodyBg(page)) === COLD && (await cookie(ctx)) === 'cold');
+  await btn(page).click();
+  check('третье нажатие возвращает светлую тему и куку light', (await attr(page)) === 'light' && (await bodyBg(page)) === LIGHT && (await cookie(ctx)) === 'light');
   check('в светлой теме H1 прежнего цвета (--ink)', (await page.locator('h1.page-title').first().evaluate((n) => getComputedStyle(n).color)) === 'rgb(30, 27, 22)');
   await ctx.close();
 }
@@ -122,10 +125,11 @@ console.log('Система тёмная: кука решает, без куки
   const { ctx, page } = await open('dark');
   await login(page);
   check('без куки при тёмной системе фон тёмный', (await bodyBg(page)) === DARK && (await attr(page)) === null);
-  check('кнопка нажата по системе', (await btn(page).getAttribute('aria-pressed')) === 'true');
-  check('видно солнце', (await page.locator('.icon--to-light').evaluate((n) => getComputedStyle(n).display)) !== 'none');
+  check('кнопка по системе предлагает холодную, видна снежинка', (await btn(page).getAttribute('data-next')) === 'cold' && (await page.locator('.icon--snow').evaluate((n) => getComputedStyle(n).display)) !== 'none');
   await btn(page).click();
-  check('нажатие в тёмной системе включает светлую', (await attr(page)) === 'light' && (await bodyBg(page)) === LIGHT && (await cookie(ctx)) === 'light');
+  check('нажатие в тёмной системе включает холодную', (await attr(page)) === 'cold' && (await bodyBg(page)) === COLD && (await cookie(ctx)) === 'cold');
+  await btn(page).click();
+  check('следующее нажатие включает светлую', (await attr(page)) === 'light' && (await bodyBg(page)) === LIGHT && (await cookie(ctx)) === 'light');
   await page.reload();
   await page.waitForLoadState('networkidle');
   check('светлый выбор переживает перезагрузку при тёмной системе', (await bodyBg(page)) === LIGHT);
@@ -142,7 +146,7 @@ console.log('Телефон, тёмная тема');
   await login(page);
   await page.goto(BASE + '/');
   await page.waitForLoadState('networkidle');
-  await page.locator('[data-nav-toggle]:visible').first().click();
+  await page.locator('[data-rail-open]:visible').first().click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/8.8-phone-dark.png` });
   check('на телефоне кнопка темы в верхней панели', await btn(page).isVisible());
@@ -150,7 +154,7 @@ console.log('Телефон, тёмная тема');
   const box = await btn(page).boundingBox();
   check('кнопка темы доступна на экране (панель прокручивается)', box.x >= 0 && box.x + box.width <= 390);
   await btn(page).click();
-  check('на телефоне нажатие переключает на светлую', (await attr(page)) === 'light');
+  check('на телефоне нажатие переключает на холодную', (await attr(page)) === 'cold');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/8.8-phone-light.png` });
   const noScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);

@@ -33,10 +33,10 @@ const nVisible = await note(task.id, 'Что согласовать', `<p>Мак
 const nHidden = await note(task.id, 'Внутреннее', `<p>Не для клиента ${uw}секрет</p>`, false);
 await note(P.id, null, `<p>Сроки: запуск через месяц ${uw}</p>`, true);
 await note(P.id, null, `<p>Внутренняя оценка ${uw}секрет</p>`, false);
-const list = (await s.api('/checklists', { method: 'POST', body: { node_id: task.id, title: 'Этапы' } })).data;
+const list = (await s.api('/checklists', { method: 'POST', body: { node_id: P.id, task_id: task.id } })).data;
 for (const text of ['Макет', 'Вёрстка', 'Запуск']) {
   const item = (await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text } })).data;
-  if (text === 'Макет') await s.api(`/checklist-items/${item.id}`, { method: 'PATCH', body: { done: true, note_id: nVisible.id } });
+  if (text === 'Макет') await s.api(`/checklist-items/${item.id}`, { method: 'PATCH', body: { done: true } });
 }
 
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
@@ -105,33 +105,39 @@ await li.locator('[data-client-password] [type="submit"]').click();
 await owner.waitForFunction((l) => [...document.querySelectorAll('[data-client]')].find((x) => x.textContent.includes(l))?.querySelector('[data-client-password] input').value === '', login);
 check('пароль сменён: поле очищено', true);
 
-console.log('\nВладелица: «виден клиенту» на заметках');
+console.log('\nВладелица: «виден клиенту» на постах (меню «…», шаг 10.4)');
 await owner.goto(`${BASE}/task/${task.id}/`);
 const art = owner.locator(`#note-${nHidden.id}`);
-const iconOf = (loc) => loc.locator('use').getAttribute('href');
-check('скрытая заметка: кнопка выключена, вместо метки перечёркнутый глаз, строки «Скрыт от клиента» нет', (await art.locator('[data-note-client]').getAttribute('aria-pressed')) === 'false' && (await art.locator('.client-badge').count()) === 0 && (await iconOf(art.locator('[data-note-client]'))) === '#i-eye-off' && !(await art.innerText()).includes('Скрыт от клиента'));
-check('открытая заметка: человечек без заливки, кнопка включена', (await owner.locator(`#note-${nVisible.id} [data-note-client]`).getAttribute('aria-pressed')) === 'true' && (await iconOf(owner.locator(`#note-${nVisible.id} [data-note-client]`))) === '#i-user' && (await owner.locator(`#note-${nVisible.id} [data-note-client] svg`).evaluate((e) => getComputedStyle(e).fill)) === 'none');
-await art.hover();
-await art.locator('[data-note-client]').click();
-await owner.waitForFunction((id) => document.querySelector(`#note-${id} [data-note-client]`).getAttribute('aria-pressed') === 'true', nHidden.id);
-check('переключили: перечёркнутый глаз сменился человечком без заливки', (await iconOf(art.locator('[data-note-client]'))) === '#i-user' && (await art.locator('[data-note-client] svg').evaluate((e) => getComputedStyle(e).fill)) === 'none');
+const mark = (id) => owner.locator(`#note-${id} [data-note-hidden]`);
+const menuPick = async (id, label) => { await owner.click(`#note-${id} [data-note-menu]`); await owner.click(`.amenu__i:has-text("${label}")`); };
+check('скрытый пост: метка «Скрыт от клиентов»', await mark(nHidden.id).isVisible());
+check('открытый пост: метки нет', !(await mark(nVisible.id).isVisible()));
+await owner.click(`#note-${nHidden.id} [data-note-menu]`);
+check('в меню скрытого поста — «Показать клиентам»', await owner.locator('.amenu__i:has-text("Показать клиентам")').isVisible());
+await owner.click('.amenu__i:has-text("Показать клиентам")');
+await owner.waitForFunction((id) => document.querySelector(`#note-${id}`).hasAttribute('data-client-visible'), nHidden.id);
+check('переключили: метка пропала', !(await mark(nHidden.id).isVisible()));
 await owner.screenshot({ path: `${SHOTS}/note-flag-1366.png` });
 await owner.reload();
-check('после обновления состояние сохранилось', (await owner.locator(`#note-${nHidden.id} [data-note-client]`).getAttribute('aria-pressed')) === 'true');
-await owner.locator(`#note-${nHidden.id}`).hover();
-await owner.locator(`#note-${nHidden.id} [data-note-client]`).click();
-await owner.waitForFunction((id) => document.querySelector(`#note-${id} [data-note-client]`).getAttribute('aria-pressed') === 'false', nHidden.id);
-check('выключили обратно', true);
+check('после обновления состояние сохранилось', (await art.getAttribute('data-client-visible')) !== null);
+await menuPick(nHidden.id, 'Скрыть от клиентов');
+await owner.waitForFunction((id) => !document.querySelector(`#note-${id}`).hasAttribute('data-client-visible'), nHidden.id);
+check('выключили обратно', await mark(nHidden.id).isVisible());
+await owner.click('[data-post-filter="cl"]');
+check('фильтр «Для клиентов»: скрытого нет, открытый есть', !(await art.isVisible()) && (await owner.locator(`#note-${nVisible.id}`).isVisible()));
+await owner.click('[data-post-filter="me"]');
+check('фильтр «Только для меня»: только скрытый', (await art.isVisible()) && !(await owner.locator(`#note-${nVisible.id}`).isVisible()));
+await owner.click('[data-post-filter="all"]');
 console.log('Новые заметки из интерфейса: по умолчанию (№ 236)');
 await owner.click('[data-note-new]');
-await owner.waitForSelector('.note.is-new .ProseMirror');
-await owner.click('.note.is-new .ProseMirror');
+await owner.waitForSelector('.post.is-new .ProseMirror');
+await owner.click('.post.is-new .ProseMirror');
 await owner.keyboard.type(`Новая заметка ${uw}`);
 await owner.keyboard.press('Control+Enter');
-await owner.waitForSelector('.note.is-new', { state: 'detached' });
-await owner.waitForSelector(`.note:not(.is-new):has-text("Новая заметка ${uw}")`);
-const fresh = owner.locator(`.note:not(.is-new):has-text("Новая заметка ${uw}")`);
-check('новая заметка задачи видна клиенту сразу', (await fresh.getAttribute('data-client-visible')) !== null && (await fresh.locator('[data-note-client]').getAttribute('aria-pressed')) === 'true' && !(await fresh.locator('.client-badge').isVisible()));
+await owner.waitForSelector('.post.is-new', { state: 'detached' });
+await owner.waitForSelector(`article.post:has-text("Новая заметка ${uw}")`);
+const fresh = owner.locator(`article.post:has-text("Новая заметка ${uw}")`);
+check('новая заметка задачи видна клиенту сразу', (await fresh.getAttribute('data-client-visible')) !== null && !(await fresh.locator('[data-note-hidden]').isVisible()));
 await owner.goto(`${BASE}/project/${P.id}/`);
 await owner.click('[data-snote-full]');
 await owner.waitForSelector('dialog[open] .ProseMirror');
@@ -142,7 +148,7 @@ await owner.waitForSelector(`[data-snotes] .snote:has-text("Быстрая ${uw}
 const quick = owner.locator(`[data-snotes] .snote:has-text("Быстрая ${uw}")`);
 await quick.hover();
 await owner.waitForTimeout(400);
-check('новая заметка проекта скрыта, шильдика нет, кнопка на наведении темнеет', (await quick.getAttribute('data-client-visible')) === null && (await quick.locator('.client-badge').count()) === 0 && (await quick.locator('[data-note-client]').evaluate((b) => getComputedStyle(b).backgroundColor)) === 'rgb(198, 186, 163)');
+check('новая заметка проекта скрыта, шильдика нет, кнопка на наведении темнеет', (await quick.getAttribute('data-client-visible')) === null && (await quick.locator('.client-badge').count()) === 0 && (await quick.locator('[data-note-client]').evaluate((b) => getComputedStyle(b).backgroundColor)) === 'rgb(214, 205, 187)');
 const created = (await s.api(`/nodes/${task.id}/notes`)).data.filter((n) => n.excerpt.includes(`Новая заметка ${uw}`) || n.excerpt.includes(`Быстрая ${uw}`));
 const createdRoot = (await s.api(`/nodes/${P.id}/notes`)).data.filter((n) => n.excerpt.includes(`Быстрая ${uw}`));
 check('на сервере: заметка задачи видна, заметка проекта скрыта', created.length === 1 && created[0].client_visible === true && createdRoot.length === 1 && createdRoot[0].client_visible === false);
@@ -187,20 +193,24 @@ for (const [w, h] of sizes) {
   await page.locator('.tree .row__text', { hasText: `Страницы услуг ${uw}` }).click();
   await page.waitForURL(`${BASE}/task/${task.id}/`);
   check(`${w}: задача: открытая заметка видна, скрытая нет`, (await page.locator('.note').count()) === 1 && (await page.locator('main').innerText()).includes(`Макет страницы услуг ${uw}`) && !(await page.content()).includes('секрет'));
-  check(`${w}: чек-лист: три пункта, один отмечен, флажки отключены`, (await page.locator('aside .check').count()) === 3 && (await page.locator('aside .check:checked').count()) === 1 && (await page.locator('aside .check:not([disabled])').count()) === 0);
-  check(`${w}: у отмеченной заметки в чек-листе ссылка, она ведёт к заметке`, await page.locator('aside .row__link').count() === 1);
+  check(`${w}: чек-листа у клиента нет: ни флажков, ни блока`, (await page.locator('aside .check').count()) === 0 && (await page.locator('[data-checklist], [data-project-checklist]').count()) === 0);
+  check(`${w}: в колонке клиента нет ссылок «Открыть задачу» чек-листа`, await page.locator('aside.rcol [data-item-task], aside.rcol [data-item-text]').count() === 0);
   check(`${w}: статус задачи показан, метки нет`, (await page.locator('.chip--static').innerText()).includes('В работе') && !(await page.content()).includes('Важное и срочное'));
   await noOverflow('задача'); await noEdit('задача');
   await page.screenshot({ path: `${SHOTS}/client-task-${w}.png`, fullPage: true });
 
   await page.goto(`${BASE}/search/?q=${encodeURIComponent(uw)}`);
-  check(`${w}: поиск: найдена открытая заметка, секретная нет`, (await page.locator('[data-search-group="notes"] .hit').count()) === 2 && !(await page.content()).includes('секрет'));
+  // Отказ этой проверки (№ 562) не воспроизвёлся (№ 570): при повторе видно, что именно показал поиск.
+  const noteHits = await page.locator('[data-search-group="notes"] .hit').allInnerTexts();
+  const secret = (await page.content()).includes('секрет');
+  check(`${w}: поиск: найдена открытая заметка, секретная нет`, noteHits.length === 2 && !secret, { noteHits, secret, meta: await page.locator('[data-search-meta]').innerText().catch(() => null) });
   await noOverflow('поиск');
   await page.screenshot({ path: `${SHOTS}/client-search-${w}.png` });
 
   if (w === 390) {
     await page.goto(BASE + '/');
     await page.click('.nav-toggle');
+    await page.click('.rail__item--projects');
     await page.waitForTimeout(400);
     check('390: панель проектов открывается, без групп и «Создать проект»', await page.locator('.nav-panel[data-open]').isVisible() && (await page.locator('.nav-group__name').count()) === 0 && (await page.locator('[data-new-project-link]').count()) === 0);
     await page.screenshot({ path: `${SHOTS}/client-nav-390.png` });

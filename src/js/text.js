@@ -1,6 +1,14 @@
-export const STATUSES = { none: 'Без статуса', in_progress: 'В работе', paused: 'Пауза', done: 'Готово' };
-export const PROMPT_KIND_LABELS = { common: 'Общий', private: 'Частный', extra: 'Дополнительный' };
+// Порядок — порядок меню статуса и колонок канбана. Тот же список в Projects::STATUSES и OFFICE_APP_STATUSES.
+export const STATUSES = { deadline: 'Дедлайн', in_progress: 'В работе', queued: 'В очереди', paused: 'Пауза', none: 'Без статуса', done: 'Готово' };
+// «Активные»: учитываются как «в работе» (проекты в работе, чек-листы в работе, кольцо дня). «В очереди» не активный.
+export const ACTIVE = ['in_progress', 'deadline'];
+const STATUS_COLORS = { deadline: 'var(--st-deadline)', in_progress: 'var(--st-progress)', queued: 'var(--st-queue)', paused: 'var(--st-pause)', done: 'var(--st-done)' };
+// Сегменты кольца по счётчикам статусов; «Без статуса» в кольце не рисуется.
+export const statusSegments = (counts) => Object.entries(STATUS_COLORS).map(([key, color]) => [color, counts[key] ?? 0]);
 export const FLAGS = { urgent: 'Важное и срочное', important: 'Важное', none: 'Без метки' };
+// Порядок и классы меток в меню календаря: окно дела и «Добавить дело» (calendar.css, .pk__tag--*)
+export const FLAG_ORDER = ['none', 'important', 'urgent'];
+export const FLAG_CLASS = { none: 'pk__tag--none', important: 'pk__tag--imp', urgent: 'pk__tag--urgent' };
 
 export function plural(n, one, few, many) {
   const n10 = n % 10;
@@ -30,18 +38,13 @@ export function icon(name, classes = '') {
   return svg;
 }
 
-export function flagIcon(flag, labelled = false) {
-  const svg = icon('flag', 'icon--sm flag');
-  svg.dataset.flag = flag;
-  if (labelled) {
-    svg.removeAttribute('aria-hidden');
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', FLAGS[flag]);
-    const title = document.createElementNS(SVG, 'title');
-    title.textContent = FLAGS[flag];
-    svg.prepend(title);
-  }
-  return svg;
+// Метка текстом: «Важное», «Важное и срочное»; у задачи без метки — «Метка», её показывает только наведение.
+export function flagMark(flag) {
+  const mark = document.createElement('span');
+  mark.className = 'flag-mark';
+  mark.dataset.flag = flag;
+  mark.textContent = flag === 'none' ? 'Метка' : FLAGS[flag];
+  return mark;
 }
 
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];

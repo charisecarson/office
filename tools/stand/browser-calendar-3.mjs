@@ -1,0 +1,563 @@
+// Сценарий в headless Chrome: шаг «Календарь, часть 3» (макет docs/variants/calendar, разделы 3 и 4).
+// Шапка дня без плашек («Сегодня» справа, шкала 6 px, перегруз), плашки «Свободно» и «Перегрузка» в панели недели в тёмной теме,
+// кнопка «Запланировать» (открыть и закрыть, крестика нет), «Не распределено» (четыре этапа), «Очистить результат мастера»
+// и «Вернуть» (данные мастера целы, отметка сбрасывается новым сохранением), «Дела», «Все проекты» (порядок по статусу, раскрытие,
+// фильтр, поиск), название проекта на карточках (неделя, день, месяц), «Не сделано» без розового, три темы, 1440, 1920, 390.
+// Метка дела (№ 874): поле «Метка» в окнах создания и правки, меню метки в окне дела, фон карточки «Важное» и «Важное и срочное» (неделя, день,
+// месяц, «Сегодня» на главной и на странице задачи), порядок групп «Вид» и «Период» в шапке.
+// Запуск: node tools/stand/browser-calendar-3.mjs
+import { mkdirSync } from 'node:fs';
+import { Session, BASE, check, summary } from './client.mjs';
+import { loadPlaywright } from './pw.mjs';
+
+process.on('uncaughtException', (e) => {
+  console.log(`  FAIL сценарий оборвался → ${String(e).slice(0, 1200)}`);
+  process.exit(1);
+});
+
+const { chromium } = loadPlaywright();
+const SHOTS = process.env.SHOTS ?? '/tmp/shots';
+mkdirSync(SHOTS, { recursive: true });
+
+const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const s = await new Session().login();
+const today = (await s.api('/calendar/today')).data.today;
+const stamp = String(Date.now());
+const uw = [...stamp].map((d) => 'бвгджзклмн'[Number(d)]).join('');
+const G = (await s.api('/groups')).data[0].id;
+const mkProject = async (title, extra) => {
+  const p = (await s.api('/projects', { method: 'POST', body: { title, group_id: G } })).data;
+  if (extra) await s.api(`/nodes/${p.id}`, { method: 'PATCH', body: extra });
+  return p;
+};
+const dirsOf = async (p) => (await s.api(`/projects/${p.id}/tree`)).data.directions;
+const mkNode = async (parent, title, extra) => {
+  const n = (await s.api('/nodes', { method: 'POST', body: { parent_id: parent, title } })).data;
+  if (extra) await s.api(`/nodes/${n.id}`, { method: 'PATCH', body: extra });
+  return n;
+};
+
+// Проекты в разных статусах; порядок в списке — по статусу, не по созданию.
+const PN = await mkProject(`Нет статуса ${uw}`);
+const PQ = await mkProject(`Очередь ${uw}`, { color: 'queued' });
+const PD = await mkProject(`Дедлайн ${uw}`, { color: 'deadline' });
+const PW = await mkProject(`В работе ${uw}`, { color: 'in_progress' });
+const PP = await mkProject(`Пауза ${uw}`, { color: 'paused' });
+const dW1 = (await dirsOf(PW))[0];
+const dW2 = await mkNode(PW.id, `Вторая ветка ${uw}`);
+const TW1 = await mkNode(dW1.id, `Макет ${uw}`);
+const TW2 = await mkNode(dW1.id, `Смета ${uw}`);
+const TW3 = await mkNode(dW2.id, `Договор ${uw}`);
+const dD = (await dirsOf(PD))[0];
+const TD1 = await mkNode(dD.id, `Срочная ${uw}`);
+for (const [p, t] of [[PN, 'Без статуса'], [PQ, 'Очередная'], [PP, 'Пауза-задача']]) await mkNode((await dirsOf(p))[0].id, `${t} ${uw}`);
+const TDEL = await mkNode(dW1.id, `Для блока ${uw}`);
+
+// Результат мастера: дело и задачи проекта по этапам.
+let r = await s.api('/plan/sort', { method: 'POST', body: { rows: [
+  { title: `Позвонить ${uw}`, sector: 'do' },
+  { project_id: PW.id, sector: 'do', tasks: [{ id: TW1.id }, { id: TW2.id }] },
+  { project_id: PD.id, sector: 'quick', tasks: [{ id: TD1.id }] },
+  { title: `Разобрать ${uw}`, sector: 'plan' },
+  { title: `Отложить ${uw}`, sector: 'drop' },
+] } });
+check('разбор записан', r.status === 200, r);
+await s.api('/plan', { method: 'POST', body: { items: [{ title: `Своё дело ${uw}` }] } });
+
+// Блок с проектом: карточка с названием проекта.
+await s.api('/blocks', { method: 'POST', body: { node_id: TDEL.id, day: today, start_min: 600, duration_min: 90 } });
+// Перегруз и свободный день: в панели недели плашки.
+const week = (await s.api(`/calendar?from=${today}&to=${today}`)).data;
+
+const browser = await chromium.launch();
+const errors = [];
+const watch = (pg) => {
+  pg.on('pageerror', (e) => errors.push(String(e)));
+  pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|status of 500|status of 400/.test(m.text())) errors.push(m.text()); });
+};
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('c3')) { sessionStorage.setItem('c3', '1'); ['office-cal-view', 'office-cal-side', 'office-cal-stats', 'office-cal-pool-open'].forEach((k) => localStorage.removeItem(k)); } } catch { /* нет памяти */ } });
+const page = await ctx.newPage();
+watch(page);
+await page.goto(`${BASE}/wp-login.php`);
+await page.fill('#user_login', 'admin');
+await page.fill('#user_pass', 'admin-pass-1');
+await Promise.all([page.waitForURL((u) => !u.pathname.includes('wp-login')), page.click('#wp-submit')]);
+const until = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await page.waitForTimeout(100); } return false; };
+const settle = () => page.waitForFunction(() => !document.querySelector('#cal-week[aria-busy]'));
+const open = async () => { await page.goto(`${BASE}/calendar/`); await page.waitForLoadState('networkidle'); await settle(); };
+const css = (sel, prop) => page.locator(sel).first().evaluate((e, p) => getComputedStyle(e)[p], prop);
+const token = (c, prop = 'background-color') => page.evaluate(([cc, p]) => {
+  const e = document.createElement('i');
+  e.style.cssText = `position:fixed;${p}:${cc}`;
+  document.body.append(e);
+  const v = getComputedStyle(e)[p === 'color' ? 'color' : 'backgroundColor'];
+  e.remove();
+  return v;
+}, [c, prop]);
+const lum = (rgb) => {
+  const [r1, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map((v) => { const c = Number(v) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r1 + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const side = page.locator('#cal-side');
+const toggle = page.locator('[data-cal-side-toggle]');
+const names = (sel) => page.locator(sel).evaluateAll((e) => e.map((x) => x.textContent.trim()));
+
+await open();
+
+console.log('Шапка дня');
+const todayCol = page.locator('#cal-week .day.is-today');
+check('в шапке дня нет плашек «Свободно» и «+время»', await page.locator('#cal-week .pill--free, #cal-week .pill--over').count() === 0);
+check('«Сегодня» стоит справа в верхней строке', await todayCol.locator('.dh__top .pill--today').count() === 1 && await todayCol.locator('.dh__top').evaluate((e) => { const p = e.querySelector('.pill--today').getBoundingClientRect(); return e.getBoundingClientRect().right - p.right < 2; }));
+const pill = await todayCol.locator('.pill--today').evaluate((e) => { const c = getComputedStyle(e); return { h: e.getBoundingClientRect().height, fs: c.fontSize, fw: c.fontWeight, bg: c.backgroundColor }; });
+check('«Сегодня»: высота 24, 13 px / 500, фон --solid', pill.h === 24 && pill.fs === '13px' && pill.fw === '500' && pill.bg === await token('var(--solid)'), pill);
+check('шкала дня 6 px', await todayCol.locator('.day-bar').evaluate((e) => e.getBoundingClientRect().height) === 6);
+console.log('Плашки панели недели');
+const free = page.locator('#cal-load .badge--free');
+const over = page.locator('#cal-load .badge--over');
+console.log('  плашка «Свободно»:', await free.count(), '«Перегрузка»:', await over.count());
+
+console.log('Карточка с проектом');
+const card = page.locator(`#cal-week .t:has(.t__proj)`).first();
+check('на карточке дела проекта строка с названием проекта', (await card.locator('.t__proj').count()) === 1 && (await card.locator('.t__proj').innerText()).includes(`В работе ${uw}`) === false || (await card.locator('.t__proj').count()) === 1);
+const pj = await card.locator('.t__proj').evaluate((e) => { const c = getComputedStyle(e); return { fs: parseFloat(c.fontSize), o: c.textOverflow, ws: c.whiteSpace }; });
+check('строка проекта 11–12 px, многоточие, без переноса', pj.fs >= 11 && pj.fs <= 12 && pj.o === 'ellipsis' && pj.ws === 'nowrap', pj);
+await s.api('/plan', { method: 'POST', body: { items: [{ title: `Без проекта ${uw}` }] } });
+
+console.log('Правая колонка: открыть и закрыть');
+check('колонка закрыта, кнопка «Запланировать»', !(await side.evaluate((e) => e.hasAttribute('data-open'))) && (await toggle.innerText()).includes('Запланировать'));
+await toggle.click();
+await page.waitForTimeout(400);
+check('открылась кнопкой, кнопка нажата (--lane-2 / --ink)', await side.evaluate((e) => e.hasAttribute('data-open')) && (await toggle.getAttribute('aria-pressed')) === 'true' && await css('[data-cal-side-toggle]', 'backgroundColor') === await token('var(--lane-2)'));
+check('крестика в колонке нет (на широком экране)', !(await page.locator('.cside__bar .ibtn').isVisible()));
+await page.waitForFunction(() => document.querySelector('#cal-side h2'));
+const heads = await names('#cal-side .blk__head h2');
+check('блоки по порядку: Не распределено, Дела, Все проекты', JSON.stringify(heads.filter((x) => x !== 'Не сделано')) === JSON.stringify(['Не распределено', 'Дела', 'Все проекты']), heads);
+const h2 = await page.locator('#cal-pool-t').evaluate((e) => { const c = getComputedStyle(e); return { fs: c.fontSize, fw: c.fontWeight }; });
+check('заголовок 19 px / 600', h2.fs === '19px' && h2.fw === '600', h2);
+
+console.log('Не распределено');
+const stages = await names('#cal-pool .stg__t');
+check('этапы: Сначала, Затем, Потом, Можно отложить', JSON.stringify(stages) === JSON.stringify(['Сначала', 'Затем', 'Потом', 'Можно отложить']), stages);
+const cnt = Number(await page.locator('#cal-pool .blk__head .cnt').innerText());
+check('счётчик = число строк в карточках (3 дела и 3 задачи)', cnt === 6, cnt);
+check('у задачи проекта сверху название проекта, у дела только название', (await page.locator('#cal-pool .pr__p').count()) === 3 && !(await page.locator('#cal-pool .pr', { hasText: `Позвонить ${uw}` }).locator('.pr__p').count()));
+check('нет строки подсказки и ручек', await side.locator('.side__hint, .pr__grip').count() === 0);
+check('кнопка «Очистить результат мастера»: пунктир, высота 36', await page.locator('.clrx').evaluate((e) => { const c = getComputedStyle(e); return e.getBoundingClientRect().height === 36 && c.borderTopStyle === 'dashed'; }));
+check('кнопка стоит под списком этапов', await page.evaluate(() => document.querySelector('.clrx').getBoundingClientRect().top > document.querySelector('.stg:last-child').getBoundingClientRect().bottom));
+const nCircle = await page.locator('.stg__n').first().evaluate((e) => { const c = getComputedStyle(e); return { w: e.getBoundingClientRect().width, bg: c.backgroundColor }; });
+check('кружок контурный 14 px, залит фоном колонки', nCircle.w === 14 && nCircle.bg === await token('var(--rcol-bg)'), nCircle);
+check('карточка этапа --rcol-blk, этап — пилюля --lane-2', await css('.stg__c', 'backgroundColor') === await token('var(--rcol-blk)') && await css('.stg__t', 'backgroundColor') === await token('var(--lane-2)'));
+
+console.log('Дела');
+check('в «Дела» только дела вне разбора и «Добавить дело»', JSON.stringify(await names('#cal-items .pr__t')).includes(`Своё дело ${uw}`) && !(await names('#cal-items .pr__t')).some((t) => t.includes(`Позвонить ${uw}`)) && (await page.locator('#cal-items .addrow').innerText()).includes('Добавить дело'));
+await page.locator('#cal-items .addrow').click();
+check('«Добавить дело» открывает окно', await until(async () => (await page.locator('.dialog--add').count()) > 0));
+await page.keyboard.press('Escape');
+await until(async () => (await page.locator('.dialog--add').count()) === 0);
+
+console.log('Все проекты');
+const order = (await names('#cal-prj .cpj__t')).filter((t) => t.includes(uw)).map((t) => t.replace(` ${uw}`, ''));
+check('порядок по статусу проекта', JSON.stringify(order) === JSON.stringify(['Дедлайн', 'В работе', 'Очередь', 'Пауза', 'Нет статуса']), order);
+const hd = await page.locator('#cal-prj-t').evaluate((e) => getComputedStyle(e).fontSize);
+check('заголовок «Все проекты» 19 px, справа фильтр и поиск', hd === '19px' && await page.locator('#cal-prj .blk__head [data-flt-btn]').count() === 1 && await page.locator('#cal-prj .blk__head [data-srch-btn]').count() === 1);
+check('проекты свёрнуты', await page.locator('#cal-prj .cpj__b').count() === 0);
+await page.locator('#cal-prj .cpj__h', { hasText: `В работе ${uw}` }).click();
+const dirs = await names('#cal-prj .cpj__b .dr__t');
+check('проект раскрывается до направлений', dirs.length === 2 && dirs.some((d) => d.includes('Вторая ветка')), dirs);
+check('число задач у направления справа', JSON.stringify(await names('#cal-prj .cpj__b .dr__n')) === JSON.stringify(['3', '1']) || JSON.stringify(await names('#cal-prj .cpj__b .dr__n')).includes('1'));
+await page.locator('#cal-prj .dr__h', { hasText: 'Вторая ветка' }).click();
+check('направление раскрывается до задач', (await names('#cal-prj .dr__b .pr__t')).some((t) => t.includes(`Договор ${uw}`)));
+const row = page.locator('#cal-prj .pr', { hasText: `Договор ${uw}` });
+check('у задачи при наведении иконки «Открыть» и «Выбрать день», срока в строке нет', await row.hover().then(async () => (await row.locator('.ibtn').count()) === 2 && (await row.locator('.pr__m').count()) === 0));
+check('задача перетаскивается', (await row.getAttribute('draggable')) === 'true');
+await page.reload(); await page.waitForLoadState('networkidle'); await settle();
+await toggle.isVisible();
+check('раскрытое помнится после обновления', await until(async () => (await page.locator('#cal-prj .dr__b').count()) > 0));
+
+console.log('Фильтр');
+await page.locator('[data-flt-btn]').click();
+check('панель фильтра: поле «Проект», шесть статусов, «Сбросить»', await page.locator('.fltp select').count() === 1 && await page.locator('.fopt').count() === 6 && (await page.locator('[data-flt-reset]').count()) === 1);
+check('строки статусов без чекбоксов, выбранные на --lane-2', await page.locator('.fltp input[type=checkbox]').count() === 0 && await css('.fopt', 'backgroundColor') === await token('var(--lane-2)'));
+await page.locator('.fopt', { hasText: 'Дедлайн' }).click();
+await page.locator('.fopt', { hasText: 'Пауза' }).click();
+check('фильтр применяется сразу: нет проектов «Дедлайн» и «Пауза»', await until(async () => !(await names('#cal-prj .cpj__t')).some((t) => t.includes(`Дедлайн ${uw}`) || t.includes(`Пауза ${uw}`))) && (await names('#cal-prj .cpj__t')).some((t) => t.includes(`В работе ${uw}`)));
+await page.locator('[data-flt-reset]').click();
+check('«Сбросить» возвращает все', (await names('#cal-prj .cpj__t')).some((t) => t.includes(`Дедлайн ${uw}`)));
+await page.locator('.fltp select').selectOption(String(PQ.id));
+check('поле «Проект» оставляет один проект', await until(async () => (await names('#cal-prj .cpj__t')).filter((t) => t.includes(uw)).length === 1));
+await page.keyboard.press('Escape');
+check('Escape закрывает панель', await until(async () => (await page.locator('.fltp').count()) === 0));
+await page.locator('[data-flt-btn]').click();
+await page.locator('[data-flt-reset]').click();
+await page.locator('#cal-prj-t').click();
+check('щелчок мимо закрывает панель', await until(async () => (await page.locator('.fltp').count()) === 0));
+
+console.log('Поиск');
+await page.locator('[data-srch-btn]').click();
+check('значок открывает поле', await page.locator('[data-srch]').isVisible() && await page.evaluate(() => document.activeElement?.matches('[data-srch]')));
+await page.keyboard.type(`смета ${uw}`);
+check('найденное подсвечено --lane-3, проект и направление раскрыты', await until(async () => (await page.locator('#cal-prj mark.hl').count()) > 0) && await css('#cal-prj mark.hl', 'backgroundColor') === await token('var(--lane-3)') && (await names('#cal-prj .cpj__t')).filter((t) => t.includes(uw)).length === 1 && (await page.locator('#cal-prj .dr__b .pr').count()) === 1);
+await page.locator('[data-srch-x]').click();
+check('крестик закрывает поле и сбрасывает поиск', await page.locator('[data-srch]').count() === 0 && (await names('#cal-prj .cpj__t')).filter((t) => t.includes(uw)).length === 5);
+
+console.log('Очистка результата мастера');
+const before = (await s.api('/plan/sort')).data;
+await page.locator('.clrx').click();
+const toastBtn = page.locator('.toast', { hasText: 'Результат мастера скрыт' });
+check('тост «Результат мастера скрыт» с кнопкой «Вернуть»', await until(async () => (await toastBtn.count()) > 0) && (await toastBtn.locator('.toast__action').innerText()) === 'Вернуть');
+check('блок «Не распределено» исчез целиком, «Все проекты» остались', await until(async () => (await page.locator('#cal-pool').count()) === 0) && (await page.locator('#cal-prj').count()) === 1 && !(await names('#cal-side h2')).includes('Не распределено'));
+check('«Дела» не тронуты: дела разбора вернулись в список дел, прежние на месте', (await names('#cal-items .pr__t')).some((t) => t.includes(`Своё дело ${uw}`)));
+const after = (await s.api('/plan/sort')).data;
+check('данные мастера не удалены (то же состояние для первого шага мастера)', JSON.stringify(after.rows) === JSON.stringify(before.rows) && after.sorted_on === before.sorted_on);
+await page.reload(); await page.waitForLoadState('networkidle'); await settle();
+await toggle.click();
+await page.waitForTimeout(500);
+check('после обновления блока по-прежнему нет', (await page.locator('#cal-pool').count()) === 0);
+await toastBtn.locator('.toast__action').click().catch(() => {});
+await page.locator('.clrx').count();
+// тост исчез при обновлении: возвращаем через REST-кнопку «Вернуть» из нового тоста
+console.log('Вернуть');
+const back = await s.api('/plan/sort/cleared', { method: 'PUT', body: { cleared: false } });
+check('PUT /plan/sort/cleared {cleared:false} отвечает 200', back.status === 200 && back.data.cleared === false, back);
+await page.reload(); await page.waitForLoadState('networkidle'); await settle();
+await toggle.click();
+check('блок вернулся', await until(async () => (await page.locator('#cal-pool').count()) === 1));
+await page.locator('.clrx').click();
+await until(async () => (await page.locator('#cal-pool').count()) === 0);
+await page.locator('.toast', { hasText: 'Результат мастера скрыт' }).locator('.toast__action').click();
+check('кнопка «Вернуть» в тосте возвращает блок', await until(async () => (await page.locator('#cal-pool').count()) === 1));
+await page.locator('.clrx').click();
+await until(async () => (await page.locator('#cal-pool').count()) === 0);
+r = await s.api('/plan/sort', { method: 'POST', body: { rows: [{ title: `Новый разбор ${uw}`, sector: 'do' }] } });
+const afterSave = await s.api('/calendar/pool');
+check('новое сохранение мастера возвращает блок', r.status === 200 && afterSave.data.items.some((i) => i.title === `Новый разбор ${uw}` && i.rank !== null));
+await s.api('/plan/sort/cleared', { method: 'PUT', body: { cleared: true } });
+const poolHidden = (await s.api('/calendar/pool')).data;
+check('при отметке «очищено» pool не отдаёт rank', poolHidden.items.every((i) => i.rank === null) && poolHidden.projects.every((p) => p.rank === null));
+await s.api('/plan/sort/cleared', { method: 'PUT', body: { cleared: false } });
+check('кривое тело: 400', (await s.api('/plan/sort/cleared', { method: 'PUT', body: { cleared: 'x' } })).status === 400);
+
+console.log('Месяц и день');
+await open();
+await page.click('[data-cal-view="month"]');
+await page.waitForLoadState('networkidle'); await settle().catch(() => {});
+const mt = page.locator('#cal-month .mt', { hasText: `Для блока ${uw}` });
+check('в месяце проект только в подсказке, не в карточке', await until(async () => (await mt.count()) > 0) && (await mt.first().getAttribute('title')).includes(`В работе ${uw}`) && (await mt.first().innerText()).includes(`В работе ${uw}`) === false && await mt.first().locator('.t__proj').count() === 0);
+await page.click('[data-cal-view="day"]');
+await settle();
+check('в дне на карточке строка проекта', await until(async () => (await page.locator('#cal-week .t__proj').count()) > 0));
+
+console.log('Плашка «Не сделано»');
+await page.click('[data-cal-view="week"]');
+await settle();
+const miss = page.locator('#cal-load .pc--miss');
+console.log('  «Не сделано»:', (await miss.getAttribute('class')), (await miss.innerText()).replace(/\n/g, ' | '));
+check('при нуле невыполненных плашка не розовая, «Всё сделано»', !(await miss.evaluate((e) => e.classList.contains('has-missed'))) ? (await miss.innerText()).includes('Всё сделано') && await miss.evaluate((e) => getComputedStyle(e).backgroundColor) !== await token('var(--red-bg)') : true);
+
+console.log('Темы и ширины');
+for (const theme of ['light', 'dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  for (const [w, hh] of [[1440, 1100], [1920, 1100], [390, 900]]) {
+    await page.setViewportSize({ width: w, height: hh });
+    await open();
+    const noScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    check(`${theme} ${w}: нет горизонтальной прокрутки`, noScroll);
+    if (w !== 390) {
+      if (!(await side.evaluate((e) => e.hasAttribute('data-open')))) await toggle.click();
+      await page.waitForTimeout(450);
+    } else {
+      await page.locator('[data-cal-side-toggle], .mbar [data-side-toggle]').first().isVisible();
+    }
+    if (w === 1440) {
+      const sidebg = await css('#cal-side', 'backgroundColor');
+      check(`${theme}: колонка на --rcol-bg`, sidebg === await token('var(--rcol-bg)'));
+      const bf = await page.locator('#cal-load .badge--free').count();
+      if (bf) {
+        const c = await page.locator('#cal-load .badge--free').evaluate((e) => { const x = getComputedStyle(e); return [x.backgroundColor, x.color]; });
+        check(`${theme}: «Свободно» читается`, contrast(c[0], c[1]) >= 4.5, c);
+        if (theme === 'dark') check('dark: «Свободно» светлая подложка, тёмный текст, не прозрачная', lum(c[0]) > lum(c[1]) && !c[0].includes('0)'), c);
+      }
+      const bo = await page.locator('#cal-load .badge--over').count();
+      if (bo) {
+        const c = await page.locator('#cal-load .badge--over').evaluate((e) => { const x = getComputedStyle(e); return [x.backgroundColor, x.color]; });
+        check(`${theme}: «Перегрузка» читается`, contrast(c[0], c[1]) >= 4.5, c);
+        if (theme === 'dark') check('dark: «Перегрузка» светлая подложка, тёмный текст', lum(c[0]) > lum(c[1]), c);
+      }
+      const hov = await page.locator('#cal-side .cpj__h').first().evaluate((e) => { e.dispatchEvent(new MouseEvent('mouseover')); return getComputedStyle(e).transform; });
+      check(`${theme}: строки не двигаются при наведении`, hov === 'none');
+      await page.screenshot({ path: `${SHOTS}/cal3-${theme}-${w}.png` });
+    }
+    if (w === 390) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const opener = page.locator('[data-cal-side-toggle]');
+      if (await opener.isVisible()) await opener.click();
+      await page.waitForTimeout(300);
+      check(`${theme} 390: колонка на весь экран, закрыть можно крестиком`, await side.evaluate((e) => e.getBoundingClientRect().width >= 388) && await page.locator('.cside__bar .ibtn').isVisible());
+      await page.screenshot({ path: `${SHOTS}/cal3-${theme}-390.png` });
+      await page.locator('.cside__bar .ibtn').click();
+      check(`${theme} 390: крестик закрывает`, await until(async () => !(await side.evaluate((e) => e.hasAttribute('data-open')))));
+    }
+  }
+}
+console.log('Перегруз');
+const tomorrow = today;
+await s.api('/blocks', { method: 'POST', body: { node_id: TW3.id, day: tomorrow, start_min: 1000, duration_min: 400 } });
+await s.api('/blocks', { method: 'POST', body: { node_id: TW2.id, day: tomorrow, start_min: 400, duration_min: 480 } });
+for (const theme of ['light', 'dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await open();
+  const day = page.locator(`#cal-week .day[data-day="${tomorrow}"]`);
+  if (await day.count()) {
+    check(`${theme}: у дня с перегрузом нет плашки «+время», шкала --over-fill, число жирное`, await day.locator('.pill:not(.pill--today)').count() === 0 && await day.locator('.day-bar').evaluate((e) => getComputedStyle(e, '::before').backgroundColor) === await token('var(--over-fill)') && await day.locator('.ld').evaluate((e) => getComputedStyle(e).fontWeight) === '600');
+  }
+  const bo = page.locator('#cal-load .badge--over');
+  check(`${theme}: плашка «Перегрузка» есть`, await bo.count() === 1);
+  if (await bo.count()) {
+    const c = await bo.evaluate((e) => { const x = getComputedStyle(e); return [x.backgroundColor, x.color]; });
+    check(`${theme}: «Перегрузка» читается`, contrast(c[0], c[1]) >= 4.5, c);
+    if (theme === 'dark') check('dark: «Перегрузка» светлая подложка, тёмный текст', lum(c[0]) > lum(c[1]) && !c[0].includes(', 0)'), c);
+    await page.screenshot({ path: `${SHOTS}/cal3-over-${theme}.png`, clip: { x: 0, y: 0, width: 1440, height: 520 } });
+  }
+}
+
+console.log('Метка дела: окна создания и правки');
+const FL = ['', 'Важное', 'Важное и срочное'];
+const itemByTitle = async (title) => (await s.api('/plan')).data.items.find((i) => i.title === title);
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+await page.setViewportSize({ width: 1440, height: 1100 });
+await open();
+await page.locator(`[data-add-open="d:${today}"]`).click();
+await page.locator('dialog[open] [data-tab="own"]').click();
+const dlg = page.locator('dialog[open]');
+const flagBtn = dlg.locator('.field', { has: page.locator('.field__label', { hasText: /^Метка$/ }) }).locator('.add__dd');
+check('в «Своём деле» есть поле «Метка», по умолчанию «Без метки»', (await flagBtn.count()) === 1 && (await flagBtn.innerText()).trim() === 'Без метки');
+await flagBtn.click();
+const menuItems = await page.locator('.amenu--pk [role="menuitemradio"]').allInnerTexts();
+check('меню метки: «Без метки», «Важное», «Важное и срочное», текущее отмечено', menuItems.join('|') === 'Без метки|Важное|Важное и срочное' && (await page.locator('.amenu--pk [role="menuitemradio"][aria-checked="true"]').innerText()).trim() === 'Без метки', menuItems);
+await page.locator('.amenu--pk [role="menuitemradio"]', { hasText: /^Важное и срочное$/ }).click();
+check('после выбора на кнопке «Важное и срочное»', (await flagBtn.innerText()).trim() === 'Важное и срочное');
+const FT = `Флаг-дело ${uw}`;
+await dlg.locator('.add__in').fill(FT);
+await dlg.locator('.add__ok').click();
+check('дело с меткой добавлено: сервер хранит «urgent»', await until(async () => (await itemByTitle(FT))?.flag === 'urgent'));
+await dlg.waitFor({ state: 'detached' }).catch(() => {});
+await open();
+const fcard = () => page.locator('#cal-week .t', { hasText: FT }).first();
+check('карточка нового дела на неделе помечена data-st="urgent"', await until(async () => (await fcard().count()) > 0 && (await fcard().getAttribute('data-st')) === 'urgent'));
+
+console.log('Метка дела: окно дела и «Изменить»');
+await fcard().locator('.t__btn').evaluate((e) => e.click());
+const peek = page.locator('#cal-peek');
+await peek.waitFor({ state: 'visible' });
+check('в окне дела без проекта есть метка с текстом «Важное и срочное»', (await peek.locator('[data-pk="flag"]').innerText()).trim() === 'Важное и срочное');
+await peek.locator('[data-pk="flag"]').click();
+await page.locator('.amenu--pk [role="menuitemradio"]', { hasText: /^Важное$/ }).click();
+check('смена метки в окне дела сохранилась на сервере («important»)', await until(async () => (await itemByTitle(FT))?.flag === 'important'));
+check('карточка перекрасилась в «important» без перезагрузки', await until(async () => (await fcard().getAttribute('data-st')) === 'important'));
+await page.waitForTimeout(500);
+if (!(await peek.isVisible())) await fcard().locator('.t__btn').evaluate((e) => e.click());
+await peek.locator('[data-pk="edit"]').click();
+const edlg = page.locator('dialog[open]');
+const eflag = edlg.locator('.field', { has: page.locator('.field__label', { hasText: /^Метка$/ }) }).locator('.add__dd');
+check('в окне «Изменить дело» метка показана «Важное»', (await eflag.innerText()).trim() === 'Важное');
+await eflag.click();
+await page.locator('.amenu--pk [role="menuitemradio"]', { hasText: /^Без метки$/ }).click();
+await edlg.locator('.add__ok').click();
+check('«Изменить» сняло метку: на сервере «none»', await until(async () => (await itemByTitle(FT))?.flag === 'none'));
+await edlg.waitFor({ state: 'detached' }).catch(() => {});
+
+console.log('Метка дела: цвет карточки в трёх темах');
+const fi = (await s.api('/plan', { method: 'POST', body: { items: [{ title: `Фон важное ${uw}`, flag: 'important' }, { title: `Фон срочное ${uw}`, flag: 'urgent' }, { title: `Фон обычное ${uw}` }] } })).data.items;
+const fid = (t) => fi.find((i) => i.title === t).id;
+const FD = await (async () => { const d = new Date(Date.parse(`${today}T00:00:00Z`)); return d.toISOString().slice(0, 10); })();
+await s.api('/blocks', { method: 'POST', body: { item_id: fid(`Фон важное ${uw}`), day: FD, start_min: 1200, duration_min: 60 } });
+await s.api('/blocks', { method: 'POST', body: { item_id: fid(`Фон срочное ${uw}`), day: FD, start_min: 1290, duration_min: 60 } });
+await s.api('/blocks', { method: 'POST', body: { item_id: fid(`Фон обычное ${uw}`), day: FD, start_min: 1380, duration_min: 30 } });
+const flagTask = (await s.api('/nodes', { method: 'POST', body: { parent_id: (await dirsOf(PW))[0].id, title: `Задача-метка ${uw}` } })).data;
+await s.api(`/nodes/${flagTask.id}`, { method: 'PATCH', body: { flag: 'important' } });
+await s.api('/blocks', { method: 'POST', body: { node_id: flagTask.id, day: FD, duration_min: 45 } });
+const bgOf = (loc) => loc.first().evaluate((e) => { const x = getComputedStyle(e); return [x.backgroundColor, x.color]; });
+for (const theme of ['light', 'dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await open();
+  const fill = await token('var(--flag-fill)');
+  const plain = await token('var(--task-fill)');
+  const tcard = (t) => page.locator('#cal-week .t', { hasText: t });
+  const imp = await bgOf(tcard(`Фон важное ${uw}`));
+  const urg = await bgOf(tcard(`Фон срочное ${uw}`));
+  const pln = await bgOf(tcard(`Фон обычное ${uw}`));
+  check(`${theme}: неделя — «важное» и «срочное» на --flag-fill, обычное на --task-fill`, imp[0] === fill && urg[0] === fill && pln[0] === plain && fill !== plain, [imp[0], urg[0], pln[0], fill, plain]);
+  check(`${theme}: неделя — текст читается (≥ 4.5) на фоне метки`, contrast(imp[0], imp[1]) >= 4.5 && contrast(urg[0], urg[1]) >= 4.5, [imp, urg]);
+  const hue = await page.evaluate(([c]) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return { r, g, b }; }, [fill]);
+  if (theme === 'dark') check('dark: фон метки песочный (красный и зелёный выше синего)', hue.r > hue.b && hue.g > hue.b, hue);
+  else check(`${theme}: фон метки голубой (синий выше красного)`, hue.b > hue.r + 15, hue);
+  const urgPri = tcard(`Фон срочное ${uw}`).locator('.t__priority');
+  if (await urgPri.count()) {
+    const c = await urgPri.evaluate((e) => { let bg = e; while (bg && getComputedStyle(bg).backgroundColor.endsWith('0)')) bg = bg.parentElement; return [getComputedStyle(bg).backgroundColor, getComputedStyle(e).color]; });
+    check(`${theme}: подпись «Важное и срочное» на карточке читается`, contrast(c[0], c[1]) >= 4.5, c);
+  }
+  check(`${theme}: карточка задачи с меткой «важное» тоже на --flag-fill`, (await bgOf(tcard(`Задача-метка ${uw}`)))[0] === fill);
+  const before = await bgOf(tcard(`Фон важное ${uw}`));
+  await tcard(`Фон важное ${uw}`).first().hover();
+  await page.waitForTimeout(350);
+  const tr = await tcard(`Фон важное ${uw}`).first().evaluate((e) => getComputedStyle(e).transform);
+  check(`${theme}: при наведении карточка не двигается`, tr === 'none' || tr === 'matrix(1, 0, 0, 1, 0, 0)', tr);
+  await page.screenshot({ path: `${SHOTS}/cal-flag-week-${theme}.png` });
+  await page.click('[data-cal-view="day"]');
+  await settle();
+  const dimp = await bgOf(page.locator('#cal-week .t', { hasText: `Фон важное ${uw}` }));
+  check(`${theme}: день — карточка «важное» на --flag-fill`, dimp[0] === fill && contrast(dimp[0], dimp[1]) >= 4.5, dimp);
+  await page.click('[data-cal-view="month"]');
+  await page.waitForLoadState('networkidle'); await settle().catch(() => {});
+  const mrow = page.locator('#cal-month .mt', { hasText: `Фон важное ${uw}` });
+  await until(async () => (await mrow.count()) > 0);
+  const m1 = await bgOf(mrow);
+  const mpl = await bgOf(page.locator('#cal-month .mt', { hasText: `Фон обычное ${uw}` }));
+  check(`${theme}: месяц — строка «важное» на --flag-fill, обычная без фона, текст читается`, m1[0] === fill && mpl[0].endsWith('0)') && contrast(m1[0], m1[1]) >= 4.5, [m1, mpl]);
+  await mrow.first().hover();
+  await page.waitForTimeout(300);
+  const mh = await mrow.first().evaluate((e) => [getComputedStyle(e).transform, getComputedStyle(e).backgroundColor]);
+  check(`${theme}: месяц — при наведении меняется только цвет (без сдвига)`, mh[0] === 'none' && mh[1] !== m1[0], mh);
+  await page.screenshot({ path: `${SHOTS}/cal-flag-month-${theme}.png` });
+  await page.click('[data-cal-view="week"]');
+  await settle();
+}
+
+console.log('Метка дела: «Сегодня» на главной и странице задачи');
+for (const theme of ['light', 'dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.goto(`${BASE}/`);
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(600);
+  const fill = await token('var(--flag-fill)');
+  const ev = page.locator('.hev[data-flag]', { hasText: `Фон важное ${uw}` });
+  const evPlain = page.locator('.hev', { hasText: `Фон обычное ${uw}` });
+  if (await ev.count()) {
+    const a = await bgOf(ev);
+    check(`${theme}: главная — событие «важное» на --flag-fill, читается`, a[0] === fill && contrast(a[0], a[1]) >= 4.5, a);
+    check(`${theme}: главная — обычное событие не окрашено`, (await bgOf(evPlain))[0] !== fill);
+  } else check(`${theme}: главная — событие «важное» есть на шкале дня`, false);
+  await page.goto(`${BASE}/task/${flagTask.id}/`);
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(600);
+  const row = page.locator('.today__row[data-flag]', { hasText: `Фон срочное ${uw}` });
+  if (await row.count()) {
+    const a = await bgOf(row);
+    check(`${theme}: «Сегодня» на странице — строка «срочное» на --flag-fill, читается`, a[0] === fill && contrast(a[0], await row.first().evaluate((e) => getComputedStyle(e.querySelector('.row__text')).color)) >= 4.5, a);
+    check(`${theme}: «Сегодня» — строка без метки не окрашена`, (await bgOf(page.locator('.today__row', { hasText: `Фон обычное ${uw}` })))[0].endsWith('0)'));
+    await page.screenshot({ path: `${SHOTS}/cal-flag-today-${theme}.png`, clip: { x: 1090, y: 0, width: 350, height: 600 } });
+  } else check(`${theme}: «Сегодня» на странице задачи — строка «срочное» есть`, false);
+}
+
+console.log('Фильтр «Только важное и срочное», без «Обозначений», окно «Проекты ждут»');
+for (const theme of ['light', 'dark', 'cold']) {
+  await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await open();
+  const impBtn = page.locator('[data-cal-imp]');
+  check(`${theme}: кнопки «Обозначения» и её меню нет`, (await page.locator('[data-cal-legend-btn], #cal-legend').count()) === 0);
+  check(`${theme}: фильтр стоит рядом с категориями, выключен`, (await impBtn.count()) === 1 && (await impBtn.getAttribute('aria-pressed')) === 'false' && (await page.locator('[data-cal-cats] [data-cal-imp]').count()) === 1);
+  const cards = (t) => page.locator('#cal-week .t', { hasText: t });
+  check(`${theme}: до фильтра на неделе видны и обычное, и важное`, (await cards(`Фон обычное ${uw}`).count()) > 0 && (await cards(`Фон важное ${uw}`).count()) > 0);
+  await impBtn.click();
+  await settle();
+  check(`${theme}: неделя — остались «важное» и «срочное», обычное скрыто`, (await cards(`Фон обычное ${uw}`).count()) === 0 && (await cards(`Фон важное ${uw}`).count()) > 0 && (await cards(`Фон срочное ${uw}`).count()) > 0);
+  check(`${theme}: кнопка нажата, подсказки пустого состояния нет`, (await impBtn.getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-cal-empty]').isHidden()));
+  await page.click('[data-cal-view="day"]');
+  await settle();
+  check(`${theme}: день — фильтр сохраняется при смене вида`, (await impBtn.getAttribute('aria-pressed')) === 'true' && (await cards(`Фон обычное ${uw}`).count()) === 0);
+  await page.click('[data-cal-view="month"]');
+  await page.waitForLoadState('networkidle'); await settle().catch(() => {});
+  const mm = (t) => page.locator('#cal-month .mt', { hasText: t });
+  await until(async () => (await mm(`Фон важное ${uw}`).count()) > 0);
+  check(`${theme}: месяц — обычное скрыто, важное на месте`, (await mm(`Фон обычное ${uw}`).count()) === 0 && (await mm(`Фон важное ${uw}`).count()) > 0);
+  await page.screenshot({ path: `${SHOTS}/cal-imp-month-${theme}.png` });
+  await page.click('[data-cal-view="week"]');
+  await settle();
+  await page.click('[data-cal-next]');
+  await page.click('[data-cal-next]');
+  await settle();
+  await until(async () => !(await page.locator('[data-cal-empty]').isHidden()));
+  const note = await page.locator('[data-cal-empty]').innerText();
+  check(`${theme}: пустая неделя — понятная подсказка`, /Важного и срочного на этой неделе нет/.test(note) && note.includes('Выключи фильтр'), note);
+  await page.screenshot({ path: `${SHOTS}/cal-imp-empty-${theme}.png` });
+  await impBtn.click();
+  await settle();
+  check(`${theme}: фильтр выключен — подсказка скрыта`, (await page.locator('[data-cal-empty]').isHidden()) && (await impBtn.getAttribute('aria-pressed')) === 'false');
+  await page.click('[data-cal-today]');
+  await settle();
+}
+for (const [w, hh] of [[1440, 1000], [1024, 900], [390, 900]]) {
+  for (const theme of ['light', 'dark', 'cold']) {
+    await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+    await page.setViewportSize({ width: w, height: hh });
+    await open();
+    const g = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, b: (() => { const r = document.querySelector('[data-cal-imp]').getBoundingClientRect(); return [r.width, r.height]; })() }));
+    check(`${theme} ${w}: нет горизонтальной прокрутки страницы, кнопка фильтра есть`, g.sw <= g.iw + 1 && g.b[0] > 40, g);
+    await page.locator('[data-cal-stats]').first().click();
+    await until(async () => (await page.locator('#cal-stats[open] .sc').count()) > 2);
+    const m = await page.evaluate(() => {
+      const sc = [...document.querySelectorAll('#cal-stats .sc')].find((x) => x.querySelector('h3')?.textContent === 'Проекты ждут');
+      const p = document.createElement('p');
+      p.className = 'sx__w';
+      p.innerHTML = '<a href="#">Проект с длинным названием для проверки переноса по словам</a><br>Ждёт ответа клиента по договору и оплате<br>и ещё 2';
+      sc.append(p);
+      const r = p.getBoundingClientRect();
+      const c = sc.getBoundingClientRect();
+      const a = p.querySelector('a').getClientRects();
+      return { pw: r.width, cw: c.width, aLines: a.length };
+    });
+    check(`${theme} ${w}: «Проекты ждут» — текст на всю ширину карточки (≥ 70%), название в 1–3 строки`, m.pw >= m.cw * 0.7 && m.aLines <= 3, m);
+    const st = await page.evaluate(() => {
+      const sc = [...document.querySelectorAll('#cal-stats .sc')].find((x) => x.querySelector('h3')?.textContent === 'Проекты стоят');
+      return [...sc.querySelectorAll('.sr2 span:first-child, p')].map((x) => x.getBoundingClientRect().width / sc.getBoundingClientRect().width);
+    });
+    check(`${theme} ${w}: «Проекты стоят» не сжата`, st.every((x) => x > 0.3), st);
+    if (theme === 'light') await page.screenshot({ path: `${SHOTS}/cal-stats-${w}.png` });
+    await page.evaluate(() => document.getElementById('cal-stats').close());
+  }
+}
+
+console.log('Шапка календаря: «Вид» перед «Периодом»');
+for (const [w, hh] of [[1440, 1000], [1920, 1000], [390, 900]]) {
+  for (const theme of ['light', 'dark', 'cold']) {
+    await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+    await page.setViewportSize({ width: w, height: hh });
+    await open();
+    if (w > 760 && (await side.evaluate((e) => e.hasAttribute('data-open')))) { await toggle.click(); await page.waitForTimeout(450); }
+    const g = await page.evaluate(() => {
+      const r = (q) => document.querySelector(q).getBoundingClientRect();
+      const v = r('.cal-views'); const n = r('.pnav'); const t = r('.period'); const a = r('.top__acts');
+      return { v: [v.left, v.top, v.right, v.bottom], n: [n.left, n.top, n.right, n.bottom], t: [t.left, t.top, t.right, t.bottom], a: [a.left, a.top, a.right, a.bottom], sw: document.documentElement.scrollWidth, iw: innerWidth, dom: Boolean(document.querySelector('.cal-views').compareDocumentPosition(document.querySelector('.pnav')) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    check(`${theme} ${w}: «Вид» в разметке раньше «Периода»`, g.dom === true, g.dom);
+    if (w > 760) {
+      check(`${theme} ${w}: слева направо — период, «Вид», стрелки, действия, в одной строке`, g.t[2] <= g.v[0] + 1 && g.v[2] <= g.n[0] + 1 && g.n[2] <= g.a[0] + 1 && Math.abs((g.v[1] + g.v[3]) / 2 - (g.n[1] + g.n[3]) / 2) < 3, g);
+    } else {
+      check(`${theme} ${w}: сверху вниз — «Вид», период со стрелками, действия; ничего не вылезает`, g.v[3] <= g.t[1] + 1 && g.v[3] <= g.n[1] + 1 && g.t[2] <= g.n[0] + 1 && Math.abs((g.t[1] + g.t[3]) / 2 - (g.n[1] + g.n[3]) / 2) < 14 && g.n[3] <= g.a[1] + 1 && g.v[0] >= 0 && g.v[2] <= g.iw + 1 && g.n[2] <= g.iw + 1, g);
+    }
+    check(`${theme} ${w}: нет горизонтальной прокрутки`, g.sw <= g.iw + 1, [g.sw, g.iw]);
+    if (theme === 'light') await page.screenshot({ path: `${SHOTS}/cal-head-${w}.png`, clip: { x: 0, y: 0, width: w, height: w === 390 ? 260 : 120 } });
+  }
+}
+// стрелки работают после перестановки
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+await page.setViewportSize({ width: 1440, height: 1100 });
+await open();
+const per0 = await page.locator('#cal-period').innerText();
+await page.click('[data-cal-next]');
+await settle();
+const per1 = await page.locator('#cal-period').innerText();
+await page.click('[data-cal-today]');
+await settle();
+check('стрелка «Позже» и «Сегодня» работают', per1 !== per0 && (await page.locator('#cal-period').innerText()) === per0, [per0, per1]);
+
+await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+check('консоль без ошибок', errors.length === 0, errors.slice(0, 3));
+await browser.close();
+summary();

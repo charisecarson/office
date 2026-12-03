@@ -18,7 +18,8 @@ final class Projects {
 
 	public const TITLE_MAX         = 255;
 	public const DEFAULT_DIRECTION = 'Общее';
-	public const STATUSES          = array( 'none', 'in_progress', 'paused', 'done' );
+	public const STATUSES          = array( 'deadline', 'in_progress', 'queued', 'paused', 'none', 'done' );
+	public const ACTIVE            = array( 'in_progress', 'deadline' );
 
 	/**
 	 * Активные проекты, доступные пользователю: по порядку групп, внутри — ручной порядок (DECISIONS № 385).
@@ -45,7 +46,7 @@ final class Projects {
 			$args[]  = $user_id;
 		}
 
-		$sql = "SELECT p.id, p.title, p.group_id, p.flag, p.color, p.category_id, p.due_on, p.calendar_off, p.activity_at, p.created_at
+		$sql = "SELECT p.id, p.title, p.group_id, p.flag, p.color, p.category_id, p.type_id, p.due_on, p.calendar_off, p.show_materials, p.show_payments, p.show_fact, p.show_links, p.show_checklist, p.show_talk, p.show_files, p.activity_at, p.created_at
 			FROM $nodes p
 			LEFT JOIN $groups g ON g.id = p.group_id
 			WHERE " . implode( ' AND ', $where ) . '
@@ -80,7 +81,7 @@ final class Projects {
 		$nodes = Schema::table( 'nodes' );
 		$row   = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, title, group_id, flag, color, category_id, due_on, calendar_off, activity_at, created_at, is_archived FROM $nodes WHERE id = %d AND depth = 0",
+				"SELECT id, title, group_id, flag, color, category_id, type_id, due_on, calendar_off, show_materials, show_payments, show_fact, show_links, show_checklist, show_talk, show_files, activity_at, created_at, is_archived FROM $nodes WHERE id = %d AND depth = 0",
 				$id
 			),
 			ARRAY_A
@@ -157,8 +158,9 @@ final class Projects {
 				'parent_id'  => $id,
 				'depth'      => 1,
 				'title'      => self::DEFAULT_DIRECTION,
+				'dir_col'    => 0,
 			),
-			array_merge( $formats, array( '%d', '%d', '%d', '%s' ) )
+			array_merge( $formats, array( '%d', '%d', '%d', '%s', '%d' ) )
 		);
 
 		if ( ! $ok ) {
@@ -237,6 +239,90 @@ final class Projects {
 	}
 
 	/**
+	 * Блоки правой колонки, которые показываются в проекте (ТЗ, 3.1): столбец → ключ ответа.
+	 */
+	public const BLOCKS = array(
+		'materials' => 'show_materials',
+		'payments'  => 'show_payments',
+		'fact'      => 'show_fact',
+		'links'     => 'show_links',
+		'checklist' => 'show_checklist',
+	);
+
+	/**
+	 * Вкладки и разделы проекта, которые включаются в настройках и по умолчанию выключены (шаг К1, DECISIONS № 882):
+	 * ключ → столбец. talk — обсуждения задач проекта, files — вкладка «Файлы» проекта.
+	 */
+	public const TABS = array(
+		'talk'  => 'show_talk',
+		'files' => 'show_files',
+	);
+
+	/**
+	 * Признаки включения «Обсуждений» и «Файлов» из строки проекта.
+	 *
+	 * @param array<string,mixed> $row Строка из базы.
+	 * @return array{talk:bool,files:bool}
+	 */
+	public static function tabs( array $row ): array {
+		$out = array();
+		foreach ( self::TABS as $key => $column ) {
+			$out[ $key ] = (bool) (int) ( $row[ $column ] ?? 0 );
+		}
+		return $out;
+	}
+
+	/**
+	 * Включён ли у проекта раздел из TABS. Нет проекта или строки — выключен.
+	 *
+	 * @param int    $project_id Проект.
+	 * @param string $key        talk или files.
+	 */
+	public static function tab_on( int $project_id, string $key ): bool {
+		if ( ! isset( self::TABS[ $key ] ) || $project_id < 1 ) {
+			return false;
+		}
+		global $wpdb;
+		$nodes  = Schema::table( 'nodes' );
+		$column = self::TABS[ $key ];
+		return 1 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT $column FROM $nodes WHERE id = %d AND depth = 0", $project_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- своя таблица, имя столбца из константы.
+	}
+
+	/**
+	 * Признаки показа блоков из строки проекта.
+	 *
+	 * @param array<string,mixed> $row Строка из базы.
+	 * @return array{materials:bool,payments:bool,fact:bool,links:bool,checklist:bool}
+	 */
+	public static function blocks( array $row ): array {
+		$out = array();
+		foreach ( self::BLOCKS as $key => $column ) {
+			$out[ $key ] = (bool) (int) ( $row[ $column ] ?? ( 'checklist' === $key ? 1 : 0 ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * Схема 22: блоки правой колонки по умолчанию скрыты, но у проекта, где в блоке уже есть данные, блок остаётся на экране
+	 * (DECISIONS № 579). Данные: пункты сбора материалов и этапы оплат проекта, фокус-сессии над его задачами и подзадачами,
+	 * связи, у которых хотя бы одна сторона в проекте. Архивные строки тоже считаются: вернув их, владелица увидит блок.
+	 */
+	public static function seed_side_blocks(): void {
+		global $wpdb;
+		$nodes     = Schema::table( 'nodes' );
+		$materials = Schema::table( 'materials' );
+		$payments  = Schema::table( 'payments' );
+		$focus     = Schema::table( 'focus_sessions' );
+		$links     = Schema::table( 'links' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( "UPDATE $nodes p SET p.show_materials = 1 WHERE p.depth = 0 AND EXISTS (SELECT 1 FROM $materials m WHERE m.project_id = p.id)" );
+		$wpdb->query( "UPDATE $nodes p SET p.show_payments = 1 WHERE p.depth = 0 AND EXISTS (SELECT 1 FROM $payments m WHERE m.project_id = p.id)" );
+		$wpdb->query( "UPDATE $nodes p SET p.show_fact = 1 WHERE p.depth = 0 AND EXISTS (SELECT 1 FROM $focus f JOIN $nodes n ON n.id = f.node_id WHERE n.project_id = p.id)" );
+		$wpdb->query( "UPDATE $nodes p SET p.show_links = 1 WHERE p.depth = 0 AND EXISTS (SELECT 1 FROM $links l JOIN $nodes n ON n.id IN (l.before_id, l.after_id) WHERE n.project_id = p.id)" );
+		// phpcs:enable
+	}
+
+	/**
 	 * Адрес экрана проекта.
 	 *
 	 * @param int $id Проект.
@@ -311,6 +397,39 @@ final class Projects {
 	}
 
 	/**
+	 * Сколько задач просрочено в проектах: срок раньше сегодняшнего дня, статус не «Готово», не в архиве (подзадачи не считаются, как в task_counts).
+	 * Только для команды: клиенту срока не отдаём (№ 414).
+	 *
+	 * @param int[] $ids Проекты.
+	 * @return array<int,int> id проекта => число просроченных (проекты без просрочки не входят).
+	 */
+	public static function late_counts( array $ids ): array {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		if ( ! $ids || ! office_can_manage() ) {
+			return array();
+		}
+		global $wpdb;
+		$nodes = Schema::table( 'nodes' );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT t.project_id, COUNT(*) AS n
+				FROM $nodes t
+				JOIN $nodes d ON d.id = t.parent_id
+				WHERE t.depth = 2 AND t.is_archived = 0 AND d.is_archived = 0 AND t.due_on IS NOT NULL AND t.due_on < %s
+					AND (t.status IS NULL OR t.status <> 'done') AND t.project_id IN (" . Db::ids( $ids ) . ')
+				GROUP BY t.project_id',
+				Calendar::today()
+			),
+			ARRAY_A
+		);
+		$out   = array();
+		foreach ( $rows ? $rows : array() as $row ) {
+			$out[ (int) $row['project_id'] ] = (int) $row['n'];
+		}
+		return $out;
+	}
+
+	/**
 	 * Приводит строку к ответу API.
 	 *
 	 * @param array<string,mixed> $row    Строка проекта.
@@ -340,7 +459,40 @@ final class Projects {
 			// Календарь закрыт от клиентов целиком (№ 414, 439).
 			$out['due_on']       = empty( $row['due_on'] ) ? null : (string) $row['due_on'];
 			$out['category_id']  = null === ( $row['category_id'] ?? null ) ? null : (int) $row['category_id'];
+			$out['type_id']      = null === ( $row['type_id'] ?? null ) ? null : (int) $row['type_id'];
 			$out['calendar_off'] = (bool) (int) ( $row['calendar_off'] ?? 0 );
+			$out['blocks']       = self::blocks( $row );
+			$out['tabs']         = self::tabs( $row );
+		}
+		return $out;
+	}
+
+	/**
+	 * Число направлений (узлов глубины 1, не в архиве) у каждого проекта. Для списка проектов в окне «Добавить дело» календаря.
+	 *
+	 * @param int[] $ids Проекты.
+	 * @return array<int,int> Проект → число направлений; проекта без направлений в ответе нет.
+	 */
+	public static function direction_counts( array $ids ): array {
+		$ids = array_values( array_filter( array_map( 'intval', $ids ) ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		global $wpdb;
+		$nodes        = Schema::table( 'nodes' );
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$rows         = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT project_id, COUNT(*) AS n, MAX(title) AS title FROM $nodes WHERE depth = 1 AND is_archived = 0 AND project_id IN ($placeholders) GROUP BY project_id", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				$ids
+			),
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( $rows ? $rows : array() as $row ) {
+			// Неявное «Общее» направлением не считается (№ 719).
+			$lone                            = 1 === (int) $row['n'] && self::DEFAULT_DIRECTION === $row['title'];
+			$out[ (int) $row['project_id'] ] = $lone ? 0 : (int) $row['n'];
 		}
 		return $out;
 	}

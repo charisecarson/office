@@ -7,34 +7,46 @@ export const LIMITS = {
   notes: 500,
   cards: 200,
   items: 2000,
-  prompts: 300,
-  prompt: 100000,
   depth: 32,
   title: 255,
   item: 1000,
   note: 1000000,
   text: 2000000,
+  // Строка заголовка («## Задача: …», «### Пост: …»): название до 255 знаков, служебные скобки короткие; длиннее — не разбирается.
+  line: 10000,
 };
 
 export const DEFAULT_LIST = 'Чек-лист';
 
-export const STATUS_WORDS = { 'без статуса': 'none', 'в работе': 'in_progress', пауза: 'paused', готово: 'done' };
+export const STATUS_WORDS = { 'без статуса': 'none', 'в очереди': 'queued', 'в работе': 'in_progress', дедлайн: 'deadline', пауза: 'paused', готово: 'done' };
 export const PIN_WORD = 'закреплено';
 export const FLAG_WORDS = { важное: 'important', срочное: 'urgent', 'важное и срочное': 'urgent' };
-
-export const PROMPT_KINDS = { общий: 'common', частный: 'private', дополнительный: 'extra' };
-export const PROMPT_MARKS = { запущен: 'used', улучшен: 'improved' };
 
 export const CARD_WORDS = { данные: 'data', ссылка: 'link', контакт: 'contact', промт: 'prompt', промпт: 'prompt' };
 
 const KEYWORD = /^(Проект|Направление|Задача|Чек-лист|Заметка|Пост|Карточка|Промт|Промпт):[ \t]*(.*)$/iu;
 const WALL = /^(?:Информация|Сводная)$/iu;
-const HEADING = /^(#{1,6})[ \t]+(.*?)[ \t]*$/u;
+const HEADING = /^(#{1,6})[ \t]+(.*)$/u;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const ITEM = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/u;
-const LINK = /^(.*?)[ \t]*(?<!\\)→[ \t]*(заметка|пост)[ \t]*«(.*)»[ \t]*$/isu;
 const MARKER = /^<!--\s*office-export\s+v(\d+)\s*-->$/i;
-const EXTERNAL_IMAGE = /!\[[^\]]*\]\(\s*<?(?!\/file\/)[^)\s]/;
+// Подпись картинки ограничена: «[^\]]*» на тысячах «![» без закрытия работало квадратично.
+const EXTERNAL_IMAGE = /!\[[^\]]{0,500}\]\(\s*<?(?!\/file\/)[^)\s]/;
+
+// Хвостовые пробелы и табы срезаются вручную: ленивая регулярка с «[ \t]*$» на строке из тысяч пробелов работала квадратично.
+function trimTail(text) {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === ' ' || text[end - 1] === '\t')) end -= 1;
+  return end === text.length ? text : text.slice(0, end);
+}
+
+function heading(raw) {
+  const m = HEADING.exec(raw);
+  return m ? { level: m[1].length, text: trimTail(m[2]) } : null;
+}
+
+// HTML-таблица с объединением ячеек (так её пишет только сайт): при импорте объединение сохраняется, при выгрузке в Markdown — нет.
+const MERGED_TABLE = /<t[dh]\b[^>]{0,300}\s(?:colspan|rowspan)\s*=/i;
 
 function unescape(text) {
   return text.replace(/\\([\\[\]→])/g, '$1');
@@ -44,15 +56,17 @@ function line(text) {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-// Хвостовые скобки «[…]» заголовка; accept решает, какие из них служебные.
+// Хвостовые скобки «[…]» заголовка; accept решает, какие из них служебные. Без регулярки с ленивым «.*?»: она квадратична на пробелах.
 function takeTail(text, accept, max) {
   const groups = [];
   let rest = text.trim();
-  while (groups.length < max) {
-    const m = /^(.*?)[ \t]*(?<!\\)\[([^[\]]*)\]$/su.exec(rest);
-    if (!m || !accept(m[2].trim())) break;
-    groups.unshift(m[2].trim());
-    rest = m[1].trim();
+  while (groups.length < max && rest.endsWith(']')) {
+    const open = rest.lastIndexOf('[', rest.length - 2);
+    if (open < 0 || rest[open - 1] === '\\') break;
+    const inner = rest.slice(open + 1, -1);
+    if (inner.includes(']') || !accept(inner.trim())) break;
+    groups.unshift(inner.trim());
+    rest = rest.slice(0, open).trim();
   }
   return { title: rest, groups };
 }
@@ -62,7 +76,7 @@ function bodyTarget(owner) {
 }
 
 function container(depth) {
-  return { depth, notes: [], cards: [], checklists: [], prompts: [], children: [], lines: [] };
+  return { depth, notes: [], cards: [], checklists: [], children: [], lines: [] };
 }
 
 // Снимает обёртку из ограждённого блока, в которую чат кладёт ответ целиком.
@@ -74,7 +88,7 @@ function unwrap(lines, notes) {
   const open = /^(`{3,}|~{3,})[ \t]*(markdown|md)?[ \t]*$/i.exec((lines[a] ?? '').trim());
   if (!open || b - a < 2 || lines[b - 1].trim() !== open[1]) return { lines, offset: 0 };
   const inner = lines.slice(a + 1, b - 1);
-  const looksLikeExport = inner.some((l) => MARKER.test(l.trim()) || (HEADING.test(l) && KEYWORD.test(HEADING.exec(l)[2])));
+  const looksLikeExport = inner.some((l) => MARKER.test(l.trim()) || KEYWORD.test(heading(l)?.text ?? ''));
   if (!open[2] && !looksLikeExport) return { lines, offset: 0 };
   notes.push({ line: a + 1, text: 'Снята обёртка из блока кода: разбирается то, что внутри.' });
   return { lines: inner, offset: a + 1 };
@@ -83,7 +97,7 @@ function unwrap(lines, notes) {
 /**
  * Разбирает текст. depth — глубина места назначения (0 проект, 1 направление, 2 и глубже задача).
  * existingNotes — заголовки заметок самого места назначения, чтобы связать с ними пункты.
- * Возвращает { root, warnings, errors, counts }; root — { notes, checklists, prompts, children } места назначения.
+ * Возвращает { root, warnings, errors, counts }; root — { notes, checklists, children } места назначения.
  */
 export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
   const warnings = [];
@@ -141,24 +155,25 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
       }
     }
 
-    const h = HEADING.exec(raw);
+    const h = heading(raw);
     if (!h) {
       target.lines?.push(raw);
       return;
     }
-    const level = h[1].length;
-    const head = h[2];
+    const { level, text: head } = h;
     const kw = KEYWORD.exec(head);
     const isWall = !kw && WALL.test(head);
 
     if (!kw && !isWall) {
-      if (['note', 'skip', 'card', 'wall', 'prompt'].includes(target.kind)) {
+      if (['note', 'skip', 'card', 'wall'].includes(target.kind)) {
         target.lines?.push(raw);
         return;
       }
+      if (tooLong(head, ln)) return;
       openNode(level, null, head, ln);
       return;
     }
+    if (tooLong(head, ln)) return;
 
     const word = isWall ? 'сводная' : kw[1].toLowerCase();
     const rest = isWall ? '' : kw[2];
@@ -205,22 +220,12 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
     if (word === 'проект' || word === 'направление' || word === 'задача') {
       openNode(level, word, rest, ln);
     } else if (word === 'промт' || word === 'промпт') {
-      const owner = ownerOf(level, true);
-      const { title, groups } = takeTail(rest, (g) => g.toLowerCase() in PROMPT_KINDS || g.toLowerCase() in PROMPT_MARKS, 3);
-      if (owner.depth < 2) fail(ln, 'Доска промтов есть только у задач и подзадач. Выбери задачу в списке «Куда» или поставь промт под строку «### Задача: …».');
-      const prompt = { title: unescape(line(title)), kind: 'private', used: false, improved: false, lines: [], line: ln };
-      groups.forEach((g) => {
-        const key = g.toLowerCase();
-        if (key in PROMPT_KINDS) prompt.kind = PROMPT_KINDS[key];
-        else prompt[PROMPT_MARKS[key]] = true;
-      });
-      if (prompt.improved) prompt.used = true;
-      owner.prompts.push(prompt);
-      target = { kind: 'prompt', lines: prompt.lines };
+      ownerOf(level, true);
+      warn(ln, `Доски промтов больше нет: «${unescape(line(rest)).slice(0, 40)}» пропущен.`);
+      target = { kind: 'skip' };
     } else if (word === 'чек-лист') {
       const owner = ownerOf(level, true);
       const list = { title: unescape(line(rest)) || DEFAULT_LIST, items: [], lines: [], line: ln };
-      if (owner.depth === 1) fail(ln, 'У направления чек-листов нет. Они бывают у проекта, задачи и подзадачи: выбери проект или задачу в списке «Куда».');
       owner.checklists.push(list);
       target = { kind: 'list', lines: list.lines };
     } else {
@@ -237,6 +242,14 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
       target = { kind: 'note', lines: note.lines };
     }
   });
+
+  // Строка заголовка длиннее предела не разбирается: тело до следующего заголовка пропускается.
+  function tooLong(head, ln) {
+    if (head.length <= LIMITS.line) return false;
+    fail(ln, `Строка заголовка длиннее ${LIMITS.line} знаков: «${head.slice(0, 40)}…». Сократи название.`);
+    target = { kind: 'skip' };
+    return true;
+  }
 
   function warnWall(ln) {
     if (wallWarned) return;
@@ -272,7 +285,6 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
       depth: childDepth,
       notes: [],
       checklists: [],
-      prompts: [],
       children: [],
       lines: [],
       line: ln,
@@ -322,7 +334,6 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
   if (counts.notes > LIMITS.notes) fail(0, `За один раз можно создать не больше ${LIMITS.notes} заметок.`);
   if (counts.cards > LIMITS.cards) fail(0, `За один раз можно создать не больше ${LIMITS.cards} карточек.`);
   if (counts.items > LIMITS.items) fail(0, `За один раз можно создать не больше ${LIMITS.items} пунктов чек-листов.`);
-  if (counts.prompts > LIMITS.prompts) fail(0, `За один раз можно создать не больше ${LIMITS.prompts} промтов.`);
 
   return { root, warnings, errors, counts };
 
@@ -337,6 +348,7 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
       if (card.title.length > LIMITS.title) fail(card.line, `Название карточки длиннее ${LIMITS.title} знаков: «${card.title.slice(0, 40)}…».`);
       if (md.length > LIMITS.note) fail(card.line, 'Карточка слишком большая.');
       if (EXTERNAL_IMAGE.test(md)) warn(card.line, `В карточке «${card.title}» есть изображения не из файлов приложения: они не сохранятся.`);
+      if (MERGED_TABLE.test(md)) warn(card.line, `В карточке «${card.title}» есть HTML-таблица с объединением ячеек: она будет создана как есть. Таблицы с объединением и цветом в Markdown упрощаются при выгрузке.`);
     });
   }
 
@@ -379,44 +391,18 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
       if (EXTERNAL_IMAGE.test(md)) {
         warn(note.line, `В посте${note.title ? ` «${note.title}»` : ''} есть изображения не из файлов приложения: они не сохранятся.`);
       }
+      if (MERGED_TABLE.test(md)) {
+        warn(note.line, `В посте${note.title ? ` «${note.title}»` : ''} есть HTML-таблица с объединением ячеек: она будет создана как есть. Таблицы с объединением и цветом в Markdown упрощаются при выгрузке.`);
+      }
       return true;
     });
 
+    // Чек-листы в импорт не входят (ТЗ, 11.6; DECISIONS № 429): единый чек-лист проекта ведётся только на сайте.
     owner.checklists.forEach((list) => {
-      list.lines.forEach((raw) => {
-        if (!raw.trim()) return;
-        const m = ITEM.exec(raw);
-        if (!m) {
-          warn(list.line, `В чек-листе «${list.title}» строка пропущена: «${raw.trim().slice(0, 50)}». Пункты пишутся как «- [ ] текст».`);
-          return;
-        }
-        const link = LINK.exec(m[2]);
-        const body = link ? link[1] : m[2];
-        const itemText = unescape(line(body));
-        if (!itemText) {
-          warn(list.line, `В чек-листе «${list.title}» пустой пункт пропущен.`);
-          return;
-        }
-        if (itemText.length > LIMITS.item) {
-          fail(list.line, `Пункт чек-листа длиннее ${LIMITS.item} знаков: «${itemText.slice(0, 40)}…».`);
-        }
-        list.items.push({ text: itemText, done: m[1] !== ' ', noteTitle: link ? unescape(line(link[3])) || null : null, linkWord: link ? link[2].toLowerCase() : 'пост' });
-      });
-      delete list.lines;
+      const n = list.lines.filter((raw) => ITEM.test(raw)).length;
+      warn(list.line, `Чек-лист «${list.title}» не импортируется${n ? ` (пунктов: ${n})` : ''}: чек-лист проекта ведётся на сайте.`);
     });
-
-    // Промты доски: текст простой, без перевода в HTML; экранирование заголовков с ключевыми словами снимается.
-    owner.prompts.forEach((prompt) => {
-      prompt.text = trimBlank(prompt.lines).map((raw) => {
-        const m = /^\\(#{1,6}[ \t]+)(.*)$/u.exec(raw);
-        return m && (KEYWORD.test(m[2]) || WALL.test(m[2].trim())) ? raw.slice(1) : raw;
-      }).join('\n');
-      delete prompt.lines;
-      if (!prompt.title) fail(prompt.line, 'У промта нет названия: напиши его после «Промт:».');
-      if (prompt.title.length > LIMITS.title) fail(prompt.line, `Название промта длиннее ${LIMITS.title} знаков: «${prompt.title.slice(0, 40)}…».`);
-      if (prompt.text.length > LIMITS.prompt) fail(prompt.line, `Промт «${prompt.title.slice(0, 40)}» длиннее ${LIMITS.prompt} знаков.`);
-      if (!prompt.text) warn(prompt.line, `У промта «${prompt.title}» нет текста: он будет создан пустым.`);
-    });
+    owner.checklists = [];
 
     owner.children.forEach(finish);
   }
@@ -450,11 +436,10 @@ function trimBlank(lines) {
 }
 
 export function count(root) {
-  const total = { nodes: 0, notes: 0, cards: root.cards?.length ?? 0, checklists: 0, items: 0, prompts: 0, directions: 0, tasks: 0 };
+  const total = { nodes: 0, notes: 0, cards: root.cards?.length ?? 0, checklists: 0, items: 0, directions: 0, tasks: 0 };
   const walk = (owner) => {
     total.notes += owner.notes.length;
     total.checklists += owner.checklists.length;
-    total.prompts += owner.prompts?.length ?? 0;
     owner.checklists.forEach((l) => { total.items += l.items.length; });
     owner.children.forEach((c) => {
       total.nodes += 1;
@@ -480,7 +465,6 @@ export function buildPayload(root, destinationId, convertNote) {
       title: l.title,
       items: l.items.map((i) => ({ text: i.text, done: i.done, note_title: i.noteTitle ?? null })),
     })),
-    ...(owner.prompts?.length ? { prompts: owner.prompts.map((p) => ({ title: p.title, kind: p.kind, text: p.text, used: p.used, improved: p.improved })) } : {}),
     children: owner.children.map((c) => {
       const node = { title: c.title, ...part(c) };
       if (c.depth >= 2) {

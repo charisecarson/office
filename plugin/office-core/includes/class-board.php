@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- свои таблицы, имена из Schema::table().
 
 /**
- * Состав доски и перенос карточек. Порядок в колонке — `board_position`, при равенстве порядок дерева (ТЗ, 3.1).
+ * Состав доски и перенос карточек. Порядок в колонке — закреплённые первыми, затем `board_position`, при равенстве порядок дерева (ТЗ, 3.1).
  */
 final class Board {
 
@@ -43,7 +43,7 @@ final class Board {
 				'id'    => $dir['id'],
 				'title' => $dir['title'],
 				'tasks' => count( $dir['children'] ),
-			);
+			) + ( empty( $dir['implicit'] ) ? array() : array( 'implicit' => true ) );
 			foreach ( $dir['children'] as $task ) {
 				++$total;
 				$columns[ $task['status'] ][] = array(
@@ -51,6 +51,7 @@ final class Board {
 					'title'          => $task['title'],
 					'status'         => $task['status'],
 					'flag'           => $task['flag'],
+					'pinned'         => ! empty( $task['pinned'] ),
 					'direction'      => array(
 						'id'    => $dir['id'],
 						'title' => $dir['title'],
@@ -60,16 +61,17 @@ final class Board {
 					'board_position' => $order[ $task['id'] ] ?? 0,
 					'url'            => $task['url'],
 				) + ( office_can_manage() ? array(
-					'due_on'       => $task['due_on'] ?? null,
-					'estimate_min' => $task['estimate_min'] ?? null,
+					'due_on'        => $task['due_on'] ?? null,
+					'estimate_min'  => $task['estimate_min'] ?? null,
+					'client_hidden' => ! empty( $task['client_closed'] ),
 				) : array() );
 			}
 		}
 
 		$out = array();
 		foreach ( $columns as $status => $cards ) {
-			// Сортировка устойчива: при равенстве остаётся порядок дерева.
-			usort( $cards, static fn( $a, $b ) => $a['board_position'] <=> $b['board_position'] );
+			// Закреплённые первыми; сортировка устойчива: при равенстве остаётся порядок дерева.
+			usort( $cards, static fn( $a, $b ) => array( $b['pinned'], $a['board_position'] ) <=> array( $a['pinned'], $b['board_position'] ) );
 			$out[] = array(
 				'status' => $status,
 				'cards'  => $cards,
@@ -111,11 +113,13 @@ final class Board {
 		$board     = self::get( $node['project_id'] );
 		$positions = array();
 		$order     = array();
+		$pinned    = 0;
 		foreach ( $board['columns'] as $column ) {
 			foreach ( $column['cards'] as $card ) {
 				$positions[ $card['id'] ] = $card['board_position'];
 				if ( $column['status'] === $status && $card['id'] !== $id ) {
 					$order[] = $card['id'];
+					$pinned += $card['pinned'] ? 1 : 0;
 				}
 			}
 		}
@@ -125,10 +129,13 @@ final class Board {
 			if ( false === $at ) {
 				return Db::conflict( 'office_stale', 'Порядок устарел. Обнови страницу.' );
 			}
-			array_splice( $order, (int) $at, 0, array( $id ) );
+			$at = (int) $at;
 		} else {
-			$order[] = $id;
+			$at = count( $order );
 		}
+		// Закреплённые остаются выше: через границу карточку не перенести, её сажают у границы.
+		$at = ! empty( $node['is_pinned'] ) ? min( $at, $pinned ) : max( $at, $pinned );
+		array_splice( $order, $at, 0, array( $id ) );
 
 		global $wpdb;
 		$nodes   = Schema::table( 'nodes' );

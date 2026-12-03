@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- свои таблицы, имена из Schema::table(), значения идут через плейсхолдеры, списки id приведены к int.
 
 /**
- * Четыре группы результатов: nodes (проекты, направления, задачи, подзадачи — по названию), notes (заметки задач и проектов),
- * cards (карточки сводных и справочника), prompts (промты досок, только office_manage). Слова запроса связаны по «И» и ищутся по началу слова: у русских слов
+ * Три группы результатов: nodes (проекты, направления, задачи, подзадачи — по названию), notes (заметки задач и проектов),
+ * cards (карточки сводных и справочника, только office_manage). Слова запроса связаны по «И» и ищутся по началу слова: у русских слов
  * отрезается окончание. Слова, которые FULLTEXT не индексирует (короткие и стоп-слова InnoDB), ищутся через LIKE.
  */
 final class Search {
@@ -222,7 +222,6 @@ final class Search {
 			'nodes'   => array(),
 			'notes'   => array(),
 			'cards'   => array(),
-			'prompts' => array(),
 		);
 
 		$ctx = array(
@@ -233,16 +232,15 @@ final class Search {
 		);
 
 		$groups = array();
-		foreach ( array( 'nodes', 'notes', 'cards', 'prompts' ) as $group ) {
+		foreach ( array( 'nodes', 'notes', 'cards' ) as $group ) {
 			$rows  = $found[ $group ];
 			$more  = count( $rows ) > $limit;
 			$rows  = array_slice( $rows, 0, $limit );
 			$items = array();
 			foreach ( $rows as $row ) {
 				$item = match ( $group ) {
-					'nodes'   => self::node_item( $row, $ctx ),
-					'prompts' => self::prompt_item( $row, $ctx ),
-					default   => self::note_item( $row, $ctx ),
+					'nodes' => self::node_item( $row, $ctx ),
+					default => self::note_item( $row, $ctx ),
 				};
 				if ( $item ) {
 					$items[] = $item;
@@ -263,12 +261,11 @@ final class Search {
 			'nodes'   => $groups['nodes'],
 			'notes'   => $groups['notes'],
 			'cards'   => $groups['cards'],
-			'prompts' => $groups['prompts'],
 		);
 	}
 
 	/**
-	 * Четыре запроса. null — FULLTEXT дал ошибку SQL.
+	 * Три запроса. null — FULLTEXT дал ошибку SQL.
 	 *
 	 * @param string[]            $terms Основы слов.
 	 * @param array<string,mixed> $scope Права, скрытые узлы, флажок архива.
@@ -285,7 +282,6 @@ final class Search {
 				'nodes'   => self::query_nodes( $terms, $scope, $limit + 1, $ft ),
 				'notes'   => self::query_notes( $terms, $scope, $limit + 1, $ft, false ),
 				'cards'   => $scope['manage'] ? self::query_notes( $terms, $scope, $limit + 1, $ft, true ) : array(),
-				'prompts' => $scope['manage'] ? self::query_prompts( $terms, $scope, $limit + 1, $ft ) : array(),
 			);
 		} finally {
 			$wpdb->suppress_errors( false );
@@ -422,37 +418,6 @@ final class Search {
 	}
 
 	/**
-	 * Промты досок: название и текст. Только у задач с признаком доски; вызывается только для office_manage.
-	 *
-	 * @param string[]            $terms Основы слов.
-	 * @param array<string,mixed> $scope Права и архив.
-	 * @param int                 $limit Размер выборки.
-	 * @param bool                $ft    Использовать FULLTEXT.
-	 * @return list<array<string,mixed>>
-	 */
-	private static function query_prompts( array $terms, array $scope, int $limit, bool $ft ): array {
-		$prompts = Schema::table( 'prompt_items' );
-		$nodes   = Schema::table( 'nodes' );
-		$cond    = self::conditions( $terms, 'p.title, p.text', array( 'p.title', 'p.text' ), $ft );
-		$place   = self::place( $terms, 'p.title', 'p.text' );
-
-		$sql  = "SELECT p.id, p.node_id, p.kind, p.title, t.project_id, {$cond['score']} AS score,
-			{$place['sql']}
-			FROM $prompts p JOIN $nodes t ON t.id = p.node_id WHERE {$cond['where']} AND t.has_board = 1";
-		$args = array_merge( $cond['score_args'], $place['args'], $cond['args'] );
-		if ( null !== $scope['projects'] ) {
-			$sql .= ' AND t.project_id IN (' . Db::ids( $scope['projects'] ) . ')';
-		}
-		if ( ! $scope['archive'] && $scope['hidden'] ) {
-			$sql .= ' AND p.node_id NOT IN (' . Db::ids( array_keys( $scope['hidden'] ) ) . ')';
-		}
-		$sql   .= ' ORDER BY title_hit DESC, score DESC, p.updated_at DESC, p.id DESC LIMIT %d';
-		$args[] = $limit;
-
-		return self::fetch( $sql, $args );
-	}
-
-	/**
 	 * Столбцы выборки для фрагмента: совпадение в заголовке, положение первого найденного слова в тексте, длина текста и сам фрагмент.
 	 *
 	 * @param string[] $terms Основы слов.
@@ -575,7 +540,8 @@ final class Search {
 		}
 		$map  = self::map( $ctx, $pid );
 		$node = $map[ $id ] ?? null;
-		if ( ! $node ) {
+		// Неявное направление «Общее» на экранах не видно, в выдаче тоже (№ 719).
+		if ( ! $node || ( 1 === $depth && Nodes::implicit_id( Nodes::active_children( $pid, $map ) ) === $id ) ) {
 			return null;
 		}
 		$status = $depth >= 2 ? ( in_array( $row['status'], Projects::STATUSES, true ) ? (string) $row['status'] : 'none' ) : null;
@@ -592,7 +558,7 @@ final class Search {
 			'title'      => (string) $row['title'],
 			'status'     => $status,
 			'url'        => Nodes::url( $node ),
-			'path'       => array_map( array( self::class, 'crumb' ), Nodes::ancestors( $id, $map ) ),
+			'path'       => array_map( array( self::class, 'crumb' ), Nodes::path( $id, $map ) ),
 			'archived'   => isset( $ctx['hidden'][ $id ] ),
 			'snippet'    => '',
 		);
@@ -662,53 +628,13 @@ final class Search {
 			);
 		}
 
-		$path   = array_map( array( self::class, 'crumb' ), Nodes::ancestors( $nid, $map ) );
+		$path   = array_map( array( self::class, 'crumb' ), Nodes::path( $nid, $map ) );
 		$path[] = self::crumb( $node );
 		return $item + array(
 			'type'    => 'note',
 			'node_id' => $nid,
 			'url'     => 0 === (int) $node['depth'] ? Nodes::url( $node ) : Nodes::url( $node ) . '#note-' . $id,
 			'path'    => $path,
-		);
-	}
-
-	/**
-	 * Результат-промт: ссылка ведёт на доску задачи с якорем промта.
-	 *
-	 * @param array<string,mixed> $row Строка запроса.
-	 * @param array<string,mixed> $ctx Контекст.
-	 * @return array<string,mixed>|null
-	 */
-	private static function prompt_item( array $row, array &$ctx ): ?array {
-		$id  = (int) $row['id'];
-		$pid = (int) $row['project_id'];
-		$nid = (int) $row['node_id'];
-		if ( ! office_can_manage( $ctx['user'] ) || ! self::readable( $ctx, $pid ) ) {
-			return null;
-		}
-		$map  = self::map( $ctx, $pid );
-		$node = $map[ $nid ] ?? null;
-		if ( ! $node ) {
-			return null;
-		}
-		$board  = Nodes::url( $node ) . 'prompts/';
-		$path   = array_map( array( self::class, 'crumb' ), Nodes::ancestors( $nid, $map ) );
-		$path[] = self::crumb( $node );
-		$path[] = array(
-			'title' => 'Доска промтов',
-			'url'   => $board,
-		);
-		return array(
-			'type'       => 'prompt',
-			'kind'       => in_array( $row['kind'], Prompts::KINDS, true ) ? (string) $row['kind'] : 'private',
-			'id'         => $id,
-			'node_id'    => $nid,
-			'project_id' => $pid,
-			'title'      => (string) $row['title'],
-			'snippet'    => self::snippet( (string) $row['snippet'], (int) $row['pos'], (int) $row['len'] ),
-			'url'        => $board . '#prompt-' . $id,
-			'path'       => $path,
-			'archived'   => isset( $ctx['hidden'][ $nid ] ),
 		);
 	}
 

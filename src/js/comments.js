@@ -3,6 +3,7 @@ import { toast } from './toast.js';
 import { el, icon, clock, when } from './text.js';
 import { confirmDialog } from './dialog.js';
 import { loadDraft, saveDraft, clearDraft } from './drafts.js';
+import { openMenu } from './action-menu.js';
 
 const READ_DELAY = 1000;
 
@@ -23,46 +24,52 @@ export function initComments() {
   const state = { lastId: Number(root.dataset.lastId), lastRead: Number(root.dataset.lastRead) };
 
   // ---- Разметка комментария: та же, что у сервера (theme/inc/comments.php) ----
-  const button = (name, label, attr) => {
-    const b = el('button', 'icon-btn icon-btn--sm');
-    b.type = 'button';
-    b.setAttribute(attr, '');
-    b.setAttribute('aria-label', label);
-    b.dataset.tip = label;
-    b.append(icon(name));
-    return b;
-  };
-  const meta = (item) => {
-    const box = [];
-    if (item.mine && item.read) {
-      const state = el('span', 'cmt__state');
-      state.append(icon('check', 'icon--sm'), document.createTextNode('Прочитано'));
-      box.push(state);
-    } else {
-      if (item.mine) box.push(el('span', 'cmt__state', 'Не прочитано'), button('pencil', 'Править', 'data-cmt-edit'));
-      if (item.mine || manage) box.push(button('trash', 'Удалить', 'data-cmt-delete'));
-    }
-    if (item.mine && item.read && manage) box.push(button('trash', 'Удалить', 'data-cmt-delete'));
-    return box;
-  };
   const render = (item) => {
     const art = el('article', `cmt${item.mine ? ' cmt--own' : ''}${item.new ? ' is-new' : ''}`);
     art.dataset.comment = String(item.id);
+    const canEdit = item.mine && !item.read;
+    const canDelete = manage || canEdit;
+    art.toggleAttribute('data-can-edit', canEdit);
+    art.toggleAttribute('data-can-delete', canDelete);
+    const av = el('span', `av${item.mine ? '' : ' av--c'}`, (item.author.name || '?').slice(0, 1).toUpperCase());
+    av.setAttribute('aria-hidden', 'true');
+    const box = el('div', 'cmt__c');
     const bar = el('div', 'cmt__bar');
     const author = el('span', 'cmt__author', item.mine && !manage ? 'Вы' : item.author.name);
     if (manage && item.author.client) author.append(el('span', 'cmt__role', 'клиент'));
     author.append(el('small', '', when(item.created_at)));
     const metaBox = el('span', 'cmt__meta');
     metaBox.dataset.cmtMeta = '';
-    metaBox.append(...meta(item));
+    if (item.mine) {
+      const st = el('span', 'cmt__state');
+      if (item.read) st.append(icon('check', 'icon--sm'), document.createTextNode('Прочитано'));
+      else st.textContent = 'Не прочитано';
+      metaBox.append(st);
+    }
+    if (canEdit || canDelete) {
+      const b = el('button', 'icon-btn cmt__m');
+      b.type = 'button';
+      b.dataset.cmtMenu = '';
+      b.setAttribute('aria-haspopup', 'menu');
+      b.setAttribute('aria-expanded', 'false');
+      b.setAttribute('aria-label', 'Действия с комментарием');
+      b.title = 'Действия с комментарием';
+      b.append(icon('more'));
+      metaBox.append(b);
+    }
     bar.append(author, metaBox);
     const body = el('div', 'cmt__body prose');
     body.dataset.cmtBody = '';
     body.innerHTML = item.view;
-    art.append(bar, body);
+    box.append(bar, body);
+    art.append(av, box);
     return art;
   };
   const items = () => [...list.querySelectorAll('[data-comment]')];
+  const counter = document.querySelector('[data-tab-count="talk"]');
+  const recount = () => {
+    if (counter) counter.textContent = String(items().length);
+  };
 
   // ---- Новый комментарий ----
   const mountComposer = async () => {
@@ -74,10 +81,10 @@ export function initComments() {
     const surface = el('div');
     const foot = el('div', 'editor__foot');
     const info = el('p', 'editor__info');
-    const hint = el('span', '', `${host.dataset.hint}. Ctrl + Enter — отправить`);
+    const hint = el('span', '', `Ctrl + Enter — отправить. ${host.dataset.hint}.`);
     const draftInfo = el('span');
     info.append(hint, draftInfo);
-    const send = el('button', 'btn btn--primary');
+    const send = el('button', 'btn btn--ink');
     send.type = 'button';
     send.append(icon('send', 'icon--sm'), document.createTextNode('Отправить'));
     foot.append(info, send);
@@ -121,6 +128,7 @@ export function initComments() {
         draftInfo.replaceChildren();
         list.querySelector('[data-talk-empty]')?.remove();
         list.append(render(item));
+        recount();
         state.lastId = Math.max(state.lastId, item.id);
         ed.setHtml('');
         ed.focus();
@@ -135,30 +143,28 @@ export function initComments() {
   };
   mountComposer();
 
-  // ---- Правка и удаление ----
-  list.addEventListener('click', async (e) => {
-    const art = e.target.closest('[data-comment]');
-    if (!art) return;
+  // ---- Правка и удаление: меню «…» у комментария ----
+  const remove = async (art, id) => {
+    const ok = await confirmDialog({ title: 'Удалить комментарий?', text: 'Его не смогут прочитать ни вы, ни собеседник.', ok: 'Удалить', danger: true });
+    if (!ok) return;
+    try {
+      await api(`/comments/${id}`, { method: 'DELETE' });
+      art.remove();
+      if (!items().length) list.querySelector('[data-talk-sep]')?.remove();
+      recount();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  list.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-cmt-menu]');
+    if (!button) return;
+    const art = button.closest('[data-comment]');
     const id = Number(art.dataset.comment);
-
-    if (e.target.closest('[data-cmt-delete]')) {
-      const ok = await confirmDialog({ title: 'Удалить комментарий?', text: 'Его не смогут прочитать ни вы, ни собеседник.', ok: 'Удалить', danger: true });
-      if (!ok) return;
-      try {
-        await api(`/comments/${id}`, { method: 'DELETE' });
-        art.remove();
-        if (!items().length) {
-          list.querySelector('[data-talk-sep]')?.remove();
-        }
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-      return;
-    }
-
-    if (e.target.closest('[data-cmt-edit]')) {
-      await edit(art, id);
-    }
+    const menu = [];
+    if (art.hasAttribute('data-can-edit')) menu.push({ icon: 'pencil', label: 'Править', run: () => edit(art, id) });
+    if (art.hasAttribute('data-can-delete')) menu.push({ icon: 'trash', label: 'Удалить', danger: true, run: () => remove(art, id) });
+    openMenu(button, menu, { label: 'Действия с комментарием' });
   });
 
   async function edit(art, id) {
@@ -180,7 +186,7 @@ export function initComments() {
     const foot = el('div', 'editor__foot');
     const cancel = el('button', 'btn btn--ghost', 'Отменить');
     cancel.type = 'button';
-    const save = el('button', 'btn btn--primary', 'Сохранить');
+    const save = el('button', 'btn btn--ink', 'Сохранить');
     save.type = 'button';
     foot.append(el('p', 'editor__info'), cancel, save);
     holder.append(surface, foot);
@@ -212,10 +218,10 @@ export function initComments() {
     save.addEventListener('click', commit);
   }
 
-  root.querySelector('[data-talk-jump]')?.addEventListener('click', (e) => {
+  document.querySelectorAll('[data-talk-jump]').forEach((jump) => jump.addEventListener('click', (e) => {
     e.preventDefault();
     list.querySelector('[data-talk-sep]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
+  }));
 
   // ---- «Прочитано»: блок побыл на экране около секунды ----
   let readTimer = 0;
@@ -225,7 +231,13 @@ export function initComments() {
     try {
       const done = await api(`/nodes/${nodeId}/comments/read`, { method: 'POST', body: { last_id: upTo } });
       state.lastRead = Math.max(state.lastRead, done.last_read);
-      root.querySelector('[data-talk-pill]')?.replaceChildren();
+      // Пилюля «N новых» гаснет; на экране задачи ещё вкладка и строка «Новых: N» в плашке навигации.
+      document.querySelectorAll('[data-talk-pill]').forEach((p) => {
+        if (p.classList.contains('newc')) p.hidden = true; else p.replaceChildren();
+      });
+      document.querySelectorAll('[data-talk-jump]').forEach((j) => { j.hidden = true; });
+      const label = document.querySelector('[data-talk-label]');
+      if (label) label.textContent = 'Новых нет';
     } catch {
       // Отметка не прошла: повторится при следующем показе блока.
     }

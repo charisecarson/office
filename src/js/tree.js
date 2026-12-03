@@ -2,12 +2,12 @@ import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
 import { toast } from './toast.js';
 import { openStatusMenu } from './status-menu.js';
-import { STATUSES, FLAGS, flagIcon } from './text.js';
+import { STATUSES, FLAGS, flagMark, icon, el } from './text.js';
 import { initPeek } from './peek.js';
 
 // Строка задачи или подзадачи: <li data-id data-status data-flag>, внутри .row или details > summary.
 export function rowOf(li) {
-  return li.querySelector(':scope > .row, :scope > details > summary');
+  return li.querySelector(':scope > .row, :scope > .tr__r, :scope > details > summary');
 }
 
 export function applyRow(li, { status, flag, pinned }) {
@@ -20,23 +20,27 @@ export function applyRow(li, { status, flag, pinned }) {
     btn.setAttribute('aria-label', `Статус: ${STATUSES[status]}. Изменить`);
     btn.title = STATUSES[status];
     const due = row.querySelector('[data-due][data-past]');
-    if (due) due.title = `${status === 'done' ? 'Срок' : 'Срок прошёл'}: ${due.textContent.trim()}`;
+    if (due) due.title = `${status === 'done' ? 'Срок' : 'Срок прошёл'}: ${due.dataset.day ?? due.textContent.trim()}`;
   }
   if (flag) {
     li.dataset.flag = flag;
     const slot = row.querySelector('[data-flag-slot]');
-    slot.replaceChildren(flagIcon(flag));
+    slot.replaceChildren(flagMark(flag));
     slot.setAttribute('aria-label', `Метка: ${FLAGS[flag]}. Изменить`);
     slot.title = FLAGS[flag];
   }
   if (typeof pinned === 'boolean') {
     li.toggleAttribute('data-pinned', pinned);
+    const mark = row.querySelector('[data-pin-mark]');
+    if (mark) mark.hidden = !pinned;
     const pin = row.querySelector('[data-row-pin]');
-    const title = row.querySelector('[data-title]').textContent;
-    const verb = pinned ? 'Открепить' : 'Закрепить';
-    pin.setAttribute('aria-pressed', String(pinned));
-    pin.setAttribute('aria-label', title ? `${verb}: ${title}` : verb);
-    pin.title = verb;
+    if (pin) {
+      const title = row.querySelector('[data-title]').textContent;
+      const verb = pinned ? 'Открепить' : 'Закрепить';
+      pin.setAttribute('aria-pressed', String(pinned));
+      pin.setAttribute('aria-label', title ? `${verb}: ${title}` : verb);
+      pin.title = verb;
+    }
   }
 }
 
@@ -75,8 +79,12 @@ export function initTree(root, { onChange = () => {} } = {}) {
     const link = rowOf(li).querySelector('[data-title]');
     link.href = node.url;
     link.textContent = node.title;
-    rowOf(li).querySelector('[data-row-archive]').setAttribute('aria-label', `В архив: ${node.title}`);
+    link.title = node.title;
+    rowOf(li).querySelector('[data-row-archive]')?.setAttribute('aria-label', `В архив: ${node.title}`);
     rowOf(li).querySelector('[data-row-list]')?.setAttribute('aria-label', `В чек-лист проекта: ${node.title}`);
+    rowOf(li).querySelector('[data-row-menu]')?.setAttribute('aria-label', `Действия с ${li.classList.contains('sub') ? 'подзадачей' : 'задачей'} «${node.title}»`);
+    rowOf(li).querySelector('[data-row-plan]')?.setAttribute('aria-label', `Запланировать «${node.title}»`);
+    rowOf(li).querySelector('[data-grip]')?.setAttribute('aria-label', `Порядок: «${node.title}». Alt + ↑ / ↓`);
     applyRow(li, node);
     return li;
   };
@@ -136,15 +144,14 @@ export function initTree(root, { onChange = () => {} } = {}) {
   root.querySelectorAll('[data-list]').forEach(bindList);
 
   // В архив прямо из списка: сервер уносит задачу вместе с подзадачами, возврат — кнопка в сообщении.
-  const archiveRow = async (btn) => {
-    const li = btn.closest('li[data-id]');
+  const archiveLi = async (li, btn = null) => {
     const title = rowOf(li).querySelector('[data-title]').textContent;
     const subs = li.querySelectorAll('li[data-id]').length;
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
     try {
       await api(`/nodes/${li.dataset.id}/archive`, { method: 'POST' });
     } catch (err) {
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
       toast(err.message, 'error');
       return;
     }
@@ -180,7 +187,7 @@ export function initTree(root, { onChange = () => {} } = {}) {
     const archive = e.target.closest('[data-row-archive]');
     if (archive && root.contains(archive)) {
       e.preventDefault();
-      archiveRow(archive);
+      archiveLi(archive.closest('li[data-id]'), archive);
       return;
     }
     const pin = e.target.closest('[data-row-pin]');
@@ -250,24 +257,58 @@ export function initTree(root, { onChange = () => {} } = {}) {
     }
   });
 
-  // Порядок с клавиатуры: Alt + ↑ / ↓ на строке, среди видимых соседей.
+  // Порядок с клавиатуры: Alt + ↑ / ↓ на строке (и пункты «Выше» / «Ниже» в меню), среди видимых соседей.
+  const shift = (li, up, focus = null) => {
+    let sibling = up ? li.previousElementSibling : li.nextElementSibling;
+    while (sibling?.hidden) sibling = up ? sibling.previousElementSibling : sibling.nextElementSibling;
+    if (!sibling || isPinned(sibling) !== isPinned(li)) return false;
+    const list = li.parentElement;
+    const before = li.nextElementSibling;
+    if (up) sibling.before(li); else sibling.after(li);
+    (focus ?? rowOf(li).querySelector('[data-title]'))?.focus();
+    send(li, () => list.insertBefore(li, before));
+    return true;
+  };
   root.addEventListener('keydown', (e) => {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     const li = e.target.closest?.('li[data-id]');
     if (!li || !root.contains(li) || !li.parentElement.matches('[data-list]')) return;
     e.preventDefault();
-    const up = e.key === 'ArrowUp';
-    let sibling = up ? li.previousElementSibling : li.nextElementSibling;
-    while (sibling?.hidden) sibling = up ? sibling.previousElementSibling : sibling.nextElementSibling;
-    if (!sibling || isPinned(sibling) !== isPinned(li)) return;
-    const list = li.parentElement;
-    const before = li.nextElementSibling;
-    if (up) sibling.before(li); else sibling.after(li);
-    e.target.focus();
-    send(li, () => list.insertBefore(li, before));
+    shift(li, e.key === 'ArrowUp', e.target);
   });
 
   initPeek(root);
 
-  return { bindList };
+  // Подзадача под строкой без подзадач: строка-«div» становится заголовком раскрывающегося узла со своим списком.
+  const ensureSubList = (li) => {
+    const own = li.querySelector(':scope > details > [data-list]');
+    if (own) return own;
+    const row = li.querySelector(':scope > .tr__r');
+    const details = el('details', 'tnode');
+    const summary = el('summary', row.className);
+    if (row.hasAttribute('data-done')) summary.setAttribute('data-done', '');
+    summary.append(...row.childNodes);
+    row.remove();
+    const list = el('ul', 'tr__sub');
+    list.dataset.list = '';
+    list.dataset.parent = li.dataset.id;
+    details.append(summary, list);
+    li.prepend(details);
+    summary.querySelector('.twist')?.replaceChildren(icon('chev-right', 'icon--sm'));
+    bindList(list);
+    return list;
+  };
+
+  const addChild = (li, node) => {
+    const list = ensureSubList(li);
+    const child = makeRow(node);
+    child.classList.add('tr--s');
+    child.dataset.fresh = '';
+    list.append(child);
+    list.closest('details').open = true;
+    onChange();
+    return child;
+  };
+
+  return { bindList, setNode, archiveLi, isPinned, addChild, shift };
 }

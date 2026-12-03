@@ -57,25 +57,28 @@ $office_row = static function ( array $item ) use ( $office_kinds ): void {
 };
 ?>
 <main class="main" id="main">
+	<?php office_mbar(); ?>
+
+	<div class="pathbar">
+		<nav aria-label="Путь">
+			<ol class="crumbs">
+				<li><a href="<?php echo esc_url( home_url( '/' ) ); ?>">Главная</a></li>
+			</ol>
+		</nav>
+	</div>
+
+	<header class="ttl">
+		<h1 class="page-title">Архив</h1>
+		<span class="ttl__meta" data-archive-meta><?php echo esc_html( $office_items ? 'Вернуть можно всё. Удаление — только отсюда и без возврата.' : 'В архиве пусто.' ); ?></span>
+		<div class="ttl__a">
+			<button class="btn btn--soft btn--sm" type="button" data-purge aria-label="Очистить архив" title="Очистить архив"<?php echo $office_items ? '' : ' hidden'; ?>><?php echo office_icon( 'trash', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="btn__label">Очистить архив</span></button>
+		</div>
+	</header>
+
 	<div class="page">
 
-		<header class="page-head">
-			<div class="page-head__top">
-				<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-				<div class="page-head__actions">
-					<button class="btn btn--soft btn--sm" type="button" data-purge aria-label="Очистить архив" title="Очистить архив"<?php echo $office_items ? '' : ' hidden'; ?>><?php echo office_icon( 'trash', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="btn__label">Очистить архив</span></button>
-				</div>
-			</div>
-			<div class="page-head__title-row">
-				<h1 class="page-title">Архив</h1>
-			</div>
-			<p class="page-head__meta" data-archive-meta>
-				<?php echo esc_html( $office_items ? 'Вернуть можно всё. Удаление — только отсюда и без возврата.' : 'В архиве пусто.' ); ?>
-			</p>
-		</header>
-
 		<?php if ( $office_projects ) : ?>
-			<section class="group" aria-labelledby="ar-projects-title" data-archive-group>
+			<section class="group" aria-labelledby="ar-projects-title" data-archive-group="projects">
 				<div class="block__head">
 					<h2 class="section-title" id="ar-projects-title">Проекты <span class="count" data-archive-count><?php echo count( $office_projects ); ?></span></h2>
 				</div>
@@ -86,7 +89,7 @@ $office_row = static function ( array $item ) use ( $office_kinds ): void {
 		<?php endif; ?>
 
 		<?php if ( $office_nodes ) : ?>
-			<section class="group" aria-labelledby="ar-nodes-title" data-archive-group>
+			<section class="group" aria-labelledby="ar-nodes-title" data-archive-group="nodes">
 				<div class="block__head">
 					<h2 class="section-title" id="ar-nodes-title">Направления и задачи <span class="count" data-archive-count><?php echo count( $office_nodes ); ?></span></h2>
 				</div>

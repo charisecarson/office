@@ -21,11 +21,18 @@ function input(type, name, value = '') {
 // существующего (тогда есть «Убрать из календаря»). У серии повтора date — день повтора, с которым открыто окно:
 // правка дня, времени и длительности и удаление спрашивают «Только этот день» или «Вся серия».
 // Возвращает { action: 'created' | 'saved' | 'removed' | 'skipped', block, date } или null.
-export function whenDialog({ title, target, block = null, date = null, today, suggest = null }) {
+// plan: { project } — оформление «Запланировать» (экран «Все проекты»): название проекта и задачи в шапке, переключатель
+// «Один день / Несколько дней», поля в ряд. Только для нового блока; логика полей и маршруты те же.
+export function whenDialog({ title, target, block = null, date = null, today, suggest = null, plan = null }) {
   return new Promise((resolve) => {
-    const { dialog, form, body, foot } = customDialog('Когда');
+    const planned = Boolean(plan) && !block;
+    const { dialog, form, body, foot } = customDialog(planned ? 'Запланировать' : 'Когда');
     form.noValidate = true;
-    if (title) body.append(el('p', 'dialog__text', title));
+    if (planned) {
+      dialog.classList.add('dialog--plan');
+      body.firstElementChild.remove();
+      body.append(el('p', 'plan__pj', plan.project ?? ''), el('h2', 'plan__tt', title ?? ''), el('hr', 'plan__hr'), el('p', 'plan__sec', 'Когда'));
+    } else if (title) body.append(el('p', 'dialog__text', title));
     const series = Boolean(block?.repeat_kind);
     if (series) body.append(el('p', 'field__hint', `Повтор: ${blockLabel(block, today)}.${date ? ' В поле «День» — ближайший повтор.' : ''}`));
 
@@ -40,7 +47,7 @@ export function whenDialog({ title, target, block = null, date = null, today, su
     duration.name = 'duration';
     const current = block ? block.duration_min : suggest;
     const values = [...new Set([...DURATIONS, ...(current ? [current] : [])])].sort((a, b) => a - b);
-    duration.append(new Option('Без длительности', ''));
+    duration.append(new Option(planned ? 'Не указана' : 'Без длительности', ''));
     values.forEach((n) => duration.append(new Option(!block && n === suggest && !DURATIONS.includes(n) ? `${minutesLabel(n)} — остаток оценки` : minutesLabel(n), String(n))));
     duration.value = current ? String(current) : '';
 
@@ -93,33 +100,73 @@ export function whenDialog({ title, target, block = null, date = null, today, su
       row.append(...fields);
       return row;
     };
-    body.append(
-      pair(field('День', day), field('По какой день', dayEnd)),
-      pair(field('Время начала', start), field('Длительность', duration)),
-      field('Повтор', kind),
-      everyField,
-      week,
-      untilField,
-      hint,
-      msg,
-    );
+    // В оформлении «Запланировать» режим задаёт переключатель, а не заполненное «По какой день».
+    let many = Boolean(block?.day_end);
+    const select = (node) => {
+      const wrap = el('span', 'plan__sel');
+      wrap.append(node);
+      return wrap;
+    };
+    const dayField = field('День', day);
+    const dayEndField = field('По какой день', dayEnd);
+    const startField = field(planned ? 'Начало' : 'Время начала', start);
+    const durationField = field('Длительность', planned ? select(duration) : duration);
+    const seg = el('div', 'plan__seg');
+    const modes = [['one', 'Один день'], ['many', 'Несколько дней']].map(([mode, label]) => {
+      const b = button(label, 'ghost');
+      b.dataset.mode = mode;
+      return b;
+    });
+    if (planned) {
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', 'Сколько дней');
+      seg.append(...modes);
+      const row = el('div', 'plan__row');
+      row.append(dayField, dayEndField, startField, durationField);
+      body.append(seg, row, field('Повтор', select(kind)), everyField, week, untilField, hint, msg);
+      modes.forEach((b) => b.addEventListener('click', () => {
+        many = b.dataset.mode === 'many';
+        if (!many) dayEnd.value = '';
+        sync();
+        (many ? dayEnd : day).focus();
+      }));
+    } else {
+      body.append(
+        pair(dayField, dayEndField),
+        pair(startField, durationField),
+        field('Повтор', kind),
+        everyField,
+        week,
+        untilField,
+        hint,
+        msg,
+      );
+    }
 
     // Блок на несколько дней не повторяется и идёт без длительности, а у повтора нет «по какой день»: лишние поля
     // выключаются, строка под полями говорит почему.
     const sync = () => {
-      const many = Boolean(dayEnd.value);
+      if (!planned) many = Boolean(dayEnd.value);
+      if (planned) {
+        modes.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'many') === many)));
+        dayEndField.hidden = !many;
+        startField.hidden = many;
+        durationField.hidden = many;
+        dayField.closest('.plan__row').dataset.mode = many ? 'many' : 'one';
+        kind.closest('.field').hidden = many;
+      }
       const repeat = many ? '' : kind.value;
       duration.disabled = many;
       kind.disabled = many;
-      dayEnd.disabled = !many && Boolean(repeat);
+      dayEnd.disabled = planned ? !many : !many && Boolean(repeat);
       everyField.hidden = repeat !== 'days' && repeat !== 'weeks';
       everyLabel.textContent = repeat === 'weeks' ? 'Число недель' : 'Число дней';
       week.hidden = repeat !== 'weekdays';
       untilField.hidden = !repeat;
       if (!week.hidden && !boxes.some((b) => b.checked) && day.value) boxes[weekdayOf(day.value)].checked = true;
       const notes = [];
-      if (many) notes.push('Блок на несколько дней идёт без длительности и без повтора.');
-      if (dayEnd.disabled) notes.push('У повтора «по какой день» не ставится: каждый повтор занимает один день.');
+      if (many && !planned) notes.push('Блок на несколько дней идёт без длительности и без повтора.');
+      if (dayEnd.disabled && !planned) notes.push('У повтора «по какой день» не ставится: каждый повтор занимает один день.');
       if (repeat === 'monthly' && Number(day.value.slice(8)) > 28) notes.push(`В месяце, где нет ${Number(day.value.slice(8))}-го числа, повтор встанет на последний день.`);
       hint.textContent = notes.join(' ');
       hint.hidden = !notes.length;
@@ -128,7 +175,7 @@ export function whenDialog({ title, target, block = null, date = null, today, su
     form.addEventListener('input', () => show(''));
     sync();
 
-    const cancel = button('Отменить');
+    const cancel = button(planned ? 'Отмена' : 'Отменить');
     const submit = button(block ? 'Сохранить' : 'Запланировать', 'primary', 'submit');
     const remove = block ? button('Убрать из календаря') : null;
     if (remove) {
@@ -172,6 +219,11 @@ export function whenDialog({ title, target, block = null, date = null, today, su
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (planned && many && !dayEnd.value) {
+        show('«По какой день»: выбери дату.');
+        dayEnd.focus();
+        return;
+      }
       const read = blockFields({
         day: day.value,
         dayEnd: dayEnd.disabled ? '' : dayEnd.value,

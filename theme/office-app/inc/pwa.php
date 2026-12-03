@@ -98,7 +98,7 @@ function office_app_pwa_head(): void {
 		printf( '<meta name="theme-color" content="%s" media="(prefers-color-scheme: light)">' . "\n", esc_attr( OFFICE_APP_THEME_COLOR ) );
 		printf( '<meta name="theme-color" content="%s" media="(prefers-color-scheme: dark)">' . "\n", esc_attr( OFFICE_APP_THEME_DARK ) );
 	} else {
-		printf( '<meta name="theme-color" content="%s">' . "\n", esc_attr( 'dark' === $theme ? OFFICE_APP_THEME_DARK : OFFICE_APP_THEME_COLOR ) );
+		printf( '<meta name="theme-color" content="%s">' . "\n", esc_attr( office_app_theme_color( $theme ) ) );
 	}
 	echo '<meta name="mobile-web-app-capable" content="yes">' . "\n";
 	echo '<meta name="apple-mobile-web-app-capable" content="yes">' . "\n";

@@ -1,6 +1,6 @@
 <?php
 /**
- * Колонка значков.
+ * Левая рельса: значки разделов, подписи во всплывающей подсказке (на телефоне рельса выезжает с подписями).
  *
  * @package Office\App
  *
@@ -10,44 +10,50 @@
 defined( 'ABSPATH' ) || exit;
 
 $office_current = (string) $args['rail'];
+$office_manage  = office_can_manage();
+$office_theme   = office_app_theme();
+$office_next    = 'light' === $office_theme ? 'dark' : ( 'dark' === $office_theme ? 'cold' : 'dark' );
+$office_labels  = array(
+	'light' => 'Светлая тема',
+	'dark'  => 'Тёмная тема',
+	'cold'  => 'Холодная тема',
+);
 $office_item    = static function ( string $key, string $label, string $icon, string $path ) use ( $office_current ): void {
 	printf(
-		'<a class="rail__item" href="%s" aria-label="%s" data-tip="%s" data-tip-side="right"%s>%s</a>',
+		'<a class="rail__item" href="%s" aria-label="%s"%s>%s<span class="rail__t">%s</span></a>',
 		esc_url( home_url( $path ) ),
 		esc_attr( $label ),
-		esc_attr( $label ),
 		$key === $office_current ? ' aria-current="page"' : '',
-		office_icon( $icon ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		office_icon( $icon ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		esc_html( $label )
 	);
 };
 ?>
-<nav class="rail" aria-label="Разделы">
-	<a class="rail__logo" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>, на главную">
-		<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="6.4" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.7" fill="currentColor"/></svg>
-	</a>
+<nav class="rail" id="rail" aria-label="Разделы">
 	<?php $office_item( 'home', 'Главная', 'home', '/' ); ?>
-	<?php $office_manage = office_can_manage(); ?>
-	<button class="rail__item rail__item--projects" type="button" aria-label="Проекты" aria-expanded="false" aria-controls="nav-panel" data-tip="Проекты" data-tip-side="right" data-nav-toggle<?php echo 'projects' === $office_current ? ' aria-current="true"' : ''; ?>><?php echo office_icon( 'projects' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+	<a class="rail__item rail__item--projects" href="<?php echo esc_url( home_url( $office_manage ? '/projects/' : '/' ) ); ?>" aria-label="Проекты" aria-haspopup="true" aria-expanded="false" aria-controls="nav-panel" data-nav-toggle<?php echo 'projects' === $office_current ? ' aria-current="page"' : ''; ?>><?php echo office_icon( 'projects' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="rail__t">Проекты</span></a>
 	<?php
 	if ( $office_manage ) {
-		$office_item( 'plan', 'План', 'plan', '/plan/' );
+		$office_item( 'calendar', 'Календарь', 'calendar', '/calendar/' );
 		$office_item( 'reference', 'Справочник', 'reference', '/reference/' );
+		echo '<span class="rail__sep"></span>';
 		printf(
-			'<button class="rail__item" type="button" aria-label="Фокус-таймер" data-tip="Фокус-таймер" data-tip-side="right" data-focus-free>%s</button>',
+			'<button class="rail__item" type="button" aria-label="Фокус-таймер" data-focus-free>%s<span class="rail__t">Фокус-таймер</span></button>',
 			office_icon( 'timer' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		);
+	} else {
+		echo '<span class="rail__sep"></span>';
 	}
 	$office_item( 'search', 'Поиск', 'search', '/search/' );
+	if ( $office_manage ) {
+		$office_item( 'archive', 'Архив', 'archive', '/archive/' );
+	}
 	?>
 	<span class="rail__gap"></span>
+	<button class="rail__item rail__item--theme" type="button" aria-label="<?php echo esc_attr( $office_labels[ $office_next ] ); ?>" data-next="<?php echo esc_attr( $office_next ); ?>" data-theme-toggle><?php echo office_icon( 'sun', 'icon--sun' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo office_icon( 'moon', 'icon--moon' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo office_icon( 'snow', 'icon--snow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="rail__t"><?php echo esc_html( $office_labels[ $office_next ] ); ?></span></button>
 	<?php if ( $office_manage ) : ?>
-		<?php $office_item( 'archive', 'Архив', 'archive', '/archive/' ); ?>
-		<span class="rail__spacer"></span>
-		<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" aria-pressed="<?php echo 'dark' === office_app_theme() ? 'true' : 'false'; ?>" data-tip="Тема" data-tip-side="right" data-theme-toggle><?php echo office_icon( 'moon', 'icon--to-dark' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo office_icon( 'sun', 'icon--to-light' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 		<?php $office_item( 'settings', 'Настройки', 'settings', '/settings/' ); ?>
 	<?php else : ?>
-		<span class="rail__spacer"></span>
-		<button class="rail__item rail__item--theme" type="button" aria-label="Тёмная тема" aria-pressed="<?php echo 'dark' === office_app_theme() ? 'true' : 'false'; ?>" data-tip="Тема" data-tip-side="right" data-theme-toggle><?php echo office_icon( 'moon', 'icon--to-dark' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo office_icon( 'sun', 'icon--to-light' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
-		<a class="rail__item" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>" aria-label="Выйти" data-tip="Выйти" data-tip-side="right"><?php echo office_icon( 'user' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+		<a class="rail__item" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>" aria-label="Выйти"><?php echo office_icon( 'user' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="rail__t">Выйти</span></a>
 	<?php endif; ?>
 </nav>

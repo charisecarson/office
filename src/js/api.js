@@ -8,6 +8,16 @@ function readConfig() {
 
 export const config = readConfig();
 
+// Блоки календаря поменялись на этой странице: слушают блок «Сегодня» и строка «В календаре» на экране задачи.
+// detail.source — кто сообщил; свой сигнал слушатель пропускает.
+export const BLOCKS_EVENT = 'office:blocks';
+
+// Фокус-сессия записана на сервер: слушает блок «План и факт» на экране задачи. detail.node_id — задача.
+export const FOCUS_EVENT = 'office:focus-log';
+
+// Смена статуса задачи: «Готово» отмечает и убирает её блоки (ТЗ, 11.3), поэтому «Сегодня» перечитывает день.
+const touchesBlocks = (path, method, body) => (method === 'PATCH' && /^\/nodes\/\d+$/.test(path) && body?.status !== undefined) || path === '/board/move';
+
 export class ApiError extends Error {
   constructor(message, status, code, data = null) {
     super(message);
@@ -42,5 +52,6 @@ export async function api(path, { method = 'GET', body, form } = {}) {
       : data?.message || `Ошибка сервера (${res.status}).`;
     throw new ApiError(message, res.status, code, data?.data ?? null);
   }
+  if (touchesBlocks(path, method, body)) document.dispatchEvent(new CustomEvent(BLOCKS_EVENT, { detail: { source: 'status' } }));
   return data;
 }

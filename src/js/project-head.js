@@ -2,18 +2,24 @@ import { api, config } from './api.js';
 import { toast, flash } from './toast.js';
 import { editTitle } from './edit.js';
 import { customDialog, button } from './dialog.js';
-import { el, icon } from './text.js';
+import { el } from './text.js';
 import { dayLabel, isDate } from './calendar-text.js';
+import { initItemSettings } from './item-settings.js';
+import { bindIo } from './io-menu.js';
+import { projectIoItems } from './markdown/exchange.js';
 
-// Шапка проекта: название и группа правятся на месте, срок, категория и «не показывать в календаре» — из меню действий,
-// проект уходит в архив. Общая для задач, канбана и информации.
+// Шапка проекта: название и тип правятся на месте; группа, срок, категория, «не показывать в календаре», блоки правой колонки,
+// Markdown и архив — в окне «Настройки проекта» (№ 578, 579). Общая для задач, канбана и информации.
 export function initHead(main, projectId, { titlePrefix = '' } = {}) {
+  initItemSettings(projectId);
+  const io = main.querySelector('[data-io="project"]');
+  if (io) bindIo(io, () => projectIoItems(projectId));
   const title = main.querySelector('[data-edit-title]');
   editTitle(title, async (value) => {
     const node = await api(`/nodes/${projectId}`, { method: 'PATCH', body: { title: value } });
     document.title = document.title.replace(/^.*?(\s·\s)/, `${titlePrefix}${node.title}$1`);
-    const link = document.querySelector('.nav-link[aria-current]');
-    if (link?.firstChild?.nodeType === Node.TEXT_NODE) link.firstChild.nodeValue = `${node.title} `;
+    const link = document.querySelector('.nav-link[aria-current] .nav-link__t');
+    if (link) link.textContent = node.title;
     return node.title;
   });
 
@@ -34,10 +40,29 @@ export function initHead(main, projectId, { titlePrefix = '' } = {}) {
     }
   });
 
+  const typeMenu = main.querySelector('[data-type-menu]');
+  typeMenu?.addEventListener('click', async (e) => {
+    const item = e.target.closest('[data-type-id]');
+    if (!item) return;
+    typeMenu.open = false;
+    if (item.hasAttribute('aria-current')) return;
+    try {
+      const node = await api(`/nodes/${projectId}`, { method: 'PATCH', body: { type_id: Number(item.dataset.typeId) || null } });
+      typeMenu.querySelectorAll('[data-type-id]').forEach((b) => b.toggleAttribute('aria-current', b === item));
+      const name = node.type_id ? item.textContent.trim() : '';
+      typeMenu.querySelector('[data-type-name]').textContent = name || 'Тип не задан';
+      const summary = typeMenu.querySelector('summary');
+      summary.toggleAttribute('data-type', Boolean(name));
+      summary.setAttribute('aria-label', `Тип проекта: ${name || 'не задан'}. Изменить`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
   initCalendarItems(main, projectId);
 
   main.querySelector('[data-project-archive]')?.addEventListener('click', async (e) => {
-    e.target.closest('details').open = false;
+    e.target.closest('details')?.removeAttribute('open');
     try {
       await api(`/nodes/${projectId}/archive`, { method: 'POST' });
       flash(`Проект «${title.textContent}» в архиве. Вернуть можно в разделе «Архив».`);
@@ -59,13 +84,12 @@ function message(body) {
   };
 }
 
-// Пункты меню проекта: «Срок проекта…», «Категория…», «Не показывать в календаре» (шаг 9.2).
+// Поля окна настроек проекта: «Срок», «Категория», «В календаре» (шаг 9.2).
 function initCalendarItems(main, projectId) {
   const save = (body) => api(`/nodes/${projectId}`, { method: 'PATCH', body });
 
   const dueItem = main.querySelector('[data-project-due]');
   dueItem?.addEventListener('click', () => {
-    dueItem.closest('details').open = false;
     const { dialog, form, body, foot } = customDialog('Срок проекта');
     const field = el('label', 'field');
     const input = el('input', 'input');
@@ -91,7 +115,7 @@ function initCalendarItems(main, projectId) {
         const node = await save({ due_on: value });
         const due = node.due_on ?? '';
         dueItem.dataset.projectDue = due;
-        dueItem.querySelector('[data-project-due-label]').textContent = due ? dayLabel(due, dueItem.dataset.today) : 'не задан';
+        dueItem.querySelector('[data-project-due-label]').textContent = due ? dayLabel(due, dueItem.dataset.today) : 'Не задан';
         dialog.close();
         toast(due ? 'Срок проекта сохранён.' : 'Срок проекта убран.');
       } catch (err) {
@@ -116,7 +140,6 @@ function initCalendarItems(main, projectId) {
 
   const catItem = main.querySelector('[data-project-category]');
   catItem?.addEventListener('click', async () => {
-    catItem.closest('details').open = false;
     let categories;
     try {
       categories = await api('/categories');
@@ -162,7 +185,7 @@ function initCalendarItems(main, projectId) {
         const node = await save({ category_id: Number(picked.value) || null });
         const name = categories.find((c) => c.id === node.category_id)?.name;
         catItem.dataset.projectCategory = String(node.category_id ?? 0);
-        catItem.querySelector('[data-project-category-label]').textContent = name ?? 'без категории';
+        catItem.querySelector('[data-project-category-label]').textContent = name ?? 'Без категории';
         dialog.close();
         toast(name ? `Категория проекта: ${name}.` : 'Проект без категории.');
       } catch (err) {
@@ -175,13 +198,12 @@ function initCalendarItems(main, projectId) {
 
   const calItem = main.querySelector('[data-project-calendar]');
   calItem?.addEventListener('click', async () => {
-    calItem.closest('details').open = false;
     const off = calItem.dataset.projectCalendar === '1';
     try {
       const node = await save({ calendar_off: off });
       calItem.dataset.projectCalendar = node.calendar_off ? '0' : '1';
-      calItem.querySelector('.icon').replaceWith(icon(node.calendar_off ? 'calendar' : 'calendar-off'));
-      calItem.querySelector('[data-project-calendar-label]').textContent = node.calendar_off ? 'Показывать в календаре' : 'Не показывать в календаре';
+      calItem.setAttribute('aria-checked', String(!node.calendar_off));
+      calItem.querySelector('[data-project-calendar-label]').textContent = node.calendar_off ? 'Не показывать' : 'Показывать';
       toast(node.calendar_off
         ? 'Проект не предлагается в календаре. Уже поставленные блоки и сроки его задач остаются.'
         : 'Проект снова предлагается в календаре.');

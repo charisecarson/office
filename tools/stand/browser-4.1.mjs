@@ -1,8 +1,13 @@
 // Сценарий в headless Chrome: обмен Markdown на экранах проекта и задачи. Запуск: node tools/stand/browser-4.1.mjs
 // Снимки экранов кладёт в SHOTS (по умолчанию /tmp/shots).
 import { mkdirSync } from 'node:fs';
-import { Session, BASE, check, summary } from './client.mjs';
+import { Session, BASE, check, summary, ioMenu } from './client.mjs';
 import { loadPlaywright } from './pw.mjs';
+
+// Экспорт и импорт проекта — в окне «Настройки проекта» (№ 578): окно открывается кнопкой в строке пути, у задачи меню «…» в заголовке.
+const openExport = async (pg) => {
+  await pg.click('[data-io="project"]');
+};
 
 const { chromium } = loadPlaywright();
 const SHOTS = process.env.SHOTS ?? '/tmp/shots';
@@ -27,13 +32,14 @@ await mk(dir, 'Страница контактов', { status: 'in_progress', fl
 const html = '<p>Имя, телефон, удобное время.</p><div data-type="prompt" data-title="Проверка"><pre>Проверь форму.</pre></div>';
 const note = (await s.api('/notes', { method: 'POST', body: { node_id: main.id, title: 'Поля формы', content_html: html, content_md: 'Имя, телефон, удобное время.\n\n```prompt title="Проверка"\nПроверь форму.\n```' } })).data;
 await s.api(`/notes/${note.id}`, { method: 'PATCH', body: { is_pinned: true } });
-const list = (await s.api('/checklists', { method: 'POST', body: { node_id: main.id, title: 'Блоки' } })).data;
+const list = (await s.api('/checklists', { method: 'POST', body: { node_id: project.id, task_id: main.id } })).data;
 const i1 = (await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Форма записи' } })).data;
-await s.api(`/checklist-items/${i1.id}`, { method: 'PATCH', body: { note_id: note.id } });
 await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Шапка' } });
 
 const target = await mkProject(`Приёмник ${stamp}`);
 const targetDir = target.directions[0].id;
+// Обычное направление: у неявного «Общее» (№ 719) нет шапки с меню, место по умолчанию другое — это проверяет browser-flat.
+await s.api(`/nodes/${targetDir}`, { method: 'PATCH', body: { title: 'Приём' } });
 const targetTask = await mk(targetDir, 'Задача-приёмник');
 
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
@@ -57,49 +63,52 @@ const toastText = () => page.locator('[data-toasts] .toast').allInnerTexts();
 console.log('\nКопирование: проект');
 await page.goto(`${BASE}/project/${project.id}/`);
 await page.waitForSelector('[data-dirs]');
-check('кнопка «Скопировать как Markdown» в шапке', (await page.locator('.page-head [data-export-menu] summary').count()) === 1);
-check('в меню проекта есть «Импорт из Markdown»', (await page.locator('.page-head details.menu:not([data-export-menu], [data-crumb-menu]) [data-import]').count()) === 1);
-await page.click('.page-head [data-export-menu] summary');
+check('кнопка «Импорт и экспорт» в строке фильтров', (await page.locator('.navg__f [data-io="project"]').count()) === 1);
+await openExport(page);
 await page.screenshot({ path: `${SHOTS}/export-menu-1920.png`, clip: { x: 800, y: 0, width: 700, height: 240 } });
-check('в меню два режима', (await page.locator('.page-head [data-export-menu] [data-export-mode]').count()) === 2);
-await page.click('.page-head [data-export-menu] [data-export-mode="structure"]');
+check('в меню: вставка, два копирования, промпт, образец, «Подробнее»', (await page.locator('.amenu:not([hidden]) .amenu__i').allTextContents()).map((t) => t.trim()).join('|') === 'Вставить данные из чата с ИИ|Скопировать проект|Скопировать все данные проекта|Скопировать промпт для ИИ|Скачать образец структуры|Подробнее');
+check('в меню две линии: после вставки и перед «Подробнее»', (await page.locator('.amenu:not([hidden]) > *').evaluateAll((els) => els.map((e) => e.className.includes('sep') ? '-' : 'i').join(''))) === 'i-iiii-ii');
+await ioMenu(page, 'Скопировать проект');
 await page.waitForSelector('[data-toasts] .toast');
-const structureExpected = (await api(`/export/${project.id}?mode=structure`)).markdown;
-check('буфер: структура совпадает с ответом сервера', (await clip()) === structureExpected);
-check('плашка сообщает режим и число строк', (await toastText()).some((t) => /структура/.test(t) && /строк/.test(t)), await toastText());
-check('меню закрылось', (await page.locator('.page-head [data-export-menu][open]').count()) === 0);
+const structureExpected = (await api(`/export/${project.id}?mode=content`)).markdown;
+check('буфер: «проект» совпадает с ответом сервера, без статусов и чек-листов', (await clip()) === structureExpected && !/\[В работе\]|Чек-лист/.test(structureExpected));
+check('плашка сообщает число строк', (await toastText()).some((t) => /Скопировано/.test(t) && /строк/.test(t)), await toastText());
+check('меню закрылось', (await page.locator('.amenu:not([hidden])').count()) === 0);
 
-await page.click('.page-head [data-export-menu] summary');
-await page.click('.page-head [data-export-menu] [data-export-mode="full"]');
+await openExport(page);
+await ioMenu(page, 'Скопировать все данные проекта');
 await page.waitForTimeout(500);
 const fullExpected = (await api(`/export/${project.id}?mode=full`)).markdown;
 check('буфер: полностью совпадает с ответом сервера', (await clip()) === fullExpected && fullExpected.includes('#### Пост: Поля формы [закреп]'));
 
 console.log('\nКопирование: направление и задача');
 await page.click(`section[data-dir="${dir}"] details.menu summary`);
-await page.click(`section[data-dir="${dir}"] [data-export-mode="structure"]`);
+await page.click(`section[data-dir="${dir}"] [data-dir-io]`);
+check('меню направления: те же пункты, что у проекта, по направлению', (await page.locator('.amenu:not([hidden]) .amenu__i').allTextContents()).map((t) => t.trim()).join('|') === 'Вставить данные из чата с ИИ|Скопировать направление|Скопировать все данные направления|Скопировать промпт для ИИ|Скачать образец структуры|Подробнее');
+await ioMenu(page, 'Скопировать направление');
 await page.waitForTimeout(500);
 const dirText = await clip();
 check('направление: выгрузка начинается с его заголовка', dirText.startsWith('<!-- office-export v1 -->\n## Направление: Вёрстка\n'), dirText.slice(0, 80));
 await page.goto(`${BASE}/task/${main.id}/`);
 await page.waitForSelector('[data-notes-feed]');
-await page.click('.page-head [data-export-menu] summary');
-await page.click('.page-head [data-export-menu] [data-export-mode="full"]');
+check('в окне настроек задачи кнопок импорта, экспорта, промпта и образца нет', await page.locator('#item-settings :is([data-export-mode], [data-import], [data-import-guide])').count() === 0);
+check('кнопка «Импорт и экспорт» в строке под вкладками задачи', await page.locator('.navg__f [data-io="task"]').first().isVisible());
+check('в меню задачи: копирование, промпт, образец, вставка', await (async () => { await page.locator('.navg__f [data-io="task"]').first().click(); const t = (await page.locator('.amenu:not([hidden]) .amenu__i').allTextContents()).map((x) => x.trim()).join('|'); await page.keyboard.press('Escape'); return t; })() === 'Вставить данные из чата с ИИ|Скопировать данные задачи|Скопировать промпт для ИИ|Скачать образец структуры|Подробнее');
+await ioMenu(page, 'Скопировать данные задачи', '.navg__f [data-io="task"]');
 await page.waitForTimeout(500);
 const taskText = await clip();
 check('задача: выгрузка начинается с её заголовка', taskText.startsWith('<!-- office-export v1 -->\n### Задача: Главная страница [В работе]\n'), taskText.slice(0, 80));
-check('задача: в режиме «полностью» есть заметка', taskText.includes('#### Пост: Поля формы [закреп]'));
+check('задача: есть подзадача со статусом, чек-лист и пост', taskText.includes('#### Пост: Поля формы [закреп]') && taskText.includes('#### Задача: Адаптив шапки [Пауза]') && taskText.includes('#### Чек-лист:'));
 
 console.log('\nИмпорт: из буфера в другой проект');
 await page.goto(`${BASE}/project/${project.id}/`);
 await page.waitForSelector('[data-dirs]');
-await page.click('.page-head [data-export-menu] summary');
-await page.click('.page-head [data-export-menu] [data-export-mode="full"]');
+await openExport(page);
+await ioMenu(page, 'Скопировать все данные проекта');
 await page.waitForTimeout(500);
 await page.goto(`${BASE}/project/${target.id}/`);
 await page.waitForSelector('[data-dirs]');
-await page.click('.page-head details.menu:not([data-export-menu], [data-crumb-menu]) summary');
-await page.click('.page-head [data-import]');
+await ioMenu(page, 'Вставить данные из чата с ИИ');
 await page.waitForSelector('dialog.dialog--import[open] select:not([disabled])');
 check('окно импорта открыто, место — этот проект', (await page.locator('.dialog--import select').inputValue()) === String(target.id));
 check('кнопка «Создать» неактивна, пока нет текста', await page.locator('.dialog--import .btn--primary').isDisabled());
@@ -109,8 +118,9 @@ await page.keyboard.press('Control+V');
 await page.waitForSelector('.import__summary');
 const sum = await page.locator('.import__summary').innerText();
 check('предпросмотр: сводка о том, что будет создано', /Будет создано/.test(sum) && /1 направление/.test(sum) && /пост/.test(sum), sum);
-check('предпросмотр: дерево с задачами, чек-листом и заметкой', (await page.locator('.import__tree .imp').count()) >= 6 && (await page.locator('.import__tree .imp--note').count()) === 1 && (await page.locator('.import__tree .imp--list').count()) === 1);
-check('предупреждений о Сводной нет (экспорт её не выводит)', (await page.locator('.import__msgs--warn').count()) === 0, await page.locator('.import__msgs--warn').allInnerTexts());
+check('предпросмотр: дерево с задачами и заметкой, чек-листов в нём нет', (await page.locator('.import__tree .imp').count()) >= 5 && (await page.locator('.import__tree .imp--note').count()) === 1 && (await page.locator('.import__tree .imp--list').count()) === 0);
+check('предпросмотр: по каждому чек-листу (здесь один, два пункта) предупреждение «не импортируется»', (await page.locator('.import__msgs--warn li').filter({ hasText: 'не импортируется (пунктов: 2)' }).count()) === 1, await page.locator('.import__msgs--warn').allInnerTexts());
+check('предупреждений о Сводной нет (экспорт её не выводит)', !(await page.locator('.import__msgs--warn').allInnerTexts()).join(' ').includes('Сводн'), await page.locator('.import__msgs--warn').allInnerTexts());
 check('«Создать» активна', await page.locator('.dialog--import .btn--primary').isEnabled());
 await page.screenshot({ path: `${SHOTS}/import-preview-1920.png` });
 await Promise.all([page.waitForNavigation(), page.click('.dialog--import .btn--primary')]);
@@ -124,15 +134,14 @@ const copiedMain = copied.children.find((c) => c.title === 'Главная ст�
 check('статус и подзадача перенесены', copiedMain.status === 'in_progress' && copiedMain.children.length === 1 && copiedMain.children[0].status === 'paused');
 const copiedNotes = await api(`/nodes/${copiedMain.id}/notes`);
 check('заметка с промтом создана через редактор в браузере и закреплена', copiedNotes.length === 1 && copiedNotes[0].pinned && /data-type="prompt"/.test(copiedNotes[0].html) && /Проверь форму\./.test(copiedNotes[0].html), copiedNotes[0]?.html);
-const copiedLists = await api(`/nodes/${copiedMain.id}/checklists`);
-check('ссылка пункта на заметку восстановлена', copiedLists[0]?.items.find((i) => i.text === 'Форма записи')?.note_id === copiedNotes[0].id);
+check('чек-листы не импортированы: разделов у копии нет', (await api(`/projects/${target.id}/checklists`)).length === 0);
 check('экспорт копии совпадает с исходным (кроме названия проекта)', (await api(`/export/${target.id}?mode=full`)).markdown.split('\n').slice(3).join('\n').includes('### Задача: Главная страница [В работе]'));
 check('в дереве страницы появились новые задачи', (await page.locator('.tree > li').count()) >= 3);
 await page.screenshot({ path: `${SHOTS}/import-done-1920.png` });
 
 console.log('\nИмпорт: ошибки места назначения и переключение места');
-await page.click('.page-head details.menu:not([data-export-menu], [data-crumb-menu]) summary');
-await page.click('.page-head [data-import]');
+await openExport(page);
+await ioMenu(page, 'Вставить данные из чата с ИИ');
 await page.waitForSelector('dialog.dialog--import[open]');
 await page.fill('.dialog--import textarea', '### Задача: Прямо в проекте\n\nВступление чата до заголовка не нужно.\n');
 await page.waitForSelector('.import__msgs--error');
@@ -151,7 +160,8 @@ await page.waitForFunction(() => !document.querySelector('dialog.dialog--import'
 
 console.log('\nИмпорт: меню направления и задача');
 await page.click(`section[data-dir="${targetDir}"] details.menu summary`);
-await page.click(`section[data-dir="${targetDir}"] [data-import]`);
+await page.click(`section[data-dir="${targetDir}"] [data-dir-io]`);
+await ioMenu(page, 'Вставить данные из чата с ИИ');
 await page.waitForSelector('dialog.dialog--import[open] select:not([disabled])');
 check('из меню направления место — это направление', (await page.locator('.dialog--import select').inputValue()) === String(targetDir));
 await page.fill('.dialog--import textarea', '### Задача: Из меню направления [В работе] [важное]');
@@ -163,19 +173,18 @@ check('задача из меню направления создана с ме�
 
 await page.goto(`${BASE}/task/${targetTask.id}/`);
 await page.waitForSelector('[data-notes-feed]');
-await page.click('.page-head details.menu:not([data-export-menu], [data-crumb-menu]) summary');
-await page.click('.page-head [data-import]');
+await ioMenu(page, 'Вставить данные из чата с ИИ', '.navg__f [data-io="task"]');
 await page.waitForSelector('dialog.dialog--import[open] select:not([disabled])');
 check('на экране задачи место — эта задача', (await page.locator('.dialog--import select').inputValue()) === String(targetTask.id));
 await page.fill('.dialog--import textarea', 'Описание в одну строку.\n- [ ] первое\n- [x] второе\n\n### Подзадача [Готово]\n\n#### Заметка: Внутри\nтекст');
 await page.waitForSelector('.import__summary');
 const taskSum = await page.locator('.import__summary').innerText();
-check('в задачу: чек-лист, заметка без заголовка и подзадача', /1 задача/.test(taskSum) && /2 поста/.test(taskSum) && /1 чек-лист/.test(taskSum), taskSum);
+check('в задачу: заметка без заголовка и подзадача, чек-лист в сводке не считается', /1 задача/.test(taskSum) && /2 поста/.test(taskSum) && !/чек-лист/.test(taskSum), taskSum);
 await Promise.all([page.waitForNavigation(), page.click('.dialog--import .btn--primary')]);
-await page.waitForSelector('[data-notes-feed] article.note[data-note]');
+await page.waitForSelector('[data-notes-feed] article.post[data-note]');
 await page.waitForSelector('[data-toasts] .toast');
-check('заметка без заголовка появилась в ленте', (await page.locator('[data-notes-feed] article.note[data-note]').count()) === 1);
-check('чек-лист и подзадача появились', (await page.locator('[data-checklist] [data-items] > li').count()) === 2 && (await page.locator('.side [data-list] > li').count()) === 1);
+check('заметка без заголовка появилась в ленте', (await page.locator('[data-notes-feed] article.post[data-note]').count()) === 1);
+check('подзадача появилась, пунктов чек-листа не появилось', (await page.locator('.rcol [data-checklist] [data-items] > li').count()) === 0 && (await page.locator('.rcol [data-list] > li').count()) === 1);
 await page.screenshot({ path: `${SHOTS}/task-after-import-1920.png` });
 
 console.log('\nКопирование без доступа к буферу');
@@ -191,8 +200,8 @@ await p2.click('#wp-submit');
 await p2.waitForLoadState('networkidle');
 await p2.goto(`${BASE}/project/${project.id}/`);
 await p2.waitForSelector('[data-dirs]');
-await p2.click('.page-head [data-export-menu] summary');
-await p2.click('.page-head [data-export-menu] [data-export-mode="structure"]');
+await openExport(p2);
+await ioMenu(p2, 'Скопировать проект');
 await p2.waitForSelector('dialog[open] textarea');
 check('буфер недоступен: текст показан в окне для ручного копирования', (await p2.locator('dialog[open] textarea').inputValue()) === structureExpected);
 await p2.screenshot({ path: `${SHOTS}/export-manual-1366.png` });
@@ -208,15 +217,14 @@ await pp.click('#wp-submit');
 await pp.waitForLoadState('networkidle');
 await pp.goto(`${BASE}/project/${project.id}/`);
 await pp.waitForSelector('[data-dirs]');
-const btnBox = await pp.locator('.page-head [data-export-menu] summary').boundingBox();
-check('кнопка копирования на телефоне без подписи', (await pp.locator('.page-head [data-export-menu] .btn__label').isHidden()) && btnBox.width <= 44, btnBox);
+check('на телефоне кнопка «Импорт и экспорт» в строке фильтров видна, без горизонтальной прокрутки', await pp.locator('.navg__f [data-io="project"]').isVisible() && await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 check('на телефоне нет горизонтальной прокрутки', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 await pp.screenshot({ path: `${SHOTS}/project-phone-390.png` });
-await pp.click('.page-head [data-export-menu] summary');
+await openExport(pp);
 await pp.screenshot({ path: `${SHOTS}/export-menu-phone-390.png` });
-await pp.click('.page-head [data-export-menu] summary');
-await pp.click('.page-head details.menu:not([data-export-menu], [data-crumb-menu]) summary');
-await pp.click('.page-head [data-import]');
+await openExport(pp);
+await openExport(pp);
+await ioMenu(pp, 'Вставить данные из чата с ИИ');
 await pp.waitForSelector('dialog.dialog--import[open]');
 await pp.fill('.dialog--import textarea', fullExpected);
 await pp.waitForSelector('.import__summary');

@@ -39,7 +39,6 @@ final class Plugin {
 		( new Rest\Notes() )->register();
 		( new Rest\Checklists() )->register();
 		( new Rest\Files() )->register();
-		( new Rest\Prompts() )->register();
 		( new Rest\Board() )->register();
 		( new Rest\Wall() )->register();
 		( new Rest\Search() )->register();
@@ -49,5 +48,13 @@ final class Plugin {
 		( new Rest\Plan() )->register();
 		( new Rest\Categories() )->register();
 		( new Rest\Blocks() )->register();
+		( new Rest\Focus() )->register();
+		( new Rest\Project_Types() )->register();
+		( new Rest\Materials() )->register();
+		( new Rest\Payments() )->register();
+		( new Rest\Links() )->register();
+		( new Rest\General_List() )->register();
+		( new Rest\Tools() )->register();
+		( new Rest\Tool_Wall() )->register();
 	}
 }

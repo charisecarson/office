@@ -60,13 +60,6 @@ function office_search_kind( array $item ): string {
 	if ( 'note' === $item['type'] ) {
 		return 1 === count( $item['path'] ) ? 'Пост проекта' : 'Пост';
 	}
-	if ( 'prompt' === $item['type'] ) {
-		return array(
-			'common'  => 'Общий промт',
-			'private' => 'Частный промт',
-			'extra'   => 'Дополнительный промт',
-		)[ $item['kind'] ] ?? 'Промт';
-	}
 	$label = office_card_types()[ (string) $item['card_type'] ][0] ?? 'Карточка';
 	return 'reference' === $item['source'] ? 'Справочник · ' . $label : 'Информация · ' . $label;
 }
@@ -86,8 +79,6 @@ function office_search_hit( array $item, array $terms ): void {
 			: office_icon( 'project' === $item['kind'] ? 'projects' : 'list-tree', 'icon--sm' );
 	} elseif ( 'note' === $item['type'] ) {
 		$lead = office_icon( 'note', 'icon--sm' );
-	} elseif ( 'prompt' === $item['type'] ) {
-		$lead = office_icon( 'prompt', 'icon--sm' );
 	} else {
 		$lead = office_icon( office_card_types()[ (string) $item['card_type'] ][1] ?? 'database', 'icon--sm' );
 	}

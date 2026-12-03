@@ -19,8 +19,7 @@ $office_groups  = array(
 	'notes' => array( 'Посты', 'title-notes' ),
 );
 if ( $office_manage ) {
-	$office_groups['cards']   = array( 'Карточки', 'title-cards' );
-	$office_groups['prompts'] = array( 'Промты', 'title-prompts' );
+	$office_groups['cards'] = array( 'Карточки', 'title-cards' );
 }
 $office_total = 0;
 $office_more  = false;
@@ -32,47 +31,53 @@ if ( $office_result ) {
 }
 ?>
 <main class="main" id="main" data-search>
+	<?php office_mbar(); ?>
+
+	<div class="pathbar">
+		<nav aria-label="Путь">
+			<ol class="crumbs">
+				<li><a href="<?php echo esc_url( home_url( '/' ) ); ?>">Главная</a></li>
+			</ol>
+		</nav>
+	</div>
+
+	<header class="ttl">
+		<h1 class="page-title">Поиск</h1>
+	</header>
+
 	<div class="page">
 
-		<header class="page-head">
-			<div class="page-head__top">
-				<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-			</div>
-			<div class="page-head__title-row">
-				<h1 class="page-title">Поиск</h1>
-			</div>
-			<form class="search-form" role="search" method="get" action="<?php echo esc_url( home_url( '/search/' ) ); ?>" data-search-form>
-				<label class="sr" for="search-q">Что искать</label>
-				<input class="input search-form__input" id="search-q" type="search" name="q" value="<?php echo esc_attr( $office_q ); ?>" placeholder="<?php echo $office_manage ? 'Задачи, посты, карточки, промты' : 'Задачи и посты'; ?>" maxlength="200" autocomplete="off" enterkeyhint="search"<?php echo '' === $office_q ? ' autofocus' : ''; ?>>
-				<button class="btn btn--primary" type="submit"><?php echo office_icon( 'search', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Найти</button>
-				<?php if ( $office_manage ) : ?>
-					<label class="switch"><input type="checkbox" name="archive" value="1" data-search-archive<?php checked( $office_archive ); ?>>Искать и в архиве</label>
-				<?php endif; ?>
-			</form>
-			<?php if ( $office_result ) : ?>
-				<p class="page-head__meta" data-search-meta>
-					<?php
-					echo esc_html(
-						$office_total
-							? 'Найдено ' . $office_total . ( $office_more ? '+' : '' ) . ': '
-								. implode(
-									', ',
-									array_filter(
-										array(
-											count( $office_result['nodes']['items'] ) ? office_count( count( $office_result['nodes']['items'] ), 'проект или задача', 'проекта или задачи', 'проектов и задач' ) : '',
-											count( $office_result['notes']['items'] ) ? office_count( count( $office_result['notes']['items'] ), 'пост', 'поста', 'постов' ) : '',
-											$office_manage && count( $office_result['cards']['items'] ) ? office_count( count( $office_result['cards']['items'] ), 'карточка', 'карточки', 'карточек' ) : '',
-											$office_manage && count( $office_result['prompts']['items'] ) ? office_count( count( $office_result['prompts']['items'] ), 'промт', 'промта', 'промтов' ) : '',
-										)
+		<form class="search-form" role="search" method="get" action="<?php echo esc_url( home_url( '/search/' ) ); ?>" data-search-form>
+			<label class="sr" for="search-q">Что искать</label>
+			<input class="input search-form__input" id="search-q" type="search" name="q" value="<?php echo esc_attr( $office_q ); ?>" placeholder="<?php echo $office_manage ? 'Задачи, посты, карточки, промты' : 'Задачи и посты'; ?>" maxlength="200" autocomplete="off" enterkeyhint="search"<?php echo '' === $office_q ? ' autofocus' : ''; ?>>
+			<button class="btn btn--primary" type="submit"><?php echo office_icon( 'search', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Найти</button>
+			<?php if ( $office_manage ) : ?>
+				<label class="switch"><input type="checkbox" name="archive" value="1" data-search-archive<?php checked( $office_archive ); ?>>Искать и в архиве</label>
+			<?php endif; ?>
+		</form>
+
+		<?php if ( $office_result ) : ?>
+			<p class="page-head__meta" data-search-meta>
+				<?php
+				echo esc_html(
+					$office_total
+						? 'Найдено ' . $office_total . ( $office_more ? '+' : '' ) . ': '
+							. implode(
+								', ',
+								array_filter(
+									array(
+										count( $office_result['nodes']['items'] ) ? office_count( count( $office_result['nodes']['items'] ), 'проект или задача', 'проекта или задачи', 'проектов и задач' ) : '',
+										count( $office_result['notes']['items'] ) ? office_count( count( $office_result['notes']['items'] ), 'пост', 'поста', 'постов' ) : '',
+										$office_manage && count( $office_result['cards']['items'] ) ? office_count( count( $office_result['cards']['items'] ), 'карточка', 'карточки', 'карточек' ) : '',
 									)
 								)
-							: 'Ничего не найдено.'
-					);
-					echo esc_html( 'like' === $office_result['engine'] ? ' Полнотекстового индекса нет, поиск идёт медленнее.' : '' );
-					?>
-				</p>
-			<?php endif; ?>
-		</header>
+							)
+						: 'Ничего не найдено.'
+				);
+				echo esc_html( 'like' === $office_result['engine'] ? ' Полнотекстового индекса нет, поиск идёт медленнее.' : '' );
+				?>
+			</p>
+		<?php endif; ?>
 
 		<?php if ( '' === $office_q ) : ?>
 			<p class="empty" data-search-hint>

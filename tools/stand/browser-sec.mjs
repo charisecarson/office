@@ -19,6 +19,7 @@ const stamp = String(Date.now());
 const uw = [...stamp].map((d) => 'бвгджзклмн'[Number(d)]).join('');
 const groups = (await s.api('/groups')).data;
 const P = (await s.api('/projects', { method: 'POST', body: { title: `Безопасность ${uw}`, group_id: groups[0].id } })).data;
+await s.api(`/nodes/${P.id}`, { method: 'PATCH', body: { tabs: { talk: true } } });
 const dir = (await s.api(`/projects/${P.id}/tree`)).data.directions[0];
 const mk = async (parent_id, title) => (await s.api('/nodes', { method: 'POST', body: { parent_id, title } })).data;
 const task = await mk(dir.id, `Задача ${uw}`);
@@ -29,7 +30,6 @@ const client = (await s.api('/clients', { method: 'POST', body: { login: clogin,
 const c = await new Session().login(clogin, cpass);
 await s.api('/notes', { method: 'POST', body: { node_id: task.id, title: 'Пост', content_html: `<p>Текст ${uw}</p>`, content_md: 'x' } });
 await s.api('/checklists', { method: 'POST', body: { node_id: task.id, title: 'Этапы' } });
-await s.api('/prompts', { method: 'POST', body: { node_id: task.id, title: 'Промт', text: 'текст' } });
 await s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: P.id, title: 'Карточка', card_type: 'data', content_html: '<p>x</p>', content_md: 'x' } });
 await c.api(`/nodes/${task.id}/comments`, { method: 'POST', body: { content_html: '<p>Обычный вопрос клиента</p>' } });
 
@@ -63,7 +63,7 @@ watch(cp, 'клиент');
 await login(cp, clogin, cpass);
 
 console.log('Экраны без ошибок консоли и нарушений CSP');
-const ownerPages = ['/', `/project/${P.id}/`, `/project/${P.id}/board/`, `/project/${P.id}/wall/`, `/task/${task.id}/`, `/task/${task.id}/prompts/`, '/reference', '/archive', '/settings', `/search?q=${encodeURIComponent(uw)}`];
+const ownerPages = ['/', `/project/${P.id}/`, `/project/${P.id}/board/`, `/project/${P.id}/wall/`, `/task/${task.id}/`, '/reference', '/archive', '/settings', `/search?q=${encodeURIComponent(uw)}`];
 for (const path of ownerPages) {
   await op.goto(BASE + path);
   await op.waitForLoadState('networkidle');
@@ -77,7 +77,7 @@ for (const path of clientPages) {
 }
 // Редактор поста и комментария (Tiptap): создаётся скриптом, ему нужны стили и фокус
 await op.goto(`${BASE}/task/${task.id}/`);
-await op.locator('.new-note').first().click();
+await op.locator('[data-note-new]').first().click();
 await op.waitForSelector('.editor__body');
 check('редактор поста у владелицы открылся', (await op.locator('.editor__body').count()) >= 1);
 await cp.goto(`${BASE}/task/${task.id}/`);
@@ -129,6 +129,23 @@ const fixed = await op.evaluate(() => [...document.querySelectorAll('.talk *')].
 check('у владелицы в ленте нет элементов с position:fixed, фон-запросов нет', fixed === 0 && external.length === 0, [fixed, external]);
 await op.screenshot({ path: `${SHOTS}/7.1-task-owner.png` });
 check('нет ошибок консоли на обычном пути', problems.length === 0, problems.slice(0, 5));
+
+console.log('Обычный путь: ячейки и галочки поста (правки сайта, шаг 4)');
+const cellPayload = '<table><tbody><tr><td style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:url(https://evil.example/cell.gif)" data-bg="url(https://evil.example/bg.gif)" data-align="center" onclick="window.__pwned=5"><p>Ячейка</p></td></tr></tbody></table>'
+  + '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><label><input type="checkbox" checked autofocus onfocus="window.__pwned=6"></label><div><p>Пункт</p></div></li></ul>';
+const cellNote = await s.api('/notes', { method: 'POST', body: { node_id: task.id, title: 'Ячейки', content_html: cellPayload, content_md: 'x' } });
+check('сервер сохранил пост без style, адресов и флажка', cellNote.status === 201 && !/style=|url\(|<input|onfocus|onclick/.test(cellNote.data.html) && /data-align="center"/.test(cellNote.data.html), cellNote.data.html);
+await op.goto(`${BASE}/task/${task.id}/`);
+await op.waitForLoadState('networkidle');
+await op.locator(`#note-${cellNote.data.id} td`).click({ force: true }).catch(() => {});
+const postFixed = await op.evaluate(() => [...document.querySelectorAll('[data-note-body] *')].filter((e) => getComputedStyle(e).position === 'fixed').length);
+check('в ленте у ячейки нет position:fixed, флажков нет, обработчики не сработали', postFixed === 0 && (await op.locator(`#note-${cellNote.data.id} input`).count()) === 0 && await op.evaluate(() => window.__pwned ?? null) === null, postFixed);
+await op.locator(`#note-${cellNote.data.id} [data-note-menu]`).click();
+await op.locator('.amenu__i', { hasText: 'Править' }).first().click();
+await op.waitForSelector(`#note-${cellNote.data.id} .ProseMirror`);
+await op.waitForTimeout(300);
+check('в редакторе тоже: галочка отмечена, запросов на чужой узел нет', await op.locator(`#note-${cellNote.data.id} li[data-type="taskItem"] input`).isChecked() && external.length === 0 && await op.evaluate(() => window.__pwned ?? null) === null, external);
+check('нет ошибок консоли (ячейки и галочки)', problems.length === 0, problems.slice(0, 5));
 
 await browser.close();
 summary();

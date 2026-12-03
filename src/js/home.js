@@ -1,200 +1,223 @@
-import Sortable from 'sortablejs/modular/sortable.core.esm.js';
-import { api } from './api.js';
+import { api, config } from './api.js';
 import { initColumnChecklists } from './column.js';
-import { initStatusMenu, openStatusMenu } from './status-menu.js';
 import { toast } from './toast.js';
-import { STATUSES, FLAGS, flagIcon } from './text.js';
-import { initHomeTree } from './home-tree.js';
+import { clockMinutes, addDays } from './calendar-text.js';
+import { GROUPS_KEY, groupOpen, parseGroups } from './home-state.js';
 
+const STATS_KEY = 'office-home-stats';
+
+// «Главная»: статистика (кольца, загрузка, «Просрочено» и таймлайн рисует today.js), «Скрыть статистику», окно «Добавить задачу»,
+// группы блока «Проекты», чек-листы в правой колонке.
 export function initHome() {
-  const form = initCreate();
-  initFilter(form);
-  initProjectRows();
-  initProjectOrder();
-  initHomeTree();
   const column = document.querySelector('[data-column-checklists]');
   if (column) initColumnChecklists(column);
+  initStatsToggle();
+  initMissCard();
+  initProjectGroups();
+  initQuick();
 }
 
-function initFilter(form) {
-  const sections = [...document.querySelectorAll('section[data-group]')];
-  document.querySelectorAll('[data-group-filter]').forEach((radio) => {
-    radio.addEventListener('change', () => {
-      const value = radio.value;
-      sections.forEach((s) => { s.hidden = value !== 'all' && s.dataset.group !== value; });
-      const pick = form?.querySelector(`input[name="group_id"][value="${CSS.escape(value)}"]`);
-      if (pick) pick.checked = true;
+// Группы блока «Проекты»: раскрыты «Дедлайн» и «В работе», остальные свёрнуты; что владелица переключила, помнит браузер.
+function initProjectGroups() {
+  const groups = [...document.querySelectorAll('[data-home-projects] [data-group]')];
+  if (!groups.length) return;
+  let saved = {};
+  try {
+    saved = parseGroups(localStorage.getItem(GROUPS_KEY));
+  } catch {
+    saved = {};
+  }
+  const set = (group, open) => {
+    group.querySelector('[data-group-toggle]').setAttribute('aria-expanded', String(open));
+    group.querySelector('ul').hidden = !open;
+  };
+  groups.forEach((group) => set(group, groupOpen(saved, group.dataset.status)));
+  groups.forEach((group) => {
+    group.querySelector('[data-group-toggle]').addEventListener('click', (e) => {
+      const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+      set(group, open);
+      saved[group.dataset.status] = open;
+      try {
+        localStorage.setItem(GROUPS_KEY, JSON.stringify(saved));
+      } catch {
+        // Хранилище недоступно: выбор живёт до закрытия страницы.
+      }
     });
   });
 }
 
-function initCreate() {
-  const menu = document.querySelector('[data-new-project]');
-  const form = menu?.querySelector('form');
-  if (!menu) return null;
-
-  const openFromHash = () => {
-    if (location.hash !== '#new-project') return;
-    menu.open = true;
-    history.replaceState(null, '', location.pathname + location.search);
+function initStatsToggle() {
+  const btn = document.querySelector('[data-stats-toggle]');
+  const stats = document.getElementById('stats');
+  if (!btn || !stats) return;
+  const set = (on) => {
+    stats.hidden = !on;
+    btn.setAttribute('aria-expanded', String(on));
+    btn.querySelector('span').textContent = on ? 'Скрыть статистику' : 'Показать статистику';
+    btn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   };
-  openFromHash();
-  window.addEventListener('hashchange', openFromHash);
+  let saved = null;
+  try {
+    saved = localStorage.getItem(STATS_KEY);
+  } catch {
+    saved = null;
+  }
+  set(saved !== '0');
+  btn.addEventListener('click', () => {
+    const on = stats.hidden;
+    set(on);
+    try {
+      localStorage.setItem(STATS_KEY, on ? '1' : '0');
+    } catch {
+      // Хранилище недоступно: выбор живёт до закрытия страницы.
+    }
+  });
+}
 
-  if (!form) return null;
+// Красная карточка «Просрочено»: открывает правую колонку, если она свёрнута, и прокручивает к списку.
+function initMissCard() {
+  const card = document.querySelector('[data-home-miss-card]');
+  if (!card) return;
+  card.addEventListener('click', (e) => {
+    e.preventDefault();
+    const rcol = document.getElementById('rcol');
+    const phone = matchMedia('(max-width: 760px)').matches;
+    const closed = phone ? !rcol.hasAttribute('data-phone-open') : rcol.hidden;
+    if (closed) document.querySelector('[data-side-toggle]')?.click();
+    document.getElementById('miss')?.scrollIntoView({ block: 'start' });
+  });
+}
 
-  const title = form.elements.title;
+// «Добавить задачу»: проект и направление, название, «когда» (блок календаря на день), метка. Без проекта — дело, как в «Плане».
+function initQuick() {
+  const dialog = document.getElementById('quick-dialog');
+  const form = dialog?.querySelector('[data-quick-form]');
+  if (!dialog || !form) return;
+  const projectSel = form.elements.project;
+  const dirSel = form.elements.direction;
+  const dirBox = form.querySelector('[data-quick-dir-box]');
+  const dt = form.querySelector('#quick-dt');
   const msg = form.querySelector('[data-form-msg]');
-  const button = form.querySelector('[type="submit"]');
+  const submit = form.querySelector('[type="submit"]');
+  const whenChips = [...form.querySelectorAll('[data-quick-when] .chip')];
+  const flagChips = [...form.querySelectorAll('[data-quick-flag] .chip')];
+  let when = 'today';
+  let flag = null;
+  let dirsFor = null;
+
   const show = (text) => {
     msg.textContent = text;
     msg.hidden = !text;
   };
+  const setWhen = (v) => {
+    when = v;
+    whenChips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.when === v)));
+    dt.hidden = v !== 'date';
+    if (v === 'date') form.elements.day.focus();
+  };
+  const setFlag = (v) => {
+    flag = v;
+    flagChips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.flag === v)));
+  };
 
-  menu.addEventListener('toggle', () => {
-    if (menu.open) title.focus();
+  const reset = () => {
+    form.reset();
+    show('');
+    setWhen('today');
+    setFlag(null);
+    dirBox.hidden = true;
+    dirSel.replaceChildren();
+    dirsFor = null;
+    submit.disabled = false;
+  };
+
+  document.querySelector('[data-quick-open]').addEventListener('click', () => {
+    reset();
+    dialog.showModal();
+    form.elements.title.focus();
+  });
+  dialog.querySelector('[data-quick-close]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', reset);
+  form.querySelector('[data-quick-when]').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (c) setWhen(c.dataset.when);
+  });
+  form.querySelector('[data-quick-flag]').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (c) setFlag(flag === c.dataset.flag ? null : c.dataset.flag);
+  });
+
+  // Направления выбранного проекта: задача ставится только в направление (ТЗ, 3.1); первое выбрано заранее.
+  // Неявное «Общее» (№ 719) выбрано молча: списка направлений нет, задача ложится прямо в проект.
+  projectSel.addEventListener('change', async () => {
+    const id = projectSel.value;
+    show('');
+    dirSel.replaceChildren();
+    dirBox.hidden = true;
+    if (!id) return;
+    dirsFor = id;
+    try {
+      const data = await api(`/projects/${id}/tree`);
+      if (dirsFor !== id) return;
+      const dirs = data.directions ?? [];
+      dirs.forEach((d) => dirSel.append(new Option(d.title, String(d.id))));
+      dirBox.hidden = Boolean(dirs[0]?.implicit);
+      if (!dirs.length) {
+        dirSel.append(new Option('Нет направлений', ''));
+        show('В проекте нет направлений. Добавь направление на странице проекта.');
+      }
+    } catch (err) {
+      show(err.message);
+    }
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const value = title.value.trim();
-    if (!value) {
-      show('Введи название проекта.');
-      title.focus();
+    const title = form.elements.title.value.trim();
+    if (!title) {
+      show('Введи, что нужно сделать.');
+      form.elements.title.focus();
+      return;
+    }
+    const project = projectSel.value;
+    if (project && !dirSel.value) {
+      show('Выбери направление проекта.');
+      return;
+    }
+    let day = null;
+    if (when === 'today') day = config.today;
+    else if (when === 'tomorrow') day = addDays(config.today, 1);
+    else if (when === 'date') {
+      day = form.elements.day.value;
+      if (!day) {
+        show('Выбери дату.');
+        return;
+      }
+    }
+    const start = when === 'date' && form.elements.time.value ? clockMinutes(form.elements.time.value) : null;
+    if (flag && !project) {
+      show('Метка есть у задач проекта. Выбери проект или сними метку.');
       return;
     }
 
-    const group = form.querySelector('input[name="group_id"]:checked');
-    button.disabled = true;
+    submit.disabled = true;
     show('');
     try {
-      const project = await api('/projects', {
-        method: 'POST',
-        body: { title: value, group_id: Number(group?.value) },
-      });
-      location.assign(project.url);
+      let target;
+      if (project) {
+        const node = await api('/nodes', { method: 'POST', body: { parent_id: Number(dirSel.value), title } });
+        target = { node_id: node.id };
+        if (flag) await api(`/nodes/${node.id}`, { method: 'PATCH', body: { flag } });
+      } else {
+        const plan = await api('/plan', { method: 'POST', body: { items: [{ title }] } });
+        target = { item_id: Math.max(...plan.items.map((i) => i.id)) };
+      }
+      if (day) await api('/blocks', { method: 'POST', body: { ...target, day, ...(start !== null ? { start_min: start } : {}) } });
+      dialog.close();
+      toast(`Добавлено: ${title}`, 'info', { label: 'Обновить', run: () => location.reload() });
     } catch (err) {
       show(err.message);
-      button.disabled = false;
+      submit.disabled = false;
     }
-  });
-
-  return form;
-}
-
-// Строка проекта: <li data-id data-color data-flag data-title>. Кнопка цвета и кнопка метки открывают общее меню страницы.
-function initProjectRows() {
-  initStatusMenu();
-  const main = document.getElementById('main');
-  if (!main) return;
-
-  const apply = (li, { color, flag }) => {
-    if (color) {
-      li.dataset.color = color;
-      const btn = li.querySelector('[data-color-btn]');
-      btn.querySelector('.st-dot').dataset.status = color;
-      btn.setAttribute('aria-label', `Цвет проекта «${li.dataset.title}»: ${STATUSES[color]}. Изменить`);
-      btn.title = `Цвет: ${STATUSES[color]}`;
-    }
-    if (flag) {
-      li.dataset.flag = flag;
-      const slot = li.querySelector('[data-flag-slot]');
-      slot.replaceChildren(flagIcon(flag));
-      slot.setAttribute('aria-label', `Метка проекта «${li.dataset.title}»: ${FLAGS[flag]}. Изменить`);
-      slot.title = FLAGS[flag];
-    }
-  };
-
-  const save = async (li, pick) => {
-    const prev = { color: li.dataset.color, flag: li.dataset.flag };
-    apply(li, pick);
-    try {
-      apply(li, await api(`/nodes/${li.dataset.id}`, { method: 'PATCH', body: pick }));
-    } catch (err) {
-      apply(li, prev);
-      toast(err.message, 'error');
-    }
-  };
-
-  main.addEventListener('click', (e) => {
-    const colorBtn = e.target.closest('[data-color-btn]');
-    if (colorBtn) {
-      const li = colorBtn.closest('li[data-id]');
-      openStatusMenu(colorBtn, { status: li.dataset.color }, (pick) => save(li, { color: pick.status }), { flags: false, label: 'Цвет проекта' });
-      return;
-    }
-    const flagBtn = e.target.closest('[data-flag-btn]');
-    if (flagBtn) {
-      const li = flagBtn.closest('li[data-id]');
-      openStatusMenu(flagBtn, { flag: li.dataset.flag }, (pick) => save(li, { flag: pick.flag }), { statuses: false });
-    }
-  });
-}
-
-// Ручной порядок проектов внутри группы (DECISIONS № 385): ручка, касание с задержкой, Alt + ↑ / ↓ в строке.
-// На сервер уходит весь список группы; при отказе строка возвращается на место.
-function initProjectOrder() {
-  const main = document.getElementById('main');
-  if (!main) return;
-  let queue = Promise.resolve();
-
-  const syncPanel = (group, ids) => {
-    const box = document.querySelector(`[data-nav-group="${group}"]`);
-    if (!box) return;
-    for (const id of ids) {
-      const a = box.querySelector(`[data-nav-project="${id}"]`);
-      if (a) box.append(a);
-    }
-  };
-
-  const send = (list, revert) => {
-    const group = Number(list.closest('section[data-group]').dataset.group);
-    const ids = [...list.children].map((li) => Number(li.dataset.id));
-    queue = queue.then(async () => {
-      try {
-        await api('/projects/reorder', { method: 'POST', body: { group_id: group, ids } });
-        syncPanel(group, ids);
-      } catch (err) {
-        revert();
-        toast(err.message, 'error');
-      }
-    });
-  };
-
-  main.querySelectorAll('section[data-group] > .dcard__list').forEach((list) => {
-    let next = null;
-    Sortable.create(list, {
-      handle: '[data-project-grip]',
-      draggable: '> li',
-      animation: 180,
-      ghostClass: 'is-ghost',
-      dragClass: 'is-drag',
-      delay: 200,
-      delayOnTouchOnly: true,
-      onStart: (e) => {
-        next = e.item.nextElementSibling;
-      },
-      onEnd: (e) => {
-        if (e.oldIndex === e.newIndex) return;
-        const back = next;
-        send(list, () => list.insertBefore(e.item, back));
-      },
-    });
-  });
-
-  main.addEventListener('keydown', (e) => {
-    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-    const row = e.target.closest?.('.row--project');
-    const li = row?.parentElement;
-    const list = li?.parentElement;
-    if (!list?.matches('section[data-group] > .dcard__list')) return;
-    e.preventDefault();
-    const up = e.key === 'ArrowUp';
-    const sibling = up ? li.previousElementSibling : li.nextElementSibling;
-    if (!sibling) return;
-    const back = li.nextElementSibling;
-    if (up) sibling.before(li); else sibling.after(li);
-    e.target.focus();
-    send(list, () => list.insertBefore(li, back));
   });
 }

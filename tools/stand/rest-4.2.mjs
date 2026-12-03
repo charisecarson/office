@@ -5,7 +5,7 @@ import { Session, check, summary } from './client.mjs';
 const s = await new Session().login();
 const stamp = Date.now();
 const groups = (await s.api('/groups')).data;
-const STATUSES = ['none', 'in_progress', 'paused', 'done'];
+const STATUSES = ['deadline', 'in_progress', 'queued', 'paused', 'none', 'done'];
 
 const mkProject = async (title) => (await s.api('/projects', { method: 'POST', body: { title, group_id: groups[0].id } })).data;
 const mk = async (parent_id, title, extra) => {
@@ -33,7 +33,7 @@ const F = await mk(dirTwo, 'Е', { status: 'done' });
 const subA1 = await mk(A.id, 'А-1');
 await mk(A.id, 'А-2', { status: 'done' });
 await mk(subA1.id, 'А-1-1');
-const list = (await s.api('/checklists', { method: 'POST', body: { node_id: A.id, title: 'Блоки' } })).data;
+const list = (await s.api('/checklists', { method: 'POST', body: { node_id: project.id, task_id: A.id } })).data;
 const i1 = (await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Раз' } })).data;
 await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Два' } });
 await s.api('/checklist-items', { method: 'POST', body: { checklist_id: list.id, text: 'Три' } });
@@ -48,7 +48,7 @@ console.log('\nДоска');
 let r = await s.api(`/projects/${project.id}/board`);
 check('GET board: 200', r.status === 200, r);
 let b = r.data;
-check('четыре колонки в порядке статусов', b.columns.map((c) => c.status).join() === STATUSES.join(), b.columns.map((c) => c.status));
+check('шесть колонок в порядке статусов', b.columns.map((c) => c.status).join() === STATUSES.join(), b.columns.map((c) => c.status));
 check('«Без статуса» первая: А, Б, В, Г в порядке создания', titles(b, 'none') === 'А|Б|В|Г', titles(b, 'none'));
 check('«В работе»: Д', titles(b, 'in_progress') === 'Д');
 check('«Готово»: Е', titles(b, 'done') === 'Е');

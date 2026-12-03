@@ -1,0 +1,90 @@
+/* «Заметки» (прежний «Общий список»): карточка с редактором в правой колонке и в панели календаря.
+   Цвета только из токенов; при наведении меняются фон и цвет, ничего не сдвигается. Выполненные пункты приглушены,
+   акцентных цветов у них нет ни в одной теме. */
+
+.gl-slot { min-width: 0; }
+.gl-slot--phone { display: none; }
+
+.gl {
+  display: grid; gap: 6px; min-width: 0; padding: 12px 14px 10px;
+  border-radius: var(--r); background: var(--surface); box-shadow: var(--sh-1);
+}
+.rcol .gl { background: var(--rcol-blk); box-shadow: none; }
+.gl__h { display: flex; align-items: center; gap: 8px; padding: 0 2px; }
+.gl__t { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; }
+.gl__ti {
+  display: block; width: 100%; min-width: 0; height: 30px; padding: 0 6px; margin-left: -6px; border: 0; border-radius: var(--r-ctl);
+  background: transparent; color: inherit; font: inherit; text-overflow: ellipsis;
+  transition: background-color var(--t-fast);
+}
+.gl__ti:hover { background: var(--hover); }
+.gl__ti:focus { outline: 0; background: var(--lane); box-shadow: inset 0 0 0 1px var(--line-2); }
+.gl__c { flex: none; white-space: nowrap; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gl__c:empty { display: none; }
+.gl__tg { flex: none; }
+.gl__tg .icon { color: var(--ink-3); }
+.gl__tg[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+.gl__m { display: grid; gap: 6px; min-width: 0; }
+.gl__m[hidden] { display: none; }
+.gl.is-collapsed { padding-bottom: 12px; }
+.cside .gl { background: var(--rcol-blk); box-shadow: none; }
+.cside .gl-slot { margin-bottom: 26px; }
+
+/* Тело: готовый текст страницы, а после загрузки — редактор. Каждая строка и каждый пункт отделены линией. */
+.gl__b { min-height: 150px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.gl__b.prose { max-width: none; }
+.gl .editor__body.prose { min-height: 150px; padding: 0; }
+.gl .editor__body .ProseMirror { min-height: 150px; outline: 0; caret-color: var(--accent); }
+.gl .prose > *, .gl .ProseMirror > * { max-width: none; }
+.gl .prose > * + *, .gl .ProseMirror > * + *, .gl .prose li + li, .gl .ProseMirror li + li { margin-top: 0; }
+.gl .prose p, .gl .ProseMirror p { margin: 0; }
+.gl .prose > p, .gl .ProseMirror > p, .gl .prose li, .gl .ProseMirror li {
+  min-height: 30px; padding: 5px 2px; border-bottom: 1px solid var(--line);
+}
+.gl .prose > :where(ul, ol), .gl .ProseMirror > :where(ul, ol) { margin: 0; }
+.gl .prose :where(ul, ol), .gl .ProseMirror :where(ul, ol) { padding-left: 1.4em; }
+.gl .prose ul[data-type="taskList"], .gl .ProseMirror ul[data-type="taskList"] { padding-left: 0; list-style: none; }
+.gl .prose li > :where(ul, ol), .gl .ProseMirror li > :where(ul, ol) { margin-top: 4px; }
+.gl .prose mark, .gl .ProseMirror mark { border-radius: 4px; }
+.gl .ProseMirror > p:only-child:has(> br:only-child)::before {
+  content: "Здесь заметки и пункты с галочками"; position: absolute; color: var(--ink-3); pointer-events: none;
+}
+
+/* Галочка: 18 px, радиус 5, контур 1,5 px; у выполненного пункта серая подложка, без контура, текст приглушён и зачёркнут. */
+.gl li[data-type="taskItem"] { display: flex; align-items: flex-start; gap: 9px; }
+.gl .prose li[data-type="taskItem"]::before {
+  width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--ink-3); border-radius: 5px; background: none;
+}
+.gl .prose li[data-type="taskItem"][data-checked="true"]::before { border-color: transparent; background: var(--lane-2); }
+.gl .prose li[data-type="taskItem"][data-checked="true"]::after {
+  left: 9px; top: 13px; width: 10px; height: 6px; border-color: var(--ink-2);
+}
+.gl .ProseMirror li[data-type="taskItem"] > label { margin-top: 2px; }
+.gl .ProseMirror li[data-type="taskItem"] > label > input {
+  width: 18px; height: 18px; border-color: var(--ink-3); border-radius: 5px; background: none;
+  transition: background-color var(--t-fast), border-color var(--t-fast);
+}
+.gl .ProseMirror li[data-type="taskItem"] > label > input:hover { background: var(--hover); }
+.gl .ProseMirror li[data-type="taskItem"] > label > input::after { border-color: var(--ink-2); }
+.gl .ProseMirror li[data-type="taskItem"] > label > input:checked { border-color: transparent; background: var(--lane-2); }
+.gl li[data-type="taskItem"][data-checked="true"] p { color: var(--ink-3); text-decoration: line-through; }
+
+/* Подвал: панель видна, пока курсор в блоке; «Сохранено» и ошибки видны всегда. */
+.gl__f { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 0 2px; }
+.gl__tb { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 1px; min-width: 0; opacity: 0; transition: opacity .15s; }
+.gl__tb:empty { display: none; }
+.gl:not(:focus-within) .gl__tb { pointer-events: none; }
+.gl__tb .toolbar { position: static; margin: 0; padding: 0; border: 0; background: none; gap: 1px; }
+.gl__tb .toolbar__gap { width: 6px; }
+.gl__tb .tool { min-width: 26px; height: 26px; padding: 0 4px; }
+.gl__tb .tool .icon { width: 16px; height: 16px; }
+.gl__tb .tool[aria-pressed="true"] { background: var(--lane-2); color: var(--ink); }
+.gl:focus-within .gl__tb { opacity: 1; }
+.gl__st { grid-column: 2; grid-row: 1; color: var(--ink-3); font-size: 12.5px; text-align: right; }
+.gl__st.is-bad { color: var(--red); }
+.gl__st:empty { display: none; }
+.gl:not(.is-live) .gl__f { min-height: 22px; }
+
+@media (max-width: 760px) {
+  .gl-slot--phone { display: block; order: 10; }
+}

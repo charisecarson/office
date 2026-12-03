@@ -2,9 +2,14 @@
 // Снимки экранов кладёт в SHOTS (по умолчанию /tmp/shots).
 import '../../tests/dom.mjs';
 import { mkdirSync } from 'node:fs';
-import { Session, BASE, check, summary } from './client.mjs';
+import { Session, BASE, check, summary, ioMenu } from './client.mjs';
 import { loadPlaywright } from './pw.mjs';
 import { noteFromMarkdown, disposeConverter } from '../../src/js/editor/convert.js';
+
+// Экспорт и импорт проекта — в окне «Настройки проекта» (№ 578): окно открывается кнопкой в строке пути, у задачи меню «…» в заголовке.
+const openExport = async (pg) => {
+  await pg.click('[data-io="project"]');
+};
 
 const { chromium } = loadPlaywright();
 const SHOTS = process.env.SHOTS ?? '/tmp/shots';
@@ -56,9 +61,14 @@ await page.click('#wp-submit');
 await page.waitForLoadState('networkidle');
 
 const url = `${BASE}/project/${project.id}/wall/`;
-const cardEl = (title) => page.locator('.wall .wcard', { hasText: title }).first();
-const titles = () => page.locator('.wall > .wcard:not([hidden]) [data-card-title]').allInnerTexts();
-const allTitles = () => page.locator('.wall > .wcard [data-card-title]').allInnerTexts();
+const menuAct = async (card, name) => {
+  await card.hover();
+  await card.locator('[data-card-menu]').click();
+  await page.locator('.amenu:not([hidden]) .amenu__i', { hasText: name }).click();
+};
+const cardEl = (title) => page.locator('.wall .wc', { hasText: title }).first();
+const titles = () => page.locator('.wall > .wc:not([hidden]) [data-card-title]').allInnerTexts();
+const allTitles = () => page.locator('.wall > .wc [data-card-title]').allInnerTexts();
 const pill = (type) => page.locator(`[data-type-pill="${type}"]`);
 const pillCount = async (type) => Number(await page.locator(`[data-type-count="${type}"]`).innerText());
 const toastText = () => page.locator('[data-toasts] .toast').allInnerTexts();
@@ -76,7 +86,10 @@ async function drag(source, target, { at = 'top' } = {}) {
   const ty = at === 'top' ? b.y + 10 : b.y + b.height - 10;
   await page.mouse.move(tx, ty - 8, { steps: 10 });
   await page.mouse.move(tx, ty, { steps: 6 });
-  await page.waitForTimeout(300);
+  for (let i = 0; i < 4; i += 1) {
+    await page.waitForTimeout(220);
+    await page.mouse.move(tx + i, ty);
+  }
   await page.mouse.up();
   await page.waitForTimeout(500);
 }
@@ -88,9 +101,9 @@ async function typeBody(text) {
 
 console.log('\nЭкран и состав');
 await page.goto(url);
-await page.waitForSelector('.wcard');
+await page.waitForSelector('.wc');
 check('заголовок окна с «Информация»', /^Информация: /.test(await page.title()), await page.title());
-check('вкладка «Информация» текущая, три вкладки', (await page.locator('.tabs__item[aria-current="page"]').innerText()) === 'Информация' && (await page.locator('.tabs__item').count()) === 3);
+check('вкладка «Информация» текущая, три вкладки', (await page.locator('.navg__a[aria-current="page"]').innerText()) === 'Информация' && (await page.locator('.navg__a:not([hidden])').count()) === 3);
 check('карточки в порядке стены', (await allTitles()).join('|') === 'Доступы к хостингу|Сайт заказчика|Иван, технолог|Проверка вёрстки|Короткий промт|Длинная карточка', await allTitles());
 check('пилюли: Все 6, Данные 2, Ссылки 1, Контакты 1, Промты 2', [await pillCount('all'), await pillCount('data'), await pillCount('link'), await pillCount('contact'), await pillCount('prompt')].join() === '6,2,1,1,2');
 check('тип карточки подписан значком и словом', (await cardEl('Доступы к хостингу').locator('[data-card-type]').innerText()).trim() === 'Данные' && (await cardEl('Иван, технолог').locator('[data-card-type]').innerText()).trim() === 'Контакт');
@@ -100,8 +113,8 @@ check('у блока промта своя кнопка копирования',
 check('у карточки-промта с блоком кнопки «Копировать» на карточке нет', !(await cardEl('Проверка вёрстки').locator('[data-card-copy]').isVisible()));
 check('у карточки-промта без блока кнопка есть', await cardEl('Короткий промт').locator('[data-card-copy]').isVisible());
 check('у карточки другого типа кнопки нет', !(await cardEl('Сайт заказчика').locator('[data-card-copy]').isVisible()));
-check('правая колонка открыта по умолчанию', await page.evaluate(() => getComputedStyle(document.querySelector('.side')).visibility === 'visible' && document.querySelector('.shell').dataset.side === 'open'));
-check('карточки в сетке: в строке не меньше трёх на 1920', await page.evaluate(() => new Set([...document.querySelectorAll('.wcard')].map((c) => Math.round(c.getBoundingClientRect().top))).size < 4));
+check('правая колонка открыта по умолчанию', await page.evaluate(() => !document.querySelector('.rcol').hidden));
+check('карточки в сетке: в строке не меньше трёх на 1920', await page.evaluate(() => new Set([...document.querySelectorAll('.wc')].map((c) => Math.round(c.getBoundingClientRect().top))).size < 4));
 await page.screenshot({ path: `${SHOTS}/wall-1920.png` });
 
 console.log('\nДлинная карточка');
@@ -139,7 +152,7 @@ check('сервер: новый порядок', (await order()).join('|') === (
 await drag(cardEl('Иван, технолог'), cardEl('Сайт заказчика'), { at: 'bottom' });
 check('и вернулась после «Сайт заказчика»', (await order()).join('|') === 'Доступы к хостингу|Сайт заказчика|Иван, технолог|Проверка вёрстки|Короткий промт|Длинная карточка' && (await allTitles()).join('|') === (await order()).join('|'), [await allTitles(), await order()]);
 await page.reload();
-await page.waitForSelector('.wcard');
+await page.waitForSelector('.wc');
 check('после перезагрузки порядок тот же', (await allTitles()).join('|') === (await order()).join('|'));
 await page.screenshot({ path: `${SHOTS}/wall-drag-1920.png` });
 
@@ -202,7 +215,7 @@ await page.screenshot({ path: `${SHOTS}/wall-created-1920.png` });
 
 console.log('\nПравка карточки');
 await cardEl('Доступы к почте').hover();
-await cardEl('Доступы к почте').locator('[data-card-edit]').click();
+await menuAct(cardEl('Доступы к почте'), 'Править');
 await page.waitForSelector('dialog[open] .ProseMirror');
 check('окно правки: заголовок и тип подставлены', (await page.locator('dialog[open] .editor__title').inputValue()) === 'Доступы к почте' && (await page.locator('dialog[open] .editor__type input:checked').getAttribute('value')) === 'contact');
 await page.fill('dialog[open] .editor__title', 'Доступы к почте и DNS');
@@ -219,7 +232,7 @@ check('на экране карточка перекрашена в «Промт
 check('счётчики: Контакты 1, Промты 3', (await pillCount('contact')) === 1 && (await pillCount('prompt')) === 3);
 
 console.log('\nЗащита от затирания');
-await cardEl('Доступы к почте и DNS').locator('[data-card-edit]').click();
+await menuAct(cardEl('Доступы к почте и DNS'), 'Править');
 await page.waitForSelector('dialog[open] .ProseMirror');
 await page.waitForTimeout(1200);
 const fresh = (await wall()).cards.at(-1);
@@ -236,15 +249,15 @@ await page.waitForSelector('dialog[open]', { state: 'detached' });
 check('карточка на экране не менялась', (await allTitles()).includes('Доступы к почте и DNS'));
 
 console.log('\nЧерновик');
-await cardEl('Правка с телефона').locator('[data-card-edit]').click().catch(async () => { await page.reload(); await page.waitForSelector('.wcard'); await cardEl('Правка с телефона').locator('[data-card-edit]').click(); });
+await menuAct(cardEl('Правка с телефона'), 'Править').catch(async () => { await page.reload(); await page.waitForSelector('.wc'); await menuAct(cardEl('Правка с телефона'), 'Править'); });
 await page.waitForSelector('dialog[open] .ProseMirror');
 await page.fill('dialog[open] .editor__title', 'Черновик названия');
 await page.locator('dialog[open] .editor__type label', { hasText: 'Ссылка' }).click();
 await page.waitForTimeout(900);
 check('черновик пишется (подвал)', /Черновик сохранён/.test(await page.locator('dialog[open] .editor__info').innerText()), await page.locator('dialog[open] .editor__info').innerText());
 await page.reload();
-await page.waitForSelector('.wcard');
-await cardEl('Правка с телефона').locator('[data-card-edit]').click();
+await page.waitForSelector('.wc');
+await menuAct(cardEl('Правка с телефона'), 'Править');
 await page.waitForSelector('dialog[open] .dialog__title');
 check('при повторном открытии предлагают восстановить', (await page.locator('dialog[open] .dialog__title').allInnerTexts()).some((t) => /черновик/i.test(t)), await page.locator('dialog[open] .dialog__title').allInnerTexts());
 await page.locator('dialog[open] .btn', { hasText: 'Восстановить черновик' }).click();
@@ -258,30 +271,30 @@ check('после отмены карточка прежняя', (await cardEl('
 
 console.log('\nУдаление');
 await cardEl('Правка с телефона').hover();
-await cardEl('Правка с телефона').locator('[data-card-delete]').click();
+await menuAct(cardEl('Правка с телефона'), 'Удалить');
 await page.waitForSelector('dialog[open]');
 check('вопрос называет карточку', /Правка с телефона/.test(await page.locator('dialog[open]').innerText()));
 await page.locator('dialog[open] .btn', { hasText: 'Отменить' }).click();
 check('отмена оставляет карточку', (await allTitles()).includes('Правка с телефона'));
-await cardEl('Правка с телефона').locator('[data-card-delete]').click();
+await menuAct(cardEl('Правка с телефона'), 'Удалить');
 await page.locator('dialog[open] .btn--danger').click();
 await page.waitForTimeout(500);
 check('карточка удалена с экрана и с сервера', !(await allTitles()).includes('Правка с телефона') && (await order()).length === 6, await order());
 check('счётчики вернулись: Все 6, Промты 2, Контакты 1', [await pillCount('all'), await pillCount('prompt'), await pillCount('contact')].join() === '6,2,1');
 await page.locator('.picks label', { hasText: 'Ссылки' }).click();
-await cardEl('Сайт заказчика').locator('[data-card-delete]').click();
+await menuAct(cardEl('Сайт заказчика'), 'Удалить');
 await page.locator('dialog[open] .btn--danger').click();
 await page.waitForTimeout(500);
 check('удалена последняя карточка типа: пилюля скрыта, фильтр сброшен на «Все»', await pill('link').isHidden() && (await page.locator('[data-type-filter]:checked').getAttribute('value')) === 'all' && (await titles()).length === 5, await titles());
 await s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: project.id, title: 'Сайт заказчика', card_type: 'link', content_html: '<p><a href="https://dent.example.com">dent.example.com</a></p>', content_md: '[dent.example.com](https://dent.example.com)' } });
 await page.reload();
-await page.waitForSelector('.wcard');
+await page.waitForSelector('.wc');
 
 console.log('\nПравая колонка');
-check('колонка открылась: заметка проекта и чек-листы', await page.locator('.side').isVisible() && (await page.locator('.side [data-snotes] .snote').count()) === 1 && (await page.locator('.side').innerText()).includes('Видна в колонке'));
-check('карточки сводной в колонке заметок проекта не появились', !(await page.locator('.side').innerText()).includes('Доступы к хостингу'));
+check('колонка открылась: «Сегодня» и чек-лист проекта, заметок проекта в ней нет (шаг 3а)', await page.locator('.rcol').isVisible() && (await page.locator('.rcol [data-snotes] .snote, [data-project-notes]').count()) === 0 && !(await page.locator('.rcol').innerText()).includes('Видна в колонке'));
+check('карточки сводной в колонке заметок проекта не появились', !(await page.locator('.rcol').innerText()).includes('Доступы к хостингу'));
 await page.screenshot({ path: `${SHOTS}/wall-side-1920.png` });
-await page.click('[data-side-toggle]');
+await page.click('.pathbar [data-side-toggle]');
 await page.waitForTimeout(500);
 
 console.log('\nШапка проекта и обмен');
@@ -293,19 +306,19 @@ await page.keyboard.press('Enter');
 await page.waitForTimeout(500);
 check('название правится на месте, в заголовке окна остался «Информация: »', /^Информация: Сводная переименована/.test(await page.title()) && (await s.api('/projects')).data.some((p) => p.title === 'Сводная переименована'), await page.title());
 await s.api(`/nodes/${project.id}`, { method: 'PATCH', body: { title: `Сводная браузер ${stamp}` } });
-await page.click('.page-head [data-export-menu] summary');
-await page.click('.page-head [data-export-menu] [data-export-mode="full"]');
+await openExport(page);
+await ioMenu(page, 'Скопировать все данные проекта');
 await page.waitForSelector('[data-toasts] .toast');
 const clip = await page.evaluate(() => navigator.clipboard.readText());
-check('«Скопировать как Markdown → Полностью» содержит сводную с карточками', /\n## Информация\n\n### Карточка: Доступы к хостингу \[данные\]/.test(clip) && clip.includes('### Карточка: Проверка вёрстки [промт]') && clip.includes('```prompt title="Проверка"'), clip.slice(-500));
-await page.click('.page-head [data-export-menu] summary');
-await page.click('.page-head [data-export-menu] [data-export-mode="structure"]');
+check('«Скопировать все данные проекта» содержит сводную с карточками', /\n## Информация\n\n### Карточка: Доступы к хостингу \[данные\]/.test(clip) && clip.includes('### Карточка: Проверка вёрстки [промт]') && clip.includes('```prompt title="Проверка"'), clip.slice(-500));
+await openExport(page);
+await ioMenu(page, 'Скопировать проект');
 await page.waitForTimeout(900);
-check('«Структура» сводную не содержит', !/^## Информация$/m.test(await page.evaluate(() => navigator.clipboard.readText())));
+check('«Скопировать проект» сводную не содержит', !/^## Информация$/m.test(await page.evaluate(() => navigator.clipboard.readText())));
 
 console.log('\nИмпорт карточек из Markdown');
-await page.click('.page-head details.menu:not([data-export-menu], [data-crumb-menu]) summary');
-await page.click('.page-head [data-import]');
+await openExport(page);
+await ioMenu(page, 'Вставить данные из чата с ИИ');
 await page.waitForSelector('dialog.dialog--import select:not([disabled])');
 await page.fill('dialog.dialog--import textarea', '## Сводная\n### Карточка: Из чата [контакт]\nИмя: Пётр\n### Карточка: Ключ [данные]\nАПИ-ключ в менеджере\n### Карточка: Без названия не бывает\n');
 await page.waitForTimeout(600);
@@ -314,7 +327,7 @@ check('предпросмотр: «Будет создано: 3 карточки
 await page.screenshot({ path: `${SHOTS}/wall-import-1920.png` });
 await page.locator('dialog.dialog--import .btn--primary').click();
 await page.waitForLoadState('networkidle');
-await page.waitForSelector('.wcard');
+await page.waitForSelector('.wc');
 await page.waitForTimeout(500);
 check('импорт: карточки в конце, страница обновилась, итог плашкой', (await allTitles()).slice(-3).join('|') === 'Из чата|Ключ|Без названия не бывает' && (await toastText()).some((t) => /Создано: 3 карточки/.test(t)), [await allTitles(), await toastText()]);
 check('у импортированной тип «Контакт»', (await cardEl('Из чата').getAttribute('data-type')) === 'contact');
@@ -322,8 +335,8 @@ for (const t of ['Из чата', 'Ключ', 'Без названия не бы
   const c = (await wall()).cards.find((x) => x.title === t);
   await s.api(`/notes/${c.id}`, { method: 'DELETE' });
 }
-await page.click('.page-head details.menu:not([data-export-menu], [data-crumb-menu]) summary');
-await page.click('.page-head [data-import]');
+await openExport(page);
+await ioMenu(page, 'Вставить данные из чата с ИИ');
 await page.waitForSelector('dialog.dialog--import select:not([disabled])');
 const dirId = (await s.api(`/projects/${project.id}/tree`)).data.directions[0].id;
 await page.fill('dialog.dialog--import textarea', '## Сводная\n### Карточка: К\nтекст');
@@ -344,7 +357,7 @@ await page.locator('dialog[open] .editor__type label', { hasText: 'Ссылка'
 await page.locator('dialog[open] .btn--primary').click();
 await page.waitForSelector('dialog[open]', { state: 'detached' });
 await page.waitForTimeout(300);
-check('карточка без тела: создана, подсказка скрыта, пилюля «Ссылки» появилась', (await page.locator('.wcard').count()) === 1 && (await page.locator('[data-wall-empty]').isHidden()) && (await pill('link').isVisible()) && (await page.locator('.wcard [data-card-body]').isHidden()));
+check('карточка без тела: создана, подсказка скрыта, пилюля «Ссылки» появилась', (await page.locator('.wc').count()) === 1 && (await page.locator('[data-wall-empty]').isHidden()) && (await pill('link').isVisible()) && (await page.locator('.wcard [data-card-body]').isHidden()));
 await page.goto(`${BASE}/project/${gone.id}/wall/`);
 check('архивный проект: экран «в архиве»', (await page.locator('[data-wall-grid]').count()) === 0 && (await page.content()).includes('архив'));
 await page.goto(`${BASE}/project/99999999/wall/`);
@@ -357,11 +370,11 @@ await guest.close();
 
 console.log('\nСправочник');
 await page.goto(`${BASE}/reference/`);
-await page.waitForSelector('.wcard');
-check('заголовок «Справочник», без вкладок проекта и правой колонки', (await page.locator('h1.page-title').innerText()) === 'Справочник' && (await page.locator('.tabs').count()) === 0 && (await page.locator('.side').count()) === 0 && /^Справочник/.test(await page.title()));
+await page.waitForSelector('.wc');
+check('заголовок «Справочник», без вкладок проекта и правой колонки', (await page.locator('h1.page-title').innerText()) === 'Справочник' && (await page.locator('.tabs').count()) === 0 && (await page.locator('.rcol').count()) === 0 && /^Справочник/.test(await page.title()));
 check('в колонке значков отмечен «Справочник»', (await page.locator('.rail__item[aria-current="page"]').getAttribute('aria-label')) === 'Справочник');
 check('карточки справочника на месте, чужих карточек проектов нет', (await allTitles()).includes(`Справочная ссылка ${stamp}`) && !(await allTitles()).includes('Доступы к хостингу'));
-check('счётчик «Все» совпадает', (await pillCount('all')) === (await page.locator('.wcard').count()));
+check('счётчик «Все» совпадает', (await pillCount('all')) === (await page.locator('.wc').count()));
 await page.screenshot({ path: `${SHOTS}/reference-1920.png` });
 await page.click('[data-card-new]');
 await page.waitForSelector('dialog[open] .ProseMirror');
@@ -384,9 +397,9 @@ check('копирование промта из справочника', (await 
 await page.evaluate(() => {
   const dt = new DataTransfer();
   dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'x.png', { type: 'image/png' }));
-  document.querySelector('.wcard [data-card-edit]');
+  document.querySelector('.wc [data-card-menu]');
 });
-await cardEl(`Новая справочная ${stamp}`).locator('[data-card-edit]').click();
+await menuAct(cardEl(`Новая справочная ${stamp}`), 'Править');
 await page.waitForSelector('dialog[open] .ProseMirror');
 await page.evaluate(() => {
   const dt = new DataTransfer();
@@ -397,7 +410,7 @@ await page.waitForTimeout(400);
 check('вставка картинки из буфера в справочнике: отказ плашкой, файл не загружен', (await toastText()).some((t) => /нет своих файлов/.test(t)), await toastText());
 await page.locator('dialog[open] .btn--ghost', { hasText: 'Отменить' }).last().click();
 await page.waitForSelector('dialog[open]', { state: 'detached' });
-await cardEl(`Новая справочная ${stamp}`).locator('[data-card-delete]').click();
+await menuAct(cardEl(`Новая справочная ${stamp}`), 'Удалить');
 await page.locator('dialog[open] .btn--danger').click();
 await page.waitForTimeout(400);
 check('удаление карточки справочника', !(await allTitles()).includes(`Новая справочная ${stamp}`) && (await ref()).cards.length === refBefore.length + 2);
@@ -434,7 +447,7 @@ for (const t of ['Т1', 'Т2', 'Т3']) await mkNode(dirA.id, t);
 for (const t of ['Б1', 'Б2']) await mkNode(dirB.id, t);
 const treeUrl = `${BASE}/project/${tp.id}/`;
 const rowTitles = (dir) => page.evaluate((d) => [...document.querySelector(`[data-dir="${d}"] [data-list]`).children].map((li) => li.querySelector('[data-title]').textContent).join('|'), dir);
-const dirTitles = () => page.evaluate(() => [...document.querySelectorAll('[data-dirs] > section')].map((sec) => sec.querySelector('[data-dir-title]').textContent).join('|'));
+const dirTitles = () => page.evaluate(() => [...document.querySelectorAll('[data-dirs] .dcol > .dir')].map((sec) => sec.querySelector('[data-dir-title]').textContent).join('|'));
 const serverTree = async () => {
   const dirs = (await s.api(`/projects/${tp.id}/tree`)).data.directions;
   return { dirs: dirs.map((d) => d.title).join('|'), tasks: Object.fromEntries(dirs.map((d) => [d.title, d.children.map((c) => c.title).join('|')])) };
@@ -450,10 +463,13 @@ async function dragBy(handle, target, { at = 'top' } = {}) {
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 6, a.y + a.height / 2 + 10, { steps: 4 });
   const tx = b.x + b.width / 2;
-  const ty = at === 'top' ? b.y + 8 : b.y + b.height - 8;
+  const ty = at === 'top' ? b.y + 8 : at === 'center' ? b.y + b.height / 2 : b.y + b.height - 8;
   await page.mouse.move(tx, ty - 8, { steps: 10 });
   await page.mouse.move(tx, ty, { steps: 6 });
-  await page.waitForTimeout(300);
+  for (let i = 0; i < 4; i += 1) {
+    await page.waitForTimeout(220);
+    await page.mouse.move(tx + i, ty);
+  }
   await page.mouse.up();
   await page.waitForTimeout(500);
 }
@@ -473,6 +489,7 @@ const stable = async (name) => {
 };
 
 await page.route('**/nodes/*/move**', (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'office_stale', message: 'Порядок устарел. Обнови страницу.', data: { status: 409 } }) }));
+await page.route('**/directions/layout**', (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'office_stale', message: 'Порядок устарел. Обнови страницу.', data: { status: 409 } }) }));
 
 await reloadTree();
 await dragBy(rowOf('Т3').locator('[data-grip]'), rowOf('Т1'), { at: 'top' });
@@ -496,11 +513,11 @@ await dragBy(rowOf('Т2').locator('[data-grip]'), rowOf('Б2'), { at: 'bottom' }
 await stable('Т2 из середины в конец другого направления: при ошибке вернулась между Т1 и Т3');
 
 await reloadTree();
-await dragBy(page.locator(`[data-dir="${dirC.id}"] [data-dir-grip]`), page.locator(`[data-dir="${dirA.id}"] .section-title`), { at: 'top' });
+await dragBy(page.locator(`[data-dir="${dirC.id}"] [data-dir-grip]`), page.locator(`[data-dir="${dirA.id}"] [data-dir-title]`), { at: 'top' });
 await stable('направление «Третья» вверх на первое место: при ошибке на третьем месте');
 
 await reloadTree();
-await dragBy(page.locator(`[data-dir="${dirB.id}"] [data-dir-grip]`), page.locator(`[data-dir="${dirA.id}"] .section-title`), { at: 'top' });
+await dragBy(page.locator(`[data-dir="${dirB.id}"] [data-dir-grip]`), page.locator(`[data-dir="${dirA.id}"] [data-dir-title]`), { at: 'top' });
 await stable('направление «Вторая» вверх на одну позицию: при ошибке на прежнем месте');
 
 await reloadTree();
@@ -516,22 +533,23 @@ await page.waitForTimeout(400);
 await stable('Alt + ↑ на направлении «Третья» при ошибке: на прежнем месте');
 
 await page.unroute('**/nodes/*/move**');
+await page.unroute('**/directions/layout**');
 await reloadTree();
 await dragBy(rowOf('Т3').locator('[data-grip]'), rowOf('Т1'), { at: 'top' });
 check('без ошибки перенос вверх работает и сервер согласен: Т3|Т1|Т2', (await rowTitles(dirA.id)) === 'Т3|Т1|Т2' && (await serverTree()).tasks[dirA.title] === 'Т3|Т1|Т2', [await rowTitles(dirA.id), await serverTree()]);
-await dragBy(page.locator(`[data-dir="${dirC.id}"] [data-dir-grip]`), page.locator(`[data-dir="${dirA.id}"] .section-title`), { at: 'top' });
+await dragBy(page.locator(`[data-dir="${dirC.id}"] [data-dir-grip]`), page.locator(`[data-dir="${dirA.id}"]`), { at: 'center' });
 check('направление вверх без ошибки: Третья|…|Вторая, сервер согласен', (await dirTitles()).startsWith('Третья|') && (await serverTree()).dirs === (await dirTitles()), [await dirTitles(), await serverTree()]);
 
 console.log('\nШирина экрана');
 const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-const columnsOf = () => page.evaluate(() => new Set([...document.querySelectorAll('.wcard')].map((c) => Math.round(c.getBoundingClientRect().left))).size);
+const columnsOf = () => page.evaluate(() => new Set([...document.querySelectorAll('.wc')].map((c) => Math.round(c.getBoundingClientRect().left))).size);
 for (const w of [1366, 1100, 800]) {
   await page.setViewportSize({ width: w, height: 900 });
   await page.goto(url);
-  await page.waitForSelector('.wcard');
+  await page.waitForSelector('.wc');
   check(`${w} px: страница не шире экрана, колонок карточек: ${await columnsOf()}`, await noOverflow());
   await page.screenshot({ path: `${SHOTS}/wall-${w}.png` });
-  await page.click('[data-side-toggle]');
+  await page.click('.pathbar [data-side-toggle]');
   await page.waitForTimeout(500);
   check(`${w} px, колонка открыта: страница не шире экрана`, await noOverflow());
 }
@@ -548,21 +566,22 @@ await pp.fill('#user_pass', 'admin-pass-1');
 await pp.click('#wp-submit');
 await pp.waitForLoadState('networkidle');
 await pp.goto(url);
-await pp.waitForSelector('.wcard');
-check('телефон: страница не шире экрана, одна колонка карточек', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && new Set([...document.querySelectorAll('.wcard')].map((c) => Math.round(c.getBoundingClientRect().left))).size === 1));
-check('телефон: действия карточки видны без наведения', await pp.evaluate(() => [...document.querySelectorAll('.wcard__actions > .icon-btn')].every((b) => getComputedStyle(b).opacity === '1')));
+await pp.waitForSelector('.wc');
+check('телефон: страница не шире экрана, одна колонка карточек', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && new Set([...document.querySelectorAll('.wc')].map((c) => Math.round(c.getBoundingClientRect().left))).size === 1));
+check('телефон: действия карточки видны без наведения', await pp.evaluate(() => [...document.querySelectorAll('.wc__more')].every((b) => getComputedStyle(b).opacity === '1')));
 const grip = await pp.locator('[data-card-grip]').first().boundingBox();
 check('телефон: значок перетаскивания не меньше 26 px', grip.width >= 26 && grip.height >= 26, grip);
 await pp.screenshot({ path: `${SHOTS}/wall-phone-390.png` });
-await pp.locator('.wcard', { hasText: 'Длинная карточка' }).locator('[data-card-more]').tap();
-check('телефон: длинная карточка раскрывается касанием', (await pp.locator('.wcard', { hasText: 'Длинная карточка' }).locator('[data-card-body]').getAttribute('data-collapsed')) === null);
-await pp.locator('.wcard', { hasText: 'Доступы к хостингу' }).locator('[data-card-edit]').tap();
+await pp.locator('.wc', { hasText: 'Длинная карточка' }).locator('[data-card-more]').tap();
+check('телефон: длинная карточка раскрывается касанием', (await pp.locator('.wc', { hasText: 'Длинная карточка' }).locator('[data-card-body]').getAttribute('data-collapsed')) === null);
+await pp.locator('.wc', { hasText: 'Доступы к хостингу' }).locator('[data-card-menu]').tap();
+await pp.locator('.amenu:not([hidden]) .amenu__i', { hasText: 'Править' }).tap();
 await pp.waitForSelector('dialog[open] .ProseMirror');
 check('телефон: редактор карточки помещается в экран', await pp.evaluate(() => { const d = document.querySelector('dialog[open]').getBoundingClientRect(); return d.width <= window.innerWidth && d.left >= 0 && document.documentElement.scrollWidth <= window.innerWidth; }));
 await pp.screenshot({ path: `${SHOTS}/wall-phone-editor-390.png` });
 await pp.locator('dialog[open] .btn--ghost', { hasText: 'Отменить' }).last().tap();
 await pp.goto(`${BASE}/reference/`);
-await pp.waitForSelector('.wcard');
+await pp.waitForSelector('.wc');
 check('телефон: справочник не шире экрана', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 await pp.screenshot({ path: `${SHOTS}/reference-phone-390.png` });
 check('телефон: ошибок скриптов нет', phoneErrors.length === 0, phoneErrors);

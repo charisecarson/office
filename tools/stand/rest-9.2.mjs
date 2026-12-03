@@ -28,7 +28,7 @@ const dbBlocks = (where) => Number(sql(`select count(*) from wp_office_blocks wh
 const dbMarks = (id) => sql(`select group_concat(concat(day, ':', state) order by day) from wp_office_block_marks where block_id = ${id}`);
 
 console.log('Схема 15');
-check('версия схемы 15', sql("select option_value from wp_options where option_name = 'office_db_version'") === '15');
+check('версия схемы 22', Number(sql("select option_value from wp_options where option_name = 'office_db_version'")) >= 22);
 check('новые таблицы есть', ['categories', 'blocks', 'block_marks'].every((t) => sql(`show tables like 'wp_office_${t}'`) !== ''));
 check('новые столбцы узлов и дел', sql("select count(*) from information_schema.columns where table_schema = 'office' and table_name = 'wp_office_nodes' and column_name in ('due_on','estimate_min','calendar_off','category_id')") === '4'
   && sql("select count(*) from information_schema.columns where table_schema = 'office' and table_name = 'wp_office_plan_items' and column_name in ('due_on','estimate_min','category_id')") === '3');
@@ -365,12 +365,27 @@ check('плохой срок дела — 400', code(await s.api(`/plan/${item.i
 check('несуществующая категория дела — 400', code(await s.api(`/plan/${item.id}`, { method: 'PATCH', body: { category_id: 987654321 } })) === 'office_bad_category');
 const planned = (await s.api('/plan')).data.items.find((i) => i.id === item.id);
 check('GET /plan отдаёт поля календаря', planned.due_on === add(today, 2) && planned.estimate_min === 45 && planned.category_id === cat.id, planned);
+check('у нового дела метки нет', item.flag === 'none' && planned.flag === 'none', planned);
+r = await s.api(`/plan/${item.id}`, { method: 'PATCH', body: { flag: 'important' } });
+check('метка дела «важное»: ответ и GET /plan', r.status === 200 && r.data.flag === 'important' && (await s.api('/plan')).data.items.find((i) => i.id === item.id).flag === 'important', r);
+check('метка дела в базе', sql(`select flag from wp_office_plan_items where id = ${item.id}`) === 'important');
+check('другие поля дела метка не тронула', r.data.due_on === add(today, 2) && r.data.estimate_min === 45 && r.data.category_id === cat.id && r.data.title === item.title, r);
+check('неизвестная метка — 400', (await s.api(`/plan/${item.id}`, { method: 'PATCH', body: { flag: 'big' } })).status === 400);
+r = await s.api(`/plan/${item.id}`, { method: 'PATCH', body: { flag: 'urgent' } });
+check('метка дела «важное и срочное»', r.status === 200 && r.data.flag === 'urgent');
+r = await s.api('/plan', { method: 'POST', body: { items: [{ title: `С меткой ${uw}`, flag: 'important' }, { title: `Без метки ${uw}`, flag: 'none' }] } });
+check('дело создаётся сразу с меткой; «none» — без метки', r.status === 201 && r.data.items.find((i) => i.title === `С меткой ${uw}`).flag === 'important' && r.data.items.find((i) => i.title === `Без метки ${uw}`).flag === 'none', r);
+check('«Не распределено» отдаёт метку дела', (await s.api('/calendar/pool')).data.items.find((i) => i.title === `С меткой ${uw}`)?.flag === 'important');
+check('создание с неизвестной меткой — 400', (await s.api('/plan', { method: 'POST', body: { items: [{ title: `Плохая ${uw}`, flag: 'big' }] } })).status === 400 && sql(`select count(*) from wp_office_plan_items where title = 'Плохая ${uw}'`) === '0');
 r = await block({ item_id: item.id, day: add(today, 1), start_min: 900, duration_min: 45 });
 const ib = r.data;
 check('блок на дело', r.status === 201 && ib.item_id === item.id && ib.node_id === null, r);
 c = await cal(today, add(today, 3));
 const ibIn = dayOf(c, add(today, 1)).blocks.find((b) => b.id === ib.id);
-check('в дне: дело со своей категорией', ibIn.target.kind === 'item' && ibIn.target.title === item.title && ibIn.target.category_id === cat.id, ibIn);
+check('в дне: дело со своей категорией и меткой', ibIn.target.kind === 'item' && ibIn.target.title === item.title && ibIn.target.category_id === cat.id && ibIn.target.flag === 'urgent', ibIn);
+r = await s.api(`/plan/${item.id}`, { method: 'PATCH', body: { flag: 'none' } });
+c = await cal(today, add(today, 3));
+check('метку можно снять: в базе пусто, в дне «none»', r.data.flag === 'none' && sql(`select ifnull(flag, 'NULL') from wp_office_plan_items where id = ${item.id}`) === 'NULL' && dayOf(c, add(today, 1)).blocks.find((b) => b.id === ib.id).target.flag === 'none');
 check('срок дела стоит в своём дне', dayOf(c, add(today, 2)).due.some((t) => t.kind === 'item' && t.id === item.id));
 const ib2 = (await block({ item_id: item2.id, day: add(today, 3) })).data;
 r = await done(ib2.id);
@@ -468,6 +483,32 @@ check('категория удаляется, даже если занята', r
 check('проект остался без категории', (await s.api(`/projects/${P.id}/tree`)).data.project.category_id === null);
 check('удалённая категория — 404', (await s.api(`/categories/${cat.id}`, { method: 'DELETE' })).status === 404);
 
+console.log('\nКакие задачи в календаре (GET /calendar/planned, № 880)');
+const pdir = (await s.api(`/projects/${P.id}/tree`)).data.directions[0];
+const pOne = await mkNode(pdir.id, `Планируется ${uw}`);
+const pDone = await mkNode(pdir.id, `Сделано ${uw}`);
+const pRep = await mkNode(pdir.id, `Повтор ${uw}`);
+const pNone = await mkNode(pdir.id, `Без блоков ${uw}`);
+const pPast = await mkNode(pdir.id, `Прошлый блок ${uw}`);
+const bOne1 = (await block({ node_id: pOne.id, day: add(today, 5), start_min: 600, duration_min: 30 })).data;
+await block({ node_id: pOne.id, day: add(today, 2) });
+const bDone = (await block({ node_id: pDone.id, day: today })).data;
+await done(bDone.id, { finish: false });
+await block({ node_id: pRep.id, day: today, repeat_kind: 'daily' });
+await block({ node_id: pPast.id, day: add(today, -2) });
+r = await s.api('/calendar/planned');
+const pln = r.data.nodes ?? {};
+check('ответ: сегодня и словарь задач', r.status === 200 && r.data.today === today && typeof pln === 'object', r.data);
+check('задача с двумя блоками: число блоков и ближайший день', pln[pOne.id]?.blocks === 2 && pln[pOne.id]?.next === add(today, 2), pln[pOne.id]);
+check('отмеченный блок не держит задачу в календаре', !(pDone.id in pln), pln[pDone.id]);
+check('серия повтора: в календаре, ближайший день не раньше сегодня', pln[pRep.id]?.blocks === 1 && pln[pRep.id]?.next >= today, pln[pRep.id]);
+check('прошлый блок без отметки: в календаре (как «не сделано» на экране задачи), дня впереди нет', pln[pPast.id]?.blocks === 1 && pln[pPast.id]?.next === null, pln[pPast.id]);
+check('задачи без блоков нет в ответе', !(pNone.id in pln));
+const forNode = (await s.api(`/nodes/${pOne.id}/blocks`)).data;
+check('то же число блоков, что в «В календаре» экрана задачи', forNode.blocks.filter((b) => (b.repeat_kind ? b.open : !b.done)).length === pln[pOne.id].blocks);
+await drop(bOne1.id);
+check('убрали блок — число блоков уменьшилось', (await s.api('/calendar/planned')).data.nodes[pOne.id]?.blocks === 1);
+
 console.log('\nПрава: клиенту календарь закрыт');
 const login = `k${stamp.slice(-8)}`;
 const pass = `Pw-${stamp}-ok`;
@@ -475,7 +516,7 @@ await s.api('/clients', { method: 'POST', body: { login, email: `${login}@exampl
 const cl = await new Session().login(login, pass);
 await patch(N1.id, { due_on: add(today, 3), estimate_min: 60 });
 const routes = [
-  ['GET', `/calendar?from=${today}&to=${today}`], ['GET', '/calendar/pool'], ['GET', '/categories'], ['GET', `/nodes/${N1.id}/blocks`], ['GET', '/settings'],
+  ['GET', `/calendar?from=${today}&to=${today}`], ['GET', '/calendar/pool'], ['GET', '/calendar/planned'], ['GET', '/categories'], ['GET', `/nodes/${N1.id}/blocks`], ['GET', '/settings'],
   ['POST', '/blocks', { node_id: N1.id, day: today }], ['PATCH', `/blocks/${b1.id}`, { day: today }], ['DELETE', `/blocks/${b1.id}`], ['POST', `/blocks/${b1.id}/done`, {}],
   ['POST', '/blocks/reorder', { day: today, ids: [b1.id] }], ['POST', '/categories', { name: 'x' }], ['PATCH', `/categories/${first.id}`, { name: 'x' }],
   ['DELETE', `/categories/${first.id}`], ['POST', '/categories/reorder', { ids: [first.id] }], ['PATCH', `/nodes/${N1.id}`, { due_on: today }], ['PATCH', '/settings', { calendar: { reserve_min: 0 } }],

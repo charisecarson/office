@@ -1,81 +1,146 @@
 import { api } from './api.js';
 import { toast } from './toast.js';
-import { confirmDialog, inputDialog, infoDialog } from './dialog.js';
-import { el, icon } from './text.js';
+import { confirmDialog, inputDialog } from './dialog.js';
+import { el, STATUSES } from './text.js';
 import { bindItemSort } from './item-sort.js';
 
-const NOTES = '[data-notes-feed] article.note[data-note]';
+const SECTION = '[data-checklist]';
 
-function noteChoices() {
-  return [...document.querySelectorAll(NOTES)]
-    .filter((a) => a.dataset.note !== '0')
-    .map((a) => ({
-      id: Number(a.dataset.note),
-      label: a.querySelector('.note__title').textContent || a.dataset.excerpt || 'Без названия',
-    }));
+function ratio(done, total) {
+  return `${total ? ((done / total) * 100).toFixed(2) : 0}%`;
 }
 
-export function updateProgress(block) {
-  const items = [...block.querySelectorAll('[data-items] > li')];
-  const done = items.filter((li) => li.querySelector('.check').checked).length;
-  const total = items.length;
-  block.querySelector('[data-list-meta]').textContent = total ? `${done} из ${total}` : '';
-  const bar = block.querySelector('.progress');
-  bar.setAttribute('aria-valuemax', String(total));
-  bar.setAttribute('aria-valuenow', String(done));
-  bar.firstElementChild.style.width = `${total ? ((done / total) * 100).toFixed(2) : 0}%`;
+// Прогресс раздела: тонкая полоска без числа; «сделано / всего» остаётся текстом для чтения с экрана.
+export function updateSection(section) {
+  const checks = [...section.querySelectorAll('[data-items] .check')];
+  const done = checks.filter((c) => c.checked).length;
+  const sub = section.querySelector('[data-list-sub]');
+  const label = `Сделано: ${done} из ${checks.length}`;
+  sub.title = label;
+  sub.setAttribute('aria-label', label);
+  sub.setAttribute('aria-valuemax', String(checks.length));
+  sub.setAttribute('aria-valuenow', String(done));
+  sub.classList.toggle('sect__bar--full', checks.length > 0 && done === checks.length);
+  sub.querySelector('[data-list-sub-text]').textContent = `${done}/${checks.length}`;
+  sub.querySelector('.sect__fill').style.width = ratio(done, checks.length);
+  return { done, total: checks.length };
 }
 
-// Чек-листы задачи в правой колонке: пункты, порядок, связь с заметками, сами списки.
-// Ручка порядка — кнопка с Alt + ↑ / ↓ (item-sort.js), и у задачи, и у проекта (DECISIONS № 396, 404).
-// project: чек-лист проекта (DECISIONS № 394–397). Пункт связан с задачей, а не с постом;
-// у проекта без чек-листа стоит «пустой» блок (номер 0), сам чек-лист создаётся при первом пункте.
-export function initChecklists(nodeId, { project = false } = {}) {
+// Единый чек-лист проекта (ТЗ, 11.6; DECISIONS № 428, 494): разделы, свободные или привязанные к задаче, и их пункты.
+// На экране задачи раздел этой задачи стоит первым и раскрыт (data-focus-task), если его нет — кнопка «Создать раздел задачи».
+// Ручка порядка пункта — кнопка с Alt + ↑ / ↓ (item-sort.js, DECISIONS № 396, 404).
+// onChange({ task, done, total }) вызывается после отметки пункта в разделе задачи: по нему обновляются счётчики на странице.
+export function initChecklists(projectId, { onChange } = {}) {
   const root = document.querySelector('[data-checklists]');
   if (!root) return;
-  const blockTemplate = document.querySelector('[data-block-template]');
+  const list = root.querySelector('[data-sections]');
+  const sectionTemplate = document.querySelector('[data-section-template]');
   const itemTemplate = document.querySelector('[data-item-template]');
-  const empty = document.querySelector('[data-checklist-empty]');
+  const empty = root.querySelector('[data-checklist-empty]');
+  const rootAdd = root.querySelector('[data-root-add]');
+  const create = root.querySelector('[data-task-create]');
+  const meta = root.querySelector('[data-list-meta]');
+  const focusTask = Number(root.dataset.focusTask ?? 0);
+  const fetchId = focusTask || projectId;
   const projectTitle = root.dataset.projectChecklist ?? '';
+  const tools = root.querySelector('[data-list-tools]');
 
-  const syncEmpty = () => {
-    if (project) {
-      if (!root.children.length) root.append(makeBlock({ id: 0, title: projectTitle, items: [] }));
-      return;
+  const sections = () => [...list.querySelectorAll(`:scope > ${SECTION}`)];
+  const own = () => sections().filter((s) => focusTask && Number(s.dataset.task) === focusTask);
+
+  // Какие разделы раскрыты, помнит браузер, отдельный набор на проект. Раздел этой задачи раскрыт всегда и в памяти не хранится.
+  const key = `office-sections-open-${projectId}`;
+  let open = new Set();
+  try {
+    open = new Set(JSON.parse(localStorage.getItem(key) || '[]').map(String));
+  } catch {
+    open = new Set();
+  }
+  const remember = () => {
+    try {
+      localStorage.setItem(key, JSON.stringify([...open]));
+    } catch {
+      /* память браузера недоступна: состояние не сохраняется */
     }
-    empty.hidden = root.children.length > 0;
+  };
+  const applyOpen = (section) => {
+    section.open = 'root' in section.dataset || (Number(section.dataset.task) === focusTask && focusTask > 0) ? true : open.has(section.dataset.checklist);
   };
 
-  // Добавления идут по очереди: порядок пунктов повторяет порядок нажатий, а чек-лист проекта не создаётся дважды.
+  // «Скрыть выполненные» помнит браузер, общие для всех проектов.
+  const stored = (name) => {
+    try {
+      return localStorage.getItem(name) === '1';
+    } catch {
+      return false;
+    }
+  };
+  const store = (name, on) => {
+    try {
+      localStorage.setItem(name, on ? '1' : '0');
+    } catch {
+      /* память браузера недоступна: выбор не сохраняется */
+    }
+  };
+  const paintHide = (on) => {
+    root.toggleAttribute('data-hide-done', on);
+    const button = root.querySelector('[data-list-hide]');
+    button.setAttribute('aria-pressed', String(on));
+    button.querySelector('[data-list-hide-text]').textContent = on ? 'Показать выполненные' : 'Скрыть выполненные';
+  };
+  // Чек-лист выключен в настройках проекта: кнопки «В чек-лист проекта» в строках и меню прячутся.
+  const paintOff = () => {
+    document.body.classList.toggle('checklist-off', root.hidden);
+  };
+  paintOff();
+  document.addEventListener('office:side-blocks', (e) => {
+    if (e.detail.key === 'checklist') paintOff();
+  });
+  paintHide(stored('office-checklist-hide-done'));
+
+  const closeMenus = (except) => {
+    root.querySelectorAll('[data-list-menu][aria-expanded="true"]').forEach((b) => {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      b.closest('.sect__menu').querySelector('[data-list-menu-list]').hidden = true;
+    });
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.sect__menu')) closeMenus();
+  });
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const button = root.querySelector('[data-list-menu][aria-expanded="true"]');
+    if (!button) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeMenus();
+    button.focus();
+  });
+
+  const sync = () => {
+    const all = sections();
+    if (tools) tools.hidden = all.length === 0;
+    if (empty) empty.hidden = all.length > 0;
+    if (rootAdd) rootAdd.hidden = all.length > 0;
+    if (create) create.hidden = own().length > 0;
+    let done = 0;
+    let total = 0;
+    all.forEach((s) => {
+      const info = updateSection(s);
+      done += info.done;
+      total += info.total;
+    });
+    meta.textContent = total ? `${done} из ${total}` : '';
+  };
+
+  // Добавления идут по очереди: порядок пунктов повторяет порядок нажатий, а первый раздел при гонке вкладок не создаётся дважды.
   let queue = Promise.resolve();
   const enqueue = (job) => {
     const run = queue.then(job);
     queue = run.catch(() => {});
     return run;
   };
-
-  // Пункт в живой чек-лист. У проекта без чек-листа на экране пункт уходит в проект: сервер кладёт его в первый чек-лист
-  // проекта или создаёт его, второго чек-листа при гонке вкладок не бывает (DECISIONS № 403). Затем чек-листы берутся
-  // с сервера: так подхватывается и чек-лист, созданный в другой вкладке.
-  const addItem = (block, body) => enqueue(async () => {
-    const first = root.firstElementChild;
-    const live = block.isConnected && block.dataset.checklist !== '0' ? block : first?.dataset.checklist !== '0' ? first : null;
-    if (live) {
-      const item = await api('/checklist-items', { method: 'POST', body: { checklist_id: Number(live.dataset.checklist), ...body } });
-      live.querySelector('[data-items]').append(makeItem(item));
-      updateProgress(live);
-      return live;
-    }
-    const item = await api('/checklist-items', { method: 'POST', body: { node_id: nodeId, ...body } });
-    let lists;
-    try {
-      lists = await api(`/nodes/${nodeId}/checklists`);
-    } catch {
-      lists = [{ id: item.checklist, title: projectTitle, items: [item] }];
-    }
-    root.replaceChildren(...lists.map((list) => makeBlock(list)));
-    return root.querySelector(`[data-checklist="${item.checklist}"]`) ?? root.firstElementChild;
-  });
 
   const makeItem = (item) => {
     const li = itemTemplate.content.firstElementChild.cloneNode(true);
@@ -85,34 +150,26 @@ export function initChecklists(nodeId, { project = false } = {}) {
 
   const paintItem = (li, item) => {
     li.dataset.item = String(item.id);
-    li.dataset.note = String(item.note_id ?? 0);
+    li.dataset.task = String(item.task_id ?? 0);
     const check = li.querySelector('.check');
     check.id = `ci-${item.id}`;
     check.checked = Boolean(item.done);
     const text = li.querySelector('[data-item-text]');
     text.htmlFor = check.id;
     text.textContent = item.text;
-    if (project) {
-      li.dataset.task = String(item.task_id ?? 0);
-      const link = li.querySelector('[data-item-task]');
-      link.hidden = !item.task_id;
-      if (item.task_id) {
-        link.href = item.task_url;
-        link.setAttribute('aria-label', `Открыть задачу «${item.task_title}»`);
-        link.title = `Открыть задачу «${item.task_title}»`;
-      }
-      const unlink = li.querySelector('[data-item-unlink]');
-      unlink.hidden = !item.task_id;
-      if (item.task_id) {
-        unlink.setAttribute('aria-label', `Снять привязку к задаче «${item.task_title}»`);
-        unlink.title = `Снять привязку к задаче «${item.task_title}»`;
-      }
-      labelGrip(li);
-      return;
+    text.title = item.text;
+    li.classList.toggle('cl-it--task', Boolean(item.task_id));
+    const link = li.querySelector('[data-item-task]');
+    link.hidden = !item.task_id;
+    const unlink = li.querySelector('[data-item-unlink]');
+    unlink.hidden = !item.task_id;
+    if (item.task_id) {
+      link.href = item.task_url;
+      link.setAttribute('aria-label', `Открыть задачу «${item.task_title}»`);
+      link.title = `Открыть задачу «${item.task_title}»`;
+      unlink.setAttribute('aria-label', `Снять привязку к задаче «${item.task_title}»`);
+      unlink.title = `Снять привязку к задаче «${item.task_title}»`;
     }
-    const slot = li.querySelector('[data-item-link], [data-item-note]');
-    const next = item.note_id ? linkEl(item) : linkButton();
-    slot.replaceWith(next);
     labelGrip(li);
   };
 
@@ -120,72 +177,132 @@ export function initChecklists(nodeId, { project = false } = {}) {
     li.querySelector('[data-item-grip]')?.setAttribute('aria-label', `Порядок пункта «${li.querySelector('[data-item-text]').textContent}»: Alt + ↑ / ↓`);
   };
 
-  const linkEl = (item) => {
-    const a = el('a', 'row__link');
-    a.href = `#note-${item.note_id}`;
-    a.dataset.itemNote = '';
-    a.setAttribute('aria-label', `Открыть пост «${item.note_title}»`);
-    a.title = `Пост «${item.note_title}»`;
-    a.append(icon('note', 'icon--sm'));
-    return a;
+  const paintDot = (dot, status) => {
+    dot.dataset.status = status;
+    dot.setAttribute('aria-label', STATUSES[status]);
+    dot.title = STATUSES[status];
   };
 
-  const linkButton = () => {
-    const b = el('button', 'icon-btn icon-btn--sm row__ghost');
-    b.type = 'button';
-    b.dataset.itemLink = '';
-    b.setAttribute('aria-label', 'Связать с постом');
-    b.title = 'Связать с постом';
-    b.append(icon('note', 'icon--sm'));
-    return b;
+  // Заголовок раздела: у привязанного кружок статуса и ссылка на задачу, у свободного только название.
+  const paintSection = (section, data) => {
+    section.dataset.checklist = String(data.id);
+    section.dataset.task = String(data.task?.id ?? 0);
+    section.querySelector('[data-list-title]').textContent = data.title;
+    section.toggleAttribute('data-root', !data.task && data.title === projectTitle);
+    const dot = section.querySelector('[data-list-dot]');
+    dot.hidden = !data.task;
+    const open = section.querySelector('[data-list-open]');
+    open.hidden = !data.task;
+    if (data.task) {
+      paintDot(dot, data.task.status);
+      open.href = data.task.url;
+      open.setAttribute('aria-label', `Открыть задачу «${data.task.title}»`);
+      open.title = `Открыть задачу «${data.task.title}»`;
+      section.querySelector('[data-list-open-menu]').href = data.task.url;
+    }
+    section.querySelector('[data-list-open-menu]').hidden = !data.task;
+    section.querySelector('[data-list-rename]').hidden = Boolean(data.task);
+    section.querySelector('[data-list-detach]').hidden = !data.task;
   };
 
-  const bindSort = (block) => bindItemSort(block.querySelector('[data-items]'));
+  const bindSort = (section) => bindItemSort(section.querySelector('[data-items]'));
 
-  const makeBlock = (list) => {
-    const block = blockTemplate.content.firstElementChild.cloneNode(true);
-    block.dataset.checklist = String(list.id);
-    const title = block.querySelector('[data-list-title]');
-    title.id = `cl-title-${list.id}`;
-    title.textContent = list.title;
-    block.setAttribute('aria-labelledby', title.id);
-    const menu = block.querySelector('details.menu');
-    if (menu) menu.hidden = list.id === 0;
-    const items = block.querySelector('[data-items]');
-    list.items.forEach((i) => items.append(makeItem(i)));
-    updateProgress(block);
-    bindSort(block);
-    return block;
+  const makeSection = (data) => {
+    const section = sectionTemplate.content.firstElementChild.cloneNode(true);
+    paintSection(section, data);
+    const items = section.querySelector('[data-items]');
+    (data.items ?? []).forEach((i) => items.append(makeItem(i)));
+    bindSort(section);
+    applyOpen(section);
+    return section;
   };
 
-  root.querySelectorAll('[data-checklist]').forEach(bindSort);
+  sections().forEach((s) => {
+    bindSort(s);
+    applyOpen(s);
+  });
 
-  const addList = async () => {
-    const title = await inputDialog({ title: 'Новый чек-лист', label: 'Название', placeholder: 'Например, Блоки главной', ok: 'Создать', maxLength: 255 });
+  list.addEventListener('toggle', (e) => {
+    const section = e.target;
+    if (!section.matches?.(SECTION) || section.parentElement !== list) return;
+    if (focusTask && Number(section.dataset.task) === focusTask) return;
+    if (section.open) open.add(section.dataset.checklist); else open.delete(section.dataset.checklist);
+    remember();
+  }, true);
+
+  // Разделы с сервера целиком: так подхватывается и то, что создано в другой вкладке.
+  const reload = async () => {
+    const data = await api(`/nodes/${fetchId}/checklists`);
+    list.replaceChildren(...data.map(makeSection));
+    sync();
+  };
+
+  const addItem = (section, body) => enqueue(async () => {
+    if (section) {
+      const item = await api('/checklist-items', { method: 'POST', body: { checklist_id: Number(section.dataset.checklist), ...body } });
+      section.querySelector('[data-items]').append(makeItem(item));
+      sync();
+      return section;
+    }
+    const item = await api('/checklist-items', { method: 'POST', body: { node_id: projectId, ...body } });
+    try {
+      await reload();
+    } catch {
+      list.replaceChildren(makeSection({ id: item.checklist, title: projectTitle, task: null, items: [item] }));
+      sync();
+    }
+    return list.querySelector(`[data-checklist="${item.checklist}"]`);
+  });
+
+  const addSection = async (body) => {
+    const data = await api('/checklists', { method: 'POST', body: { node_id: projectId, ...body } });
+    const section = makeSection(data);
+    if (data.task_id && data.task_id === focusTask) list.prepend(section); else list.append(section);
+    section.open = true;
+    sync();
+    return section;
+  };
+
+  const askSection = async () => {
+    const title = await inputDialog({ title: 'Новый раздел', label: 'Название', placeholder: 'Например, Запуск', ok: 'Создать', maxLength: 255 });
     if (!title?.trim()) return;
     try {
-      const list = await api('/checklists', { method: 'POST', body: { node_id: nodeId, title: title.trim() } });
-      root.append(makeBlock(list));
-      syncEmpty();
-      root.lastElementChild.querySelector('[data-item-add]').focus();
+      const section = await addSection({ title: title.trim() });
+      section.querySelector('[data-item-add]').focus();
     } catch (err) {
       toast(err.message, 'error');
     }
   };
 
-  document.querySelector('[data-list-create]')?.addEventListener('click', addList);
+  const createForTask = async () => {
+    try {
+      const section = await addSection({ task_id: focusTask });
+      section.querySelector('[data-item-add]').focus();
+    } catch (err) {
+      toast(err.message, 'error');
+      if (err.status === 409) reload().catch(() => {});
+    }
+  };
 
-  document.querySelector('.side').addEventListener('change', async (e) => {
-    const check = e.target.closest('[data-checklists] .check');
+  create?.querySelector('[data-section-create]').addEventListener('click', createForTask);
+
+  root.addEventListener('change', async (e) => {
+    const check = e.target.closest('.check');
     if (!check) return;
-    const li = check.closest('li');
-    const block = check.closest('[data-checklist]');
-    updateProgress(block);
+    const li = check.closest('li[data-item]');
+    const section = check.closest(SECTION);
+    if (!li || !section) return;
+    const report = () => {
+      sync();
+      const task = Number(section.dataset.task);
+      if (task) onChange?.({ task, ...updateSection(section) });
+    };
+    report();
     try {
       await api(`/checklist-items/${li.dataset.item}`, { method: 'PATCH', body: { done: check.checked } });
     } catch (err) {
       check.checked = !check.checked;
-      updateProgress(block);
+      report();
       toast(err.message, 'error');
     }
   });
@@ -196,56 +313,86 @@ export function initChecklists(nodeId, { project = false } = {}) {
     e.preventDefault();
     const text = input.value.replace(/\s+/g, ' ').trim();
     if (!text) return;
-    const block = input.closest('[data-checklist]');
+    const section = input.closest(SECTION);
     input.disabled = true;
-    let live = block;
+    let live = section;
     try {
-      live = await addItem(block, { text });
+      live = await addItem(section, { text });
       input.value = '';
     } catch (err) {
       toast(err.message, 'error');
     } finally {
-      // Пустой блок проекта при первом пункте заменяется настоящим: фокус переходит в его строку ввода.
-      const field = live.isConnected ? input : root.firstElementChild?.querySelector('[data-item-add]');
       input.disabled = false;
+      // Первый пункт проекта без разделов создаёт раздел: фокус переходит в его строку ввода.
+      const field = !section && live ? live.querySelector('[data-item-add]') : input;
+      if (!section && live) live.open = true;
       (field ?? input).focus();
     }
   });
 
   root.addEventListener('click', async (e) => {
-    const block = e.target.closest('[data-checklist]');
-    if (!block) return;
-    const li = e.target.closest('li[data-item]');
-    const id = Number(block.dataset.checklist);
-
+    const toggler = e.target.closest('[data-list-menu]');
+    if (toggler) {
+      e.preventDefault();
+      const list = toggler.closest('.sect__menu').querySelector('[data-list-menu-list]');
+      const show = list.hidden;
+      closeMenus(toggler);
+      list.hidden = !show;
+      toggler.setAttribute('aria-expanded', String(show));
+      return;
+    }
+    if (e.target.closest('[data-list-menu-list]')) {
+      if (!e.target.closest('a')) e.preventDefault();
+      closeMenus();
+    }
+    if (e.target.closest('[data-list-hide]')) {
+      const on = !root.hasAttribute('data-hide-done');
+      paintHide(on);
+      store('office-checklist-hide-done', on);
+      return;
+    }
     if (e.target.closest('[data-list-add]')) {
       e.target.closest('details').open = false;
-      await addList();
-    } else if (e.target.closest('[data-list-rename]')) {
-      e.target.closest('details').open = false;
-      const current = block.querySelector('[data-list-title]');
-      const title = await inputDialog({ title: 'Переименовать чек-лист', label: 'Название', value: current.textContent, ok: 'Сохранить', maxLength: 255 });
+      await askSection();
+      return;
+    }
+    const section = e.target.closest(SECTION);
+    if (!section) return;
+    const li = e.target.closest('li[data-item]');
+    const id = Number(section.dataset.checklist);
+
+    if (e.target.closest('[data-list-rename]')) {
+      const current = section.querySelector('[data-list-title]');
+      const title = await inputDialog({ title: 'Переименовать раздел', label: 'Название', value: current.textContent, ok: 'Сохранить', maxLength: 255 });
       if (!title?.trim() || title.trim() === current.textContent) return;
       try {
-        const list = await api(`/checklists/${id}`, { method: 'PATCH', body: { title: title.trim() } });
-        current.textContent = list.title;
+        const data = await api(`/checklists/${id}`, { method: 'PATCH', body: { title: title.trim() } });
+        current.textContent = data.title;
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    } else if (e.target.closest('[data-list-detach]')) {
+      try {
+        const data = await api(`/checklists/${id}`, { method: 'PATCH', body: { task_id: null } });
+        paintSection(section, data);
+        sync();
+        toast('Раздел больше не привязан к задаче. Название осталось прежним: его можно поменять.', 'info');
       } catch (err) {
         toast(err.message, 'error');
       }
     } else if (e.target.closest('[data-list-delete]')) {
-      e.target.closest('details').open = false;
-      const n = block.querySelectorAll('[data-items] > li').length;
+      const n = section.querySelectorAll('[data-items] > li').length;
       const ok = await confirmDialog({
-        title: `Удалить чек-лист «${block.querySelector('[data-list-title]').textContent}»?`,
-        text: n ? `Вместе с ним удалятся пункты (${n}). Вернуть будет нельзя.` : 'Вернуть будет нельзя.',
+        title: `Удалить раздел «${section.querySelector('[data-list-title]').textContent}»?`,
+        text: n ? `Вместе с ним удалятся пункты (${n}). Задача не удалится. Вернуть будет нельзя.` : 'Вернуть будет нельзя.',
         ok: 'Удалить',
         danger: true,
       });
       if (!ok) return;
       try {
         await api(`/checklists/${id}`, { method: 'DELETE' });
-        block.remove();
-        syncEmpty();
+        section.remove();
+        sync();
       } catch (err) {
         toast(err.message, 'error');
       }
@@ -253,23 +400,16 @@ export function initChecklists(nodeId, { project = false } = {}) {
       try {
         await api(`/checklist-items/${li.dataset.item}`, { method: 'DELETE' });
         li.remove();
-        updateProgress(block);
+        sync();
+        const task = Number(section.dataset.task);
+        if (task) onChange?.({ task, ...updateSection(section) });
       } catch (err) {
         toast(err.message, 'error');
       }
     } else if (li && e.target.closest('[data-item-unlink]')) {
       unlinkTask(li);
     } else if (li && e.target.closest('[data-item-edit]')) {
-      editItem(li, block);
-    } else if (li && e.target.closest('[data-item-link]')) {
-      linkNote(li);
-    } else if (li && e.target.closest('[data-item-note]')) {
-      e.preventDefault();
-      const target = document.getElementById(`note-${li.dataset.note}`);
-      if (target) {
-        document.querySelector('[data-view-switch] input[value="notes"]')?.click();
-        target.scrollIntoView({ block: 'start' });
-      }
+      editItem(li);
     }
   });
 
@@ -295,6 +435,7 @@ export function initChecklists(nodeId, { project = false } = {}) {
       try {
         const item = await api(`/checklist-items/${li.dataset.item}`, { method: 'PATCH', body: { text } });
         label.textContent = item.text;
+        label.title = item.text;
         labelGrip(li);
       } catch (err) {
         toast(err.message, 'error');
@@ -313,7 +454,7 @@ export function initChecklists(nodeId, { project = false } = {}) {
     input.addEventListener('blur', () => finish(true));
   };
 
-  // Снять привязку пункта проекта к задаче: пункт остаётся с тем же текстом, задача не трогается.
+  // Снять привязку пункта к задаче: пункт остаётся с тем же текстом, задача не трогается.
   const unlinkTask = async (li) => {
     const button = li.querySelector('[data-item-unlink]');
     if (button.disabled) return;
@@ -331,34 +472,8 @@ export function initChecklists(nodeId, { project = false } = {}) {
     }
   };
 
-  const linkNote = (li) => {
-    const notes = noteChoices();
-    infoDialog({
-      title: 'Связать пункт с постом',
-      build: (box, close) => {
-        const list = el('div', 'dest');
-        const choose = async (noteId) => {
-          close();
-          try {
-            const item = await api(`/checklist-items/${li.dataset.item}`, { method: 'PATCH', body: { note_id: noteId } });
-            paintItem(li, item);
-          } catch (err) {
-            toast(err.message, 'error');
-          }
-        };
-        if (!notes.length) box.append(el('p', 'dialog__text', 'В задаче пока нет заметок.'));
-        notes.forEach((n) => {
-          const b = el('button', 'dest__item', n.label);
-          b.type = 'button';
-          b.addEventListener('click', () => choose(n.id));
-          list.append(b);
-        });
-        box.append(list);
-      },
-    });
-  };
-
-  // Кнопка «В чек-лист проекта» в строке задачи: пункт-ссылка на задачу, название берётся у задачи. Одна задача — один пункт.
+  // Кнопка «В чек-лист проекта» в строке задачи: пункт-ссылка на задачу в первый свободный раздел, название берётся у задачи.
+  // Одна задача — один пункт.
   const pending = new Set();
   const addTask = async (id, title) => {
     if (pending.has(id) || root.querySelector(`li[data-item][data-task="${id}"]`)) {
@@ -367,7 +482,10 @@ export function initChecklists(nodeId, { project = false } = {}) {
     }
     pending.add(id);
     try {
-      await addItem(root.firstElementChild, { task_id: id });
+      await enqueue(async () => {
+        await api('/checklist-items', { method: 'POST', body: { node_id: projectId, task_id: id } });
+        await reload();
+      });
       toast(`Добавлено в чек-лист проекта: «${title}».`, 'info');
     } catch (err) {
       toast(err.message, 'error');
@@ -376,39 +494,30 @@ export function initChecklists(nodeId, { project = false } = {}) {
     }
   };
 
-  if (project) {
-    document.addEventListener('click', (e) => {
-      const button = e.target.closest('[data-row-list]');
-      const li = button?.closest('li[data-id]');
-      if (!li) return;
-      e.preventDefault();
-      addTask(Number(li.dataset.id), li.querySelector('[data-title]').textContent.trim());
-    });
-  } else {
-    bindNotesSync();
-  }
+  // Меню «…» строки проекта и карточки канбана присылает задачу событием.
+  document.addEventListener('office:to-checklist', (e) => addTask(Number(e.detail.id), String(e.detail.title)));
 
-  function bindNotesSync() {
-    document.addEventListener('office:notes-changed', async () => {
-      try {
-        const lists = await api(`/nodes/${nodeId}/checklists`);
-        const byId = new Map(lists.flatMap((l) => l.items).map((i) => [i.id, i]));
-        root.querySelectorAll('li[data-item]').forEach((li) => {
-          const item = byId.get(Number(li.dataset.item));
-          if (item && (item.note_id ?? 0) !== Number(li.dataset.note)) paintItem(li, item);
-          else if (item?.note_id) {
-            const link = li.querySelector('[data-item-note]');
-            if (link) {
-              link.setAttribute('aria-label', `Открыть пост «${item.note_title}»`);
-              link.title = `Пост «${item.note_title}»`;
-            }
-          }
-        });
-      } catch {
-        // Связи обновятся при следующей загрузке страницы.
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-row-list]');
+    const li = button?.closest('li[data-id]');
+    if (!li) return;
+    e.preventDefault();
+    addTask(Number(li.dataset.id), li.querySelector('[data-title]').textContent.trim());
+  });
+
+  // Название и статус задачи меняются на её экране: раздел этой задачи показывает их живыми.
+  document.addEventListener('office:task-changed', (e) => {
+    const { id, title, status } = e.detail ?? {};
+    list.querySelectorAll(`${SECTION}[data-task="${id}"]`).forEach((section) => {
+      if (title != null) {
+        section.querySelector('[data-list-title]').textContent = title;
+        const link = section.querySelector('[data-list-open]');
+        link.setAttribute('aria-label', `Открыть задачу «${title}»`);
+        link.title = `Открыть задачу «${title}»`;
       }
+      if (status) paintDot(section.querySelector('[data-list-dot]'), status);
     });
-  }
+  });
 
-  syncEmpty();
+  sync();
 }
