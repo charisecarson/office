@@ -892,6 +892,130 @@ console.log('Многодневное дело: общее время и сво�
   for (const id of mdIds) await s.api(`/blocks/${id}`, { method: 'DELETE' });
 }
 
+console.log('Выпадающий список поля «Повтор» в стиле окон «День» и «Начало»');
+{
+  const repTitle = `Повтор список ${uw}`;
+  await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await open();
+  await page.locator('[data-add-open]').first().click();
+  await until(() => page.locator('dialog.dialog--add[open]').isVisible());
+  const dlg = page.locator('dialog.dialog--add[open]');
+  const kindWrap = dlg.locator('.selpop-wrap:has([data-wf="kind"])');
+  const kindBtn = kindWrap.locator('.selpop__btn');
+  const kindPop = kindWrap.locator('.selpop[role="listbox"]');
+
+  // Наведение без движения.
+  await kindBtn.scrollIntoViewIfNeeded();
+  const kb0 = await kindBtn.boundingBox();
+  await kindBtn.hover();
+  await page.waitForTimeout(200);
+  const kb1 = await kindBtn.boundingBox();
+  check('Повтор: кнопка на месте, наведение не двигает её, нативный <select> скрыт',
+    kb0 && kb1 && Math.abs(kb0.x - kb1.x) < 0.5 && Math.abs(kb0.y - kb1.y) < 0.5
+    && (await kindWrap.locator('select[data-wf="kind"].sr').count()) === 1
+    && (await kindBtn.getAttribute('aria-haspopup')) === 'listbox'
+    && (await kindBtn.textContent()) === 'Не повторять', { kb0, kb1 });
+  await page.mouse.move(0, 0);
+
+  // Клавиатура: ArrowDown открывает, ArrowDown + Enter выбирают, Escape закрывает без закрытия диалога.
+  await kindBtn.focus();
+  await page.keyboard.press('ArrowDown');
+  await until(() => kindPop.isVisible());
+  await page.keyboard.press('Escape');
+  check('Повтор (клавиатура): ArrowDown открыл, Escape закрыл список и оставил диалог открытым',
+    !(await kindPop.isVisible()) && await dlg.isVisible());
+
+  // Клик открывает и выбирает «Каждый день» → появляется «Повторять до» и сохраняется серия.
+  await dlg.locator('#add-tab-own').click();
+  await dlg.locator('.add__in').fill(repTitle);
+  await kindBtn.click();
+  await until(() => kindPop.isVisible());
+  await kindPop.locator('.selpop__opt', { hasText: 'Каждый день' }).click();
+  check('Повтор: выбор «Каждый день» обновил кнопку, select и показал «Повторять до»',
+    !(await kindPop.isVisible())
+    && (await kindBtn.textContent()) === 'Каждый день'
+    && (await dlg.locator('[data-wf="kind"]').evaluate((e) => e.value)) === 'daily'
+    && await dlg.locator('[data-wf="until"]').locator('..').isVisible());
+
+  await dlg.locator('.add__ok').click();
+  await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  await settle();
+  const createdRep = await page.evaluate((t) => {
+    const card = [...document.querySelectorAll('.day .t')].find((c) => c.textContent.includes(t));
+    return card ? { id: card.dataset.id, rep: card.querySelector('.t__rep')?.textContent?.trim() || '' } : null;
+  }, repTitle);
+  check('Повтор: сохранённый блок отображается в календаре как «Каждый день»', Boolean(createdRep) && createdRep.rep.toLowerCase().includes('каждый день'), createdRep);
+  if (createdRep?.id) await s.api(`/blocks/${createdRep.id}`, { method: 'DELETE' });
+
+  // Стили в трёх темах (1440) и на 390 px: без рамки, скругление 16px, тень без inset, без синего цвета, не обрезается диалогом.
+  for (const theme of ['light', 'dark', 'cold']) {
+    await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await open();
+    await page.locator('[data-add-open]').first().click();
+    await until(() => dlg.isVisible());
+    await kindBtn.scrollIntoViewIfNeeded();
+    await kindBtn.click();
+    await until(() => kindPop.isVisible());
+    const st = await page.evaluate(() => {
+      const pop = document.querySelector('dialog.dialog--add[open] .selpop-wrap:has([data-wf="kind"]) .selpop');
+      const opt = pop.querySelector('.selpop__opt[aria-selected="true"]');
+      const ic = opt.querySelector('.icon');
+      const r = pop.getBoundingClientRect();
+      const cs = getComputedStyle(pop);
+      const ocs = getComputedStyle(opt);
+      const probe = (prop, val) => {
+        const p = document.createElement('span');
+        p.style[prop] = val;
+        document.body.append(p);
+        const out = getComputedStyle(p)[prop];
+        p.remove();
+        return out;
+      };
+      return {
+        inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.height > 120,
+        bg: cs.backgroundColor,
+        borderWidth: cs.borderTopWidth,
+        radius: cs.borderRadius,
+        shadow: cs.boxShadow,
+        optBg: ocs.backgroundColor,
+        optFg: ocs.color,
+        icColor: ic ? getComputedStyle(ic).color : null,
+        ink: probe('color', 'var(--ink)'),
+        sheet: probe('color', 'var(--sheet)'),
+        accent: probe('color', 'var(--accent)'),
+      };
+    });
+    check(`Повтор (${theme}): без рамки, 16px, тень без inset, без синего цвета, в пределах экрана`,
+      st.inView
+      && st.borderWidth === '0px'
+      && st.radius === '16px'
+      && st.shadow !== 'none' && !st.shadow.includes('inset')
+      && st.bg === st.sheet
+      && st.optBg === st.ink && st.optFg === st.sheet
+      && st.icColor === st.sheet
+      && st.optBg !== st.accent && st.icColor !== st.accent, st);
+    await page.keyboard.press('Escape');
+
+    // 390 px: поповер помещается в экран и нет скролла вбок.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await kindBtn.scrollIntoViewIfNeeded();
+    await kindBtn.click();
+    await until(() => kindPop.isVisible());
+    const mob = await page.evaluate(() => {
+      const pop = document.querySelector('dialog.dialog--add[open] .selpop-wrap:has([data-wf="kind"]) .selpop');
+      const r = pop.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, iw: innerWidth, ih: innerHeight, sw: document.documentElement.scrollWidth };
+    });
+    check(`Повтор (${theme} 390 px): не выходит за экран и без прокрутки вбок`,
+      mob.left >= 0 && mob.right <= mob.iw && mob.top >= 0 && mob.bottom <= mob.ih && mob.sw <= mob.iw + 1, mob);
+    await page.keyboard.press('Escape');
+    await dlg.locator('.add__x').click();
+    await until(async () => (await page.locator('dialog.dialog--add[open]').count()) === 0);
+  }
+}
+
 await ctx.addCookies([{ name: 'office_theme', value: 'light', url: BASE }]);
 check('консоль без ошибок', errors.length === 0, errors.slice(0, 3));
 await browser.close();

@@ -477,15 +477,45 @@ for (const theme of ['dark', 'cold', 'light']) {
   const th = await wz.evaluate((w) => {
     const pop = w.querySelector('.wz__dd');
     const opt = w.querySelector('.wz__do[aria-selected="true"]');
+    const ic = opt.querySelector('.icon');
     const r = pop.getBoundingClientRect();
+    const cs = getComputedStyle(pop);
+    const ocs = getComputedStyle(opt);
+    const probe = (prop, val) => {
+      const p = document.createElement('span');
+      p.style[prop] = val;
+      document.body.append(p);
+      const out = getComputedStyle(p)[prop];
+      p.remove();
+      return out;
+    };
+    const ink = probe('color', 'var(--ink)');
+    const sheet = probe('color', 'var(--sheet)');
+    const accent = probe('color', 'var(--accent)');
     return {
       inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
-      bg: getComputedStyle(pop).backgroundColor,
-      fg: getComputedStyle(opt).color,
+      bg: cs.backgroundColor,
+      borderWidth: cs.borderTopWidth,
+      radius: cs.borderRadius,
+      shadow: cs.boxShadow,
+      optBg: ocs.backgroundColor,
+      optFg: ocs.color,
+      icColor: ic ? getComputedStyle(ic).color : null,
+      ink,
+      sheet,
+      accent,
       wide: w.querySelector('.wz__b').scrollWidth <= w.querySelector('.wz__b').clientWidth + 1,
     };
   });
-  check(`время (${theme}): список виден, контрастен, в пределах экрана, без прокрутки вбок`, th.inView && th.bg !== th.fg && th.wide, th);
+  check(`время (${theme}): список без рамки, скруглены углы 16px, тень без inset, без синего цвета, в пределах экрана`,
+    th.inView && th.wide
+    && th.borderWidth === '0px'
+    && th.radius === '16px'
+    && th.shadow !== 'none' && !th.shadow.includes('inset')
+    && th.bg === th.sheet
+    && th.optBg === th.ink && th.optFg === th.sheet
+    && th.icColor === th.sheet
+    && th.optBg !== th.accent && th.icColor !== th.accent, th);
   await page.keyboard.press('Escape');
   if (theme !== 'light') {
     await wz.locator('.wz__x').click();
