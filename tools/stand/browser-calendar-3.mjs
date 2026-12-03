@@ -781,6 +781,57 @@ console.log('Многодневное дело: общее время и сво�
     samePlaced.aWhen === '10:00–11:30' && samePlaced.bWhen === '10:00–11:30' && samePlaced.topCount === 0,
     samePlaced);
 
+  const inspectLinks = (id) => page.evaluate((spanId) => {
+    const svg = document.querySelector('#cal-week .week__links');
+    if (!svg) return null;
+    const cs = getComputedStyle(svg);
+    const box = svg.getBoundingClientRect();
+    const cards = [...document.querySelectorAll(`#cal-week .t[data-span="${spanId}"]`)].map((c) => c.getBoundingClientRect());
+    const paths = [...svg.querySelectorAll(`path[data-span="${spanId}"]`)].map((p) => {
+      const nums = (p.getAttribute('d') || '').match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      const pcs = getComputedStyle(p);
+      return {
+        d: p.getAttribute('d'),
+        x1: nums[0],
+        y1: nums[1],
+        x2: nums[nums.length - 2],
+        y2: nums[nums.length - 1],
+        stroke: pcs.stroke,
+        strokeWidth: parseFloat(pcs.strokeWidth),
+        linked: p.classList.contains('is-linked'),
+      };
+    });
+    const pairs = [];
+    for (let i = 1; i < cards.length; i += 1) {
+      const a = cards[i - 1];
+      const b = cards[i];
+      pairs.push({
+        x1: a.right - box.left,
+        y1: a.top + a.height / 2 - box.top,
+        x2: b.left - box.left,
+        y2: b.top + b.height / 2 - box.top,
+      });
+    }
+    const matches = paths.length === pairs.length && paths.every((p, i) => (
+      Math.abs(p.x1 - pairs[i].x1) <= 2
+      && Math.abs(p.y1 - pairs[i].y1) <= 2
+      && Math.abs(p.x2 - pairs[i].x2) <= 2
+      && Math.abs(p.y2 - pairs[i].y2) <= 2
+    ));
+    return {
+      pointerEvents: cs.pointerEvents,
+      display: cs.display,
+      paths,
+      pairs,
+      matches,
+    };
+  }, String(id));
+
+  const sameLink = await inspectLinks(samePlaced.id);
+  check('общее время: соединительная линия на месте, горизонтальная и не мешает кликам',
+    sameLink && sameLink.pointerEvents === 'none' && sameLink.paths.length === 1 && sameLink.matches && Math.abs(sameLink.paths[0].y1 - sameLink.paths[0].y2) < 1,
+    sameLink);
+
   // 2. Создание многодневного дела со своим временем по дням («По дням»)
   const perTitle = `Многодневное по дням ${uw}`;
   await page.locator('[data-add-open]').first().click();
@@ -821,6 +872,23 @@ console.log('Многодневное дело: общее время и сво�
     perPlaced.a?.when === '09:00–10:00' && perPlaced.b?.when === '13:00–15:00' && perPlaced.c?.when === '16:30–17:30' && perPlaced.a.top < perPlaced.b.top && perPlaced.b.top < perPlaced.c.top,
     perPlaced);
 
+  const perLink0 = await inspectLinks(perId);
+  check('по дням (Неделя): соединительные линии между 3 днями на разной высоте (S-кривая)',
+    perLink0 && perLink0.paths.length === 2 && perLink0.matches
+    && perLink0.paths[0].y1 < perLink0.paths[0].y2
+    && perLink0.paths[1].y1 < perLink0.paths[1].y2,
+    perLink0);
+
+  // Подсветка линии при наведении на карточку (без движения)
+  const firstPerCard = page.locator(`.day[data-day="${d0}"] .timeline .t[data-span="${perId}"]`);
+  await firstPerCard.hover();
+  await page.waitForTimeout(220);
+  const perHover = await inspectLinks(perId);
+  check('наведение на карточку многодневного дела подсвечивает соединительные линии',
+    perHover && perHover.paths.length === 2 && perHover.paths.every((p) => p.linked && p.strokeWidth > perLink0.paths[0].strokeWidth),
+    perHover);
+  await page.mouse.move(10, 10);
+
   // 3. Режим «День» показывает время этого дня
   await page.click('[data-cal-view="day"]');
   await settle();
@@ -854,6 +922,14 @@ console.log('Многодневное дело: общее время и сво�
   }, { a: d0, t: perTitle });
   check('правка времени одного дня сохранилась (11:00–12:30)', afterEdit === '11:00–12:30', afterEdit);
 
+  // Переключаемся обратно в «Неделю» и проверяем пересчёт соединительной линии после правки времени
+  await page.click('[data-cal-view="week"]');
+  await settle();
+  const perLink1 = await inspectLinks(perId);
+  check('соединительная линия пересчиталась после правки времени первого дня',
+    perLink1 && perLink1.paths.length === 2 && perLink1.matches && perLink1.paths[0].y1 > perLink0.paths[0].y1 + 20,
+    { beforeY1: perLink0?.paths?.[0]?.y1, afterY1: perLink1?.paths?.[0]?.y1, matches: perLink1?.matches });
+
   // 5. Блок «Сегодня» на главной показывает время именно на сегодня (11:00–12:30)
   await page.goto(`${BASE}/`);
   await page.waitForLoadState('networkidle');
@@ -866,12 +942,30 @@ console.log('Многодневное дело: общее время и сво�
     Boolean(todayEv) && todayEv.includes('11:00'),
     todayEv);
 
-  // 6. Три темы и 390 px: форма «По дням» без прокрутки вбок
+  // 6. Три темы (1440 px — видимость соединительной линии) и 390 px (без лишних линий и скролла вбок)
   for (const theme of ['light', 'dark', 'cold']) {
     await ctx.addCookies([{ name: 'office_theme', value: theme, url: BASE }]);
-    await page.setViewportSize({ width: 390, height: 900 });
+    await page.setViewportSize({ width: 1440, height: 1100 });
     await open();
-    await page.locator('[data-add-open]').first().click();
+    const tLink = await inspectLinks(perId);
+    check(`${theme} 1440: соединительные линии многодневного дела видны`,
+      tLink && tLink.display !== 'none' && tLink.paths.length === 2 && tLink.matches && tLink.paths.every((p) => p.stroke && p.stroke !== 'none'),
+      tLink);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await settle();
+    const mobLink = await page.evaluate(() => {
+      const svg = document.querySelector('#cal-week .week__links');
+      return {
+        display: svg ? getComputedStyle(svg).display : null,
+        paths: svg ? svg.querySelectorAll('path').length : -1,
+        sw: document.documentElement.scrollWidth,
+        iw: innerWidth,
+      };
+    });
+    check(`${theme} 390: соединительные линии скрыты, без скролла вбок`,
+      mobLink.display === 'none' && mobLink.paths === 0 && mobLink.sw <= mobLink.iw + 1,
+      mobLink);
+    await page.locator('.day.is-m [data-add-open]').first().click();
     await until(() => page.locator('dialog.dialog--add[open]').isVisible());
     await page.locator('dialog.dialog--add[open] [data-mode="many"]').click();
     await page.evaluate(({ a, b }) => {
