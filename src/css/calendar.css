@@ -431,7 +431,15 @@
 .pk__form .plan__sel::after { right: 14px; }
 .pk__form .datefield__input { padding-right: 40px; }
 .pk__form .datefield__cal { width: 30px; height: 30px; }
+.pk__form .selpop__btn:hover:not(:disabled) { background: var(--lane-2); }
+.pk__form .selpop__btn:focus, .pk__form .selpop__btn:focus-visible, .pk__form .selpop__btn[aria-expanded="true"] {
+  outline: 0; background: var(--field); box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
 :root[data-theme="dark"] .pk__form .input, :root[data-theme="dark"] .pk__form .input:focus { background: var(--field); }
+:root[data-theme="dark"] .pk__form .selpop__btn:hover:not(:disabled) { background: var(--lane); }
+:root[data-theme="dark"] .pk__form .selpop__btn:focus,
+:root[data-theme="dark"] .pk__form .selpop__btn:focus-visible,
+:root[data-theme="dark"] .pk__form .selpop__btn[aria-expanded="true"] { background: var(--field); }
 .pk__wd { display: flex; gap: 6px; }
 .pk__wd button {
   flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; border-radius: var(--r-s); background: var(--lane); color: var(--ink-2); font: inherit; font-size: 13.5px; cursor: pointer;

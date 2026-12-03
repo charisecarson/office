@@ -2,6 +2,7 @@
 // (calendar-peek.js: правки сохраняются сразу) и окна «Добавить дело» (calendar-add.js: поля читаются при нажатии «Добавить»).
 // Правила полей те же, что в окне «Когда» (when.js); оформление — классы pk__* (calendar.css).
 import { el } from './text.js';
+import { enhanceSelect } from './selectpop.js';
 import {
   DAY_TIMES_UI_MAX, DURATIONS, REPEATS, WEEKDAYS,
   addDays, blockFields, clockLabel, clockMinutes, isDate, minutesLabel, weekdayOf,
@@ -15,9 +16,7 @@ export function labeled(label, control) {
 }
 
 export function selectBox(select) {
-  const wrap = el('span', 'plan__sel');
-  wrap.append(select);
-  return wrap;
+  return enhanceSelect(select);
 }
 
 function initTimeMode(b) {
