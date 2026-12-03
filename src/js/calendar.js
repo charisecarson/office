@@ -293,9 +293,13 @@ function dueEl(target, date) {
 
 function drawLinks() {
   const box = links.getBoundingClientRect();
+  if (!box.width || !box.height) {
+    links.replaceChildren();
+    return;
+  }
   const paths = [];
   for (const [id, cards] of linked) {
-    const rects = cards.map((c) => c.getBoundingClientRect());
+    const rects = cards.map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     for (let i = 1; i < rects.length; i += 1) {
       const a = rects[i - 1];
       const b = rects[i];
@@ -322,7 +326,10 @@ function syncFlex() {
   els.forEach((e) => { e.style.minHeight = ''; });
   wk.style.setProperty('--flex-height', `${max}px`);
 }
-const flexObserver = new ResizeObserver(() => syncFlex());
+const flexObserver = new ResizeObserver(() => {
+  syncFlex();
+  drawLinks();
+});
 
 function applyLinked() {
   const id = hoverSpan ?? focusSpan;
@@ -366,6 +373,13 @@ function renderWeek() {
   axis.replaceChildren(...Array.from({ length: 24 }, (_, k) => k).filter((k) => labels[k]).map((k) => h('span', { style: `--top:${V.timeY(scale, k * 60)}px`, 'data-y': V.timeY(scale, k * 60) }, `${String(k).padStart(2, '0')}:00`)));
   wk.replaceChildren(axis, links);
 
+  const trackMulti = (b, card) => {
+    const key = String(b.id);
+    if (!linked.has(key)) linked.set(key, []);
+    linked.get(key).push(card);
+    linkObserver.observe(card);
+  };
+
   dates.forEach((date) => {
     const day = dayOf(date) ?? { date, limit_min: 0, reserve_min: 0, load_min: 0, blocks: [], due: [] };
     const st = V.dayState(day);
@@ -385,9 +399,7 @@ function renderWeek() {
       const card = taskEl(b);
       card.style.gridRow = String(lane.get(b.id) + 1);
       multi.append(card);
-      if (!linked.has(String(b.id))) linked.set(String(b.id), []);
-      linked.get(String(b.id)).push(card);
-      linkObserver.observe(card);
+      trackMulti(b, card);
     });
     sec.append(h('div', { class: 'day-top' }, prelude ? multi : null));
 
@@ -409,7 +421,9 @@ function renderWeek() {
         gaps.map((g) => h('span', { class: 'gap', style: `--top:${g.top}px;--height:${g.height}px` }, h('b', {}, `перерыв ${fmtDur(g.minutes)}`))),
         placed.map((p) => {
           const top = V.timeY(scale, p.start);
-          return taskEl(p.b, { top, height: V.timeY(scale, p.end) - top, column: p.column, columns: p.columns });
+          const card = taskEl(p.b, { top, height: V.timeY(scale, p.end) - top, column: p.column, columns: p.columns });
+          if (isMulti(p.b)) trackMulti(p.b, card);
+          return card;
         }))));
     wk.append(sec);
   });
@@ -1421,6 +1435,7 @@ function onResizeStart(e) {
     card.style.setProperty('--height', `${V.timeY(scale, ne) - V.timeY(scale, ns)}px`);
     const w = card.querySelector('.t__when');
     if (w) w.textContent = `${clockLabel(ns)}–${clockLabel(ne % 1440)}`;
+    if (isMulti(b)) drawLinks();
   };
   const up = () => {
     hd.removeEventListener('pointermove', move);
