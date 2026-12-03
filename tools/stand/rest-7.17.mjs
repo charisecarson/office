@@ -53,11 +53,11 @@ check('несуществующий раздел при создании: 409, �
 const groups = (await s.api('/groups')).data;
 const project = (await s.api('/projects', { method: 'POST', body: { title: `Разделы ${stamp}`, group_id: groups[0].id } })).data;
 const wallTry = await s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: project.id, title: 'К', card_type: 'data', content_html: '', content_md: '', section_id: W.id } });
-check('карточка сводной проекта с разделом: 400', wallTry.status === 400, wallTry.status);
+check('раздел справочника нельзя подставить в карточку проекта: 409', wallTry.status === 409, wallTry.status);
 const wallOk = await s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: project.id, title: 'К', card_type: 'data', content_html: '', content_md: '' } });
-check('карточка сводной без раздела создаётся, section_id в ответе нет', wallOk.status === 201 && !('section_id' in wallOk.data), wallOk.data);
+check('карточка сводной без раздела создаётся, section_id равен 0', wallOk.status === 201 && wallOk.data.section_id === 0, wallOk.data);
 const wallGet = (await s.api(`/projects/${project.id}/wall`)).data;
-check('сводная проекта не знает про разделы', !('sections' in wallGet) && !('unsectioned' in wallGet));
+check('сводная проекта отдаёт свои пустые разделы и unsectioned', Array.isArray(wallGet.sections) && wallGet.sections.length === 0 && wallGet.unsectioned === 1, wallGet);
 
 console.log('\nПеренос карточки');
 const before = (await find(d.id)).updated_at;

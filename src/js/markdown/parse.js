@@ -200,10 +200,18 @@ export function parseMarkdown(source, { depth = 0, existingNotes = [] } = {}) {
       if (!wall || level <= wall.level) {
         warn(ln, 'Карточка стоит вне раздела «Информация»: она добавлена в информацию проекта.');
       }
-      const { title, groups } = takeTail(rest, (g) => g.toLowerCase() in CARD_WORDS, 1);
+      const { title, groups } = takeTail(rest, (g) => g.toLowerCase() in CARD_WORDS || /^раздел:[ \t]*\S/iu.test(g), 2);
+      let type = 'data';
+      let section = '';
+      groups.forEach((g) => {
+        const m = /^раздел:[ \t]*(.+)$/iu.exec(g);
+        if (m) section = unescape(line(m[1]));
+        else if (g.toLowerCase() in CARD_WORDS) type = CARD_WORDS[g.toLowerCase()];
+      });
       const card = {
         title: unescape(line(title)),
-        type: groups.length ? CARD_WORDS[groups[0].toLowerCase()] : 'data',
+        type,
+        section,
         lines: [],
         line: ln,
       };
@@ -479,7 +487,7 @@ export function buildPayload(root, destinationId, convertNote) {
   if (root.cards.length) {
     content.cards = root.cards.map((c) => {
       const out = c.md ? convertNote(c.md) : { html: '', md: '' };
-      return { title: c.title, type: c.type, html: out.html, md: out.md };
+      return { title: c.title, type: c.type, ...(c.section ? { section: c.section } : {}), html: out.html, md: out.md };
     });
   }
   return { destination_id: destinationId, content };

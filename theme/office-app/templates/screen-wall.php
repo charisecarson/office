@@ -30,7 +30,7 @@ $office_filters  = static function () use ( $office_wall, $office_is_wall, $offi
 	}
 };
 ?>
-<main class="main<?php echo $office_is_wall ? '' : ' main--soft'; ?>" id="main" data-wall="<?php echo esc_attr( $office_scope ); ?>"<?php echo $office_is_wall ? ' data-project="' . (int) $office_project['id'] . '"' : ' data-sections="' . esc_attr( $office_sections ) . '"'; ?>>
+<main class="main<?php echo $office_is_wall ? '' : ' main--soft'; ?>" id="main" data-wall="<?php echo esc_attr( $office_scope ); ?>"<?php echo $office_is_wall ? ' data-project="' . (int) $office_project['id'] . '"' : ''; ?> data-sections="<?php echo esc_attr( $office_sections ); ?>">
 
 		<?php if ( $office_is_wall ) : ?>
 			<?php
@@ -77,12 +77,10 @@ $office_filters  = static function () use ( $office_wall, $office_is_wall, $offi
 		<div class="wall<?php echo $office_is_wall ? '' : ' wall--ref'; ?>" data-wall-grid>
 			<?php array_map( 'office_wall_card', $office_wall['cards'] ); ?>
 		</div>
-		<?php if ( ! $office_is_wall ) : ?>
 		<div class="wall__none" data-wall-nomatch hidden>
 			<p>Нет подходящих карточек</p>
 			<button class="sbtn" type="button" data-wall-reset>Сбросить фильтры</button>
 		</div>
-		<?php endif; ?>
 
 	<?php if ( ! $office_is_wall ) : ?>
 	</div>

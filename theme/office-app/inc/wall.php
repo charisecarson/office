@@ -89,19 +89,46 @@ function office_wall_card( array $card ): void {
 }
 
 /**
- * Фильтры стены: пилюли типов с числом карточек. У справочника они стоят строкой с кнопками «Разделы» и «Новая карточка»,
- * у информации проекта — только пилюли в плашке навигации (кнопка «Новая карточка» — в заголовке, office_wall_new_button()).
+ * Выпадающий список разделов («Раздел: Все ⌄») со счётчиками и пунктом «Управлять разделами».
+ * Выводится только когда у стены (справочника или проекта) есть хотя бы один раздел.
+ *
+ * @param array<string,mixed> $wall       Стена из Wall::get().
+ * @param string              $aria_label Подпись группы радиокнопок.
+ */
+function office_wall_section_menu( array $wall, string $aria_label ): void {
+	if ( empty( $wall['sections'] ) ) {
+		return;
+	}
+	?>
+	<div class="menu wallbar__sec" data-section-menu>
+		<button class="sbtn wallbar__sbtn" type="button" aria-haspopup="menu" aria-expanded="false" data-section-btn><span class="wallbar__cap">Раздел:</span> <span data-section-cur>Все</span><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+		<div class="menu__list wallbar__list" role="radiogroup" aria-label="<?php echo esc_attr( $aria_label ); ?>" data-section-list hidden>
+			<label class="menu__item"><input class="sr" type="radio" name="section-filter" value="all" checked data-section-filter><span>Все</span><span class="count" data-section-count="all"><?php echo (int) $wall['total']; ?></span></label>
+			<?php foreach ( $wall['sections'] as $office_section ) : ?>
+				<label class="menu__item"><input class="sr" type="radio" name="section-filter" value="<?php echo (int) $office_section['id']; ?>" data-section-filter><span><?php echo esc_html( $office_section['name'] ); ?></span><span class="count" data-section-count="<?php echo (int) $office_section['id']; ?>"><?php echo (int) $office_section['count']; ?></span></label>
+			<?php endforeach; ?>
+			<label class="menu__item"<?php echo (int) ( $wall['unsectioned'] ?? 0 ) > 0 ? '' : ' hidden'; ?> data-section-pill="none"><input class="sr" type="radio" name="section-filter" value="none" data-section-filter><span>Без раздела</span><span class="count" data-section-count="none"><?php echo (int) ( $wall['unsectioned'] ?? 0 ); ?></span></label>
+			<div class="menu__sep"></div>
+			<button class="menu__item" type="button" data-sections-menu><span><?php echo office_icon( 'list', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> Управлять разделами</span></button>
+		</div>
+	</div>
+	<span class="wallbar__div"></span>
+	<?php
+}
+
+/**
+ * Фильтры стены: выпадающий список разделов (если разделы есть) и пилюли типов с числом карточек.
  * Пилюля типа без карточек скрыта, скрипт показывает её, когда карточка появляется.
  *
  * @param array<string,mixed> $wall    Стена из Wall::get().
  * @param bool                $project Информация проекта, а не справочник.
  */
 function office_wall_filters( array $wall, bool $project ): void {
-	$reference = isset( $wall['sections'] );
-	if ( $reference && ! $project ) {
+	if ( ! $project ) {
 		office_wall_filters_reference( $wall );
 		return;
 	}
+	office_wall_section_menu( $wall, 'Раздел информации' );
 	?>
 		<div class="picks" role="radiogroup" aria-label="Тип карточек">
 			<label class="chip chip--pick"><input class="sr" type="radio" name="type-filter" value="all" checked data-type-filter>Все <span class="count" data-type-count="all"><?php echo (int) $wall['total']; ?></span></label>
@@ -128,21 +155,7 @@ function office_wall_filters_reference( array $wall ): void {
 	?>
 	<div class="wallbar">
 		<div class="wallbar__f">
-			<?php if ( $wall['sections'] ) : ?>
-			<div class="menu wallbar__sec" data-section-menu>
-				<button class="sbtn wallbar__sbtn" type="button" aria-haspopup="menu" aria-expanded="false" data-section-btn><span class="wallbar__cap">Раздел:</span> <span data-section-cur>Все</span><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
-				<div class="menu__list wallbar__list" role="radiogroup" aria-label="Раздел справочника" data-section-list hidden>
-					<label class="menu__item"><input class="sr" type="radio" name="section-filter" value="all" checked data-section-filter><span>Все</span><span class="count" data-section-count="all"><?php echo (int) $wall['total']; ?></span></label>
-					<?php foreach ( $wall['sections'] as $office_section ) : ?>
-						<label class="menu__item"><input class="sr" type="radio" name="section-filter" value="<?php echo (int) $office_section['id']; ?>" data-section-filter><span><?php echo esc_html( $office_section['name'] ); ?></span><span class="count" data-section-count="<?php echo (int) $office_section['id']; ?>"><?php echo (int) $office_section['count']; ?></span></label>
-					<?php endforeach; ?>
-					<label class="menu__item"<?php echo $wall['unsectioned'] > 0 ? '' : ' hidden'; ?> data-section-pill="none"><input class="sr" type="radio" name="section-filter" value="none" data-section-filter><span>Без раздела</span><span class="count" data-section-count="none"><?php echo (int) $wall['unsectioned']; ?></span></label>
-					<div class="menu__sep"></div>
-					<button class="menu__item" type="button" data-sections-menu><span><?php echo office_icon( 'list', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> Управлять разделами</span></button>
-				</div>
-			</div>
-			<span class="wallbar__div"></span>
-			<?php endif; ?>
+			<?php office_wall_section_menu( $wall, 'Раздел справочника' ); ?>
 			<div class="picks" role="radiogroup" aria-label="Тип карточек">
 				<label class="chip chip--pick"><input class="sr" type="radio" name="type-filter" value="all" checked data-type-filter>Все <span class="count" data-type-count="all"><?php echo (int) $wall['total']; ?></span></label>
 				<?php foreach ( office_card_types() as $office_key => $office_type ) : ?>
@@ -167,7 +180,7 @@ function office_wall_filters_reference( array $wall ): void {
 }
 
 /**
- * Кнопки справочника в строке заголовка: «Разделы» и «Новая карточка».
+ * Кнопки стены карточек в строке заголовка: «Разделы» и «Новая карточка» (общие для справочника и информации проекта).
  */
 function office_wall_reference_actions(): void {
 	printf(
@@ -178,11 +191,8 @@ function office_wall_reference_actions(): void {
 }
 
 /**
- * Главная кнопка «Новая карточка» в заголовке информации проекта.
+ * Кнопки в заголовке информации проекта: «Разделы» и «Новая карточка».
  */
 function office_wall_new_button(): void {
-	printf(
-		'<button class="btn btn--ink" type="button" data-card-new>%s<span>Новая карточка</span></button>',
-		office_icon( 'plus', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	);
+	office_wall_reference_actions();
 }

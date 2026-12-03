@@ -355,6 +355,64 @@ check('карточки других проектов на месте', r.status
 r = await s.api(`/notes/${refA.id}`);
 check('справочник удалением проекта не затронут', r.status === 200, r);
 
+console.log('\nРазделы информации проекта и изоляция');
+const secProjA = await mkProject(`Разделы А ${stamp}`);
+const secProjB = await mkProject(`Разделы Б ${stamp}`);
+const putSec = (pid, sections) => s.api(`/projects/${pid}/wall/sections`, { method: 'PUT', body: { sections } });
+let rSec = await putSec(secProjA.id, [{ name: 'Тарифы' }, { name: 'Контакты' }]);
+check('разделы проекта А созданы: 200, два раздела', rSec.status === 200 && rSec.data.sections.length === 2, rSec);
+const [secA1, secA2] = rSec.data.sections;
+const rSecB = await putSec(secProjB.id, [{ name: 'Бриф' }]);
+check('разделы проекта Б созданы независимо: 200', rSecB.status === 200 && rSecB.data.sections.length === 1, rSecB);
+const [secB1] = rSecB.data.sections;
+check('разделы проектов изолированы', (await wall(secProjA.id)).sections.map((x) => x.name).join() === 'Тарифы,Контакты' && (await wall(secProjB.id)).sections.map((x) => x.name).join() === 'Бриф');
+check('справочник не получил разделов проекта', !(await reference()).sections.some((x) => x.name === 'Тарифы'));
+
+// Создание карточки с разделом своего проекта и защита от чужого section_id
+const rCardA = await s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: secProjA.id, title: 'Прайс', card_type: 'data', section_id: secA1.id, content_html: '<p>100</p>', content_md: '100' } });
+check('карточка проекта А в разделе «Тарифы»: 201', rCardA.status === 201 && rCardA.data.section_id === secA1.id, rCardA);
+const cardA = rCardA.data;
+// Подстановка чужого section_id (создадим 2-й раздел в Б, чтобы его id=2 или создадим 3-й id=3 которого нет в А)
+const rSecB2 = await putSec(secProjB.id, [{ id: secB1.id, name: 'Бриф' }, { name: 'Сметы' }, { name: 'Договоры' }]);
+const secBOnlyId = rSecB2.data.sections[2].id;
+const rCrossCreate = await s.api('/notes', { method: 'POST', body: { scope: 'wall', node_id: secProjA.id, title: 'Чужой раздел', card_type: 'data', section_id: secBOnlyId, content_html: '', content_md: '' } });
+check('нельзя создать карточку с section_id другого проекта → 409', rCrossCreate.status === 409, rCrossCreate);
+const rCrossPatch = await s.api(`/notes/${cardA.id}`, { method: 'PATCH', body: { updated_at: cardA.updated_at, section_id: secBOnlyId } });
+check('нельзя подставить чужой section_id в PATCH /notes/{id} → 409', rCrossPatch.status === 409, rCrossPatch);
+const rCrossMove = await s.api(`/projects/${secProjA.id}/wall/cards/${cardA.id}/section`, { method: 'POST', body: { section_id: secBOnlyId } });
+check('нельзя перенести карточку в чужой раздел → 409', rCrossMove.status === 409, rCrossMove);
+const rWrongProjMove = await s.api(`/projects/${secProjB.id}/wall/cards/${cardA.id}/section`, { method: 'POST', body: { section_id: secB1.id } });
+check('нельзя перенести карточку проекта А через маршрут проекта Б → 404', rWrongProjMove.status === 404, rWrongProjMove);
+
+// Смена раздела через PATCH и через move
+const rPatchSec = await s.api(`/notes/${cardA.id}`, { method: 'PATCH', body: { updated_at: cardA.updated_at, section_id: secA2.id } });
+check('PATCH /notes/{id} меняет section_id на раздел того же проекта: 200', rPatchSec.status === 200 && rPatchSec.data.section_id === secA2.id, rPatchSec);
+const rMoveSec = await s.api(`/projects/${secProjA.id}/wall/cards/${cardA.id}/section`, { method: 'POST', body: { section_id: secA1.id } });
+check('POST /projects/{id}/wall/cards/{cid}/section переносит карточку: 200', rMoveSec.status === 200 && rMoveSec.data.section_id === secA1.id, rMoveSec);
+
+// Экспорт и импорт проекта с разделами карточек
+const expSec = await exportOf(secProjA.id, 'full');
+check('экспорт проекта содержит [раздел: Тарифы] у карточки', expSec.status === 200 && expSec.data.markdown.includes('### Карточка: Прайс [данные] [раздел: Тарифы]'), expSec.data.markdown);
+const parsedSec = parseMarkdown(expSec.data.markdown, { depth: 0 });
+check('парсер разбирает раздел карточки без ошибок', parsedSec.errors.length === 0 && parsedSec.root.cards[0]?.section === 'Тарифы', parsedSec);
+const secImportDest = await mkProject(`Импорт разделов ${stamp}`);
+const impPayload = buildPayload(parsedSec.root, secImportDest.id, noteFromMarkdown);
+const rImpSec = await s.api('/import', { method: 'POST', body: impPayload });
+check('импорт карточек с разделами: 201', rImpSec.status === 201, rImpSec);
+const wImp = await wall(secImportDest.id);
+check('после импорта создан раздел «Тарифы» и карточка привязана к нему', wImp.sections.length === 1 && wImp.sections[0].name === 'Тарифы' && wImp.cards[0]?.section_id === wImp.sections[0].id, wImp);
+
+// Удаление раздела сбрасывает section_id карточек в 0, карточки не удаляются
+const rDelSec = await putSec(secProjA.id, [{ id: secA2.id, name: 'Контакты' }]);
+check('удаление раздела «Тарифы»: остался 1 раздел, карточка ушла в «Без раздела»', rDelSec.status === 200 && rDelSec.data.sections.length === 1 && rDelSec.data.unsectioned === 1 && (await s.api(`/notes/${cardA.id}`)).data.section_id === 0, rDelSec);
+
+// Удаление проектов тестовых
+for (const pid of [secProjA.id, secProjB.id, secImportDest.id]) {
+  const title = (await s.api(`/nodes/${pid}`)).data.title;
+  await s.api(`/nodes/${pid}/archive`, { method: 'POST' });
+  await s.api(`/nodes/${pid}`, { method: 'DELETE', body: { confirm: title } });
+}
+
 console.log('\nОчистка');
 await s.api(`/notes/${refA.id}`, { method: 'DELETE' });
 check('справочник возвращён к исходному числу карточек', (await reference()).total === refBefore);

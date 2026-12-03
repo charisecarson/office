@@ -41,8 +41,8 @@ final class Wall {
 		);
 		if ( null === $project_id ) {
 			$out['favorites'] = count( array_filter( $cards, static fn( $c ) => ! empty( $c['favorite'] ) ) );
-			$out             += Sections::with_counts();
 		}
+		$out += Sections::with_counts( $project_id );
 		return $out;
 	}
 
@@ -109,18 +109,12 @@ final class Wall {
 	 * @param string   $html       HTML от клиента.
 	 * @param string   $md         Markdown от клиента.
 	 * @param int      $user_id    Автор.
-	 * @param int      $section    Раздел справочника; 0 — без раздела.
+	 * @param int      $section    Раздел справочника или проекта; 0 — без раздела.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function create( string $scope, ?int $project_id, string $title, string $type, string $html, string $md, int $user_id, int $section = 0 ) {
 		if ( ! in_array( $type, Card_Tags::slugs(), true ) ) {
 			return Db::bad( 'office_bad_type', 'Такого тега нет.' );
-		}
-		if ( $section && 'reference' !== $scope ) {
-			return Db::bad( 'office_bad_section', 'Разделы есть только у справочника.' );
-		}
-		if ( ! Sections::exists( $section ) ) {
-			return Db::conflict( 'office_stale', 'Такого раздела нет. Обнови страницу.' );
 		}
 		$node = array(
 			'id'         => 0,
@@ -131,6 +125,10 @@ final class Wall {
 			if ( is_wp_error( $node ) ) {
 				return $node;
 			}
+		}
+		$sec_project = 'wall' === $scope ? (int) $node['project_id'] : null;
+		if ( ! Sections::exists( $section, $sec_project ) ) {
+			return Db::conflict( 'office_stale', 'Такого раздела нет. Обнови страницу.' );
 		}
 		$html = Sanitizer::clean( $html );
 		if ( Sanitizer::too_big( $html ) ) {
@@ -164,25 +162,37 @@ final class Wall {
 	}
 
 	/**
-	 * Переносит карточку справочника в раздел (0 — без раздела). Время правки карточки не меняется:
+	 * Переносит карточку справочника или информации проекта в раздел (0 — без раздела). Время правки карточки не меняется:
 	 * перенос не правит текст, а открытое окно правки не должно из-за него получить конфликт версий.
 	 *
-	 * @param int $id      Карточка.
-	 * @param int $section Раздел.
+	 * @param int      $id         Карточка.
+	 * @param int      $section    Раздел.
+	 * @param int|null $project_id Проект для сводной или null для справочника.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public static function move( int $id, int $section ) {
+	public static function move( int $id, int $section, ?int $project_id = null ) {
+		if ( null !== $project_id ) {
+			$node = self::target( $project_id );
+			if ( is_wp_error( $node ) ) {
+				return $node;
+			}
+		}
 		global $wpdb;
 		$table = Schema::table( 'notes' );
-		$found = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id = %d AND scope = 'reference'", $id ) );
+		$found = null === $project_id
+			? (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id = %d AND scope = 'reference'", $id ) )
+			: (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id = %d AND scope = 'wall' AND project_id = %d", $id, $project_id ) );
 		if ( ! $found ) {
 			return Rest\Base::not_found( 'Карточка не найдена. Обнови страницу.' );
 		}
-		if ( ! Sections::exists( $section ) ) {
+		if ( ! Sections::exists( $section, $project_id ) ) {
 			return Db::conflict( 'office_stale', 'Такого раздела нет. Обнови страницу.' );
 		}
 		if ( false === $wpdb->update( $table, array( 'section_id' => $section ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) ) {
 			return Rest\Base::db_error();
+		}
+		if ( null !== $project_id ) {
+			Nodes::touch( $project_id );
 		}
 		return Notes::get( $id );
 	}

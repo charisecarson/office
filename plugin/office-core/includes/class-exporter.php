@@ -87,7 +87,7 @@ final class Exporter {
 		);
 		self::emit( $ctx, $map[ $node['id'] ] );
 		if ( $full && 0 === $node['depth'] ) {
-			self::emit_wall( $ctx, Wall::rows( $node['id'] ) );
+			self::emit_wall( $ctx, Wall::rows( $node['id'] ), (int) $node['id'] );
 		}
 		$lossy = self::lossy_warning( $ctx['lossy'] );
 		if ( null !== $lossy ) {
@@ -253,15 +253,20 @@ final class Exporter {
 	}
 
 	/**
-	 * Сводная проекта в конце выгрузки: `## Информация` и карточки `### Карточка: Заголовок [тип]` (ТЗ, 8.2).
+	 * Сводная проекта в конце выгрузки: `## Информация` и карточки `### Карточка: Заголовок [тип]` (с `[раздел: Название]`, если задан; ТЗ, 8.2).
 	 * Раздел пишется, только если на стене есть карточки.
 	 *
-	 * @param array<string,mixed>       $ctx   Состояние выгрузки.
-	 * @param list<array<string,mixed>> $cards Карточки стены в порядке стены.
+	 * @param array<string,mixed>       $ctx        Состояние выгрузки.
+	 * @param list<array<string,mixed>> $cards      Карточки стены в порядке стены.
+	 * @param int                       $project_id Проект.
 	 */
-	private static function emit_wall( array &$ctx, array $cards ): void {
+	private static function emit_wall( array &$ctx, array $cards, int $project_id ): void {
 		if ( ! $cards ) {
 			return;
+		}
+		$sections = array();
+		foreach ( Sections::all( $project_id ) as $sec ) {
+			$sections[ $sec['id'] ] = $sec['name'];
 		}
 		$ctx['blocks'][] = '## Информация';
 		foreach ( $cards as $card ) {
@@ -278,7 +283,9 @@ final class Exporter {
 				++$ctx['lossy']['cards'];
 			}
 
-			$ctx['blocks'][] = '### Карточка: ' . self::esc_title( (string) $card['title'] ) . ' [' . $type . ']' . ( '' === trim( $md ) ? '' : "\n" . $md );
+			$sec_id  = (int) ( $card['section_id'] ?? 0 );
+			$sec_tag = $sec_id && isset( $sections[ $sec_id ] ) ? ' [раздел: ' . self::esc_title( $sections[ $sec_id ] ) . ']' : '';
+			$ctx['blocks'][] = '### Карточка: ' . self::esc_title( (string) $card['title'] ) . ' [' . $type . ']' . $sec_tag . ( '' === trim( $md ) ? '' : "\n" . $md );
 			++$ctx['counts']['cards'];
 		}
 	}

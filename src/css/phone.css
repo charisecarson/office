@@ -224,6 +224,7 @@ body.lock { overflow: hidden; }
 .wallbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .wallbar__f { display: contents; }
 .wallbar__sec { grid-column: 1; }
+.navg--project .navg__f .wallbar__sec { flex: 1 1 100%; }
 .wallbar__sbtn { justify-content: space-between; width: 100%; height: 38px; }
 .wallbar__list { min-width: 100%; }
 .wallbar__div { display: none; }

@@ -244,7 +244,6 @@
 /* ---------- Информация: стена карточек ---------- */
 
 .wall { --wall-cols: 5; --clamp: 200px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, calc((100% - 16px * (var(--wall-cols) - 1)) / var(--wall-cols) - .5px))), 1fr)); gap: 16px; align-items: stretch; margin: 0; }
-.wall:not(.wall--ref)[data-filtered]:not(:has(> .wc:not([hidden])))::before { content: "Нет подходящих карточек"; grid-column: 1 / -1; padding: 14px 8px; color: var(--ink-3); }
 .empty { padding: 28px 20px; border: 1.5px dashed var(--line-2); border-radius: var(--r-l); color: var(--ink-2); text-align: center; }
 .wc { position: relative; display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px 12px 14px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--sh-1); }
 .wc[hidden] { display: none; }
@@ -306,7 +305,7 @@
 .wallbar { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; min-width: 0; }
 .wallbar__f, .wallbar__v { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .wallbar__div { width: 1px; height: 20px; margin: 0 6px; background: var(--line-2); }
-.navg__f .wallbar .count { display: inline; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.navg__f .wallbar .count, .wallbar__list .count { display: inline; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .navg__f .wallbar .chip--pick:has(:checked) .count { color: var(--ink-2); }
 .wallbar__sbtn { gap: 8px; background: var(--surface); }
 .wallbar__sbtn:hover { background: var(--lane-3); }
@@ -329,8 +328,7 @@
 .wall__none { display: grid; justify-items: center; gap: 10px; padding: 36px 20px; border: 1.5px dashed var(--line-2); border-radius: var(--r-l); color: var(--ink-2); text-align: center; }
 .wall__none[hidden] { display: none; }
 .wall__none p { margin: 0; }
-.wall--ref + .wall__none { margin-top: 16px; }
-.wall.wall--ref[data-filtered]:not(:has(> .wc:not([hidden])))::before { content: none; }
+.wall + .wall__none { margin-top: 16px; }
 .wc__fold { display: none; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 0; border-radius: 999px; background: var(--lane-2); color: var(--ink); font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background-color var(--t-fast); }
 .wc__fold:hover { background: var(--lane-3); }
 .wc__fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

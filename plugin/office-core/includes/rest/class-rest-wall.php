@@ -33,6 +33,42 @@ final class Wall extends Base {
 			)
 		);
 
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/wall/sections',
+			array(
+				'methods'             => 'PUT',
+				'callback'            => array( $this, 'save_project_sections' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'       => self::id_arg(),
+					'sections' => array(
+						'type'     => 'array',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/wall/cards/(?P<other_id>\d+)/section',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'move_project_card' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'         => self::id_arg(),
+					'other_id'   => self::id_arg(),
+					'section_id' => array(
+						'type'     => 'integer',
+						'minimum'  => 0,
+						'required' => true,
+					),
+				),
+			)
+		);
+
 		// Справочник общий для всех проектов: читает только тот, кто управляет офисом.
 		register_rest_route(
 			self::NS,
@@ -164,6 +200,17 @@ final class Wall extends Base {
 	}
 
 	/**
+	 * Разделы информации проекта: список целиком в новом порядке; убранные разделы удаляются, их карточки остаются без раздела.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function save_project_sections( \WP_REST_Request $request ) {
+		$result = Sections::replace( $request['sections'], (int) $request['id'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
 	 * Перенос карточки справочника в раздел.
 	 *
 	 * @param \WP_REST_Request $request Запрос.
@@ -171,6 +218,17 @@ final class Wall extends Base {
 	 */
 	public function move( \WP_REST_Request $request ) {
 		$result = Store::move( (int) $request['id'], (int) $request['section_id'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Перенос карточки информации проекта в раздел этого проекта.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function move_project_card( \WP_REST_Request $request ) {
+		$result = Store::move( (int) $request['other_id'], (int) $request['section_id'], (int) $request['id'] );
 		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 
