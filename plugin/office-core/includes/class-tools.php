@@ -618,6 +618,36 @@ final class Tools {
 	 *
 	 * @param int $project_id Проект.
 	 */
+	/**
+	 * Удаляет все сохранённые значения страницы-инструмента (карточки, поля, настройки, цели, этапы, заметки).
+	 *
+	 * @param array{id:int,project_id:int,key:string,page:Tool_Page} $inst Страница.
+	 * @return array{cleared:bool,deleted:int}|\WP_Error
+	 */
+	public static function clear( array $inst ) {
+		return Db::transaction(
+			static function () use ( $inst ) {
+				global $wpdb;
+				$deleted = $wpdb->delete(
+					Schema::table( 'tool_values' ),
+					array( 'tool_id' => (int) $inst['id'] ),
+					array( '%d' )
+				);
+				if ( false === $deleted ) {
+					throw new Db_Failure( (string) $wpdb->last_error );
+				}
+				if ( array_key_exists( $inst['key'], Step_Links::PAGES ) ) {
+					Step_Links::delete_for_page( (int) $inst['project_id'], (string) $inst['key'] );
+				}
+				Nodes::touch( (int) $inst['project_id'] );
+				return array(
+					'cleared' => true,
+					'deleted' => (int) $deleted,
+				);
+			}
+		);
+	}
+
 	public static function delete_for_project( int $project_id ): void {
 		global $wpdb;
 		Step_Links::delete_for_project( $project_id );

@@ -314,6 +314,33 @@ final class Step_Links {
 	}
 
 	/**
+	 * Страница «Путь к цели» очищается: связанные с шагами этой страницы дела уходят с блоками. Внутри транзакции.
+	 *
+	 * @param int    $project_id Проект.
+	 * @param string $page       Ключ страницы (goal-path или goal-path-2).
+	 * @throws Db_Failure Если запрос не выполнился.
+	 */
+	public static function delete_for_page( int $project_id, string $page ): void {
+		global $wpdb;
+		$items = Schema::table( 'plan_items' );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, step_ref FROM $items WHERE step_ref LIKE %s", $wpdb->esc_like( $project_id . '.' ) . '%' ), ARRAY_A );
+		$ids   = array();
+		foreach ( $rows as $row ) {
+			$parsed = self::parse( (string) $row['step_ref'] );
+			if ( $parsed && $parsed[0] === $project_id && $parsed[3] === $page ) {
+				$ids[] = (int) $row['id'];
+			}
+		}
+		if ( ! $ids ) {
+			return;
+		}
+		$list = Db::ids( $ids );
+		Blocks::delete_for( 'item_id', $ids );
+		Db::ok( $wpdb->query( 'DELETE FROM ' . Schema::table( 'plan_steps' ) . " WHERE item_id IN ($list)" ) );
+		Db::ok( $wpdb->query( "DELETE FROM $items WHERE id IN ($list)" ) );
+	}
+
+	/**
 	 * Для календаря: адрес страницы, проект и название этапа по ссылкам. Нет в ответе — связь не показывается (страница выключена,
 	 * шаг или этап исчезли); у архивного проекта — только hidden.
 	 *

@@ -19,6 +19,7 @@ const DOWF = ['Понедельник', 'Вторник', 'Среда', 'Чет�
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const MONTHS_SHORT = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
 const KEY_VIEW = 'office-cal-view';
+const KEY_DIR = 'office-cal-day-dir';
 const KEY_STATS = 'office-cal-stats';
 const KEY_SIDE = 'office-cal-side';
 const KEY_POOL = 'office-cal-pool-open';
@@ -89,6 +90,7 @@ function readData() {
 const S = {
   today: config.today,
   view: ['day', 'month'].includes(store.get(KEY_VIEW)) ? store.get(KEY_VIEW) : 'week',
+  dayDir: store.get(KEY_DIR) === 'h' ? 'h' : 'v',
   week: null,
   day: null,
   month: null,
@@ -111,6 +113,7 @@ const catName = new Map((D.categories || []).map((c) => [String(c.id), c.name]))
 const dayLabel = (date) => dateText(date, S.today);
 const weekDates = () => V.dateRange(S.week, addDays(S.week, 6));
 const shownDates = () => (S.view === 'day' ? [S.day] : weekDates());
+const isHoriz = () => S.view === 'day' && S.dayDir === 'h';
 const dayOf = (date) => S.range?.days.find((d) => d.date === date) ?? null;
 const visible = (target) => V.matchesCategory(target, S.cat) && (!S.imp || V.isImportant(target));
 const fmtDur = (m) => minutesLabel(m) || '';
@@ -208,6 +211,11 @@ function renderPeriod() {
   $('#cal-week').setAttribute('aria-label', S.view === 'day' ? `День: ${dayLabel(S.day)}` : `Неделя ${weekLabel()}`);
   $('#cal-month').setAttribute('aria-label', `Месяц: ${name(S.month)} ${year(S.month)}`);
   $$('[data-cal-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.calView === S.view)));
+  const orient = $('[data-cal-orient]');
+  if (orient) {
+    orient.hidden = S.view !== 'day';
+    $$('[data-cal-dir]', orient).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.calDir === S.dayDir)));
+  }
 }
 
 function weekLabel() {
@@ -339,7 +347,9 @@ function applyLinked() {
 function renderWeek() {
   const wk = $('#cal-week');
   const dates = shownDates();
+  const horiz = isHoriz();
   wk.dataset.mode = S.view;
+  wk.dataset.dir = horiz ? 'h' : 'v';
   linkObserver.disconnect();
   flexObserver.disconnect();
   linked.clear();
@@ -368,8 +378,9 @@ function renderWeek() {
   const prelude = Math.max(0, ...dates.map(preludeRows));
   wk.style.setProperty('--prelude-height', `${prelude ? prelude * (laneH + 6) : 0}px`);
 
-  scale = V.hourScale(V.busyHours(slotsOf(dates)));
-  labels = V.hourLabels(scale);
+  const busy = V.busyHours(slotsOf(dates));
+  scale = horiz ? V.hourScaleH(busy) : V.hourScale(busy);
+  labels = V.hourLabels(scale, horiz ? 44 : 24);
   axis.replaceChildren(...Array.from({ length: 24 }, (_, k) => k).filter((k) => labels[k]).map((k) => h('span', { style: `--top:${V.timeY(scale, k * 60)}px`, 'data-y': V.timeY(scale, k * 60) }, `${String(k).padStart(2, '0')}:00`)));
   wk.replaceChildren(axis, links);
 
@@ -409,22 +420,25 @@ function renderWeek() {
     const loose = blocks.filter((b) => !isMulti(b) && b.start_min === null);
     const dues = (day.due ?? []).filter(visible);
 
+    const lanes = Math.max(1, ...placed.map((p) => p.columns));
+    const tlEl = h('div', { class: 'timeline', style: horiz ? `--grid-width:${scale[24]}px;--grid-lanes:${lanes}` : null },
+      horiz ? Array.from({ length: 24 }, (_, k) => (labels[k] ? h('span', { class: 'time-hl', style: `--top:${V.timeY(scale, k * 60)}px`, 'aria-hidden': 'true' }, `${String(k).padStart(2, '0')}:00`) : null)) : null,
+      Array.from({ length: 24 }, (_, k) => h('i', { class: `time-grid${labels[k] ? '' : ' is-skip'}`, style: `--top:${V.timeY(scale, k * 60)}px`, 'data-hour': `${String(k).padStart(2, '0')}:00`, 'aria-hidden': 'true' })),
+      today ? h('div', { class: 'time-now', 'aria-hidden': 'true' }) : null,
+      gaps.map((g) => h('span', { class: 'gap', style: `--top:${g.top}px;--height:${g.height}px` }, h('b', {}, `перерыв ${fmtDur(g.minutes)}`))),
+      placed.map((p) => {
+        const top = V.timeY(scale, p.start);
+        const card = taskEl(p.b, { top, height: V.timeY(scale, p.end) - top, column: p.column, columns: p.columns });
+        if (isMulti(p.b)) trackMulti(p.b, card);
+        return card;
+      }));
     sec.append(h('div', { class: 'dl' },
       h('div', { class: 'flexible' },
         dues.map((t) => dueEl(t, date)),
         loose.length ? h('h3', {}, 'Без времени') : null,
         loose.map((b) => taskEl(b)),
         h('button', { class: 'add', type: 'button', 'data-add-open': `d:${date}`, 'data-date': date, 'aria-haspopup': 'dialog', 'aria-label': `Добавить дело на ${dayLabel(date)}` }, ic('plus', 'icon--sm'), 'Добавить дело')),
-      h('div', { class: 'timeline' },
-        Array.from({ length: 24 }, (_, k) => h('i', { class: `time-grid${labels[k] ? '' : ' is-skip'}`, style: `--top:${V.timeY(scale, k * 60)}px`, 'data-hour': `${String(k).padStart(2, '0')}:00`, 'aria-hidden': 'true' })),
-        today ? h('div', { class: 'time-now', 'aria-hidden': 'true' }) : null,
-        gaps.map((g) => h('span', { class: 'gap', style: `--top:${g.top}px;--height:${g.height}px` }, h('b', {}, `перерыв ${fmtDur(g.minutes)}`))),
-        placed.map((p) => {
-          const top = V.timeY(scale, p.start);
-          const card = taskEl(p.b, { top, height: V.timeY(scale, p.end) - top, column: p.column, columns: p.columns });
-          if (isMulti(p.b)) trackMulti(p.b, card);
-          return card;
-        }))));
+      horiz ? h('div', { class: 'tl-scroll' }, tlEl) : tlEl));
     wk.append(sec);
   });
   wk.append(nowLine);
@@ -475,7 +489,7 @@ function clockPosition() {
   const y = V.timeY(scale, siteMinutes());
   $('.time-now', $('#cal-week'))?.style.setProperty('--top', `${y}px`);
   nowLine.style.setProperty('--top', `${y}px`);
-  nowLine.hidden = !shownDates().includes(S.today);
+  nowLine.hidden = isHoriz() || !shownDates().includes(S.today);
   $$('span', axis).forEach((s) => s.classList.toggle('is-near', Math.abs(Number(s.dataset.y) - y) < 10));
 }
 
@@ -1328,8 +1342,10 @@ function dropTarget(e) {
   const tl = $('.timeline', zone);
   const r = tl.getBoundingClientRect();
   const dur = (dragging.block ? dragging.block.duration_min : dragging.dur) || V.DEFAULT_DUR;
-  const inTl = e.clientY >= r.top && e.clientY <= r.bottom;
-  const minute = inTl ? Math.max(0, Math.min(1440 - dur, V.snap15(V.yToMin(scale, e.clientY - (dragging.offY || 0) - r.top)))) : null;
+  const horiz = isHoriz();
+  const inTl = horiz ? (e.clientY >= r.top && e.clientY <= r.bottom && e.clientX >= r.left && e.clientX <= r.right) : (e.clientY >= r.top && e.clientY <= r.bottom);
+  const pos = horiz ? (e.clientX - (dragging.offX || 0) - r.left) : (e.clientY - (dragging.offY || 0) - r.top);
+  const minute = inTl ? Math.max(0, Math.min(1440 - dur, V.snap15(V.yToMin(scale, pos)))) : null;
   return { date, tl, minute, zone };
 }
 
@@ -1342,7 +1358,8 @@ function onDragStart(e) {
   } else {
     const b = blockById(card.dataset.id, card.dataset.date);
     if (!b) return;
-    dragging = { block: b, offY: card.matches('.t--timed') ? e.clientY - card.getBoundingClientRect().top : 0 };
+    const cr = card.getBoundingClientRect();
+    dragging = { block: b, offY: card.matches('.t--timed') ? e.clientY - cr.top : 0, offX: card.matches('.t--timed') ? e.clientX - cr.left : 0 };
   }
   e.dataTransfer.setData('text/plain', 'office-block');
   e.dataTransfer.effectAllowed = 'move';
@@ -1425,10 +1442,12 @@ function onResizeStart(e) {
   hidePeek();
   card.draggable = false;
   card.classList.add('is-resizing');
-  document.body.style.cursor = 'ns-resize';
+  const horiz = isHoriz();
+  document.body.style.cursor = horiz ? 'ew-resize' : 'ns-resize';
   hd.setPointerCapture(e.pointerId);
   const move = (ev) => {
-    const m = V.snap15(V.yToMin(scale, ev.clientY - tl.getBoundingClientRect().top));
+    const tr = tl.getBoundingClientRect();
+    const m = V.snap15(V.yToMin(scale, horiz ? ev.clientX - tr.left : ev.clientY - tr.top));
     if (edge === 'bottom') ne = Math.max(start0 + 15, Math.min(1440, m));
     else ns = Math.min(end0 - 15, Math.max(0, m));
     card.style.setProperty('--top', `${V.timeY(scale, ns)}px`);
@@ -1537,7 +1556,8 @@ function bind() {
     if (sel && !sel.isCollapsed && sel.toString().trim()) return;
     const day = tl.closest('.day')?.dataset.day;
     if (!day) return;
-    const startMin = V.clickMinute(scale, e.clientY - tl.getBoundingClientRect().top);
+    const tr = tl.getBoundingClientRect();
+    const startMin = V.clickMinute(scale, isHoriz() ? e.clientX - tr.left : e.clientY - tr.top);
     const durationMin = V.clickDuration(startMin);
     hidePeek();
     adder.open({ date: day, tab: 'own', startMin, durationMin });
@@ -1619,6 +1639,14 @@ function bind() {
   $('[data-cal-next]').addEventListener('click', () => step(1));
   $('[data-cal-today]').addEventListener('click', goToday);
   $$('[data-cal-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.calView)));
+  $$('[data-cal-dir]').forEach((b) => b.addEventListener('click', () => {
+    const d = b.dataset.calDir === 'h' ? 'h' : 'v';
+    if (S.dayDir === d) return;
+    S.dayDir = d;
+    store.set(KEY_DIR, d);
+    hidePeek();
+    render();
+  }));
   $('[data-cal-cats]').addEventListener('click', (e) => {
     const b = e.target.closest('[data-category]');
     if (!b) return;

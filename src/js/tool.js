@@ -185,6 +185,17 @@ function createTool(main, projectId, key) {
       Object.assign(saved, res.values);
       emit(null);
     },
+    async clear() {
+      clearTimeout(timer);
+      pending.clear();
+      if (inflight) await inflight.catch(() => {});
+      const res = await api(`${base}/values`, { method: 'DELETE' });
+      data = { values: {}, meta: {} };
+      Object.keys(saved).forEach((k) => delete saved[k]);
+      busy();
+      emit(null);
+      return res;
+    },
     download(markdown, filename) {
       const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
       const a = el('a');

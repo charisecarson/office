@@ -82,6 +82,11 @@ final class Tools extends Base {
 						),
 					),
 				),
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'clear' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+				),
 			)
 		);
 
@@ -223,6 +228,21 @@ final class Tools extends Base {
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
+	/**
+	 * Удаляет все значения страницы-инструмента.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function clear( \WP_REST_Request $request ) {
+		$inst = self::inst( $request, true );
+		if ( is_wp_error( $inst ) ) {
+			return $inst;
+		}
+		$result = Store::clear( $inst );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
 	public function export( \WP_REST_Request $request ) {
 		$inst = self::inst( $request, false );
 		if ( is_wp_error( $inst ) ) {

@@ -4,6 +4,9 @@ import { addDays, weekdayOf, minutesLabel, dateText } from './calendar-text.js';
 
 export const HOUR = 54;
 export const HALF = HOUR / 2;
+export const HOUR_H = 220;
+export const HALF_H = 96;
+export const NIGHT_H = 52;
 export const NIGHT = 7;
 export const DEFAULT_DUR = 45;
 
@@ -91,11 +94,18 @@ export function hourScale(busy) {
   return top;
 }
 
-// Подписи часов, которые не налезают друг на друга (не ближе 24 px).
-export function hourLabels(top) {
+// Ширины часов для горизонтального таймлайна дня.
+export function hourScaleH(busy) {
+  const left = [0];
+  for (let k = 0; k < 24; k += 1) left.push(left[k] + (busy[k] ? HOUR_H : k < NIGHT ? NIGHT_H : HALF_H));
+  return left;
+}
+
+// Подписи часов, которые не налезают друг на друга (не ближе minGap px).
+export function hourLabels(top, minGap = 24) {
   let last = -99;
   return Array.from({ length: 24 }, (_, k) => {
-    if (top[k] - last < 24) return false;
+    if (top[k] - last < minGap) return false;
     last = top[k];
     return true;
   });

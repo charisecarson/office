@@ -60,6 +60,14 @@ export function init(tool) {
       st,
       base,
       key: tool.key,
+      onClear: async () => {
+        await tool.clear();
+        try {
+          store()?.removeItem(`office.wall.v1.${tool.projectId}.${tool.key}`);
+        } catch {
+          // игнорируем недоступность хранилища
+        }
+      },
       onClose: (changed) => {
         if (changed) restart();
       },

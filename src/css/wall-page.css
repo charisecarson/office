@@ -116,15 +116,18 @@
 .wl-none[hidden] { display: none; }
 .wl-none p { margin: 0; }
 
-/* Карточка */
-.wl-card { position: relative; display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px 12px 14px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--sh-1); }
+/* Карточка (по образцу заметок «Пути к цели»: заголовок во всю ширину с чертой, действия в нижней строке под чертой) */
+.wl-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--sh-1); }
 :root[data-theme="dark"] .wl-card { box-shadow: none; }
 .wl-card--fav { background: var(--rcol-bg); }
 :root[data-theme="dark"] .wl-card--fav { background: var(--lane); }
 .wl-card.is-ghost { opacity: .45; }
-.wl-card__h { display: flex; align-items: flex-start; gap: 2px; min-height: 32px; }
-.wl-card__t { display: flex; flex: 1; align-items: flex-start; gap: 4px; min-width: 0; margin: 0; padding: 4px 4px 0; font-size: var(--fz-h); font-weight: 600; line-height: 1.3; }
+.wl-card__h { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.wl-card__t { min-width: 0; margin: 0; font-size: var(--fz-h); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .wl-card__n { min-width: 0; overflow-wrap: anywhere; }
+.wl-card__acts { display: flex; align-items: center; gap: 2px; min-width: 0; margin: auto -6px -4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.wl-card__acts .wl-star { margin-left: auto; }
+.wl-card__acts :is(.wl-hov, .wl-star, .wl-pin) { opacity: 1; margin-top: 0; }
 .wl-ib { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-3); cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast), opacity var(--t-fast); }
 .wl-ib:hover { background: var(--hover); color: var(--ink); }
 .wl-ib .icon { fill: none; stroke: currentColor; }
@@ -147,11 +150,11 @@
 .wl-fold:hover { background: var(--lane-3); }
 .wl-card[data-expanded] .wl-fold { display: inline-flex; }
 .wl-card[data-expanded] :is(.wl-open, .wl-grip) { display: none; }
-.wl-card[data-expanded] .wl-card__h { position: sticky; top: 0; z-index: 3; margin: -10px -12px 0; padding: 10px 12px 6px; border-radius: var(--r-l) var(--r-l) 0 0; background: inherit; box-shadow: 0 1px 0 var(--line); }
-.wl-card[data-expanded] .wl-card__t { padding-top: 6px; }
+.wl-card[data-expanded] .wl-card__h { position: sticky; top: 0; z-index: 3; margin: -12px -14px 0; padding: 12px 14px 8px; border-radius: var(--r-l) var(--r-l) 0 0; background: inherit; }
 
 /* Значения: свёрнутая карточка — без подписей (они остаются для чтения с экрана), развёрнутая — с подписями */
-.wl-fv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0 4px; font-size: var(--fz-note); }
+.wl-fv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; font-size: var(--fz-note); }
+.wl-fv:empty { display: none; }
 .wl-fv__r { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .wl-fv__r:not([data-inline]) { flex: 1 1 100%; }
 .wl-fv dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -174,12 +177,12 @@
 .wl-card:not([data-expanded]) .wl-long .prompt { display: none; }
 .wl-long .prompt { margin-top: 8px; color: var(--ink); }
 .wl-long .prompt pre { margin: 0; padding: 10px 16px 16px; background: none; color: inherit; font-family: var(--font-mono); font-size: var(--fz-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.wl-more { justify-self: start; height: 28px; margin: -2px 0 -4px; padding: 0 8px; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-2); font: inherit; font-size: var(--fz-sm); font-weight: 500; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
+.wl-more { align-self: flex-start; height: 28px; margin: -2px 0 -4px; padding: 0 8px; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-2); font: inherit; font-size: var(--fz-sm); font-weight: 500; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
 .wl-more:hover { background: var(--lane); color: var(--ink); }
 .wl-more[hidden] { display: none; }
 
 /* Правка на месте: карточка на всю ширину ряда, нейтральная граница (без акцентного контура) */
-.wl-card--edit { grid-column: 1 / -1; gap: 12px; padding: 24px 28px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2), var(--sh-1); }
+.wl-card--edit { display: grid; grid-column: 1 / -1; gap: 12px; padding: 24px 28px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2), var(--sh-1); }
 :root[data-theme="dark"] .wl-card--edit { box-shadow: inset 0 0 0 1px var(--line-2); }
 .wl-edit { display: grid; gap: 12px; min-width: 0; }
 .wl-edit__h { margin: 0; font-size: var(--fz-h); font-weight: 600; }

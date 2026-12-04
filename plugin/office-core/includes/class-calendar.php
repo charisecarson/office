@@ -236,7 +236,7 @@ final class Calendar {
 		$item_ids = array_values( array_unique( array_filter( array_map( 'intval', $item_ids ) ) ) );
 		if ( $item_ids ) {
 			$items = Schema::table( 'plan_items' );
-			$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, is_done, category_id, flag, due_on, estimate_min, step_ref FROM $items WHERE user_id = %d AND node_id IS NULL AND id IN (" . Db::ids( $item_ids ) . ')', $user_id ), ARRAY_A );
+			$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, description_html, is_done, category_id, flag, due_on, estimate_min, step_ref FROM $items WHERE user_id = %d AND node_id IS NULL AND id IN (" . Db::ids( $item_ids ) . ')', $user_id ), ARRAY_A );
 			$rows  = $rows ? $rows : array();
 			$links = Step_Links::context( array_values( array_filter( array_column( $rows, 'step_ref' ) ) ) );
 			foreach ( $rows as $row ) {
@@ -362,9 +362,10 @@ final class Calendar {
 	 */
 	private static function item_target( array $row ): array {
 		return array(
-			'kind'         => 'item',
-			'id'           => (int) $row['id'],
-			'title'        => (string) $row['title'],
+			'kind'             => 'item',
+			'id'               => (int) $row['id'],
+			'title'            => (string) $row['title'],
+			'description_html' => (string) ( $row['description_html'] ?? '' ),
 			'done'         => (bool) (int) $row['is_done'],
 			'category_id'  => null === $row['category_id'] ? null : (int) $row['category_id'],
 			'flag'         => in_array( $row['flag'] ?? null, Nodes::FLAGS, true ) ? $row['flag'] : 'none',

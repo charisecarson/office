@@ -633,8 +633,9 @@ export function init(tool) {
       if (settings?.view === 'goal') settings.save();
     });
     dialog.addEventListener('close', () => {
+      const cleared = Boolean(settings?.cleared);
       settings = null;
-      commit();
+      if (!cleared) commit();
     });
     drawSettings();
     dialog.showModal();
@@ -770,6 +771,36 @@ export function init(tool) {
       list.append(r);
     });
     body.append(list);
+    const clearSec = el('div', 'wl-set__danger');
+    const clearBtn = button('Очистить данные', 'danger');
+    clearBtn.classList.add('btn--sm');
+    clearBtn.dataset.k = 'gp-clear';
+    clearBtn.prepend(icon('trash', 'icon--sm'));
+    clearBtn.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Очистить данные?',
+        text: 'Все цели, этапы, шаги, записи результата, заметки, теги и настройки этой страницы будут удалены без возможности вернуть. Связанные с шагами дела тоже уйдут из календаря.',
+        ok: 'Очистить данные',
+        danger: true,
+      });
+      if (!ok) return;
+      clearBtn.disabled = true;
+      try {
+        await tool.clear();
+        paintTab(tool.key, '');
+        paintTabIcon(tool.key, DEFAULT_ICON);
+        planned = {};
+        if (settings) settings.cleared = true;
+        settings?.dialog.close();
+        repaint();
+        toast('Данные страницы очищены.');
+      } catch (err) {
+        clearBtn.disabled = false;
+        toast(err.message, 'error');
+      }
+    });
+    clearSec.append(clearBtn, el('span', 'wl-set__hint', 'Удалятся все цели, этапы, шаги, заметки, теги и настройки этой страницы.'));
+    body.append(clearSec);
   }
 
   function drawGoalForm() {

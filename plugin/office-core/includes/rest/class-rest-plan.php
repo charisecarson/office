@@ -197,7 +197,8 @@ final class Plan extends Base {
 						),
 						'due_on'       => array( 'type' => array( 'string', 'null' ) ),
 						'estimate_min' => array( 'type' => array( 'integer', 'null' ) ),
-						'category_id'  => array( 'type' => array( 'integer', 'null' ) ),
+						'category_id'      => array( 'type' => array( 'integer', 'null' ) ),
+						'description_html' => array( 'type' => array( 'string', 'null' ) ),
 					),
 				),
 				array(
@@ -303,7 +304,7 @@ final class Plan extends Base {
 		if ( null !== $request->get_param( 'title' ) ) {
 			$fields['title'] = $request['title'];
 		}
-		foreach ( array( 'flag', 'due_on', 'estimate_min', 'category_id' ) as $key ) {
+		foreach ( array( 'flag', 'due_on', 'estimate_min', 'category_id', 'description_html' ) as $key ) {
 			if ( $request->has_param( $key ) ) {
 				$fields[ $key ] = $request->get_param( $key );
 			}

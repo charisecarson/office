@@ -70,6 +70,10 @@ $office_data = array(
 			<button class="chip chip--imp" type="button" data-cal-imp aria-pressed="false">Только важное и срочное</button>
 		</div>
 		<div class="bar2__end">
+			<div class="seg cal-orient" role="group" aria-label="Направление дня" data-cal-orient hidden>
+				<button type="button" data-cal-dir="v" aria-pressed="true">Вертикально</button>
+				<button type="button" data-cal-dir="h" aria-pressed="false">Горизонтально</button>
+			</div>
 			<button class="btn btn--quiet" type="button" data-cal-load-toggle aria-controls="cal-load"><?php echo office_icon( 'chart' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span>Скрыть статистику</span></button>
 		</div>
 	</div>

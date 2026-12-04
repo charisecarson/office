@@ -11,6 +11,7 @@ import { isDate } from './calendar-text.js';
 import { createWhenForm } from './when-form.js';
 import { forDayText, directionTasks, locateTask, stepAfterProject, canAdd } from './add-state.js';
 import { saveWhen } from './block-save.js';
+import { compactHtml } from './tools/goal-path-notes-lib.js';
 
 const TITLE_MAX = 255;
 const EMPTY_BLOCK = { day_end: null, start_min: null, duration_min: null, day_times: null, repeat_kind: null, repeat_n: null, repeat_days: 0, repeat_until: null };
@@ -99,6 +100,35 @@ export function createAdd(host) {
     if (editing && editKind === 'item') text.value = editing.target?.title ?? '';
     const textField = el('label', 'field');
     textField.append(el('span', 'field__label', 'Что надо сделать'), text);
+    const initDesc = editing && editKind === 'item' ? (editing.target?.description_html ?? '') : '';
+    const descWrap = el('div', 'gn-ed add__ed');
+    const descBar = el('div', 'gn-ed__tb');
+    descBar.setAttribute('role', 'toolbar');
+    descBar.setAttribute('aria-label', 'Форматирование описания');
+    const descBody = el('div', 'gn-ed__b');
+    descWrap.append(descBar, descBody);
+    const descField = el('div', 'field');
+    descField.append(el('span', 'field__label', 'Описание'), descWrap);
+    let descEd = null;
+    let descLoading = false;
+    let closed = false;
+    const ensureDescEditor = () => {
+      if (descEd || descLoading || closed) return;
+      descLoading = true;
+      import('./editor/editor.js').then((chunk) => {
+        if (closed) return;
+        descEd = chunk.mountEditor(descBody, {
+          light: true,
+          plan: true,
+          toolbarHost: descBar,
+          html: initDesc,
+          label: 'Описание дела',
+        });
+      }).catch(() => {
+        descLoading = false;
+      });
+    };
+    const readDesc = () => compactHtml(descEd ? descEd.html() : initDesc);
     const group = el('button', 'add__dd');
     group.type = 'button';
     group.setAttribute('aria-haspopup', 'menu');
@@ -115,7 +145,7 @@ export function createAdd(host) {
     flagBtn.append(flagName, icon('chev-down', 'icon--sm'));
     const flagField = el('div', 'field');
     flagField.append(el('span', 'field__label', 'Метка'), flagBtn);
-    panelOwn.append(textField, groupField, flagField);
+    panelOwn.append(textField, descField, groupField, flagField);
 
     // Задача или проект в правке: название не меняется здесь.
     const panelFixed = el('div', 'add__panel add__fixed');
@@ -154,6 +184,7 @@ export function createAdd(host) {
       tabBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === st.tab)));
       panelTask.hidden = st.tab !== 'task';
       panelOwn.hidden = st.tab !== 'own' || (Boolean(editing) && editKind !== 'item');
+      if (!panelOwn.hidden) ensureDescEditor();
       groupName.textContent = (host.categories || []).find((c) => c.id === st.category)?.name ?? 'Без группы';
       flagName.textContent = FLAGS[st.flag];
       const ready = editing ? (editKind !== 'item' || text.value.trim() !== '') : canAdd({ tab: st.tab, taskId: st.task?.id, text: text.value });
@@ -416,6 +447,9 @@ export function createAdd(host) {
       if (st.busy) e.preventDefault();
     });
     dialog.addEventListener('close', () => {
+      closed = true;
+      descEd?.destroy();
+      descEd = null;
       openNow = false;
       refocus();
       if (added) (editing ? host.saved() : host.added(added.day)).then(refocus);
@@ -446,7 +480,9 @@ export function createAdd(host) {
         }
         const fields = {};
         if (editKind === 'item') {
+          const descHtml = readDesc();
           if (label !== (b.target?.title ?? '')) fields.title = label;
+          if (descHtml !== (b.target?.description_html ?? '')) fields.description_html = descHtml;
           if (st.category !== (b.target?.category_id ?? null)) fields.category_id = st.category;
           if (st.flag !== (FLAGS[b.target?.flag] ? b.target.flag : 'none')) fields.flag = st.flag;
         }
@@ -465,6 +501,7 @@ export function createAdd(host) {
     let itemId = null;
     let itemGrouped = false;
     let itemFlag = 'none';
+    let itemDesc = '';
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (st.busy) return;
@@ -492,14 +529,20 @@ export function createAdd(host) {
           await api('/blocks', { method: 'POST', body: { node_id: st.task.id, ...fields } });
         } else {
           label = text.value.trim().slice(0, TITLE_MAX);
+          const descHtml = readDesc();
           if (itemId === null) {
-            const res = await api('/plan', { method: 'POST', body: { items: [{ title: label, ...(st.flag === 'none' ? {} : { flag: st.flag }) }] } });
+            const res = await api('/plan', { method: 'POST', body: { items: [{ title: label, ...(st.flag === 'none' ? {} : { flag: st.flag }), ...(descHtml ? { description_html: descHtml } : {}) }] } });
             itemId = res.items.reduce((a, b) => (b.id > a.id ? b : a)).id;
             itemFlag = st.flag;
+            itemDesc = descHtml;
           }
-          if (st.flag !== itemFlag) {
-            await api(`/plan/${itemId}`, { method: 'PATCH', body: { flag: st.flag } });
+          if (st.flag !== itemFlag || descHtml !== itemDesc) {
+            const patch = {};
+            if (st.flag !== itemFlag) patch.flag = st.flag;
+            if (descHtml !== itemDesc) patch.description_html = descHtml;
+            await api(`/plan/${itemId}`, { method: 'PATCH', body: patch });
             itemFlag = st.flag;
+            itemDesc = descHtml;
           }
           if (st.category !== null && !itemGrouped) {
             await api(`/plan/${itemId}`, { method: 'PATCH', body: { category_id: st.category } });

@@ -287,6 +287,15 @@ export function mountEditor(host, opts) {
   );
   const sourceTool = tool('source', 'Исходный код (HTML)', 'Исходный код (HTML)', () => toggleSource(), { active: () => source !== null });
   sourceTool.replaceChildren(document.createTextNode('HTML'));
+  const planTools = [
+    tool('bold', 'Жирный', 'Жирный, Ctrl+B', () => chain().toggleBold().run(), { active: () => editor.isActive('bold') }),
+    tool('strike', 'Зачёркнутый', 'Зачёркнутый', () => chain().toggleStrike().run(), { active: () => editor.isActive('strike') }),
+    tool('mark', 'Маркер', 'Маркер', () => chain().toggleHighlight().run(), { active: () => editor.isActive('highlight') }),
+    gap(),
+    tool('list', 'Список', 'Список', () => chain().toggleBulletList().run(), { active: () => editor.isActive('bulletList') }),
+    tool('list-ol', 'Нумерованный список', 'Нумерованный список', () => chain().toggleOrderedList().run(), { active: () => editor.isActive('orderedList') }),
+    tool('checks', 'Список с галочками', 'Список с галочками', () => chain().toggleTaskList().run(), { active: () => editor.isActive('taskList') }),
+  ];
   const lightTools = [
     tool('bold', 'Жирный', 'Жирный, Ctrl+B', () => chain().toggleBold().run(), { active: () => editor.isActive('bold') }),
     tool('italic', 'Курсив', 'Курсив, Ctrl+I', () => chain().toggleItalic().run(), { active: () => editor.isActive('italic') }),
@@ -304,7 +313,8 @@ export function mountEditor(host, opts) {
   // Микрофон — последний в панели; надпись «Говорите…» лежит поверх (position: absolute) и остальные кнопки не сдвигает.
   const voiceGroup = voiceTool ? el('span', 'toolbar__voice') : null;
   voiceGroup?.append(voiceTool, voiceDot, voiceLive);
-  if (light) toolbar.append(...(opts.prompt === true ? [styleMenu, gap()] : []), ...lightTools, ...(voiceGroup ? [gap(), voiceGroup] : []));
+  if (opts.plan) toolbar.append(...planTools, ...(voiceGroup ? [gap(), voiceGroup] : []));
+  else if (light) toolbar.append(...(opts.prompt === true ? [styleMenu, gap()] : []), ...lightTools, ...(voiceGroup ? [gap(), voiceGroup] : []));
   else toolbar.append(styleMenu, gap(), ...tools, ...(minimal ? [] : [blocks, sourceTool]), ...(voiceGroup ? [gap(), voiceGroup] : []));
 
   const menus = [];

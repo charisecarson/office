@@ -9,6 +9,8 @@ import { el, icon, STATUSES, FLAGS, FLAG_ORDER, FLAG_CLASS } from './text.js';
 import { saveWhen } from './block-save.js';
 import { createWhenForm, labeled } from './when-form.js';
 import { peekKind, summaryText, scheduleLines, spanCaption, moveChoices } from './peek-state.js';
+import { parseDoc, renderRich } from './tools/goal-path-rich.js';
+import { toggleTask } from './tools/goal-path-notes-lib.js';
 
 const text = (tag, cls, value) => el(tag, cls, value);
 
@@ -452,7 +454,16 @@ export function createPeek(host) {
     const kind = kindOf(b);
     const scroll = el('div', 'pk__scroll');
     scroll.append(head(b));
-    if (b.target.description) scroll.append(text('p', 'pk__ex', b.target.description));
+    if (kind === 'item' && b.target.description_html) {
+      const box = el('div', 'pk__ex pk__ex--rich');
+      box.append(renderRich(b.target.description_html, async (index, checked) => {
+        const nextHtml = toggleTask(b.target.description_html, index, checked, parseDoc);
+        b.target.description_html = nextHtml;
+        await act(() => host.run(() => api(`/plan/${b.item_id}`, { method: 'PATCH', body: { description_html: nextHtml } })));
+        reopen(b);
+      }));
+      scroll.append(box);
+    } else if (b.target.description) scroll.append(text('p', 'pk__ex', b.target.description));
     scroll.append(controls(b), el('hr', 'pk__hr'), timeRow(b));
     if (whenOpen) {
       scroll.append(whenBlock(b));

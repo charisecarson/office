@@ -76,23 +76,7 @@ export function buildCard(card, fields, { expanded, fav, pin }) {
   const titleEl = lf ? linkEl(title, card.values[lf.id], 'wl-card__n wl-card__a') : el('span', 'wl-card__n', title);
   if (lf && titleEl.tagName === 'A') titleEl.append(icon('link', 'icon--sm'));
   h.append(titleEl);
-  const star = ib('fav', 'star', card.fav ? `Убрать из избранного: «${title}»` : `В избранное: «${title}»`, 'wl-star');
-  star.setAttribute('aria-pressed', String(Boolean(card.fav)));
-  const pinBtn = ib('pin', 'pin', pin ? `Открепить: «${title}»` : `Закрепить наверху списка: «${title}»`, 'wl-pin');
-  pinBtn.setAttribute('aria-pressed', String(Boolean(pin)));
-  pinBtn.title = pin ? 'Открепить: карточка вернётся на своё место' : 'Закрепить: карточка всегда будет сверху списка';
-  h.append(star, pinBtn);
-  const grip = ib('grip', 'grip', `Порядок карточки «${title}»: Alt + ↑ / ↓`, 'wl-hov wl-grip');
-  const edit = ib('edit', 'pencil', `Править карточку «${title}»`, 'wl-hov');
-  const open = ib('open', 'chev-down', `Развернуть карточку «${title}»`, 'wl-hov wl-open');
-  open.setAttribute('aria-expanded', 'false');
-  const fold = el('button', 'wl-fold');
-  fold.type = 'button';
-  fold.dataset.act = 'fold';
-  fold.setAttribute('aria-expanded', 'true');
-  fold.setAttribute('aria-label', `Свернуть карточку «${title}»`);
-  fold.append(icon('chev-up', 'icon--sm'), document.createTextNode('Свернуть'));
-  head.append(h, grip, edit, open, fold);
+  head.append(h);
 
   const list = el('dl', 'wl-fv');
   let long = false;
@@ -120,6 +104,25 @@ export function buildCard(card, fields, { expanded, fav, pin }) {
     more.setAttribute('aria-label', `Показать целиком: «${title}»`);
     art.append(more);
   }
+
+  const acts = el('div', 'wl-card__acts');
+  const grip = ib('grip', 'grip', `Порядок карточки «${title}»: Alt + ↑ / ↓`, 'wl-hov wl-grip');
+  const star = ib('fav', 'star', card.fav ? `Убрать из избранного: «${title}»` : `В избранное: «${title}»`, 'wl-star');
+  star.setAttribute('aria-pressed', String(Boolean(card.fav)));
+  const pinBtn = ib('pin', 'pin', pin ? `Открепить: «${title}»` : `Закрепить наверху списка: «${title}»`, 'wl-pin');
+  pinBtn.setAttribute('aria-pressed', String(Boolean(pin)));
+  pinBtn.title = pin ? 'Открепить: карточка вернётся на своё место' : 'Закрепить: карточка всегда будет сверху списка';
+  const edit = ib('edit', 'pencil', `Править карточку «${title}»`, 'wl-hov');
+  const open = ib('open', 'chev-down', `Развернуть карточку «${title}»`, 'wl-hov wl-open');
+  open.setAttribute('aria-expanded', 'false');
+  const fold = el('button', 'wl-fold');
+  fold.type = 'button';
+  fold.dataset.act = 'fold';
+  fold.setAttribute('aria-expanded', 'true');
+  fold.setAttribute('aria-label', `Свернуть карточку «${title}»`);
+  fold.append(icon('chev-up', 'icon--sm'), document.createTextNode('Свернуть'));
+  acts.append(grip, star, pinBtn, edit, open, fold);
+  art.append(acts);
   return art;
 }
 

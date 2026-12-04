@@ -75,7 +75,7 @@ const paintTabLabel = (key, name, fallback) => {
 };
 
 // st — состояние страницы (меняется на месте), base — адрес API страницы, key — ключ страницы, onClose — страница перерисуется по нему.
-export function openSettings({ st, base, key, onClose }) {
+export function openSettings({ st, base, key, onClose, onClear }) {
   const { dialog, form, body, foot } = customDialog('Поля и фильтры', { wide: true });
   dialog.classList.add('wl-set');
   const { limits } = st;
@@ -494,7 +494,35 @@ export function openSettings({ st, base, key, onClose }) {
     const split = el('div', 'wl-set__split');
     const f = current();
     split.append(listSection(), adding || !f ? newPane() : editPane(f));
-    body.append(pageSection(), split);
+    const clearSec = el('div', 'wl-set__danger');
+    const clearBtn = button('Очистить данные', 'danger');
+    clearBtn.classList.add('btn--sm');
+    clearBtn.dataset.k = 'wall-clear';
+    clearBtn.prepend(icon('trash', 'icon--sm'));
+    clearBtn.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Очистить данные?',
+        text: 'Все карточки, поля, фильтры и настройки этой страницы будут удалены без возможности вернуть.',
+        ok: 'Очистить данные',
+        danger: true,
+      });
+      if (!ok) return;
+      clearBtn.disabled = true;
+      try {
+        await onClear();
+        await refresh();
+        paintTabLabel(key, '', st.settings.tab_default);
+        paintTabIcon(key, st.settings.icon);
+        dirty = true;
+        dialog.close();
+        toast('Данные страницы очищены.');
+      } catch (err) {
+        clearBtn.disabled = false;
+        toast(err.message, 'error');
+      }
+    });
+    clearSec.append(clearBtn, el('span', 'wl-set__hint', 'Удалятся все карточки, поля, фильтры и настройки этой страницы.'));
+    body.append(pageSection(), split, clearSec);
     if (focusKey) {
       const safe = focusKey.replace(/"/g, '');
       const again = dialog.querySelector(safe.startsWith('icon:') ? `[data-icon="${safe.slice(5)}"]` : `[data-k="${safe}"]`);

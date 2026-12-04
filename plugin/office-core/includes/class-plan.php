@@ -24,6 +24,7 @@ final class Plan {
 	public const STEPS_MAX = 60;
 	public const BATCH_MAX = 15;
 	public const MAX_ITEMS = 200;
+	public const DESC_MAX  = 20000;
 
 	/**
 	 * План пользователя по порядку.
@@ -36,7 +37,7 @@ final class Plan {
 		$items = Schema::table( 'plan_items' );
 		$steps = Schema::table( 'plan_steps' );
 
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, sector, is_done, position, due_on, estimate_min, category_id, flag FROM $items WHERE user_id = %d AND node_id IS NULL ORDER BY position, id", $user_id ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, description_html, sector, is_done, position, due_on, estimate_min, category_id, flag FROM $items WHERE user_id = %d AND node_id IS NULL ORDER BY position, id", $user_id ), ARRAY_A );
 		if ( ! $rows ) {
 			return array();
 		}
@@ -91,6 +92,10 @@ final class Plan {
 			if ( false === $flag ) {
 				return Db::bad( 'office_bad_plan', 'Метка дела: важное или важное и срочное.' );
 			}
+			$description_html = self::clean_desc( $entry['description_html'] ?? null );
+			if ( false === $description_html ) {
+				return Db::bad( 'office_bad_plan', 'Описание дела слишком длинное.' );
+			}
 			$steps = array();
 			foreach ( is_array( $entry['steps'] ?? null ) ? $entry['steps'] : array() as $step ) {
 				$text = Text::line( $step );
@@ -105,7 +110,7 @@ final class Plan {
 			if ( count( $steps ) > self::STEPS_MAX ) {
 				return Db::bad( 'office_bad_plan', sprintf( 'У дела не больше %d шагов.', self::STEPS_MAX ) );
 			}
-			$clean[] = compact( 'title', 'sector', 'flag', 'steps' );
+			$clean[] = compact( 'title', 'description_html', 'sector', 'flag', 'steps' );
 		}
 
 		global $wpdb;
@@ -126,12 +131,13 @@ final class Plan {
 						$wpdb->insert(
 							$items,
 							array(
-								'user_id'    => $user_id,
-								'title'      => $entry['title'],
-								'sector'     => $entry['sector'],
-								'flag'       => $entry['flag'],
-								'position'   => $pos++,
-								'created_at' => $now,
+								'user_id'          => $user_id,
+								'title'            => $entry['title'],
+								'description_html' => '' !== $entry['description_html'] ? $entry['description_html'] : null,
+								'sector'           => $entry['sector'],
+								'flag'             => $entry['flag'],
+								'position'         => $pos++,
+								'created_at'       => $now,
 							)
 						)
 					);
@@ -210,6 +216,14 @@ final class Plan {
 			$data['flag'] = $flag;
 			$format[]     = '%s';
 		}
+		if ( array_key_exists( 'description_html', $fields ) ) {
+			$desc = self::clean_desc( $fields['description_html'] );
+			if ( false === $desc ) {
+				return Db::bad( 'office_bad_plan', 'Описание дела слишком длинное.' );
+			}
+			$data['description_html'] = '' !== $desc ? $desc : null;
+			$format[]                 = '%s';
+		}
 		if ( ! $data ) {
 			return Db::bad( 'office_bad_plan', 'Нечего сохранять.' );
 		}
@@ -241,7 +255,7 @@ final class Plan {
 				return $pushed;
 			}
 		}
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT title, is_done, due_on, estimate_min, category_id, flag FROM $items WHERE id = %d", $id ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT title, description_html, is_done, due_on, estimate_min, category_id, flag FROM $items WHERE id = %d", $id ), ARRAY_A );
 		return array(
 			'id'    => $id,
 			'title' => (string) ( $row['title'] ?? '' ),
@@ -268,12 +282,33 @@ final class Plan {
 	 * @param array<string,mixed> $row Строка plan_items.
 	 * @return array{due_on:?string,estimate_min:?int,category_id:?int,flag:string}
 	 */
+	/**
+	 * Очищает HTML описания своего дела; пустой текст даёт '', превышение лимита — false.
+	 *
+	 * @param mixed $raw HTML от клиента.
+	 * @return string|false
+	 */
+	private static function clean_desc( mixed $raw ) {
+		if ( null === $raw || '' === $raw ) {
+			return '';
+		}
+		if ( ! is_string( $raw ) ) {
+			return false;
+		}
+		$html = Sanitizer::clean( $raw );
+		if ( '' === trim( Sanitizer::to_text( $html ) ) ) {
+			return '';
+		}
+		return strlen( $html ) > self::DESC_MAX ? false : $html;
+	}
+
 	private static function plan_shape( array $row ): array {
 		return array(
-			'flag'         => in_array( $row['flag'] ?? null, Nodes::FLAGS, true ) ? $row['flag'] : 'none',
-			'due_on'       => empty( $row['due_on'] ) ? null : (string) $row['due_on'],
-			'estimate_min' => null === ( $row['estimate_min'] ?? null ) ? null : (int) $row['estimate_min'],
-			'category_id'  => null === ( $row['category_id'] ?? null ) ? null : (int) $row['category_id'],
+			'description_html' => (string) ( $row['description_html'] ?? '' ),
+			'flag'             => in_array( $row['flag'] ?? null, Nodes::FLAGS, true ) ? $row['flag'] : 'none',
+			'due_on'           => empty( $row['due_on'] ) ? null : (string) $row['due_on'],
+			'estimate_min'     => null === ( $row['estimate_min'] ?? null ) ? null : (int) $row['estimate_min'],
+			'category_id'      => null === ( $row['category_id'] ?? null ) ? null : (int) $row['category_id'],
 		);
 	}
 
