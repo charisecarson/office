@@ -102,6 +102,7 @@ $office_presets  = array(
 						<?php endforeach; ?>
 					</div>
 				</details>
+				<button class="chip chip--st ttl__archive" type="button" data-task-archive><?php echo office_icon( 'archive', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button>
 				<div class="ttl__a">
 					<button class="btn btn--line" type="button" data-focus-start="25" data-focus-go><?php echo office_icon( 'play', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Фокус</button>
 					<button class="btn btn--line btn--dur" type="button" data-focus-dur aria-haspopup="menu" aria-expanded="false" aria-label="Длительность фокуса: 25 минут" title="Длительность: 25 минут"><?php echo office_icon( 'timer', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span data-focus-min>25 мин</span></button>

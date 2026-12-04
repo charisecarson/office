@@ -64,23 +64,20 @@ export function initTask() {
     }
   });
 
-  main.querySelector('[data-task-archive]')?.addEventListener('click', async (e) => {
+  const archiveButtons = [...main.querySelectorAll('[data-task-archive]')];
+  archiveButtons.forEach((btn) => btn.addEventListener('click', async (e) => {
     const menu = e.target.closest('details');
     if (menu) menu.open = false;
-    const ok = await confirmDialog({
-      title: 'Отправить в архив?',
-      text: `«${title.textContent}» и всё внутри скроются из списков. Вернуть можно в разделе «Архив».`,
-      ok: 'В архив',
-    });
-    if (!ok) return;
+    archiveButtons.forEach((b) => { b.disabled = true; });
     try {
       await api(`/nodes/${id}/archive`, { method: 'POST' });
       flash(`«${title.textContent}» в архиве. Вернуть можно в разделе «Архив».`);
       location.assign(main.dataset.back);
     } catch (err) {
+      archiveButtons.forEach((b) => { b.disabled = false; });
       toast(err.message, 'error');
     }
-  });
+  }));
 }
 
 function countSubs(side) {

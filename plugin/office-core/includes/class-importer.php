@@ -255,7 +255,7 @@ final class Importer {
 		$nodes_t = Schema::table( 'nodes' );
 
 		foreach ( $part['notes'] as $note ) {
-			Notes::insert( $owner, $note['title'], $note['html'], $note['md'], $state['user'], $note['pinned'] );
+			Notes::insert( $owner, $note['title'], $note['html'], $note['md'], $state['user'], $note['pinned'], array(), $owner['depth'] > 0 );
 			++$state['created']['notes'];
 		}
 

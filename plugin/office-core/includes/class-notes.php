@@ -133,7 +133,7 @@ final class Notes {
 	 * @param int                 $user_id Автор.
 	 * @param bool                $pinned  Закрепить.
 	 * @param array<string,mixed> $card    Для карточки: scope (wall|reference), type, position, section (раздел справочника).
-	 * @param bool                $visible Показывать клиентам; без явного решения заметка скрыта (импорт, карточки).
+	 * @param bool                $visible Показывать клиентам; посты задач и подзадач (в том числе при импорте) видны, заметки проекта и карточки скрыты.
 	 * @return int Id заметки.
 	 */
 	public static function insert( array $node, ?string $title, string $html, string $md, int $user_id, bool $pinned, array $card = array(), bool $visible = false ): int {

@@ -127,7 +127,7 @@ const copyTree = (await s.api(`/projects/${rtFull.copy.id}/tree`)).data;
 const copyMain = copyTree.directions.flatMap((d) => d.children).find((t) => t.title === 'Главная страница');
 const copyNotes = (await s.api(`/nodes/${copyMain.id}/notes`)).data;
 check('заметка закреплена после импорта', copyNotes.some((n) => n.title === 'Поля формы' && n.pinned));
-check('импортированные заметки скрыты от клиентов (№ 236)', copyNotes.length > 0 && copyNotes.every((n) => n.client_visible === false), copyNotes.map((n) => n.client_visible));
+check('импортированные посты задачи видны клиентам', copyNotes.length > 0 && copyNotes.every((n) => n.client_visible === true), copyNotes.map((n) => n.client_visible));
 check('разделов чек-листа в копии нет', (await s.api(`/projects/${rtFull.copy.id}/checklists`)).data.length === 0);
 check('статус и метка перенесены', copyMain.status === 'in_progress' && copyTree.directions.flatMap((d) => d.children).find((t) => t.title === 'Страница контактов [черновик]')?.flag === 'urgent');
 

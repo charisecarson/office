@@ -9,8 +9,11 @@
 /* Статус-чип стоит сразу за названием: на компьютере строка не переносится, длинное название сжимается и переносит слова */
 @media (min-width: 761px) {
   .shell[data-screen="task"] .ttl { flex-wrap: nowrap; }
-  .shell[data-screen="task"] .ttl > .menu, .shell[data-screen="task"] .ttl__a { flex: none; }
+  .shell[data-screen="task"] .ttl > .menu, .shell[data-screen="task"] .ttl > .ttl__archive, .shell[data-screen="task"] .ttl__a { flex: none; }
 }
+.ttl .ttl__archive { cursor: pointer; }
+.ttl .ttl__archive:hover { background: var(--red-bg); color: var(--red); }
+.ttl .ttl__archive:disabled { opacity: .45; cursor: default; transform: none; }
 .ttl__a .btn--line { gap: 8px; }
 .ttl__a .btn--dur { padding: 0 14px; }
 .ttl__a .btn--line .icon { width: 17px; height: 17px; }
