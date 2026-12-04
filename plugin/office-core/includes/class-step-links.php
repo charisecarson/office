@@ -38,8 +38,18 @@ final class Step_Links {
 	 * @param string $step       Шаг.
 	 * @param string $page       Ключ страницы.
 	 */
+	/**
+	 * Подходит ли ключ страницы для «Пути к цели» (goal-path, goal-path-2 или динамический goal-path-<id>).
+	 *
+	 * @param string $page Ключ страницы.
+	 */
+	public static function is_page( string $page ): bool {
+		return 1 === preg_match( '/^goal-path(?:-[a-z0-9]{1,30})?\z/D', $page );
+	}
+
 	public static function ref( int $project_id, string $stage, string $step, string $page = self::PAGE ): string {
-		return $project_id . '.' . $stage . '.' . $step . ( self::PAGES[ $page ] ?? '' );
+		$suffix = str_starts_with( $page, 'goal-path-' ) ? '@' . substr( $page, 10 ) : '';
+		return $project_id . '.' . $stage . '.' . $step . $suffix;
 	}
 
 	/**
@@ -49,10 +59,10 @@ final class Step_Links {
 	 * @return array{0:int,1:string,2:string,3:string}|null Проект, этап, шаг, ключ страницы.
 	 */
 	public static function parse( string $ref ): ?array {
-		if ( 1 !== preg_match( '/^([1-9][0-9]{0,9})\.([a-z0-9]{4,16})\.([a-z0-9]{4,16})(@2)?\z/D', $ref, $m ) ) {
+		if ( 1 !== preg_match( '/^([1-9][0-9]{0,9})\.([a-z0-9]{4,16})\.([a-z0-9]{4,16})(?:@([a-z0-9-]{1,30}))?\z/D', $ref, $m ) ) {
 			return null;
 		}
-		return array( (int) $m[1], $m[2], $m[3], empty( $m[4] ) ? self::PAGE : 'goal-path-2' );
+		return array( (int) $m[1], $m[2], $m[3], empty( $m[4] ) ? self::PAGE : 'goal-path-' . $m[4] );
 	}
 
 	/**

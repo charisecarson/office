@@ -1,7 +1,7 @@
 import { api, BLOCKS_EVENT, config } from '../api.js';
 import { blockLabel, dateText } from '../calendar-text.js';
 import { el, icon } from '../text.js';
-import { toast } from '../toast.js';
+import { toast, flash } from '../toast.js';
 import { whenDialog } from '../when.js';
 import { confirmDialog, customDialog, button, guardClose } from '../dialog.js';
 import { compactHtml, isNotesKey, toggleTask } from './goal-path-notes-lib.js';
@@ -42,7 +42,7 @@ export function init(tool) {
   const root = tool.main.querySelector('[data-gp-root]');
   if (!root) return;
   const DEFAULT_TAB = defaultTab(tool.key);
-  const prefsKey = PREFS + (tool.key === 'goal-path-2' ? 'p2.' : '') + tool.projectId;
+  const prefsKey = PREFS + (tool.key === 'goal-path' ? '' : tool.key === 'goal-path-2' ? 'p2.' : `${tool.key}.`) + tool.projectId;
   const prefs = { tab: 'path', open: {}, plate: null, inner: 'goals', view: 'rows' };
   try {
     const p = JSON.parse(localStorage.getItem(prefsKey) ?? 'null') ?? {};
@@ -290,7 +290,7 @@ export function init(tool) {
     const result = await whenDialog({
       title: s.t,
       plan: { project: st.title || DEFAULT_TAB },
-      target: { step: `${tool.projectId}.${stage.id}.${s.id}${tool.key === 'goal-path-2' ? '@2' : ''}` },
+      target: { step: `${tool.projectId}.${stage.id}.${s.id}${tool.key.startsWith('goal-path-') ? `@${tool.key.slice('goal-path-'.length)}` : ''}` },
       today,
     });
     if (!result?.block) return;
@@ -799,7 +799,36 @@ export function init(tool) {
         toast(err.message, 'error');
       }
     });
-    clearSec.append(clearBtn, el('span', 'wl-set__hint', 'Удалятся все цели, этапы, шаги, заметки, теги и настройки этой страницы.'));
+    const delBtn = button('Удалить вкладку', 'danger');
+    delBtn.classList.add('btn--sm');
+    delBtn.dataset.k = 'gp-delete';
+    delBtn.prepend(icon('trash', 'icon--sm'));
+    delBtn.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Удалить вкладку?',
+        text: 'Вкладка и все её данные (цели, этапы, шаги, записи результата, заметки, теги, настройки и связанные дела в календаре) будут удалены без возможности вернуть.',
+        ok: 'Удалить вкладку',
+        danger: true,
+      });
+      if (!ok) return;
+      delBtn.disabled = true;
+      try {
+        await tool.deletePage();
+        try {
+          localStorage.removeItem(prefsKey);
+          const notesSuffix = tool.key === 'goal-path' ? '' : tool.key === 'goal-path-2' ? 'p2.' : `${tool.key}.`;
+          localStorage.removeItem(`office.gp.notes.v1.${notesSuffix}${tool.projectId}`);
+        } catch {
+          // игнорируем недоступность хранилища
+        }
+        flash('Вкладка удалена.');
+        location.assign(`${config.home}project/${tool.projectId}/`);
+      } catch (err) {
+        delBtn.disabled = false;
+        toast(err.message, 'error');
+      }
+    });
+    clearSec.append(clearBtn, delBtn, el('span', 'wl-set__hint', 'Очистка удалит все данные, оставив пустую вкладку. Удаление уберёт вкладку целиком.'));
     body.append(clearSec);
   }
 

@@ -1,7 +1,7 @@
 import Sortable from 'sortablejs/modular/sortable.core.esm.js';
-import { api } from '../api.js';
+import { api, config } from '../api.js';
 import { el, icon, plural } from '../text.js';
-import { toast } from '../toast.js';
+import { toast, flash } from '../toast.js';
 import { openMenu } from '../action-menu.js';
 import { buildCard, fit } from './wall-view.js';
 import { buildRow, buildTable, formRow, groupBody, updateHead } from './wall-table.js';
@@ -67,6 +67,16 @@ export function init(tool) {
         } catch {
           // игнорируем недоступность хранилища
         }
+      },
+      onDelete: async () => {
+        await tool.deletePage();
+        try {
+          store()?.removeItem(`office.wall.v1.${tool.projectId}.${tool.key}`);
+        } catch {
+          // игнорируем недоступность хранилища
+        }
+        flash('Вкладка удалена.');
+        location.assign(`${config.home}project/${tool.projectId}/`);
       },
       onClose: (changed) => {
         if (changed) restart();

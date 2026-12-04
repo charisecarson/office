@@ -11,6 +11,7 @@ export const GP_LIMITS = { notes: 400, tags: 20, noteTags: 5, noteHtml: 6500, sp
 const KIND_WORDS = {
   text: 'Короткий текст',
   long: 'Длинный текст',
+  prompt: 'Промт',
   select: 'Выбор',
   tags: 'Теги',
   link: 'Ссылка',
@@ -149,6 +150,10 @@ function wallSample(fields) {
         out.push(`- ${oneLine(f.name)}:`, `    ${n === 1 ? 'Первая строка текста.' : 'Текст с **выделением**.'}`);
         return;
       }
+      if (f.type === 'prompt') {
+        out.push(`- ${oneLine(f.name)}:`, `    ${n === 1 ? 'Ты редактор. Проверь текст и сократи воду.' : 'Составь план из пяти пунктов.'}`);
+        return;
+      }
       const v = wallValue(f, n);
       if (v !== null) out.push(`- ${oneLine(f.name)}: ${v}`);
     });
@@ -267,7 +272,8 @@ const BUILDERS = { 'goal-path': goalPath, wall, tasks, task };
 
 // kind: 'goal-path' | 'goal-path-2' | 'wall' | 'wall-2' | 'tasks' (проект) | 'task' (задача); ctx.fields — текущие поля «Стены». Возвращает null для вида без образца.
 export function importGuide(kind, ctx = {}) {
-  const build = BUILDERS[kind === 'wall-2' ? 'wall' : kind === 'goal-path-2' ? 'goal-path' : kind];
+  const type = kind.startsWith('wall') ? 'wall' : kind.startsWith('goal-path') ? 'goal-path' : kind;
+  const build = BUILDERS[type];
   if (!build) return null;
   const spec = build(ctx.fields, kind);
   return { prompt: render(spec), sample: spec.sample, filename: `obrazec-${kind}.md` };

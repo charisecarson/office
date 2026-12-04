@@ -96,6 +96,20 @@ function control(field, card, limits, form, editors) {
     }
     case 'select': return pills(field, typeof v === 'string' ? [v] : [], false);
     case 'tags': return pills(field, Array.isArray(v) ? v : [], true);
+    case 'prompt': {
+      const a = el('textarea', 'input wl-prompt-in');
+      a.rows = 6;
+      a.maxLength = limits.prompt ?? 20000;
+      a.placeholder = 'Текст промта';
+      a.value = typeof v === 'string' ? v : '';
+      return {
+        node: a,
+        get: () => {
+          const t = a.value.replace(/\r\n?/g, '\n');
+          return t.trim() ? t : null;
+        },
+      };
+    }
     default: {
       const wrap = el('div', 'gn-ed wl-ed');
       const bar = el('div', 'gn-ed__tb wl-ed__bar');

@@ -185,7 +185,7 @@ export const ariaSort = (sort, id) => (sort.id !== id || sort.id === MANUAL ? 'n
 
 // ——— таблица: колонки и текст ячеек ———
 export const TITLE_W = 300;
-const COL_W = { text: 190, long: 280, select: 170, tags: 210, link: 200, date: 140, number: 120, check: 100 };
+const COL_W = { text: 190, long: 280, prompt: 280, select: 170, tags: 210, link: 200, date: 140, number: 120, check: 100 };
 export const colWidth = (field) => COL_W[field.type] ?? 180;
 export const tableWidth = (fields) => TITLE_W + fields.reduce((sum, f) => sum + colWidth(f), 0);
 export const CELL_MAX = 300;
@@ -201,6 +201,7 @@ export function cellText(card, field) {
     case 'date': return fmtDate(v);
     case 'number': return fmtNumber(v);
     case 'long': return stripTags(v).slice(0, CELL_MAX);
+    case 'prompt': return String(v).replace(/\s+/g, ' ').trim().slice(0, CELL_MAX);
     default: return String(v);
   }
 }
@@ -276,6 +277,7 @@ export function savePrefs(storage, projectId, key, prefs) {
 export const TYPES = [
   { id: 'text', name: 'Короткий текст', icon: 'pencil', note: 'Одна строка' },
   { id: 'long', name: 'Длинный текст', icon: 'file-text', note: 'Редактор, блок промта' },
+  { id: 'prompt', name: 'Промт', icon: 'prompt', note: 'Сворачивание и копирование' },
   { id: 'select', name: 'Выбор из списка', icon: 'list', note: 'Одно значение' },
   { id: 'tags', name: 'Теги', icon: 'tag', note: 'Несколько значений' },
   { id: 'link', name: 'Ссылка', icon: 'link', note: 'Только http и https' },

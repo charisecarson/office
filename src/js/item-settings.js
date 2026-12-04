@@ -1,5 +1,8 @@
 import { api, config } from './api.js';
-import { toast } from './toast.js';
+import { toast, flash } from './toast.js';
+import { customDialog, confirmDialog, button } from './dialog.js';
+import { el, icon } from './text.js';
+import { iconPicker } from './tools/tool-icon.js';
 
 const BLOCK_NAMES = {
   materials: 'Сбор материалов',
@@ -110,27 +113,144 @@ export function initItemSettings(projectId) {
     });
   });
 
-  // Страницы-инструменты (вкладки проекта): включение сохраняется сразу, вкладка показывается или прячется без перезагрузки.
-  // Выключили страницу, на которой стоишь, — уход на «Задачи».
-  dialog.querySelectorAll('[data-set-tool]').forEach((box) => {
-    box.addEventListener('change', async () => {
-      const key = box.dataset.setTool;
-      const wanted = box.checked;
-      box.disabled = true;
+  // Добавление новой вкладки-инструмента («Стена» или «Путь к цели»): кнопка «+» в строке вкладок и кнопка в настройках проекта.
+  document.querySelectorAll('[data-add-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (dialog.open) dialog.close();
+      openAddTabDialog(projectId);
+    });
+  });
+
+  // Удаление вкладки-инструмента вместе со всеми её данными из окна настроек проекта.
+  dialog.querySelectorAll('[data-delete-tool]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.deleteTool;
+      const title = btn.dataset.toolTitle || 'вкладку';
+      const ok = await confirmDialog({
+        title: `Удалить вкладку «${title}»?`,
+        text: 'Вкладка и все её данные будут удалены без возможности вернуть.',
+        ok: 'Удалить вкладку',
+        danger: true,
+      });
+      if (!ok) return;
+      btn.disabled = true;
       try {
-        const page = await api(`/projects/${projectId}/tools/${key}`, { method: 'PATCH', body: { enabled: wanted } });
-        box.checked = page.enabled;
-        document.querySelectorAll(`[data-tool-tab="${CSS.escape(key)}"]`).forEach((a) => { a.hidden = !page.enabled; });
-        toast(`Страница «${box.dataset.toolTitle}» ${page.enabled ? 'показывается' : 'скрыта'} в проекте.`);
-        if (!page.enabled && document.querySelector(`main[data-tool-page="${CSS.escape(key)}"]`)) location.assign(`${config.home}project/${projectId}/`);
+        await api(`/projects/${projectId}/tools/${key}`, { method: 'DELETE' });
+        dialog.querySelector(`[data-tool-row="${CSS.escape(key)}"]`)?.remove();
+        document.querySelectorAll(`[data-tool-tab="${CSS.escape(key)}"]`).forEach((a) => a.remove());
+        const empty = dialog.querySelector('[data-tools-empty]');
+        if (empty && !dialog.querySelector('[data-tool-row]')) empty.hidden = false;
+        if (document.querySelector(`main[data-tool-page="${CSS.escape(key)}"]`)) {
+          flash(`Вкладка «${title}» удалена.`);
+          location.assign(`${config.home}project/${projectId}/`);
+        } else {
+          toast(`Вкладка «${title}» удалена.`);
+        }
       } catch (err) {
-        box.checked = !wanted;
+        btn.disabled = false;
         toast(err.message, 'error');
-      } finally {
-        box.disabled = false;
       }
     });
   });
+}
+
+const TOOL_TYPES = [
+  { id: 'wall', label: 'Стена', icon: 'reference', placeholder: 'Например: Идеи', desc: 'Карточки со своими полями, фильтрами, группировкой и таблицей.' },
+  { id: 'goal-path', label: 'Путь к цели', icon: 'checks', placeholder: 'Например: Запуск', desc: 'Цели, этапы, шаги с календарём, статистика и заметки.' },
+];
+
+function openAddTabDialog(projectId) {
+  const { dialog, form, body, foot } = customDialog('Новая вкладка');
+  dialog.classList.add('add-tab');
+
+  let type = TOOL_TYPES[0];
+  let chosenIcon = type.icon;
+  let iconTouched = false;
+
+  const typeWrap = el('div', 'add-tab__field');
+  typeWrap.append(el('span', 'field__label', 'Тип вкладки'));
+  const typeBtns = el('div', 'add-tab__types');
+  typeBtns.setAttribute('role', 'radiogroup');
+  typeBtns.setAttribute('aria-label', 'Тип вкладки');
+  const desc = el('p', 'field__hint add-tab__desc', type.desc);
+
+  const titleWrap = el('label', 'field');
+  titleWrap.append(el('span', 'field__label', 'Название вкладки'));
+  const titleInput = el('input', 'input');
+  titleInput.type = 'text';
+  titleInput.maxLength = 30;
+  titleInput.autocomplete = 'off';
+  titleInput.placeholder = type.placeholder;
+  titleWrap.append(titleInput);
+
+  const iconWrap = el('div', 'add-tab__field');
+  iconWrap.append(el('span', 'field__label', 'Значок'));
+  let picker = iconPicker(chosenIcon, (name) => {
+    chosenIcon = name;
+    iconTouched = true;
+  }, 'Значок вкладки');
+  iconWrap.append(picker);
+
+  const syncIcon = () => {
+    const next = iconPicker(chosenIcon, (name) => {
+      chosenIcon = name;
+      iconTouched = true;
+    }, 'Значок вкладки');
+    picker.replaceWith(next);
+    picker = next;
+  };
+
+  const buttons = TOOL_TYPES.map((t) => {
+    const b = el('button', 'add-tab__type');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(t.id === type.id));
+    b.append(icon(t.icon, 'icon--sm'), el('span', '', t.label));
+    b.addEventListener('click', () => {
+      type = t;
+      buttons.forEach((x, idx) => x.setAttribute('aria-checked', String(TOOL_TYPES[idx].id === t.id)));
+      desc.textContent = t.desc;
+      titleInput.placeholder = t.placeholder;
+      if (!iconTouched) {
+        chosenIcon = t.icon;
+        syncIcon();
+      }
+    });
+    typeBtns.append(b);
+    return b;
+  });
+  typeWrap.append(typeBtns, desc);
+
+  body.append(typeWrap, titleWrap, iconWrap);
+
+  const cancel = button('Отменить');
+  const submit = button('Добавить', 'primary', 'submit');
+  cancel.addEventListener('click', () => dialog.close());
+  foot.append(cancel, submit);
+
+  let busy = false;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    submit.disabled = true;
+    try {
+      const res = await api(`/projects/${projectId}/tools`, {
+        method: 'POST',
+        body: { type: type.id, title: titleInput.value.trim(), icon: chosenIcon },
+      });
+      dialog.close();
+      flash(`Вкладка «${res.title}» добавлена.`);
+      location.assign(res.url);
+    } catch (err) {
+      busy = false;
+      submit.disabled = false;
+      toast(err.message, 'error');
+    }
+  });
+
+  dialog.showModal();
+  titleInput.focus();
 }
 
 function showBlock(key, on) {

@@ -74,6 +74,7 @@ office_mbar( true );
 	<div class="navg__top">
 		<nav class="navg__t" aria-label="Разделы проекта">
 			<?php office_project_tab_links( $office_tabs, $args['tab'] ); ?>
+			<button class="navg__add" type="button" data-add-tab aria-label="Добавить вкладку" title="Добавить вкладку"><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 		</nav>
 		<?php if ( isset( $args['view'] ) ) : ?>
 			<div class="navg__s"><?php call_user_func( $args['view'] ); ?></div>
@@ -128,16 +129,31 @@ office_mbar( true );
 					<button class="swt swt--v swt--w" style="--w:170px" type="button" role="switch" aria-checked="<?php echo $office_off ? 'false' : 'true'; ?>" data-project-calendar="<?php echo $office_off ? '0' : '1'; ?>"><i></i><span data-project-calendar-label><?php echo $office_off ? 'Не показывать' : 'Показывать'; ?></span></button>
 				</div>
 			</div>
-			<fieldset class="sets__blocks" data-tabs-of="<?php echo (int) $office_pid; ?>" data-tools-of="<?php echo (int) $office_pid; ?>">
-				<legend class="sets__h">Вкладки и страницы проекта<?php office_info_tip( 'tip-set-tabs', 'Выключенное прячется в проекте, данные не удаляются. Хотя бы одна основная вкладка должна остаться. Страницы-инструменты клиенты не видят.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+			<fieldset class="sets__blocks" data-tabs-of="<?php echo (int) $office_pid; ?>">
+				<legend class="sets__h">Основные вкладки<?php office_info_tip( 'tip-set-tabs', 'Выключенное прячется в проекте, данные не удаляются. Хотя бы одна вкладка должна остаться.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
 				<?php foreach ( $office_main_tabs as $office_k => $office_t ) : ?>
 					<label class="sets__ck"><input class="check" type="checkbox" data-set-tab="tab-<?php echo esc_attr( $office_k ); ?>" data-tab-key="<?php echo esc_attr( $office_k ); ?>" data-tab-title="<?php echo esc_attr( $office_t[0] ); ?>"<?php checked( ! in_array( $office_k, $office_hidden, true ) ); ?>><span><?php echo esc_html( $office_t[0] ); ?></span></label>
 				<?php endforeach; ?>
-				<?php foreach ( $office_tools as $office_tool ) : ?>
-					<label class="sets__ck"><input class="check" type="checkbox" data-set-tool="<?php echo esc_attr( $office_tool['key'] ); ?>" data-tool-title="<?php echo esc_attr( $office_tool['title'] ); ?>"<?php checked( $office_tool['enabled'] ); ?>><span><?php echo esc_html( $office_tool['title'] ); ?><?php if ( '' !== $office_tool['note'] ) : ?><?php office_info_tip( 'tip-set-tool-' . $office_tool['key'], $office_tool['note'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php endif; ?></span></label>
-				<?php endforeach; ?>
 				<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="talk"<?php checked( $office_extra['talk'] ); ?>><span>Обсуждения<?php office_info_tip( 'tip-set-talk', 'Обсуждение под задачами проекта: вкладка, счётчики новых комментариев и письма о них. Выключено для всех, и для клиентов тоже. Комментарии не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
 				<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="files"<?php checked( $office_extra['files'] ); ?>><span>Файлы<?php office_info_tip( 'tip-set-files', 'Вкладка «Файлы» в проекте: все файлы проекта и его задач одним списком. Сами файлы не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
+			</fieldset>
+			<fieldset class="sets__blocks" data-tools-of="<?php echo (int) $office_pid; ?>">
+				<legend class="sets__h">Дополнительные вкладки<?php office_info_tip( 'tip-set-tools', 'Вкладки «Стена» и «Путь к цели» можно добавлять с любым названием и значком. Клиенты их не видят. Удаление вкладки удаляет и все её данные.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+				<div class="sets__tlist" data-tools-list>
+					<?php foreach ( $office_tools as $office_tool ) : ?>
+						<?php
+						$office_ttype = ( 'wall' === ( $office_tool['type'] ?? '' ) ) ? 'Стена' : 'Путь к цели';
+						$office_turl  = home_url( '/project/' . $office_pid . '/tool/' . $office_tool['key'] . '/' );
+						?>
+						<div class="sets__trow" data-tool-row="<?php echo esc_attr( $office_tool['key'] ); ?>">
+							<a class="sets__tlink" href="<?php echo esc_url( $office_turl ); ?>"><?php echo office_icon( $office_tool['icon'], 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span><?php echo esc_html( $office_tool['title'] ); ?></span></a>
+							<span class="sets__ttype"><?php echo esc_html( $office_ttype ); ?></span>
+							<button class="sets__tdel" type="button" data-delete-tool="<?php echo esc_attr( $office_tool['key'] ); ?>" data-tool-title="<?php echo esc_attr( $office_tool['title'] ); ?>" aria-label="<?php echo esc_attr( 'Удалить вкладку «' . $office_tool['title'] . '»' ); ?>" title="Удалить вкладку"><?php echo office_icon( 'trash', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<p class="sets__note" data-tools-empty<?php echo $office_tools ? ' hidden' : ''; ?>>Дополнительных вкладок пока нет.</p>
+				<button class="btn btn--soft btn--sm sets__tadd" type="button" data-add-tab><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Добавить вкладку</button>
 			</fieldset>
 			<?php office_block_switches( $office_project, array( 'checklist', 'materials', 'payments', 'fact', 'links' ), 'Клиенты эти блоки не видят. Данные блока не удаляются при отключении.' ); ?>
 			<div class="sets__blocks sets__acts"><button class="menu__item menu__item--danger" type="button" data-project-archive><?php echo office_icon( 'archive' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button></div>

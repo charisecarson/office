@@ -163,8 +163,42 @@ final class Tools {
 	 *
 	 * @param string $key Ключ.
 	 */
+	/**
+	 * Тип страницы-инструмента по её ключу (wall, goal-path, dev-sample) или null.
+	 *
+	 * @param string $key Ключ страницы.
+	 */
+	public static function type_of( string $key ): ?string {
+		if ( 1 === preg_match( '/^wall(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
+			return 'wall';
+		}
+		if ( 1 === preg_match( '/^goal-path(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
+			return 'goal-path';
+		}
+		if ( 'dev-sample' === $key && self::dev() ) {
+			return 'dev-sample';
+		}
+		return null;
+	}
+
 	public static function page( string $key ): ?Tool_Page {
-		return self::registry()[ $key ] ?? null;
+		$reg = self::registry();
+		if ( isset( $reg[ $key ] ) ) {
+			return $reg[ $key ];
+		}
+		static $dynamic = array();
+		if ( array_key_exists( $key, $dynamic ) ) {
+			return $dynamic[ $key ];
+		}
+		$type = self::type_of( $key );
+		if ( 'wall' === $type ) {
+			$dynamic[ $key ] = new Tool_Pages\Wall_Page( $key );
+		} elseif ( 'goal-path' === $type ) {
+			$dynamic[ $key ] = new Tool_Pages\Goal_Path( $key );
+		} else {
+			$dynamic[ $key ] = null;
+		}
+		return $dynamic[ $key ];
 	}
 
 	/**
@@ -251,18 +285,27 @@ final class Tools {
 	 * @return list<array{key:string,title:string,note:string,icon:string,enabled:bool}>
 	 */
 	public static function for_project( int $project_id ): array {
-		$pages = self::registry();
-		if ( ! $pages ) {
-			return array();
-		}
 		global $wpdb;
-		$table = Schema::table( 'tool_pages' );
-		$on    = $wpdb->get_col( $wpdb->prepare( "SELECT page_key FROM $table WHERE project_id = %d AND enabled = 1", $project_id ) );
-		$on    = array_flip( $on ? $on : array() );
-		$icons = self::tab_icons( $project_id );
-		$out   = array();
-		foreach ( $pages as $key => $page ) {
-			$out[] = self::shape( $page, isset( $on[ $key ] ), $icons[ $key ] ?? null );
+		$table  = Schema::table( 'tool_pages' );
+		$keys   = (array) $wpdb->get_col( $wpdb->prepare( "SELECT page_key FROM $table WHERE project_id = %d AND enabled = 1 ORDER BY id ASC", $project_id ) );
+		$titles = self::tab_titles( $project_id );
+		$icons  = self::tab_icons( $project_id );
+		$out    = array();
+		foreach ( $keys as $key ) {
+			$key = (string) $key;
+			if ( isset( self::MAIN_TABS[ $key ] ) ) {
+				continue;
+			}
+			$page = self::page( $key );
+			if ( ! $page ) {
+				continue;
+			}
+			$row          = self::shape( $page, true, $icons[ $key ] ?? null );
+			$row['type']  = self::type_of( $key ) ?? $key;
+			if ( isset( $titles[ $key ] ) ) {
+				$row['title'] = $titles[ $key ];
+			}
+			$out[] = $row;
 		}
 		return $out;
 	}
@@ -282,7 +325,7 @@ final class Tools {
 		$out   = array();
 		foreach ( $rows ? $rows : array() as $row ) {
 			$value = trim( (string) $row['value'] );
-			if ( '' !== $value && isset( self::registry()[ $row['page_key'] ] ) ) {
+			if ( '' !== $value && null !== self::page( (string) $row['page_key'] ) ) {
 				$out[ $row['page_key'] ] = $value;
 			}
 		}
@@ -624,19 +667,135 @@ final class Tools {
 	 * @param array{id:int,project_id:int,key:string,page:Tool_Page} $inst Страница.
 	 * @return array{cleared:bool,deleted:int}|\WP_Error
 	 */
+	/**
+	 * Создаёт новую вкладку-инструмент в проекте (типа wall или goal-path) с названием и значком.
+	 *
+	 * @param int    $project_id Проект.
+	 * @param string $type       Тип: wall или goal-path.
+	 * @param string $title      Название вкладки (необязательно).
+	 * @param string $icon       Значок из ICONS (необязательно).
+	 * @param int    $user_id    Автор.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function create_page( int $project_id, string $type, string $title, string $icon, int $user_id ) {
+		if ( ! in_array( $type, array( 'wall', 'goal-path' ), true ) ) {
+			return Db::bad( 'office_bad_tool_type', 'Неизвестный тип вкладки.' );
+		}
+		$clean_title = Text::line( $title );
+		if ( Text::length( $clean_title ) > 30 ) {
+			$clean_title = mb_substr( $clean_title, 0, 30, 'UTF-8' );
+		}
+		$clean_icon = '' !== $icon && isset( self::ICONS[ $icon ] ) ? $icon : '';
+		$key        = $type . '-' . strtolower( wp_generate_password( 6, false, false ) );
+		$page       = self::page( $key );
+		if ( ! $page ) {
+			return Db::bad( 'office_bad_tool_type', 'Не удалось создать вкладку.' );
+		}
+		$refused = $page->may_enable( $project_id );
+		if ( $refused ) {
+			return $refused;
+		}
+		$final_title = '' !== $clean_title ? $clean_title : $page->title();
+		$final_icon  = '' !== $clean_icon ? $clean_icon : $page->icon();
+		return Db::transaction(
+			static function () use ( $project_id, $key, $type, $page, $final_title, $clean_title, $final_icon, $clean_icon, $user_id ) {
+				global $wpdb;
+				$table = Schema::table( 'tool_pages' );
+				$vals  = Schema::table( 'tool_values' );
+				$now   = Schema::now();
+				Db::ok(
+					$wpdb->insert(
+						$table,
+						array(
+							'project_id' => $project_id,
+							'page_key'   => $key,
+							'enabled'    => 1,
+							'created_at' => $now,
+							'updated_at' => $now,
+						)
+					)
+				);
+				$page_id = (int) $wpdb->insert_id;
+				$seed    = array();
+				if ( '' !== $clean_title ) {
+					$seed['cfg.tab']   = $clean_title;
+					$seed['cfg.title'] = $clean_title;
+				}
+				if ( '' !== $clean_icon ) {
+					$seed['cfg.icon'] = $clean_icon;
+				}
+				foreach ( $seed as $fk => $val ) {
+					Db::ok(
+						$wpdb->insert(
+							$vals,
+							array(
+								'page_id'    => $page_id,
+								'project_id' => $project_id,
+								'field_key'  => $fk,
+								'value'      => $val,
+								'updated_by' => $user_id,
+								'updated_at' => $now,
+							)
+						)
+					);
+				}
+				Nodes::touch( $project_id );
+				return array(
+					'key'     => $key,
+					'type'    => $type,
+					'title'   => $final_title,
+					'note'    => $page->note(),
+					'icon'    => $final_icon,
+					'enabled' => true,
+					'url'     => home_url( '/project/' . $project_id . '/tool/' . $key . '/' ),
+				);
+			}
+		);
+	}
+
+	/**
+	 * Полностью удаляет вкладку-инструмент и все её данные (tool_values, Step_Links, tool_pages).
+	 *
+	 * @param array{id:int,project_id:int,key:string,page:Tool_Page} $inst Страница.
+	 * @return array{deleted:bool,key:string}|\WP_Error
+	 */
+	public static function delete_page( array $inst ) {
+		$pid    = (int) $inst['project_id'];
+		$key    = (string) $inst['key'];
+		$others = count( array_filter( self::enabled( $pid ), static fn( $p ) => $p['key'] !== $key ) );
+		if ( self::tabs_left( self::hidden_tabs( $pid ), $others ) < 1 ) {
+			return Db::bad( 'office_last_tab', 'Нужна хотя бы одна вкладка. Эту удалить нельзя.' );
+		}
+		return Db::transaction(
+			static function () use ( $inst, $pid, $key ) {
+				global $wpdb;
+				Db::ok( $wpdb->delete( Schema::table( 'tool_values' ), array( 'page_id' => (int) $inst['id'] ), array( '%d' ) ) );
+				if ( Step_Links::is_page( $key ) ) {
+					Step_Links::delete_for_page( $pid, $key );
+				}
+				Db::ok( $wpdb->delete( Schema::table( 'tool_pages' ), array( 'id' => (int) $inst['id'] ), array( '%d' ) ) );
+				Nodes::touch( $pid );
+				return array(
+					'deleted' => true,
+					'key'     => $key,
+				);
+			}
+		);
+	}
+
 	public static function clear( array $inst ) {
 		return Db::transaction(
 			static function () use ( $inst ) {
 				global $wpdb;
 				$deleted = $wpdb->delete(
 					Schema::table( 'tool_values' ),
-					array( 'tool_id' => (int) $inst['id'] ),
+					array( 'page_id' => (int) $inst['id'] ),
 					array( '%d' )
 				);
 				if ( false === $deleted ) {
 					throw new Db_Failure( (string) $wpdb->last_error );
 				}
-				if ( array_key_exists( $inst['key'], Step_Links::PAGES ) ) {
+				if ( Step_Links::is_page( (string) $inst['key'] ) ) {
 					Step_Links::delete_for_page( (int) $inst['project_id'], (string) $inst['key'] );
 				}
 				Nodes::touch( (int) $inst['project_id'] );

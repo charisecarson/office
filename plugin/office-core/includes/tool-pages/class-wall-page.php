@@ -50,6 +50,7 @@ class Wall_Page extends Tool_Page {
 	public const TEXT_MAX     = 300;
 	public const LINK_MAX     = 500;
 	public const HTML_MAX     = 200000;
+	public const PROMPT_MAX   = 20000;
 	public const FIELD_NAME   = 40;
 	public const DATE_MIN     = '1900-01-01';
 	public const DATE_MAX     = '2100-12-31';
@@ -62,6 +63,7 @@ class Wall_Page extends Tool_Page {
 	public const TYPES = array(
 		'text'   => 'x',
 		'long'   => 'h',
+		'prompt' => 'r',
 		'select' => 'x',
 		'tags'   => 'g',
 		'link'   => 'x',
@@ -103,8 +105,14 @@ class Wall_Page extends Tool_Page {
 	/**
 	 * Ключ страницы.
 	 */
+	private string $custom_key = '';
+
+	public function __construct( string $key = '' ) {
+		$this->custom_key = $key;
+	}
+
 	public function key(): string {
-		return 'wall';
+		return '' !== $this->custom_key ? $this->custom_key : 'wall';
 	}
 
 	/**
@@ -144,9 +152,7 @@ class Wall_Page extends Tool_Page {
 	public function may_enable( int $project_id ): ?\WP_Error {
 		global $wpdb;
 		$table = Schema::table( 'tool_pages' );
-		$marks = implode( ',', array_fill( 0, count( self::KEYS ), '%s' ) );
-		$args  = array_merge( self::KEYS, array( $project_id, $this->key() ) );
-		$n     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE enabled = 1 AND page_key IN ($marks) AND NOT (project_id = %d AND page_key = %s)", $args ) );
+		$n     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE enabled = 1 AND (page_key = 'wall' OR page_key LIKE 'wall-%%') AND NOT (project_id = %d AND page_key = %s)", $project_id, $this->key() ) );
 		return $n >= self::SITE_MAX ? Db::bad( 'office_wall_site_limit', sprintf( 'Страниц «Стена» на сайте не больше %d. Выключи ненужную в другом проекте.', self::SITE_MAX ) ) : null;
 	}
 
@@ -455,7 +461,7 @@ class Wall_Page extends Tool_Page {
 			$out['p'] = 1;
 		}
 		$total = 0;
-		foreach ( array( 'x', 'h', 'n', 'b', 'g' ) as $kind ) {
+		foreach ( array( 'x', 'h', 'r', 'n', 'b', 'g' ) as $kind ) {
 			if ( ! isset( $in[ $kind ] ) || array() === $in[ $kind ] ) {
 				continue;
 			}
@@ -516,6 +522,15 @@ class Wall_Page extends Tool_Page {
 					return null;
 				}
 				return Text::length( $html ) <= self::HTML_MAX ? $html : Db::bad( 'office_tool_value', sprintf( 'Длинный текст после очистки не длиннее %d знаков.', self::HTML_MAX ) );
+			case 'r':
+				if ( ! is_string( $raw ) ) {
+					return Db::bad( 'office_tool_value', 'Карточка: промт должен быть строкой.' );
+				}
+				$text = str_replace( array( "\r\n", "\r" ), "\n", $raw );
+				if ( '' === trim( $text ) ) {
+					return null;
+				}
+				return Text::length( $text ) <= self::PROMPT_MAX ? $text : Db::bad( 'office_tool_value', sprintf( 'Промт не длиннее %d знаков.', self::PROMPT_MAX ) );
 			case 'n':
 				$num = self::number_norm( $raw );
 				return null !== $num ? $num : Db::bad( 'office_tool_value', 'Карточка: число — до 12 знаков целой части и до 4 после запятой.' );
@@ -560,7 +575,7 @@ class Wall_Page extends Tool_Page {
 	 * @param string                            $id     Id карточки для сообщения.
 	 */
 	public static function check_card( array $card, array $fields, string $id ): ?\WP_Error {
-		foreach ( array( 'x', 'h', 'n', 'b', 'g' ) as $kind ) {
+		foreach ( array( 'x', 'h', 'r', 'n', 'b', 'g' ) as $kind ) {
 			foreach ( (array) ( $card[ $kind ] ?? array() ) as $fid => $val ) {
 				$field = $fields[ (string) $fid ] ?? null;
 				if ( ! $field ) {
@@ -591,6 +606,8 @@ class Wall_Page extends Tool_Page {
 		switch ( $type ) {
 			case 'text':
 				return is_string( $val ) && Text::length( $val ) <= self::TEXT_MAX ? null : sprintf( 'не длиннее %d знаков.', self::TEXT_MAX );
+			case 'prompt':
+				return is_string( $val ) && Text::length( $val ) <= self::PROMPT_MAX ? null : sprintf( 'не длиннее %d знаков.', self::PROMPT_MAX );
 			case 'link':
 				return self::link_ok( $val ) ? null : 'допустимы только ссылки http:// и https://.';
 			case 'date':

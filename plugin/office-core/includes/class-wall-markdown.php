@@ -40,6 +40,7 @@ final class Wall_Markdown {
 	public const KINDS = array(
 		'text'   => 'Короткий текст',
 		'long'   => 'Длинный текст',
+		'prompt' => 'Промт',
 		'select' => 'Выбор',
 		'tags'   => 'Теги',
 		'link'   => 'Ссылка',
@@ -176,6 +177,16 @@ final class Wall_Markdown {
 					}
 					$out[] = $label;
 					foreach ( explode( "\n", $md ) as $line ) {
+						$out[] = '' === $line ? '' : '    ' . $line;
+					}
+					break;
+				case 'prompt':
+					$pt = str_replace( array( "\r\n", "\r" ), "\n", (string) $val );
+					if ( '' === trim( $pt ) ) {
+						break;
+					}
+					$out[] = $label;
+					foreach ( explode( "\n", $pt ) as $line ) {
 						$out[] = '' === $line ? '' : '    ' . $line;
 					}
 					break;
@@ -474,6 +485,7 @@ final class Wall_Markdown {
 		foreach ( self::KINDS as $type => $label ) {
 			$kinds[ mb_strtolower( $label ) ] = $type;
 		}
+		$kinds['промпт'] = 'prompt';
 		$colors = array();
 		foreach ( P::COLOR_NAMES as $token => $label ) {
 			$colors[ mb_strtolower( $label ) ] = $token;
@@ -689,7 +701,7 @@ final class Wall_Markdown {
 					$kinds[ $one[0] ][ $field['id'] ] = $one[1];
 				}
 			}
-			foreach ( array( 'x', 'h', 'n', 'b', 'g' ) as $kind ) {
+			foreach ( array( 'x', 'h', 'r', 'n', 'b', 'g' ) as $kind ) {
 				if ( ! empty( $kinds[ $kind ] ) ) {
 					ksort( $kinds[ $kind ] );
 					$json[ $kind ] = $kinds[ $kind ];
@@ -724,6 +736,16 @@ final class Wall_Markdown {
 				return $bad( sprintf( 'текст длиннее %d знаков, пропущен.', self::MAX_BLOCK ) );
 			}
 			return array( 'h', Wall_Text::to_html( $text ) );
+		}
+		if ( 'prompt' === $field['type'] ) {
+			$pt = str_replace( array( "\r\n", "\r" ), "\n", $text );
+			if ( '' === trim( $pt ) ) {
+				return null;
+			}
+			if ( strlen( $pt ) > P::PROMPT_MAX * 4 || Text::length( $pt ) > P::PROMPT_MAX ) {
+				return $bad( sprintf( 'промт длиннее %d знаков, пропущен.', P::PROMPT_MAX ) );
+			}
+			return array( 'r', $pt );
 		}
 		if ( $block ) {
 			return $bad( 'многострочный текст бывает только у длинного текста, пропущен.' );

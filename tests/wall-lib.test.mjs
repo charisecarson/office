@@ -103,7 +103,7 @@ test('числа и даты', () => {
 });
 
 test('окно «Поля и фильтры»: восемь видов полей с названиями, значками и пояснениями', () => {
-  assert.deepEqual(TYPES.map((t) => t.id), ['text', 'long', 'select', 'tags', 'link', 'date', 'number', 'check']);
+  assert.deepEqual(TYPES.map((t) => t.id), ['text', 'long', 'prompt', 'select', 'tags', 'link', 'date', 'number', 'check']);
   assert.ok(TYPES.every((t) => t.name && t.icon && t.note));
   assert.equal(typeOf('tags').name, 'Теги');
   assert.equal(typeOf('нет-такого').id, 'text');

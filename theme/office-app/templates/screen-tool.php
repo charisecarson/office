@@ -13,10 +13,11 @@ defined( 'ABSPATH' ) || exit;
 
 $office_project = $args['data']['project'];
 $office_key     = (string) $args['data']['tool'];
+$office_type    = (string) ( $args['data']['tool_type'] ?? Office\Core\Tools::type_of( $office_key ) ?? $office_key );
 $office_pid     = (int) $office_project['id'];
-$office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_key . '-filters.php';
+$office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_type . '-filters.php';
 ?>
-<main class="main" id="main" data-tool-page="<?php echo esc_attr( $office_key ); ?>" data-project="<?php echo (int) $office_pid; ?>" data-import-max="<?php echo (int) ( Office\Core\Tools::page( $office_key )?->import_max() ?? Office\Core\Tools::IMPORT_MAX ); ?>">
+<main class="main" id="main" data-tool-page="<?php echo esc_attr( $office_key ); ?>" data-tool-type="<?php echo esc_attr( $office_type ); ?>" data-project="<?php echo (int) $office_pid; ?>" data-import-max="<?php echo (int) ( Office\Core\Tools::page( $office_key )?->import_max() ?? Office\Core\Tools::IMPORT_MAX ); ?>">
 
 		<?php
 		office_view(
@@ -26,15 +27,15 @@ $office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_key . '-filters
 				'tab'     => 'tool:' . $office_key,
 				'tasks'   => 0,
 				'dirs'    => 0,
-				'filters' => static function () use ( $office_key, $office_filters, $args ): void {
+				'filters' => static function () use ( $office_type, $office_filters, $args ): void {
 					if ( is_readable( $office_filters ) ) {
-						office_view( 'tools/' . $office_key . '-filters', $args['data'] );
+						office_view( 'tools/' . $office_type . '-filters', $args['data'] );
 					}
 					?>
 					<div class="filters__end">
-						<?php if ( in_array( $office_key, Office\Core\Tool_Pages\Wall_Page::KEYS, true ) ) : ?>
+						<?php if ( 'wall' === $office_type ) : ?>
 						<button class="sbtn iobtn" type="button" data-wl-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Поля и фильтры</button>
-						<?php elseif ( array_key_exists( $office_key, Office\Core\Step_Links::PAGES ) ) : ?>
+						<?php elseif ( 'goal-path' === $office_type ) : ?>
 						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-gp-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
 						<?php endif; ?>
 						<?php office_io_button( 'tool' ); ?>
@@ -48,7 +49,7 @@ $office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_key . '-filters
 		<script type="application/json" id="tool-data"><?php echo wp_json_encode( $args['data']['values'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></script>
 
 		<section class="tpage" aria-label="<?php echo esc_attr( (string) $args['data']['title'] ); ?>">
-			<?php office_view( 'tools/' . $office_key, $args['data'] ); ?>
+			<?php office_view( 'tools/' . $office_type, $args['data'] ); ?>
 		</section>
 </main>
 

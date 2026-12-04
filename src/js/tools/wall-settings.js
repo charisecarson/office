@@ -75,7 +75,7 @@ const paintTabLabel = (key, name, fallback) => {
 };
 
 // st — состояние страницы (меняется на месте), base — адрес API страницы, key — ключ страницы, onClose — страница перерисуется по нему.
-export function openSettings({ st, base, key, onClose, onClear }) {
+export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
   const { dialog, form, body, foot } = customDialog('Поля и фильтры', { wide: true });
   dialog.classList.add('wl-set');
   const { limits } = st;
@@ -521,7 +521,27 @@ export function openSettings({ st, base, key, onClose, onClear }) {
         toast(err.message, 'error');
       }
     });
-    clearSec.append(clearBtn, el('span', 'wl-set__hint', 'Удалятся все карточки, поля, фильтры и настройки этой страницы.'));
+    const delBtn = button('Удалить вкладку', 'danger');
+    delBtn.classList.add('btn--sm');
+    delBtn.dataset.k = 'wall-delete';
+    delBtn.prepend(icon('trash', 'icon--sm'));
+    delBtn.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Удалить вкладку?',
+        text: 'Вкладка и все её карточки, поля, фильтры и настройки будут удалены без возможности вернуть.',
+        ok: 'Удалить вкладку',
+        danger: true,
+      });
+      if (!ok) return;
+      delBtn.disabled = true;
+      try {
+        await onDelete();
+      } catch (err) {
+        delBtn.disabled = false;
+        toast(err.message, 'error');
+      }
+    });
+    clearSec.append(clearBtn, delBtn, el('span', 'wl-set__hint', 'Очистка удалит все данные, оставив пустую вкладку. Удаление уберёт вкладку целиком.'));
     body.append(pageSection(), split, clearSec);
     if (focusKey) {
       const safe = focusKey.replace(/"/g, '');

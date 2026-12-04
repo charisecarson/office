@@ -1,6 +1,6 @@
 import { el, icon } from '../text.js';
 import { linkEl, safeUrl } from '../tool-link.js';
-import { renderRich } from './goal-path-rich.js';
+import { promptEl, renderRich } from './goal-path-rich.js';
 import { fmtDate, fmtNumber, valueIds } from './wall-lib.js';
 
 // Показ карточки «Стены». Все значения приходят от пользователя и выводятся только через textContent, linkEl (http, https) и renderRich
@@ -56,6 +56,10 @@ function valueEl(field, card) {
       const box = el('div', 'wl-long');
       box.append(renderRich(v, null));
       return box;
+    }
+    case 'prompt': {
+      if (typeof v !== 'string' || !v) return null;
+      return promptEl(field.name, v, false);
     }
     default: return typeof v === 'string' && v ? el('span', 'wl-text', v) : null;
   }

@@ -11,10 +11,15 @@ import { copyFromApi } from './copy-data.js';
 // (CSP запрещает встроенные скрипты, поэтому код страницы всегда файлом в сборке). Модуль экспортирует init(tool).
 const PAGES = {
   'goal-path': () => import('./tools/goal-path.js'),
-  'goal-path-2': () => import('./tools/goal-path.js'),
   wall: () => import('./tools/wall-page.js'),
-  'wall-2': () => import('./tools/wall-page.js'),
   'dev-sample': () => import('./tools/dev-sample.js'),
+};
+
+const toolTypeOf = (key, explicit = '') => {
+  if (explicit) return explicit;
+  if (key === 'wall' || key.startsWith('wall-')) return 'wall';
+  if (key === 'goal-path' || key.startsWith('goal-path-')) return 'goal-path';
+  return key;
 };
 
 // Подсказка под полем импорта: у каждой страницы своё правило, что импорт меняет. Без записи в списке — общая.
@@ -27,10 +32,8 @@ const IMPORT_HINTS = {
     'Импорт читает строки «- ключ: значение» (цели, этапы, шаги, записи результата, заметки, теги, название и формулировка), как их выгружает эта страница. Новое добавляется; цели, этапы, шаги, записи, заметки и теги с другим текстом меняются, только если отметить «Заменить»; старые значения сохранятся файлом. Запись результата не принимается без своей цели, шаг — без своего этапа, заметка — с тегом, которого нет. Повторный импорт дублей не создаёт.' +
     IMPORT_HINT_TAIL,
 };
-IMPORT_HINTS['wall-2'] = IMPORT_HINTS.wall;
-IMPORT_HINTS['goal-path-2'] = IMPORT_HINTS['goal-path'];
 // Что считает предпросмотр: у «Стены» это настройки, поля и карточки, а не «поля».
-const IMPORT_UNITS = { wall: ['запись', 'записи', 'записей'], 'wall-2': ['запись', 'записи', 'записей'] };
+const IMPORT_UNITS = { wall: ['запись', 'записи', 'записей'] };
 
 const SAVE_DELAY = 400;
 const BATCH = 500;
@@ -57,7 +60,7 @@ export function initTool() {
     }));
   }
 
-  const load = PAGES[tool.key];
+  const load = PAGES[tool.type];
   if (!load) return;
   load().then((m) => m.init(tool)).catch(() => toast('Скрипт страницы не загрузился. Обнови страницу.', 'error'));
 }
@@ -148,9 +151,11 @@ function createTool(main, projectId, key) {
     if (document.visibilityState === 'visible' && !pending.size && !inflight) self.reload().catch(() => {});
   });
 
+  const type = toolTypeOf(key, main.dataset.toolType || '');
   const self = {
     main,
     key,
+    type,
     projectId,
     get values() {
       return data.values;
@@ -196,6 +201,14 @@ function createTool(main, projectId, key) {
       emit(null);
       return res;
     },
+    async deletePage() {
+      clearTimeout(timer);
+      pending.clear();
+      if (inflight) await inflight.catch(() => {});
+      const res = await api(base, { method: 'DELETE' });
+      busy();
+      return res;
+    },
     download(markdown, filename) {
       const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
       const a = el('a');
@@ -228,7 +241,7 @@ function createTool(main, projectId, key) {
 // полей сервер возвращает .md-копией, окно сразу сохраняет её файлом.
 function openImport(tool) {
   if (tool.beforeImport && !tool.beforeImport()) return;
-  const unit = IMPORT_UNITS[tool.key] ?? ['поле', 'поля', 'полей'];
+  const unit = IMPORT_UNITS[tool.type] ?? ['поле', 'поля', 'полей'];
   const { dialog, body, foot } = customDialog('Импорт из Markdown', { wide: true });
   dialog.classList.add('dialog--import');
 
@@ -252,7 +265,7 @@ function openImport(tool) {
   const fileName = el('span', 'tool-file__n');
   fileRow.append(file, fileBtn, fileName);
 
-  const hint = el('p', 'field__hint', IMPORT_HINTS[tool.key] ?? `Импорт добавляет новое. Уже заполненное меняется, только если отметить «Заменить».${IMPORT_HINT_TAIL}`);
+  const hint = el('p', 'field__hint', IMPORT_HINTS[tool.type] ?? `Импорт добавляет новое. Уже заполненное меняется, только если отметить «Заменить».${IMPORT_HINT_TAIL}`);
   hint.id = 'tool-import-hint';
   const preview = el('div', 'import__preview');
   preview.setAttribute('aria-live', 'polite');

@@ -141,7 +141,7 @@ final class Tool_Wall extends Base {
 	 * @return array{id:int,project_id:int,key:string,page:\Office\Core\Tool_Page}|\WP_Error
 	 */
 	private static function inst( \WP_REST_Request $request, bool $write ) {
-		if ( ! in_array( (string) $request['key'], Wall_Page::KEYS, true ) ) {
+		if ( 'wall' !== Store::type_of( (string) $request['key'] ) ) {
 			return self::not_found( 'Такой страницы нет. Обнови страницу.' );
 		}
 		$project = self::project_node( (int) $request['id'], $write );

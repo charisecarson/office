@@ -392,3 +392,45 @@ body.lock { overflow: hidden; }
 .menu__actions .btn--ink { height: var(--ctl); }
 .main:not(:has(> .mbar)) { padding-top: 20px; }
 .mbar ~ .page .nav-toggle { display: none; }
+/* ---------- Динамические вкладки проекта («+», список в настройках, окно «Новая вкладка») ---------- */
+
+.navg__add {
+  display: inline-grid; place-items: center; flex: none; align-self: center;
+  width: 30px; height: 30px; margin: 0 0 6px -4px; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.navg__add:hover { background: var(--hover); color: var(--ink); }
+.sets__tlist { display: grid; gap: 4px; margin-top: 4px; }
+.sets__trow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px;
+  min-height: 36px; margin: 0 -10px; padding: 4px 6px 4px 10px; border-radius: 10px;
+  transition: background-color var(--t-fast);
+}
+.sets__trow:hover { background: var(--hover); }
+.sets__tlink {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  color: var(--ink); font-size: 15px; text-decoration: none;
+}
+.sets__tlink span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sets__tlink .icon { flex: none; color: var(--ink-3); }
+.sets__ttype { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+.sets__tdel {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.sets__tdel:hover { background: var(--red-bg); color: var(--red); }
+.sets__tadd { justify-self: start; margin-top: 8px; }
+.add-tab__field { display: grid; gap: 6px; }
+.add-tab__types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.add-tab__type {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 12px;
+  border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink-2);
+  font: 500 14.5px / 1 var(--font); cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+.add-tab__type:hover { background: var(--hover); color: var(--ink); }
+.add-tab__type[aria-checked="true"] { background: var(--lane); border-color: var(--ink); color: var(--ink); }
+.add-tab__desc { margin: 2px 0 0; }
+.add-tab .tool-icons { padding: 0; }

@@ -36,6 +36,7 @@ final class Tool_Wall {
 			'tab'     => P::TAB_MAX,
 			'name'    => P::NAME_MAX,
 			'text'    => P::TEXT_MAX,
+			'prompt'  => P::PROMPT_MAX,
 			'html'    => P::HTML_MAX,
 		);
 	}
@@ -165,7 +166,7 @@ final class Tool_Wall {
 	 */
 	private static function card_values( array $c ): array {
 		$out = array();
-		foreach ( array( 'x', 'h', 'n', 'b', 'g' ) as $kind ) {
+		foreach ( array( 'x', 'h', 'r', 'n', 'b', 'g' ) as $kind ) {
 			foreach ( (array) ( $c[ $kind ] ?? array() ) as $fid => $val ) {
 				$out[ (string) $fid ] = array( $kind, $val );
 			}
@@ -543,6 +544,13 @@ final class Tool_Wall {
 		switch ( $ot . '>' . $nt ) {
 			case 'text>long':
 				return $to( 'h', '<p>' . htmlspecialchars( (string) $val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) . '</p>' );
+			case 'text>prompt':
+				return $to( 'r', (string) $val );
+			case 'prompt>text':
+				$text = P::line( (string) $val, P::TEXT_MAX + 1 );
+				return '' !== $text && Text::length( $text ) <= P::TEXT_MAX ? $to( 'x', $text ) : $none;
+			case 'prompt>long':
+				return $to( 'h', '<div data-type="prompt" data-title=""><pre>' . htmlspecialchars( (string) $val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) . '</pre></div>' );
 			case 'long>text':
 				if ( 1 === preg_match( '~^<p>([^<>]*)</p>\z~D', (string) $val, $m ) ) {
 					$text = P::line( html_entity_decode( $m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ), P::TEXT_MAX + 1 );
@@ -654,6 +662,15 @@ final class Tool_Wall {
 					return null;
 				}
 				return Text::length( $html ) <= P::HTML_MAX ? array( 'h', $html ) : $bad( sprintf( 'после очистки не длиннее %d знаков.', P::HTML_MAX ) );
+			case 'prompt':
+				if ( ! is_string( $raw ) ) {
+					return $bad( 'нужна строка.' );
+				}
+				$text = str_replace( array( "\r\n", "\r" ), "\n", $raw );
+				if ( '' === trim( $text ) ) {
+					return null;
+				}
+				return Text::length( $text ) <= P::PROMPT_MAX ? array( 'r', $text ) : $bad( sprintf( 'не длиннее %d знаков.', P::PROMPT_MAX ) );
 			case 'link':
 				return P::link_ok( $raw ) ? array( 'x', $raw ) : $bad( 'допустимы только ссылки http:// и https:// (до ' . P::LINK_MAX . ' знаков).' );
 			case 'date':

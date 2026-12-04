@@ -5,12 +5,13 @@ export const parseDoc = (html) => new DOMParser().parseFromString(`<!doctype htm
 const sp = (t) => document.createTextNode(t);
 
 // Блок промта: заголовок, кнопка «Копировать» внутри блока (копирует общий обработчик initPromptCopy) и текст. Разметка и стили те же, что у постов.
-export function promptEl(title, text) {
+export function promptEl(title, text, showKind = true) {
   const box = el('div', 'prompt');
   box.dataset.type = 'prompt';
   const bar = el('div', 'prompt__bar');
   const name = el('span', 'prompt__title');
-  name.append(document.createTextNode(title ? `${title} ` : ''), el('span', 'prompt__kind', 'промт'));
+  if (showKind) name.append(document.createTextNode(title ? `${title} ` : ''), el('span', 'prompt__kind', 'промт'));
+  else name.textContent = title || '';
   const copy = el('button', 'prompt__copy');
   copy.type = 'button';
   copy.append(icon('copy', 'icon--sm'), document.createTextNode('Копировать'));

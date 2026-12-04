@@ -376,20 +376,23 @@ function office_app_tool_screen( int $id, string $key ): array {
 		return office_app_make_screen( 'gone', $project['title'], 404, 'projects', array( 'kind' => 'Проект' ) );
 	}
 	$inst = Office\Core\Tools::instance( $id, $key );
-	if ( ! $inst || ! is_readable( OFFICE_APP_DIR . '/templates/tools/' . $key . '.php' ) ) {
+	$type = Office\Core\Tools::type_of( $key );
+	if ( ! $inst || ! $type || ! is_readable( OFFICE_APP_DIR . '/templates/tools/' . $type . '.php' ) ) {
 		return office_app_make_screen( '404', 'Страница не найдена', 404 );
 	}
 	unset( $project['directions'] );
+	$tab_title = Office\Core\Tools::tab_titles( $id )[ $key ] ?? $inst['page']->title();
 	return office_app_make_screen(
 		'tool',
-		$inst['page']->title() . ': ' . $project['title'],
+		$tab_title . ': ' . $project['title'],
 		200,
 		'projects',
 		array(
-			'project' => $project,
-			'tool'    => $key,
-			'title'   => $inst['page']->title(),
-			'values'  => Office\Core\Tools::values( $inst ),
+			'project'   => $project,
+			'tool'      => $key,
+			'tool_type' => $type,
+			'title'     => $tab_title,
+			'values'    => Office\Core\Tools::values( $inst ),
 		)
 	);
 }

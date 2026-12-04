@@ -87,8 +87,14 @@ class Goal_Path extends Tool_Page {
 	/**
 	 * Ключ страницы.
 	 */
+	private string $custom_key = '';
+
+	public function __construct( string $key = '' ) {
+		$this->custom_key = $key;
+	}
+
 	public function key(): string {
-		return 'goal-path';
+		return '' !== $this->custom_key ? $this->custom_key : 'goal-path';
 	}
 
 	/**

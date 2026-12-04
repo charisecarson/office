@@ -91,7 +91,9 @@ ok( 'ссылка первого пути не изменилась', '7.stgabcd
 ok( 'ссылка второго пути с «@2»', '7.stgabcd.stpabcd@2' === Step_Links::ref( 7, 'stgabcd', 'stpabcd', 'goal-path-2' ) );
 ok( 'разбор прежней ссылки', array( 7, 'stgabcd', 'stpabcd', 'goal-path' ) === Step_Links::parse( '7.stgabcd.stpabcd' ) );
 ok( 'разбор ссылки второго пути', array( 7, 'stgabcd', 'stpabcd', 'goal-path-2' ) === Step_Links::parse( '7.stgabcd.stpabcd@2' ) );
-foreach ( array( '7.stgabcd.stpabcd@1', '7.stgabcd.stpabcd@3', '7.stgabcd.stpabcd@', '7.stgabcd.stpabcd@22', '7.stgabcd@2', '@2', "7.stgabcd.stpabcd@2\n", '7.stgabcd.stpabcd@2@2', '0.stgabcd.stpabcd@2', '' ) as $bad ) {
+ok( 'ссылка динамического пути', '7.stgabcd.stpabcd@abc123' === Step_Links::ref( 7, 'stgabcd', 'stpabcd', 'goal-path-abc123' ) );
+ok( 'разбор ссылки динамического пути', array( 7, 'stgabcd', 'stpabcd', 'goal-path-abc123' ) === Step_Links::parse( '7.stgabcd.stpabcd@abc123' ) );
+foreach ( array( '7.stgabcd.stpabcd@BAD', '7.stgabcd.stpabcd@a_b', '7.stgabcd.stpabcd@', '7.stgabcd.stpabcd@' . str_repeat( 'a', 31 ), '7.stgabcd@2', '@2', "7.stgabcd.stpabcd@2\n", '7.stgabcd.stpabcd@2@2', '0.stgabcd.stpabcd@2', '' ) as $bad ) {
 	ok( 'ссылка не того вида: ' . json_encode( $bad ), null === Step_Links::parse( $bad ) );
 }
 ok( 'ссылки двух путей с одними идентификаторами разные', Step_Links::ref( 7, 'stgabcd', 'stpabcd' ) !== Step_Links::ref( 7, 'stgabcd', 'stpabcd', 'goal-path-2' ) );

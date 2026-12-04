@@ -33,10 +33,34 @@ final class Tools extends Base {
 			self::NS,
 			'/projects/(?P<id>\d+)/tools',
 			array(
-				'methods'             => \WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'index' ),
-				'permission_callback' => array( $this, 'can_manage' ),
-				'args'                => $ids,
+				'args' => $ids,
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'index' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+				),
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'create' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+					'args'                => array(
+						'type'  => array(
+							'type'     => 'string',
+							'required' => true,
+							'enum'     => array( 'wall', 'goal-path' ),
+						),
+						'title' => array(
+							'type'      => 'string',
+							'default'   => '',
+							'maxLength' => 100,
+						),
+						'icon'  => array(
+							'type'      => 'string',
+							'default'   => '',
+							'maxLength' => 40,
+						),
+					),
+				),
 			)
 		);
 
@@ -44,14 +68,22 @@ final class Tools extends Base {
 			self::NS,
 			$base,
 			array(
-				'methods'             => 'PATCH',
-				'callback'            => array( $this, 'toggle' ),
-				'permission_callback' => array( $this, 'can_manage' ),
-				'args'                => $ids + array(
-					'enabled' => array(
-						'type'     => 'boolean',
-						'required' => true,
+				'args' => $ids,
+				array(
+					'methods'             => 'PATCH',
+					'callback'            => array( $this, 'toggle' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+					'args'                => array(
+						'enabled' => array(
+							'type'     => 'boolean',
+							'required' => true,
+						),
 					),
+				),
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'delete_page' ),
+					'permission_callback' => array( $this, 'can_manage' ),
 				),
 			)
 		);
@@ -90,20 +122,18 @@ final class Tools extends Base {
 			)
 		);
 
-		foreach ( array_keys( Step_Links::PAGES ) as $page ) {
-			register_rest_route(
-				self::NS,
-				'/projects/(?P<id>\d+)/tools/' . $page . '/planned',
-				array(
-					'methods'             => \WP_REST_Server::READABLE,
-					'callback'            => function ( \WP_REST_Request $request ) use ( $page ) {
-						return $this->planned( $request, $page );
-					},
-					'permission_callback' => array( $this, 'can_manage' ),
-					'args'                => $ids,
-				)
-			);
-		}
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/tools/(?P<key>goal-path(?:-[a-z0-9]{1,30})?)/planned',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => function ( \WP_REST_Request $request ) {
+					return $this->planned( $request, (string) $request['key'] );
+				},
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => $ids,
+			)
+		);
 
 		register_rest_route(
 			self::NS,
@@ -153,6 +183,41 @@ final class Tools extends Base {
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
+	/**
+	 * Создаёт новую вкладку-инструмент в проекте.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function create( \WP_REST_Request $request ) {
+		$project = self::project_node( (int) $request['id'], true );
+		if ( is_wp_error( $project ) ) {
+			return $project;
+		}
+		$result = Store::create_page( $project['id'], (string) $request['type'], (string) $request['title'], (string) $request['icon'], get_current_user_id() );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		$res = rest_ensure_response( $result );
+		$res->set_status( 201 );
+		return $res;
+	}
+
+	/**
+	 * Удаляет вкладку-инструмент и все её данные.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function delete_page( \WP_REST_Request $request ) {
+		$inst = self::inst( $request, true );
+		if ( is_wp_error( $inst ) ) {
+			return $inst;
+		}
+		$result = Store::delete_page( $inst );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
 	public function index( \WP_REST_Request $request ) {
 		$project = self::project_node( (int) $request['id'], false );
 		return is_wp_error( $project ) ? $project : rest_ensure_response( Store::for_project( $project['id'] ) );

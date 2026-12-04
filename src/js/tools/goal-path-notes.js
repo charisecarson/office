@@ -18,7 +18,7 @@ const sp = (t) => document.createTextNode(t);
 
 
 export function initNotes(tool, panel) {
-  const prefsKey = PREFS + (tool.key === 'goal-path-2' ? 'p2.' : '') + tool.projectId;
+  const prefsKey = PREFS + (tool.key === 'goal-path' ? '' : tool.key === 'goal-path-2' ? 'p2.' : `${tool.key}.`) + tool.projectId;
   let prefs = { ...DEFAULT_PREFS };
   try {
     prefs = cleanPrefs(JSON.parse(localStorage.getItem(prefsKey) ?? 'null'));
