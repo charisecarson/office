@@ -89,7 +89,7 @@ export async function openImport(defaultId) {
   area.placeholder = 'Вставь данные из чата с ИИ или скопированные из этого сайта';
   area.setAttribute('aria-describedby', 'import-hint');
   source.append(area);
-  const hint = el('p', 'field__hint', 'Импорт только добавляет новое, существующее не меняется. Ничего не создаётся, пока ты не нажмёшь «Создать».');
+  const hint = el('p', 'field__hint', 'Существующие направления, задачи, посты и карточки «Информации» с тем же названием не дублируются — добавляется только новое. Ничего не создаётся, пока ты не нажмёшь «Создать».');
   hint.id = 'import-hint';
 
   const preview = el('div', 'import__preview');
@@ -196,7 +196,8 @@ export async function openImport(defaultId) {
       if (made.notes) parts.push(count(made.notes, 'пост', 'поста', 'постов'));
       if (made.cards) parts.push(count(made.cards, 'карточка', 'карточки', 'карточек'));
       if (made.checklists) parts.push(count(made.checklists, 'чек-лист', 'чек-листа', 'чек-листов'));
-      flash(`Создано: ${parts.join(', ') || 'ничего'}.`);
+      const skipText = res.skipped ? ` Пропущено совпадений: ${res.skipped}.` : '';
+      flash(parts.length ? `Создано: ${parts.join(', ')}.${skipText}` : (res.skipped ? `Ничего нового не добавлено: все элементы уже есть (${res.skipped}).` : 'Создано: ничего.'));
       dialog.close();
       if (dest.depth <= 1 || dest.id === pageNode()) location.reload();
       else location.assign(res.url);

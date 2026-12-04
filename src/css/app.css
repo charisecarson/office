@@ -827,10 +827,12 @@ a.btn { text-decoration: none; }
 .warn { color: var(--urgent); font-weight: 500; }
 
 .toasts {
-  position: fixed; z-index: 60; left: 50%; bottom: 24px;
+  position: fixed; z-index: 60; inset: auto auto 24px 50%;
+  margin: 0; padding: 0; border: 0; background: none; overflow: visible;
   display: grid; justify-items: center; gap: 8px;
   transform: translateX(-50%); pointer-events: none;
 }
+.toasts[popover]:not(:popover-open) { display: none; }
 .toast {
   max-width: min(520px, calc(100vw - 32px)); padding: 10px 18px;
   border-radius: var(--r-pill); background: var(--ink); color: var(--sheet);
@@ -1370,6 +1372,7 @@ li:has(> .row > .st-btn) > .ptree { padding-left: 70px; }
 .focus__area { display: block; width: 100%; height: auto; min-height: 72px; padding: 8px 12px; resize: vertical; line-height: 1.4; }
 .focus__msg { margin: 12px 0 0; color: var(--ink-2); font-size: var(--fz-sm); line-height: 1.4; }
 .focus__select { width: auto; min-width: 82px; }
+.focus__row .selpop-wrap { width: auto; min-width: 98px; }
 /* Свёрнутая карточка: значок с временем, ручка и «Развернуть» */
 .focus[data-min="true"] { width: auto; padding: 6px 10px 6px 12px; }
 .focus[data-min="true"] :is(.focus__plant, .focus__task, .focus__run, .focus__thought, .focus__done, .focus__stop) { display: none; }

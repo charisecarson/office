@@ -49,10 +49,6 @@ final class Importer {
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
 		}
-		if ( $plan['cards'] && Wall::count( 'wall', $dest['id'] ) + count( $plan['cards'] ) > Wall::MAX_CARDS ) {
-			return Db::conflict( 'office_too_many', sprintf( 'На стене не больше %d карточек.', Wall::MAX_CARDS ) );
-		}
-
 		global $wpdb;
 		$state = array(
 			'created'  => array(
@@ -64,13 +60,17 @@ final class Importer {
 				'items'      => 0,
 			),
 			'unlinked' => 0,
+			'skipped'  => 0,
 			'user'     => $user_id,
 			'now'      => Schema::now(),
 		);
 
 		$result = Db::transaction(
 			static function () use ( $wpdb, $plan, $dest, &$state ) {
-				self::write( $wpdb, $plan, $dest, $state, true );
+				$err = self::write( $wpdb, $plan, $dest, $state, true );
+				if ( is_wp_error( $err ) ) {
+					return $err;
+				}
 				Nodes::touch( $dest['project_id'] );
 				return true;
 			}
@@ -82,7 +82,7 @@ final class Importer {
 		return array(
 			'created'  => $state['created'],
 			'unlinked' => $state['unlinked'],
-			'skipped'  => $budget['skipped'],
+			'skipped'  => $budget['skipped'] + $state['skipped'],
 			'url'      => Nodes::url( $dest ),
 		);
 	}
@@ -251,83 +251,178 @@ final class Importer {
 	 * @param array<string,mixed> $state Счётчики и общие данные.
 	 * @param bool                $dest  Это место назначения (у него могут быть свои заметки и чек-листы).
 	 */
-	private static function write( \wpdb $wpdb, array $part, array $owner, array &$state, bool $dest ): void {
-		$nodes_t = Schema::table( 'nodes' );
+	/**
+	 * Ключ сравнения названий/текстов при сверке дублей: без крайних пробелов, схлопнутые пробелы, нижний регистр.
+	 *
+	 * @param string $value Строка.
+	 */
+	private static function key( string $value ): string {
+		return mb_strtolower( trim( (string) preg_replace( '/\s+/u', ' ', $value ) ), 'UTF-8' );
+	}
 
-		foreach ( $part['notes'] as $note ) {
-			Notes::insert( $owner, $note['title'], $note['html'], $note['md'], $state['user'], $note['pinned'], array(), $owner['depth'] > 0 );
-			++$state['created']['notes'];
+	private static function write( \wpdb $wpdb, array $part, array $owner, array &$state, bool $dest ) {
+		$nodes_t = Schema::table( 'nodes' );
+		$notes_t = Schema::table( 'notes' );
+
+		if ( $part['notes'] ) {
+			$existing_notes = (array) $wpdb->get_results(
+				$wpdb->prepare( "SELECT title, content_text FROM $notes_t WHERE scope = 'task' AND node_id = %d", (int) $owner['id'] ),
+				ARRAY_A
+			);
+			$have_titles    = array();
+			$have_texts     = array();
+			foreach ( $existing_notes as $en ) {
+				$et = self::key( (string) ( $en['title'] ?? '' ) );
+				if ( '' !== $et ) {
+					$have_titles[ $et ] = true;
+				} else {
+					$ex = self::key( (string) ( $en['content_text'] ?? '' ) );
+					if ( '' !== $ex ) {
+						$have_texts[ $ex ] = true;
+					}
+				}
+			}
+			foreach ( $part['notes'] as $note ) {
+				$nt = self::key( (string) ( $note['title'] ?? '' ) );
+				if ( '' !== $nt ) {
+					if ( isset( $have_titles[ $nt ] ) ) {
+						++$state['skipped'];
+						continue;
+					}
+					$have_titles[ $nt ] = true;
+				} else {
+					$nx = self::key( Sanitizer::to_text( $note['html'] ) );
+					if ( '' !== $nx && isset( $have_texts[ $nx ] ) ) {
+						++$state['skipped'];
+						continue;
+					}
+					if ( '' !== $nx ) {
+						$have_texts[ $nx ] = true;
+					}
+				}
+				Notes::insert( $owner, $note['title'], $note['html'], $note['md'], $state['user'], $note['pinned'], array(), $owner['depth'] > 0 );
+				++$state['created']['notes'];
+			}
 		}
 
 		if ( $dest && $part['cards'] ) {
-			$names   = array_values( array_filter( array_column( $part['cards'], 'section' ) ) );
-			$sec_map = $names ? Sections::ensure_names( (int) $owner['id'], $names ) : array();
-			$pos     = Wall::tail( 'wall', $owner['id'] );
+			$existing_cards = (array) $wpdb->get_col(
+				$wpdb->prepare( "SELECT title FROM $notes_t WHERE scope = 'wall' AND project_id = %d", (int) $owner['id'] )
+			);
+			$have_cards     = array();
+			foreach ( $existing_cards as $ct ) {
+				$ck = self::key( (string) $ct );
+				if ( '' !== $ck ) {
+					$have_cards[ $ck ] = true;
+				}
+			}
+			$new_cards = array();
 			foreach ( $part['cards'] as $card ) {
-				$sec_id = '' !== $card['section'] ? ( $sec_map[ Sections::key( $card['section'] ) ] ?? 0 ) : 0;
-				Notes::insert(
-					$owner,
-					$card['title'],
-					$card['html'],
-					$card['md'],
-					$state['user'],
-					false,
-					array(
-						'scope'    => 'wall',
-						'type'     => $card['type'],
-						'position' => $pos++,
-						'section'  => $sec_id,
-					)
-				);
-				++$state['created']['cards'];
+				$ck = self::key( (string) $card['title'] );
+				if ( isset( $have_cards[ $ck ] ) ) {
+					++$state['skipped'];
+					continue;
+				}
+				$have_cards[ $ck ] = true;
+				$new_cards[]       = $card;
+			}
+			if ( $new_cards ) {
+				if ( count( $existing_cards ) + count( $new_cards ) > Wall::MAX_CARDS ) {
+					return Db::conflict( 'office_too_many', sprintf( 'На стене не больше %d карточек.', Wall::MAX_CARDS ) );
+				}
+				$names   = array_values( array_filter( array_column( $new_cards, 'section' ) ) );
+				$sec_map = $names ? Sections::ensure_names( (int) $owner['id'], $names ) : array();
+				$pos     = Wall::tail( 'wall', $owner['id'] );
+				foreach ( $new_cards as $card ) {
+					$sec_id = '' !== $card['section'] ? ( $sec_map[ Sections::key( $card['section'] ) ] ?? 0 ) : 0;
+					Notes::insert(
+						$owner,
+						$card['title'],
+						$card['html'],
+						$card['md'],
+						$state['user'],
+						false,
+						array(
+							'scope'    => 'wall',
+							'type'     => $card['type'],
+							'position' => $pos++,
+							'section'  => $sec_id,
+						)
+					);
+					++$state['created']['cards'];
+				}
 			}
 		}
 
-		$position = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $nodes_t WHERE parent_id = %d", $owner['id'] ) );
-		foreach ( $part['children'] as $child ) {
-			$depth = $owner['depth'] + 1;
-			$row   = array(
-				'project_id'  => $owner['project_id'],
-				'parent_id'   => $owner['id'],
-				'depth'       => $depth,
-				'title'       => $child['title'],
-				'position'    => ++$position,
-				'is_archived' => 0,
-				'created_by'  => $state['user'],
-				'created_at'  => $state['now'],
-				'updated_at'  => $state['now'],
+		if ( $part['children'] ) {
+			$existing_nodes = (array) $wpdb->get_results(
+				$wpdb->prepare( "SELECT id, title FROM $nodes_t WHERE parent_id = %d AND is_archived = 0", (int) $owner['id'] ),
+				ARRAY_A
 			);
-			if ( $depth >= 2 ) {
-				$row['status'] = $child['status'];
-				if ( 'none' !== $child['flag'] ) {
-					$row['flag'] = $child['flag'];
-				}
-				if ( ! empty( $child['pinned'] ) ) {
-					$row['is_pinned'] = 1;
+			$have_children  = array();
+			foreach ( $existing_nodes as $en ) {
+				$ek = self::key( (string) $en['title'] );
+				if ( '' !== $ek && ! isset( $have_children[ $ek ] ) ) {
+					$have_children[ $ek ] = (int) $en['id'];
 				}
 			}
-			if ( 2 === $depth ) {
-				$row['board_position'] = Nodes::board_tail( (int) $owner['project_id'], (string) $child['status'] );
+			$position = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(position), 0) FROM $nodes_t WHERE parent_id = %d", $owner['id'] ) );
+			foreach ( $part['children'] as $child ) {
+				$depth = $owner['depth'] + 1;
+				$ck    = self::key( (string) $child['title'] );
+				if ( isset( $have_children[ $ck ] ) ) {
+					++$state['skipped'];
+					$target_id = $have_children[ $ck ];
+				} else {
+					$row = array(
+						'project_id'  => $owner['project_id'],
+						'parent_id'   => $owner['id'],
+						'depth'       => $depth,
+						'title'       => $child['title'],
+						'position'    => ++$position,
+						'is_archived' => 0,
+						'created_by'  => $state['user'],
+						'created_at'  => $state['now'],
+						'updated_at'  => $state['now'],
+					);
+					if ( $depth >= 2 ) {
+						$row['status'] = $child['status'];
+						if ( 'none' !== $child['flag'] ) {
+							$row['flag'] = $child['flag'];
+						}
+						if ( ! empty( $child['pinned'] ) ) {
+							$row['is_pinned'] = 1;
+						}
+					}
+					if ( 2 === $depth ) {
+						$row['board_position'] = Nodes::board_tail( (int) $owner['project_id'], (string) $child['status'] );
+					}
+					Db::ok( $wpdb->insert( $nodes_t, $row ) );
+					$target_id            = (int) $wpdb->insert_id;
+					$have_children[ $ck ] = $target_id;
+					if ( 1 === $depth ) {
+						++$state['created']['directions'];
+					} else {
+						++$state['created']['tasks'];
+					}
+				}
+				$err = self::write(
+					$wpdb,
+					$child,
+					array(
+						'id'         => $target_id,
+						'project_id' => $owner['project_id'],
+						'depth'      => $depth,
+					),
+					$state,
+					false
+				);
+				if ( is_wp_error( $err ) ) {
+					return $err;
+				}
 			}
-			Db::ok( $wpdb->insert( $nodes_t, $row ) );
-			$new_id = (int) $wpdb->insert_id;
-			if ( 1 === $depth ) {
-				++$state['created']['directions'];
-			} else {
-				++$state['created']['tasks'];
-			}
-			self::write(
-				$wpdb,
-				$child,
-				array(
-					'id'         => $new_id,
-					'project_id' => $owner['project_id'],
-					'depth'      => $depth,
-				),
-				$state,
-				false
-			);
 		}
+		return null;
 	}
 
 	/**

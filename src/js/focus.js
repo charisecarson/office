@@ -1,6 +1,7 @@
 import { api, FOCUS_EVENT } from './api.js';
 import { toast } from './toast.js';
 import { customDialog, button as dialogButton } from './dialog.js';
+import { enhanceSelect } from './selectpop.js';
 import { baseTitle, setFocusTitle } from './title.js';
 import { FOCUS_MIN, FOCUS_MAX, FOCUS_STEP, GOAL_MAX, validMinutes, parseFocus, parseLog, logEntry, clock, progress, stage, thoughtBody, parsePlace } from './focus-state.js';
 import { minutesLabel } from './calendar-text.js';
@@ -208,7 +209,7 @@ function build() {
   for (let m = FOCUS_MIN; m <= FOCUS_MAX; m += FOCUS_STEP) select.append(new Option(`${m} мин`, String(m)));
   const again = button('Продолжить ещё', 'btn--primary');
   const finish = button('Закончить', 'btn--soft');
-  more.append(again, select, finish);
+  more.append(again, enhanceSelect(select), finish);
   done.append(msg, more);
 
   root.append(head, run, form, done);
@@ -371,7 +372,7 @@ function startFree(preset = '') {
   const len = el('select', 'input');
   for (let m = FOCUS_MIN; m <= FOCUS_MAX; m += FOCUS_STEP) len.append(new Option(`${m} минут`, String(m)));
   len.value = '25';
-  lenField.append(len);
+  lenField.append(enhanceSelect(len));
   body.append(goalField, lenField);
   const cancel = dialogButton('Отменить');
   const go = dialogButton('Начать', 'primary', 'submit');

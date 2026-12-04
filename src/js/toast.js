@@ -18,12 +18,23 @@ export function toast(message, kind = 'info', action = null, { sticky = false, o
   }
   el.append(text);
 
+  const drop = () => {
+    el.remove();
+    if (!region.children.length && typeof region.hidePopover === 'function' && region.matches(':popover-open')) {
+      try {
+        region.hidePopover();
+      } catch {
+        // игнорируем, если popover уже закрыт
+      }
+    }
+  };
+
   const leave = () => {
     if (el.classList.contains('is-leaving')) return;
     onClose?.();
     el.classList.add('is-leaving');
-    el.addEventListener('transitionend', () => el.remove(), { once: true });
-    setTimeout(() => el.remove(), 600);
+    el.addEventListener('transitionend', drop, { once: true });
+    setTimeout(drop, 600);
   };
 
   if (action) {
@@ -51,6 +62,15 @@ export function toast(message, kind = 'info', action = null, { sticky = false, o
   }
 
   region.append(el);
+  if (typeof region.showPopover === 'function') {
+    if (!region.hasAttribute('popover')) region.setAttribute('popover', 'manual');
+    try {
+      if (region.matches(':popover-open')) region.hidePopover();
+      region.showPopover();
+    } catch {
+      // запасной путь — обычный position: fixed
+    }
+  }
   if (!sticky) setTimeout(leave, action ? 8000 : kind === 'error' ? 6000 : 2800);
   return leave;
 }
