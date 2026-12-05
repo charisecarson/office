@@ -274,7 +274,6 @@ function office_mbar( bool $side = false ): void {
 	?>
 	<div class="mbar">
 		<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-		<span class="logo" aria-hidden="true"><?php echo office_icon( 'logo' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 		<span><?php echo esc_html( get_bloginfo( 'name' ) ); ?></span>
 		<?php
 		if ( $side ) {

@@ -180,13 +180,21 @@ export function init(tool) {
   const groupPick = pickBtn('Группировка');
   const sortGroup = el('div', 'wl-sg');
   sortGroup.append(sortPick.b, groupPick.b);
+  let mobileSideOpen = false;
   const sideBtn = el('button', 'wl-ib wl-sidebtn');
   sideBtn.type = 'button';
   sideBtn.setAttribute('aria-controls', side.id);
-  sideBtn.append(icon('panel-right', 'icon--sm'));
+  const sideBtnText = el('span', 'wl-sidebtn__t', 'Фильтры');
+  const sideBtnCnt = el('span', 'mflt__cnt');
+  sideBtnCnt.hidden = true;
+  sideBtn.append(icon('panel-right', 'icon--sm'), sideBtnText, sideBtnCnt);
   sideBtn.addEventListener('click', () => {
-    prefs.side = !prefs.side;
-    remember();
+    if (phone.matches) {
+      mobileSideOpen = !mobileSideOpen;
+    } else {
+      prefs.side = !prefs.side;
+      remember();
+    }
     paintSideToggle();
     showCols();
     sideBtn.focus();
@@ -485,14 +493,29 @@ export function init(tool) {
     const name = s.id === BY_TITLE ? 'Название' : st.fields.find((f) => f.id === s.id)?.name ?? 'Вручную';
     return `${name} ${s.dir === 1 ? '↑' : '↓'}`;
   };
+  const activeFilterCount = () => {
+    let n = prefs.fav ? 1 : 0;
+    for (const arr of Object.values(prefs.f ?? {})) n += arr?.length ?? 0;
+    for (const r of Object.values(prefs.num ?? {})) {
+      if (r && (r.min !== undefined || r.max !== undefined)) n += 1;
+    }
+    for (const v of Object.values(prefs.chk ?? {})) {
+      if (v === 'yes' || v === 'no') n += 1;
+    }
+    return n;
+  };
   const paintSideToggle = () => {
-    const open = prefs.side || phone.matches;
+    const open = phone.matches ? mobileSideOpen : prefs.side;
     lay.dataset.side = open ? '' : 'off';
     side.hidden = !open;
-    sideBtn.hidden = phone.matches;
+    sideBtn.hidden = false;
     sideBtn.setAttribute('aria-expanded', String(open));
+    const n = activeFilterCount();
+    sideBtnCnt.textContent = String(n);
+    sideBtnCnt.hidden = n === 0;
+    sideBtn.toggleAttribute('data-active', n > 0);
     const label = open ? 'Свернуть фильтры' : 'Развернуть фильтры';
-    sideBtn.setAttribute('aria-label', label);
+    sideBtn.setAttribute('aria-label', n > 0 && phone.matches ? `Фильтры: ${n}` : label);
     sideBtn.title = label;
   };
   const paintBar = () => {

@@ -3,6 +3,7 @@ import { initSideToggle } from './side-toggle.js';
 import { initSideWide } from './side-wide.js';
 import { initSetp } from './setp.js';
 import { initToolbarTip } from './toolbar-tip.js';
+import { initMobileFilters } from './mobile-filters.js';
 
 export function initShell() {
   initRail();
@@ -12,6 +13,7 @@ export function initShell() {
   initSetp();
   initToolbarTip();
   initMenus();
+  initMobileFilters();
   initTheme();
 }
 
@@ -137,6 +139,27 @@ function initNavPanel() {
 }
 
 function initMenus() {
+  const narrow = matchMedia('(max-width: 760px)');
+  const clampMenu = (menu) => {
+    const list = menu.querySelector(':scope > .menu__list, :scope > .when__pop');
+    if (!list) return;
+    list.style.translate = '';
+    if (!narrow.matches || !menu.open) return;
+    const rect = list.getBoundingClientRect();
+    const edge = 12;
+    const vw = document.documentElement.clientWidth;
+    let dx = 0;
+    if (rect.right > vw - edge) dx = (vw - edge) - rect.right;
+    if (rect.left + dx < edge) dx = edge - rect.left;
+    if (dx !== 0) list.style.translate = `${Math.round(dx)}px 0`;
+  };
+
+  document.addEventListener('toggle', (e) => {
+    if (e.target instanceof HTMLDetailsElement && e.target.matches('details.menu, details.when')) {
+      clampMenu(e.target);
+    }
+  }, true);
+
   document.addEventListener('click', (e) => {
     document.querySelectorAll('details.menu[open], details.when[open]').forEach((menu) => {
       if (!menu.contains(e.target)) menu.open = false;

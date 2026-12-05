@@ -144,7 +144,9 @@
   .gst-body { padding: 12px 14px 16px; }
   .gst-row .gst-seg--v { margin-left: 0; }
   .gst-cards { grid-template-columns: 1fr; }
-  .gst-strip { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .gst-strip { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .gst-cnt { flex-wrap: wrap; gap: 14px 20px; }
+  .gst-term { gap: 12px 18px; }
   .gst-ent__v { margin-left: 0; }
   .gst-pace__r { grid-template-columns: 80px minmax(0, 1fr) 40px; }
   .gst-tw { overflow: visible; }

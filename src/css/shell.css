@@ -434,3 +434,6 @@ body.lock { overflow: hidden; }
 .add-tab__type[aria-checked="true"] { background: var(--lane); border-color: var(--ink); color: var(--ink); }
 .add-tab__desc { margin: 2px 0 0; }
 .add-tab .tool-icons { padding: 0; }
+
+/* Кнопка сворачивания фильтров видна только на телефоне (phone.css) */
+.mflt__bar { display: none; }

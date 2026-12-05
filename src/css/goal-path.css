@@ -88,9 +88,9 @@ a.gp-ib { text-decoration: none; }
 @media (max-width: 760px) {
   .gp-head { flex-direction: column; align-items: stretch; padding: 14px 16px; }
   .gp-head__t { flex: none; }
-  .gp-head__a { flex-wrap: nowrap; justify-content: space-between; margin-left: 0; }
-  .gp-head__a .gz-tabs { display: inline-flex; flex-wrap: nowrap; width: auto; border-radius: var(--r-pill); }
+  .gp-head__a { flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-left: 0; }
+  .gp-head__a .gz-tabs { display: inline-flex; flex-wrap: nowrap; max-width: 100%; width: auto; border-radius: var(--r-pill); }
   .gp-head__a .gz-tab { padding: 0 10px; font-size: var(--fz-sm); }
-  .gp-title { font-size: 26px; }
+  .gp-title { font-size: 24px; }
   .gp-form__row, .gp-term { grid-template-columns: 1fr; }
 }
