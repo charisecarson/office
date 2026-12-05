@@ -12,6 +12,7 @@ import { copyFromApi } from './copy-data.js';
 const PAGES = {
   'goal-path': () => import('./tools/goal-path.js'),
   wall: () => import('./tools/wall-page.js'),
+  workouts: () => import('./tools/workouts.js'),
   'dev-sample': () => import('./tools/dev-sample.js'),
 };
 
@@ -19,6 +20,7 @@ const toolTypeOf = (key, explicit = '') => {
   if (explicit) return explicit;
   if (key === 'wall' || key.startsWith('wall-')) return 'wall';
   if (key === 'goal-path' || key.startsWith('goal-path-')) return 'goal-path';
+  if (key === 'workouts' || key.startsWith('workouts-')) return 'workouts';
   return key;
 };
 
@@ -30,6 +32,9 @@ const IMPORT_HINTS = {
     IMPORT_HINT_TAIL,
   'goal-path':
     'Импорт читает строки «- ключ: значение» (цели, этапы, шаги, записи результата, заметки, теги, название и формулировка), как их выгружает эта страница. Новое добавляется; цели, этапы, шаги, записи, заметки и теги с другим текстом меняются, только если отметить «Заменить»; старые значения сохранятся файлом. Запись результата не принимается без своей цели, шаг — без своего этапа, заметка — с тегом, которого нет. Повторный импорт дублей не создаёт.' +
+    IMPORT_HINT_TAIL,
+  workouts:
+    'Импорт читает строки «- ключ: значение» (настройки cfg.*, шаблоны tpl.*, тренировки wkt.*, заморозки frz.*, замеры body.*), как их выгружает эта страница. Новое добавляется; существующие записи с другим содержимым меняются, только если отметить «Заменить»; старые значения сохранятся файлом. Повторный импорт дублей не создаёт.' +
     IMPORT_HINT_TAIL,
 };
 // Что считает предпросмотр: у «Стены» это настройки, поля и карточки, а не «поля».

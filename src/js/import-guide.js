@@ -2,6 +2,7 @@
 // из него собираются и образец, и промпт (образец входит в промпт как есть), поэтому они не расходятся. Предел каждого вида берётся из
 // констант того же экрана; образцы проходят собственный разбор на сервере и в браузере (tests/import-guide.test.mjs, tools/import-guide-unit.php).
 import { COLORS, GOALS_MAX, LOG_MAX, NUM_MAX, STAGES_MAX, STEPS_MAX, STEP_DESC_MAX } from './tools/goal-path-lib.js';
+import { BODY_MAX, FRZ_MAX, TPL_MAX, WKT_MAX } from './tools/workouts-lib.js';
 import { LIMITS } from './markdown/parse.js';
 
 export const WALL_COLORS = ['pj-1', 'pj-2', 'pj-3', 'pj-4', 'pj-5', 'pj-6', 'accent', 'amber', 'green', 'red', 'ink-3', 'rose', 'sky', 'olive'];
@@ -268,11 +269,41 @@ const task = () => ({
 `,
 });
 
-const BUILDERS = { 'goal-path': goalPath, wall, tasks, task };
+const workouts = () => ({
+  about: 'В файле: настройки трекера тренировок, шаблоны тренировок, история завершённых тренировок, заморозки недель и замеры тела.',
+  format: [
+    'Каждая запись — одна строка «- ключ: значение». Заголовок «# …» и пустые строки можно оставить.',
+    'cfg.title, cfg.tab, cfg.icon — название страницы, вкладки и значок; cfg.goal — цель тренировок в неделю (1–14); cfg.step — шаг веса (0.5, 1, 2.5 или 5); cfg.rest — отдых по умолчанию в секундах (15–600).',
+    'tpl.<id> — шаблон тренировки, JSON: n название, c цвет 1–6, o порядок, b массив блоков [{n, k ("wr" вес×повт., "rp" повторения, "tm" время, "dt" дистанция+время), sets, w?, p?, t?, d?, s?}].',
+    'wkt.<id> — завершённая тренировка, JSON: d дата ГГГГ-ММ-ДД, n название, m длительность в минутах, tpl? id шаблона, f? самочувствие ("easy", "norm", "hard"), g? [теги], x? заметка, b массив блоков [{n, k, sets [{w?, r?, t?, d?, ok 0|1}]}].',
+    'frz.<ГГГГ-Wнн> — заморозка недели («1» или краткая причина).',
+    'body.<id> — замер тела, JSON: d дата ГГГГ-ММ-ДД, w? вес кг, wa? талия, ch? грудь, hi? бёдра, ar? рука, th? бедро, x? заметка.',
+  ],
+  rules: [
+    'id придумывай сам: латинские строчные буквы и цифры, от 4 до 16 знаков, у каждой записи свой.',
+    'JSON пиши в одну строку, без переносов. Даты — настоящие ГГГГ-ММ-ДД с 2020 года.',
+  ],
+  limits: [
+    `шаблонов не больше ${TPL_MAX}, тренировок ${WKT_MAX}, замеров тела ${BODY_MAX}, заморозок недель ${FRZ_MAX}`,
+  ],
+  sample: `# Трекер тренировок: Личный проект
+
+- cfg.tab: Тренировки
+- cfg.goal: 3
+- cfg.step: 2.5
+- cfg.rest: 90
+- tpl.tup01: {"n":"Зал · Верх","c":2,"o":0,"b":[{"n":"Жим гантелей лёжа","k":"wr","sets":3,"w":12,"p":10,"s":"2.5"},{"n":"Планка","k":"tm","sets":2,"t":60}]}
+- wkt.w0001: {"d":"2026-02-03","n":"Зал · Верх","m":50,"tpl":"tup01","f":"norm","g":["энергия"],"x":"Хороший темп","b":[{"n":"Жим гантелей лёжа","k":"wr","sets":[{"w":12,"r":10,"ok":1},{"w":12,"r":10,"ok":1}]},{"n":"Планка","k":"tm","sets":[{"t":60,"ok":1}]}]}
+- frz.2026-W07: Отпуск
+- body.b0001: {"d":"2026-02-01","w":64.5,"wa":70}
+`,
+});
+
+const BUILDERS = { 'goal-path': goalPath, wall, workouts, tasks, task };
 
 // kind: 'goal-path' | 'goal-path-2' | 'wall' | 'wall-2' | 'tasks' (проект) | 'task' (задача); ctx.fields — текущие поля «Стены». Возвращает null для вида без образца.
 export function importGuide(kind, ctx = {}) {
-  const type = kind.startsWith('wall') ? 'wall' : kind.startsWith('goal-path') ? 'goal-path' : kind;
+  const type = kind.startsWith('wall') ? 'wall' : kind.startsWith('goal-path') ? 'goal-path' : kind.startsWith('workouts') ? 'workouts' : kind;
   const build = BUILDERS[type];
   if (!build) return null;
   const spec = build(ctx.fields, kind);

@@ -138,11 +138,12 @@ office_mbar( true );
 				<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="files"<?php checked( $office_extra['files'] ); ?>><span>Файлы<?php office_info_tip( 'tip-set-files', 'Вкладка «Файлы» в проекте: все файлы проекта и его задач одним списком. Сами файлы не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
 			</fieldset>
 			<fieldset class="sets__blocks" data-tools-of="<?php echo (int) $office_pid; ?>">
-				<legend class="sets__h">Дополнительные вкладки<?php office_info_tip( 'tip-set-tools', 'Вкладки «Стена» и «Путь к цели» можно добавлять с любым названием и значком. Клиенты их не видят. Удаление вкладки удаляет и все её данные.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+				<legend class="sets__h">Дополнительные вкладки<?php office_info_tip( 'tip-set-tools', 'Вкладки «Стена», «Путь к цели» и «Трекер тренировок» можно добавлять с любым названием и значком. Клиенты их не видят. Удаление вкладки удаляет и все её данные.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
 				<div class="sets__tlist" data-tools-list>
 					<?php foreach ( $office_tools as $office_tool ) : ?>
 						<?php
-						$office_ttype = ( 'wall' === ( $office_tool['type'] ?? '' ) ) ? 'Стена' : 'Путь к цели';
+						$office_ttype_map = array( 'wall' => 'Стена', 'goal-path' => 'Путь к цели', 'workouts' => 'Трекер тренировок' );
+						$office_ttype     = $office_ttype_map[ $office_tool['type'] ?? '' ] ?? 'Вкладка';
 						$office_turl  = home_url( '/project/' . $office_pid . '/tool/' . $office_tool['key'] . '/' );
 						?>
 						<div class="sets__trow" data-tool-row="<?php echo esc_attr( $office_tool['key'] ); ?>">

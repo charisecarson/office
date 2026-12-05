@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Office Core
  * Description: Логика онлайн-офиса: таблицы, права, REST API.
- * Version: 0.168.0
+ * Version: 0.169.0
  * Requires at least: 6.9
  * Requires PHP: 8.1
  * Author: Charise Carson
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OFFICE_CORE_VERSION', '0.168.0' );
+define( 'OFFICE_CORE_VERSION', '0.169.0' );
 define( 'OFFICE_CORE_DIR', __DIR__ );
 
 require_once __DIR__ . '/includes/access.php';
@@ -67,6 +67,7 @@ require_once __DIR__ . '/includes/class-wall-text.php';
 require_once __DIR__ . '/includes/class-wall-markdown.php';
 require_once __DIR__ . '/includes/tool-pages/class-wall-page.php';
 require_once __DIR__ . '/includes/tool-pages/class-wall-page-two.php';
+require_once __DIR__ . '/includes/tool-pages/class-workouts.php';
 if ( Office\Core\Tools::dev() ) {
 	require_once __DIR__ . '/includes/tool-pages/class-dev-sample.php';
 }

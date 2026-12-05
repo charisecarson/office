@@ -157,6 +157,7 @@ export function initItemSettings(projectId) {
 const TOOL_TYPES = [
   { id: 'wall', label: 'Стена', icon: 'reference', placeholder: 'Например: Идеи', desc: 'Карточки со своими полями, фильтрами, группировкой и таблицей.' },
   { id: 'goal-path', label: 'Путь к цели', icon: 'checks', placeholder: 'Например: Запуск', desc: 'Цели, этапы, шаги с календарём, статистика и заметки.' },
+  { id: 'workouts', label: 'Трекер тренировок', icon: 'timer', placeholder: 'Например: Тренировки', desc: 'Шаблоны и смешанные тренировки, запись с телефона, графики прогресса и замеры тела.' },
 ];
 
 function openAddTabDialog(projectId) {

@@ -37,6 +37,8 @@ $office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_type . '-filter
 						<button class="sbtn iobtn" type="button" data-wl-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Поля и фильтры</button>
 						<?php elseif ( 'goal-path' === $office_type ) : ?>
 						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-gp-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
+						<?php elseif ( 'workouts' === $office_type ) : ?>
+						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-wk-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
 						<?php endif; ?>
 						<?php office_io_button( 'tool' ); ?>
 					</div>

@@ -1,0 +1,392 @@
+/* Вкладка «Трекер тренировок»: токены из tokens.css, светлая/тёмная/холодная темы,
+   без движения при наведении, адаптив для телефона ≤ 760 px и полноценный десктоп. */
+
+.wk { display: flex; flex-direction: column; gap: 16px; padding-bottom: 32px; }
+.wk-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 16px 18px;
+  box-shadow: var(--sh-1);
+}
+
+/* Плашка незавершённой тренировки */
+.wk-draft-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-s);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-soft);
+}
+.wk-draft-bar__t { font-size: var(--fz-sm); font-weight: 500; color: var(--ink); }
+
+/* Внутренние вкладки раздела */
+.wk-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; align-self: flex-start;
+  padding: 4px; border-radius: var(--r-pill); background: var(--lane);
+}
+.wk-tab {
+  height: 34px; padding: 0 16px; border: 0; border-radius: var(--r-pill);
+  background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fz-sm); font-weight: 500;
+  cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.wk-tab:hover { background: var(--hover); color: var(--ink); }
+.wk-tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--sh-1); }
+
+/* Сводка недели (в стиле Календаря Office) */
+.wk-ov, .wk-hist-view, .wk-prog, .wk-tpls { display: flex; flex-direction: column; gap: 18px; }
+.wk-week { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.wk-week__ring { flex: none; }
+.wk-donut { width: 76px; height: 76px; display: block; }
+.wk-donut__bg { stroke: var(--track); }
+.wk-donut__fg { stroke: var(--green); stroke-linecap: round; transition: stroke-dasharray var(--t-mid) var(--ease); }
+.wk-donut.is-frozen .wk-donut__fg { stroke: var(--accent-soft); }
+.wk-donut__t { text-anchor: middle; font-variant-numeric: tabular-nums; }
+.wk-donut__big { fill: var(--ink); font-size: 20px; font-weight: 600; }
+.wk-donut__sm { fill: var(--ink-3); font-size: 11px; }
+
+.wk-week__info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
+.wk-week__h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.wk-week__title { margin: 0; font-size: var(--fz-h); font-weight: 600; color: var(--ink); }
+.wk-week__streak {
+  font-size: var(--fz-xs); font-weight: 500; padding: 2px 9px; border-radius: var(--r-pill);
+  background: var(--free-bg); color: var(--free-fg);
+}
+.wk-week__meta { margin: 0; font-size: var(--fz-sm); color: var(--ink-3); }
+
+/* Полоска 7 дней недели */
+.wk-days { display: grid; grid-template-columns: repeat(7, minmax(36px, 46px)); gap: 6px; margin-top: 2px; }
+.wk-day {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 4px; border-radius: var(--r-s);
+  background: var(--lane); color: var(--ink-2); font-variant-numeric: tabular-nums;
+}
+.wk-day__w { font-size: 11px; text-transform: uppercase; color: var(--ink-3); }
+.wk-day__n { font-size: var(--fz-sm); font-weight: 500; }
+.wk-day__dot { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
+.wk-day.is-done { background: var(--free-bg); color: var(--free-fg); }
+.wk-day.is-done .wk-day__dot { background: var(--green); }
+.wk-day.is-today { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+.wk-day.is-frozen { opacity: 0.72; }
+
+.wk-week__acts { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.wk-week__acts .is-frozen { background: var(--accent-bg); color: var(--accent); }
+
+/* Секции и быстрый старт шаблонов */
+.wk-sec { display: flex; flex-direction: column; gap: 12px; }
+.wk-sec__h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wk-sec__t { margin: 0; font-size: var(--fz-h); font-weight: 600; color: var(--ink); }
+
+.wk-starter { display: flex; flex-direction: column; gap: 12px; }
+.wk-starter p { margin: 0; color: var(--ink-2); font-size: var(--fz-sm); }
+.wk-starter__a { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.wk-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.wk-tpl { display: flex; flex-direction: column; gap: 8px; }
+.wk-tpl__h { display: flex; align-items: center; gap: 8px; }
+.wk-sw { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--wk-c, var(--accent)); }
+.wk-c1 { --wk-c: var(--pj-1); }
+.wk-c2 { --wk-c: var(--pj-2); }
+.wk-c3 { --wk-c: var(--pj-3); }
+.wk-c4 { --wk-c: var(--pj-4); }
+.wk-c5 { --wk-c: var(--pj-5); }
+.wk-c6 { --wk-c: var(--pj-6); }
+.wk-tpl__n { font-size: var(--fz-base); font-weight: 600; color: var(--ink); }
+.wk-tpl__sub { margin: 0; font-size: var(--fz-xs); color: var(--ink-3); flex: 1; }
+.wk-tpl__go { align-self: flex-start; }
+
+/* Активная тренировка */
+.wk-act { display: flex; flex-direction: column; gap: 14px; }
+.wk-act__head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line);
+}
+.wk-act__title {
+  flex: 1; min-width: 160px; border: 0; background: transparent;
+  color: var(--ink); font: inherit; font-size: var(--fz-h); font-weight: 600; padding: 4px 6px;
+  border-radius: var(--r-s);
+}
+.wk-act__title:focus { outline: 1.5px solid var(--accent); background: var(--field); }
+.wk-act__prog, .wk-act__elapsed {
+  font-size: var(--fz-xs); font-weight: 500; font-variant-numeric: tabular-nums;
+  padding: 4px 10px; border-radius: var(--r-pill); background: var(--lane); color: var(--ink-2);
+}
+
+/* Компактный липкий таймер отдыха */
+.wk-rest {
+  position: sticky; top: 8px; z-index: 6;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 8px 14px; border-radius: var(--r-s);
+  background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--sh-1);
+}
+.wk-rest.is-on { background: var(--accent-bg); border-color: var(--accent-soft); }
+.wk-rest__t { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: var(--fz-sm); font-variant-numeric: tabular-nums; }
+.wk-rest__val { font-weight: 600; min-width: 44px; }
+.wk-rest__btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.wk-rest__b {
+  height: 32px; padding: 0 10px; border-radius: var(--r-s);
+  border: 1px solid var(--line-2); background: var(--field); color: var(--ink);
+  font: inherit; font-size: var(--fz-xs); font-weight: 500; cursor: pointer;
+}
+.wk-rest__b:hover { background: var(--lane); }
+
+/* Блоки упражнений и подходы */
+.wk-blocks { display: flex; flex-direction: column; gap: 12px; }
+.wk-ex { display: flex; flex-direction: column; gap: 10px; }
+.wk-ex__h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wk-ex__info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk-ex__name { margin: 0; font-size: var(--fz-base); font-weight: 600; color: var(--ink); }
+.wk-pill {
+  font-size: 12px; padding: 2px 8px; border-radius: var(--r-pill);
+  background: var(--lane); color: var(--ink-3);
+}
+.wk-ex__acts { display: flex; align-items: center; gap: 6px; }
+.wk-step-sel {
+  height: 30px; padding: 0 8px; border-radius: var(--r-s);
+  border: 1px solid var(--line-2); background: var(--field); color: var(--ink-2);
+  font: inherit; font-size: var(--fz-xs);
+}
+.wk-ex__prev {
+  margin: 0; padding: 6px 10px; border-radius: var(--r-s);
+  background: var(--lane); color: var(--ink-2); font-size: var(--fz-xs);
+}
+
+.wk-sets { display: flex; flex-direction: column; gap: 8px; }
+.wk-set {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: var(--r-s);
+  background: var(--field); border: 1px solid var(--line);
+}
+.wk-set.is-done { background: var(--done-bg); border-color: var(--line-2); }
+.wk-set__n {
+  width: 24px; height: 24px; border-radius: 50%; flex: none;
+  display: inline-grid; place-items: center;
+  background: var(--lane); color: var(--ink-3); font-size: var(--fz-xs); font-weight: 600;
+}
+.wk-set__ctrls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; }
+.wk-set__meta { font-size: var(--fz-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.wk-set__pace { padding: 2px 8px; border-radius: var(--r-pill); background: var(--lane); color: var(--ink-2); }
+.wk-set__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+
+/* Степперы «− / +» */
+.wk-step {
+  display: inline-flex; align-items: center;
+  border: 1px solid var(--line-2); border-radius: var(--r-s); background: var(--surface); overflow: hidden;
+}
+.wk-step__btn {
+  width: 38px; height: 38px; border: 0; background: var(--lane); color: var(--ink);
+  font: inherit; font-size: 18px; font-weight: 500; cursor: pointer; display: inline-grid; place-items: center;
+}
+.wk-step__btn:hover { background: var(--lane-2); }
+.wk-step__in {
+  width: 56px; height: 38px; border: 0; background: transparent; color: var(--ink);
+  font: inherit; font-size: var(--fz-base); font-weight: 500; text-align: center;
+  font-variant-numeric: tabular-nums; padding: 0 2px;
+}
+.wk-step__in:focus { outline: none; background: var(--field); }
+.wk-step__u { font-size: 12px; color: var(--ink-3); padding-right: 6px; }
+
+/* Мягкий бейдж PR и галочка подхода */
+.wk-pr {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+  padding: 3px 7px; border-radius: var(--r-pill);
+  background: var(--amber-bg); color: var(--amber);
+}
+.wk-ok {
+  width: 40px; height: 40px; border-radius: var(--r-s);
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-3);
+  display: inline-grid; place-items: center; cursor: pointer;
+}
+.wk-ok:hover { background: var(--lane); color: var(--ink); }
+.wk-ok.is-on { background: var(--free-bg); border-color: var(--green); color: var(--free-fg); }
+
+.wk-add-set {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 12px; border-radius: var(--r-s);
+  border: 1px dashed var(--line-2); background: transparent; color: var(--ink-2);
+  font: inherit; font-size: var(--fz-xs); font-weight: 500; cursor: pointer;
+}
+.wk-add-set:hover { background: var(--hover); color: var(--ink); }
+.wk-add-ex { align-self: flex-start; }
+
+/* Итоги тренировки */
+.wk-fin { display: flex; flex-direction: column; gap: 14px; }
+.wk-fin__h { margin: 0; font-size: var(--fz-base); font-weight: 600; color: var(--ink); }
+.wk-fin__row { display: flex; flex-direction: column; gap: 6px; }
+.wk-fin__note { min-height: 64px; resize: vertical; }
+.wk-fin__acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.wk-fin__save { min-height: 44px; padding: 0 20px; }
+
+/* Сегментные переключатели и теги */
+.wk-seg {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px;
+  border-radius: var(--r-s); background: var(--lane); align-self: flex-start;
+}
+.wk-seg__b {
+  height: 32px; padding: 0 12px; border: 0; border-radius: calc(var(--r-s) - 2px);
+  background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fz-xs); font-weight: 500;
+  cursor: pointer;
+}
+.wk-seg__b:hover { background: var(--hover); color: var(--ink); }
+.wk-seg__b[aria-checked="true"], .wk-seg__b[aria-pressed="true"] {
+  background: var(--surface); color: var(--ink); box-shadow: var(--sh-1);
+}
+
+.wk-tags, .wk-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.wk-tag {
+  height: 30px; padding: 0 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--line-2); background: var(--field); color: var(--ink-2);
+  font: inherit; font-size: var(--fz-xs); cursor: pointer;
+}
+.wk-tag:hover { background: var(--lane); color: var(--ink); }
+.wk-tag.is-on { background: var(--accent-bg); border-color: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.wk-tag-s {
+  font-size: 12px; padding: 2px 8px; border-radius: var(--r-pill);
+  background: var(--lane); color: var(--ink-2);
+}
+.wk-tag-in { max-width: 220px; height: 32px; font-size: var(--fz-xs); }
+
+.wk-feel { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: var(--r-pill); }
+.wk-feel.is-easy { background: var(--free-bg); color: var(--free-fg); }
+.wk-feel.is-norm { background: var(--lane); color: var(--ink-2); }
+.wk-feel.is-hard { background: var(--over-bg); color: var(--over-fg); }
+
+/* История */
+.wk-flt { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wk-chip {
+  height: 32px; padding: 0 12px; border-radius: var(--r-pill);
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  font: inherit; font-size: var(--fz-xs); font-weight: 500; cursor: pointer;
+}
+.wk-chip:hover { background: var(--lane); color: var(--ink); }
+.wk-chip.is-on { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.wk-flt__sel { width: auto; min-width: 160px; height: 32px; font-size: var(--fz-xs); margin-left: auto; }
+
+.wk-hlist { display: flex; flex-direction: column; gap: 10px; }
+.wk-hist { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.wk-hist__h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wk-hist__btn {
+  flex: 1; text-align: left; border: 0; background: transparent; padding: 0;
+  color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+}
+.wk-hist__trow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk-hist__d { font-size: var(--fz-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.wk-hist__n { font-size: var(--fz-base); font-weight: 600; color: var(--ink); }
+.wk-hist__meta { font-size: var(--fz-xs); color: var(--ink-3); }
+.wk-hist__acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.wk-hist__det {
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 10px; border-top: 1px solid var(--line);
+}
+.wk-hist__ex { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--fz-sm); }
+.wk-hist__sets { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wk-hist__note { margin: 4px 0 0; font-size: var(--fz-sm); color: var(--ink-2); white-space: pre-wrap; }
+
+/* Графики прогресса (.lchart в стиле Календаря) */
+.wk-pcard { display: flex; flex-direction: column; gap: 14px; }
+.wk-pctrl { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wk-ex-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wk-ex-pick select { max-width: 300px; }
+
+.wk-chart { display: flex; flex-direction: column; gap: 8px; }
+.wk-chart__tip {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 6px 12px; border-radius: var(--r-s); background: var(--lane);
+}
+.wk-chart__tip-d { font-size: var(--fz-xs); color: var(--ink-2); }
+.wk-chart__tip-v { font-size: var(--fz-base); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.wk-lchart { width: 100%; max-width: 680px; height: auto; overflow: visible; display: block; }
+.wk-lc__area { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+.wk-lc__line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wk-lc__lim { stroke: var(--dash); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.wk-lc__lt { fill: var(--axis-ink); font-size: 11px; }
+.wk-lc__hit { fill: transparent; cursor: pointer; }
+.wk-lc__pt { fill: var(--surface); stroke: var(--accent); stroke-width: 2; cursor: pointer; }
+.wk-lc__pt.is-sel { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.wk-lc__d { text-anchor: middle; fill: var(--axis-ink); font-size: 11px; }
+.wk-lc__d.is-sel { fill: var(--ink); font-weight: 600; }
+
+/* Замеры тела */
+.wk-body { display: flex; flex-direction: column; gap: 12px; }
+.wk-body__h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wk-body__tg {
+  flex: 1; display: flex; align-items: center; gap: 10px; border: 0; background: transparent;
+  padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.wk-body__title { font-size: var(--fz-base); font-weight: 600; color: var(--ink); }
+.wk-body__sub { font-size: var(--fz-xs); color: var(--ink-3); margin-right: auto; }
+.wk-body__in { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
+.wk-blist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wk-blist__row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: var(--r-s); background: var(--field); border: 1px solid var(--line);
+}
+.wk-blist__l { display: flex; flex-direction: column; gap: 2px; font-size: var(--fz-sm); }
+.wk-blist__d { color: var(--ink); font-size: var(--fz-xs); }
+.wk-blist__v { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wk-blist__x { font-size: var(--fz-xs); color: var(--ink-3); }
+
+/* Список шаблонов */
+.wk-tlist { display: flex; flex-direction: column; gap: 10px; }
+.wk-titem { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.wk-titem__m { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
+.wk-titem__ex { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wk-titem__ex li { display: flex; align-items: center; gap: 8px; font-size: var(--fz-sm); color: var(--ink-2); }
+.wk-titem__a { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Диалоги и кнопки-иконки */
+.wk-ib {
+  width: 32px; height: 32px; border-radius: var(--r-s); border: 0; background: transparent;
+  color: var(--ink-3); display: inline-grid; place-items: center; cursor: pointer;
+}
+.wk-ib:hover { background: var(--hover); color: var(--ink); }
+.wk-ib--d:hover { background: var(--red-bg); color: var(--red); }
+
+.wk-empty-note { margin: 0; font-size: var(--fz-sm); color: var(--ink-3); }
+.wk-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.wk-kind {
+  height: 38px; padding: 0 10px; border-radius: var(--r-s);
+  border: 1px solid var(--line-2); background: var(--field); color: var(--ink-2);
+  font: inherit; font-size: var(--fz-xs); font-weight: 500; cursor: pointer;
+}
+.wk-kind[aria-checked="true"] { background: var(--accent-bg); border-color: var(--accent-soft); color: var(--accent); }
+
+.wk-colors { display: flex; gap: 8px; }
+.wk-col {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent;
+  background: var(--wk-c); cursor: pointer;
+}
+.wk-col[aria-pressed="true"] { border-color: var(--ink); }
+
+.wk-tpl-ed { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.wk-tpl-row { display: grid; grid-template-columns: minmax(0, 1fr) 136px 64px 32px; gap: 6px; align-items: center; }
+.wk-bgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wk-set-danger { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
+.wk-set-danger .is-danger { color: var(--red); }
+
+/* Адаптив для телефона ≤ 760 px: управление одной рукой */
+@media (max-width: 760px) {
+  .wk-card { padding: 14px; }
+  .wk-tabs { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wk-tab { padding: 0 6px; font-size: var(--fz-xs); text-align: center; }
+  .wk-week { flex-direction: column; align-items: stretch; gap: 14px; }
+  .wk-week__ring { display: flex; justify-content: center; }
+  .wk-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .wk-week__acts { flex-direction: row; }
+  .wk-week__acts > button { flex: 1; justify-content: center; }
+  .wk-step__btn { width: 44px; height: 44px; font-size: 20px; }
+  .wk-step__in { width: 52px; height: 44px; }
+  .wk-ok { width: 44px; height: 44px; }
+  .wk-set { padding: 10px; gap: 8px; }
+  .wk-set__ctrls { width: 100%; }
+  .wk-set__end { width: 100%; justify-content: flex-end; }
+  .wk-add-set { width: 100%; height: 42px; justify-content: center; }
+  .wk-add-ex { width: 100%; height: 44px; justify-content: center; }
+  .wk-fin__save { width: 100%; justify-content: center; }
+  .wk-hist__h { flex-direction: column; }
+  .wk-hist__acts { width: 100%; justify-content: flex-end; }
+  .wk-flt__sel { width: 100%; margin-left: 0; }
+  .wk-tpl-row { grid-template-columns: minmax(0, 1fr) 110px 56px 32px; }
+  .wk-kinds { grid-template-columns: minmax(0, 1fr); }
+}
