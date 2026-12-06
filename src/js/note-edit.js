@@ -107,7 +107,9 @@ export async function startEdit(host, note, opts) {
   const what = card ? 'карточку' : 'пост';
   submit.append(document.createTextNode(note ? `Сохранить ${what} ` : `Добавить ${what} `), el('kbd', '', 'Ctrl+Enter'));
   foot.append(info, ...(note ? [versions] : []), cancel, submit);
-  root.append(...(sectionRow ? [sectionRow] : []), ...(typeRow ? [typeRow] : []), title, surface, foot);
+  const scroll = el('div', 'editor__scroll');
+  scroll.append(...(sectionRow ? [sectionRow] : []), ...(typeRow ? [typeRow] : []), title, surface);
+  root.append(scroll, foot);
   host.replaceChildren(root);
 
   // Одна дата у значка часов: изменения, если пост правили, иначе создания; обе — в подсказке.

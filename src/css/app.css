@@ -1017,8 +1017,16 @@ select.input { appearance: auto; padding-right: 8px; }
 }
 .prompt__input::placeholder { color: var(--ink-3); font-weight: 400; }
 .prompt__input:focus { background: var(--press); }
-.dialog--editor { width: min(1040px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; overflow-x: hidden; overflow-y: auto; }
-.dialog__editor .editor { box-shadow: none; }
+.dialog--editor { width: min(1040px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; }
+.dialog__editor { display: flex; flex-direction: column; max-height: inherit; }
+.dialog__editor .editor { display: flex; flex-direction: column; min-height: 0; max-height: inherit; box-shadow: none; }
+.dialog__editor .editor__scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; --scroll-gap: 14px; overscroll-behavior: contain; }
+.dialog__editor .editor__scroll::-webkit-scrollbar { width: 12px; }
+.dialog__editor .editor__scroll::-webkit-scrollbar-track { margin: var(--scroll-gap) 0; background: transparent; }
+.dialog__editor .editor__scroll::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
+.dialog__editor .editor__scroll::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
+@supports (-moz-appearance: none) { .dialog__editor .editor__scroll { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; } }
+.dialog__editor .editor__foot { flex: none; padding-top: 12px; border-top: 1px solid var(--line); background: var(--sheet); }
 .nav-group__name a { color: inherit; }
 .nav-group__name a:hover { text-decoration: underline; }
 .table-tools[hidden], .toolbar [hidden] { display: none; }

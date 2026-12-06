@@ -77,9 +77,20 @@ export function buildCard(card, fields, { expanded, fav, pin }) {
   const head = el('div', 'wl-card__h');
   const h = el('h3', 'wl-card__t');
   const lf = fields.find((f) => f.type === 'link' && /^https?:/.test(safeUrl(card.values?.[f.id]) ?? ''));
-  const titleEl = lf ? linkEl(title, card.values[lf.id], 'wl-card__n wl-card__a') : el('span', 'wl-card__n', title);
-  if (lf && titleEl.tagName === 'A') titleEl.append(icon('link', 'icon--sm'));
-  h.append(titleEl);
+  const titleBtn = el('button', 'wl-card__n wl-card__read', title);
+  titleBtn.type = 'button';
+  titleBtn.dataset.act = 'read';
+  titleBtn.setAttribute('aria-label', `Открыть карточку «${title}»`);
+  h.append(titleBtn);
+  if (lf) {
+    const ext = linkEl('', card.values[lf.id], 'wl-card__ext');
+    if (ext.tagName === 'A') {
+      ext.setAttribute('aria-label', `Открыть ссылку: «${title}»`);
+      ext.title = card.values[lf.id];
+      ext.append(icon('link', 'icon--sm'));
+      h.append(ext);
+    }
+  }
   head.append(h);
 
   const list = el('dl', 'wl-fv');
@@ -143,4 +154,23 @@ export function fit(art) {
   const tall = long.scrollHeight > LONG_MAX + 4;
   if (tall) long.dataset.collapsed = '';
   more.hidden = !(tall || long.querySelector('.prompt'));
+}
+
+// Содержимое всплывающего окна чтения карточки: показываются все заполненные поля (включая длинный текст, ссылки и скрытые со свёрнутой карточки).
+export function buildReadBody(card, fields) {
+  const list = el('dl', 'wl-fv wl-read__fv');
+  for (const f of fields) {
+    const v = valueEl(f, card);
+    if (!v) continue;
+    const row = el('div', 'wl-fv__r wl-read__r');
+    row.dataset.t = f.type;
+    if (INLINE.includes(f.type)) row.dataset.inline = '';
+    row.append(el('dt', 'wl-fv__l', f.name));
+    const dd = el('dd');
+    dd.append(v);
+    row.append(dd);
+    list.append(row);
+  }
+  if (!list.childElementCount) return el('p', 'wl-note', 'Поля карточки не заполнены.');
+  return list;
 }

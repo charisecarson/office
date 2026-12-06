@@ -3,7 +3,7 @@ import { api, config } from '../api.js';
 import { el, icon, plural } from '../text.js';
 import { toast, flash } from '../toast.js';
 import { openMenu } from '../action-menu.js';
-import { buildCard, fit } from './wall-view.js';
+import { buildCard, buildReadBody, fit } from './wall-view.js';
 import { buildRow, buildTable, formRow, groupBody, updateHead } from './wall-table.js';
 import { editForm } from './wall-edit.js';
 import { openSettings as openSettingsDialog } from './wall-settings.js';
@@ -280,7 +280,7 @@ export function init(tool) {
   foldAll.type = 'button';
   const foldLabel = document.createTextNode('Развернуть все');
   foldAll.append(icon('chev-down', 'icon--sm'), foldLabel);
-  bar.append(sideBtn, viewBox, fldWrap, colsBox, search, sortGroup, foldAll);
+  bar.append(sideBtn, viewBox, fldWrap, colsBox, sortGroup, foldAll);
 
   // ——— колонки ———
   const showCols = () => {
@@ -352,8 +352,8 @@ export function init(tool) {
     });
     fav.row.classList.add('wl-ck--fav');
     refs.fav = fav;
-    const parts = [el('div', 'ps-fg')];
-    parts[0].append(fav.row);
+    const parts = [search, el('div', 'ps-fg')];
+    parts[1].append(fav.row);
     for (const f of filterFields(st.fields)) {
       const g = el('div', 'ps-fg wl-fg');
       const { h, hid } = groupHead(f);
@@ -442,6 +442,8 @@ export function init(tool) {
     reset.type = 'button';
     reset.addEventListener('click', () => {
       resetFilters();
+      query = '';
+      searchInput.value = '';
       remember();
       paint();
       refs.fav.box.focus();
@@ -483,7 +485,7 @@ export function init(tool) {
     }
     for (const { f, inputs } of r.checks) for (const i of inputs) i.checked = i.value === (prefs.chk[f.id] ?? '');
     for (const { id, hid } of r.hids) hid.hidden = !prefs.hidden.includes(id);
-    r.reset.hidden = !anySelected(prefs);
+    r.reset.hidden = !anySelected(prefs) && !query;
   };
 
   // ——— панель над карточками ———
@@ -494,7 +496,7 @@ export function init(tool) {
     return `${name} ${s.dir === 1 ? '↑' : '↓'}`;
   };
   const activeFilterCount = () => {
-    let n = prefs.fav ? 1 : 0;
+    let n = (prefs.fav ? 1 : 0) + (query ? 1 : 0);
     for (const arr of Object.values(prefs.f ?? {})) n += arr?.length ?? 0;
     for (const r of Object.values(prefs.num ?? {})) {
       if (r && (r.min !== undefined || r.max !== undefined)) n += 1;
@@ -805,6 +807,49 @@ export function init(tool) {
     return first;
   };
 
+  const openRead = (id) => {
+    const card = st.cards.find((c) => c.id === id);
+    if (!card) return;
+    const dialog = el('dialog', 'dialog wl-read');
+    dialog.setAttribute('aria-label', card.title);
+    const wrap = el('div', 'wl-read__wrap');
+    const headRow = el('div', 'wl-read__head');
+    headRow.append(el('h2', 'wl-read__title', card.title));
+    const closeIcon = el('button', 'wl-ib wl-read__x');
+    closeIcon.type = 'button';
+    closeIcon.setAttribute('aria-label', 'Закрыть');
+    closeIcon.title = 'Закрыть';
+    closeIcon.append(icon('x', 'icon--sm'));
+    closeIcon.addEventListener('click', () => dialog.close());
+    headRow.append(closeIcon);
+
+    const body = el('div', 'wl-read__body');
+    body.append(buildReadBody(card, st.fields));
+
+    const foot = el('div', 'wl-read__foot');
+    let toEdit = false;
+    const editBtn = el('button', 'btn btn--soft', 'Править');
+    editBtn.type = 'button';
+    editBtn.addEventListener('click', () => {
+      toEdit = true;
+      dialog.close();
+      startEdit(id);
+    });
+    const closeBtn = el('button', 'btn btn--ghost', 'Закрыть');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => dialog.close());
+    foot.append(editBtn, closeBtn);
+
+    wrap.append(headRow, body, foot);
+    dialog.append(wrap);
+    document.body.append(dialog);
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (!toEdit) grid.querySelector(`[data-id="${id}"] [data-act="read"]`)?.focus();
+    });
+    dialog.showModal();
+  };
+
   const startEdit = (id) => {
     if (editing !== null) {
       toast('Сначала сохрани или отмени открытую карточку.', 'error');
@@ -853,6 +898,7 @@ export function init(tool) {
     if (b.dataset.act === 'fav') toggleFav(id);
     else if (b.dataset.act === 'pin') togglePin(id);
     else if (b.dataset.act === 'edit') startEdit(id);
+    else if (b.dataset.act === 'read') openRead(id);
     else if (b.dataset.act === 'open') {
       expanded.add(id);
       replaceCard(id)?.querySelector('.wl-fold')?.focus();
