@@ -230,6 +230,7 @@ function weekLabel() {
 let scale = V.hourScale(Array(24).fill(false));
 let labels = V.hourLabels(scale);
 const linked = new Map();
+const tlScroll = new Map();
 let hoverSpan = null;
 let focusSpan = null;
 const links = sv('svg', { class: 'week__links', 'aria-hidden': 'true' });
@@ -346,6 +347,9 @@ function applyLinked() {
 
 function renderWeek() {
   const wk = $('#cal-week');
+  const prevScroll = $('.tl-scroll', wk);
+  const prevDay = prevScroll?.closest('.day')?.dataset.day;
+  if (prevScroll && prevDay) tlScroll.set(prevDay, prevScroll.scrollLeft);
   const dates = shownDates();
   const horiz = isHoriz();
   wk.dataset.mode = S.view;
@@ -432,18 +436,29 @@ function renderWeek() {
         if (isMulti(p.b)) trackMulti(p.b, card);
         return card;
       }));
+    const scrollEl = horiz ? h('div', { class: 'tl-scroll' }, tlEl) : null;
+    if (scrollEl) {
+      scrollEl.addEventListener('scroll', () => {
+        tlScroll.set(date, scrollEl.scrollLeft);
+      }, { passive: true });
+    }
     sec.append(h('div', { class: 'dl' },
       h('div', { class: 'flexible' },
         dues.map((t) => dueEl(t, date)),
         loose.length ? h('h3', {}, 'Без времени') : null,
         loose.map((b) => taskEl(b)),
         h('button', { class: 'add', type: 'button', 'data-add-open': `d:${date}`, 'data-date': date, 'aria-haspopup': 'dialog', 'aria-label': `Добавить дело на ${dayLabel(date)}` }, ic('plus', 'icon--sm'), 'Добавить дело')),
-      horiz ? h('div', { class: 'tl-scroll' }, tlEl) : tlEl));
+      scrollEl ?? tlEl));
     wk.append(sec);
   });
   wk.append(nowLine);
   wk.style.setProperty('--grid-height', `${scale[24]}px`);
   syncFlex();
+  if (horiz) {
+    const scrollBox = $('.tl-scroll', wk);
+    const saved = tlScroll.get(S.day);
+    if (scrollBox && saved) scrollBox.scrollLeft = saved;
+  }
   flexObserver.observe(wk);
   linkObserver.observe(wk);
   drawLinks();

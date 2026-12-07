@@ -1,5 +1,5 @@
 // Окно дела в календаре (шаг «Календарь, часть 1», макет docs/variants/calendar, раздел 1): открывается по клику на дело.
-// Сверху вниз: проект и название, описание, статус (у дела — группа) и метка, время, действия, «Убрать» и «Сделано».
+// Сверху вниз: проект и название, описание, статус (у дела — группа) и метка, время, действия (включая «Убрать из календаря»), «Дело сделано» и «Закрыть».
 // Правки сохраняются сразу тем же маршрутом, что и раньше; блок «Когда» — те же правила, что в окне «Когда» (when.js).
 import { api } from './api.js';
 import { toast } from './toast.js';
@@ -218,23 +218,27 @@ export function createPeek(host) {
     mv.setAttribute('aria-haspopup', 'menu');
     mv.setAttribute('aria-expanded', 'false');
     list.append(mv);
+    const remove = row('button', 'Убрать из календаря', 'trash');
+    remove.classList.add('pk__row--danger');
+    remove.dataset.pk = 'remove';
+    list.append(remove);
     return list;
   }
 
   function bar(b) {
     const box = el('div', 'pk__bar');
-    const remove = el('button', 'pk__danger');
-    remove.type = 'button';
-    remove.dataset.pk = 'remove';
-    remove.append(icon('trash', 'icon--sm'), 'Убрать из календаря');
-    box.append(remove);
     if (kindOf(b) !== 'project') {
       const done = el('button', `pk__done${b.done ? ' pk__done--off' : ''}`);
       done.type = 'button';
       done.dataset.pk = 'done';
-      done.append(icon('check', 'icon--sm'), b.done ? 'Снять отметку' : 'Сделано');
+      done.append(icon('check', 'icon--sm'), b.done ? 'Снять отметку' : 'Дело сделано');
       box.append(done);
     }
+    const close = el('button', 'pk__close');
+    close.type = 'button';
+    close.dataset.pk = 'close';
+    close.textContent = 'Закрыть';
+    box.append(close);
     return box;
   }
 
