@@ -546,30 +546,22 @@ check('у «Пути к цели» предел файла прежний: 1 000
 await s.api(`/projects/${heavy.id}/tools/${KEY}`, { method: 'PATCH', body: { enabled: false } });
 await s.api(`/projects/${heavy2.id}/tools/${KEY}`, { method: 'PATCH', body: { enabled: false } });
 
-console.log('Предел 10 страниц на сайт');
+console.log('Включение больше 10 страниц на сайт');
 const spare = [];
 for (let i = 0; i < 5; i += 1) spare.push(await mk(`Ещё ${word} ${i}`));
 extra.push(...spare);
 const enabledNow = Number(sql("select count(*) from wp_office_tool_pages where enabled = 1 and page_key in ('wall', 'wall-2')"));
 check('сейчас включено 2 страницы', enabledNow === 2, enabledNow);
 let n = enabledNow;
-let lastErr = null;
 for (const p of spare) {
   for (const key of ['wall', 'wall-2']) {
     r = await s.api(`/projects/${p.id}/tools/${key}`, { method: 'PATCH', body: { enabled: true } });
     if (r.status === 200) n += 1;
-    else lastErr = r;
   }
 }
-check('включено ровно 10, остальные отклонены с понятным сообщением', n === 10 && lastErr?.status === 400 && lastErr.data.code === 'office_wall_site_limit' && /не больше 10/.test(lastErr.data.message), { n, lastErr: lastErr?.data });
+check('включено больше 10 страниц (все 12 без лимита)', n === 12, { n });
 r = await s.api(D, { method: 'PATCH', body: { enabled: true } });
 check('повторное включение уже включённой страницы не считается лишней', r.status === 200, r.data);
-r = await s.api(D, { method: 'PATCH', body: { enabled: false } });
-check('выключение освобождает место', r.status === 200);
-r = await s.api(`/projects/${spare[4].id}/tools/wall-2`, { method: 'PATCH', body: { enabled: true } });
-check('после выключения другая включается', r.status === 200, r.data);
-r = await s.api(D, { method: 'PATCH', body: { enabled: true } });
-check('а эта теперь не помещается (снова 10)', r.status === 400 && r.data.code === 'office_wall_site_limit', r.data);
 sql("update wp_office_tool_pages set enabled = 0 where page_key in ('wall', 'wall-2') and project_id <> " + proj.id);
 r = await s.api(D, { method: 'PATCH', body: { enabled: true } });
 check('после очистки включается снова, данные на месте', r.status === 200 && (await state()).cards.length === total, r.data);

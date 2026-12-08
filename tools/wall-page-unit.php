@@ -250,7 +250,7 @@ ok( 'describe: закреплённая карточка', false !== strpos( $pa
 
 // Предпросмотр импорта и пределы.
 ok( 'describe: поле и карточка', 'Поле' === $page->describe( 'field.abcd', $field() )[0] && 'Карточка' === $page->describe( 'card.abcd', $card( array( 'f' => 1 ) ) )[0] && false !== strpos( $page->describe( 'card.abcd', $card( array( 'f' => 1 ) ) )[1], 'избранная' ) );
-ok( 'пределы', 16 === Wall_Page::FIELDS_MAX && 5 === Wall_Page::FILTERS_MAX && 12 === Wall_Page::OPTIONS_MAX && 500 === Wall_Page::CARDS_MAX && 10 === Wall_Page::SITE_MAX );
+ok( 'пределы', 16 === Wall_Page::FIELDS_MAX && 5 === Wall_Page::FILTERS_MAX && 12 === Wall_Page::OPTIONS_MAX && 500 === Wall_Page::CARDS_MAX );
 
 // Markdown: длинный текст туда и обратно (только поддерживаемая разметка, поэтому HTML возвращается тем же).
 $html = '<p>Привет <strong>жирный</strong> <em>курс</em> <s>зач</s> <mark>м</mark> <code>к*</code> <a href="https://x.ru/a?b=1&amp;c=2">сс<strong>ыл</strong>ка</a><br>вторая \* [скобки] \\</p>'

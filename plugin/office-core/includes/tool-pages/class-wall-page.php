@@ -29,8 +29,8 @@ defined( 'ABSPATH' ) || exit;
  *   и значения полей по роду: x {поле: строка} (короткий текст, ссылка, дата, id значения «Выбора»), h {поле: HTML} (длинный текст,
  *   очищается как «Общий список»), n {поле: число-строка}, b {поле: 1} (галочка), g {поле: [id значений]} (теги)}.
  * Род значения задаёт тип поля (kind_of): HTML бывает только в h и всегда очищается, поэтому сырого HTML в других местах нет.
- * Идентификаторы создаёт сервер (a–z, 0–9, 4–16 знаков). Пределы: 16 полей, 5 фильтров, 12 значений списка, 500 карточек, 10 страниц
- * на сайт. Согласованность (значение есть только у существующего поля своего рода, значение списка — из списка поля) проверяет
+ * Идентификаторы создаёт сервер (a–z, 0–9, 4–16 знаков). Пределы: 16 полей, 5 фильтров, 12 значений списка, 500 карточек.
+ * Согласованность (значение есть только у существующего поля своего рода, значение списка — из списка поля) проверяет
  * check_write_for по итоговому состоянию на каждой записи, в том числе через общую запись значений и импорт.
  */
 class Wall_Page extends Tool_Page {
@@ -43,7 +43,6 @@ class Wall_Page extends Tool_Page {
 	public const FILTERS_MAX  = 5;
 	public const OPTIONS_MAX  = 12;
 	public const CARDS_MAX    = 500;
-	public const SITE_MAX     = 10;
 	public const TITLE_MAX    = 120;
 	public const TAB_MAX      = 30;
 	public const NAME_MAX     = 40;
@@ -141,19 +140,6 @@ class Wall_Page extends Tool_Page {
 	 */
 	public function icon(): string {
 		return 'reference';
-	}
-
-	/**
-	 * Включение: на сайте не больше SITE_MAX включённых страниц «Стена» (обеих ключей, во всех проектах); эту же страницу в этом проекте
-	 * повторное включение не считает.
-	 *
-	 * @param int $project_id Проект.
-	 */
-	public function may_enable( int $project_id ): ?\WP_Error {
-		global $wpdb;
-		$table = Schema::table( 'tool_pages' );
-		$n     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE enabled = 1 AND (page_key = 'wall' OR page_key LIKE 'wall-%%') AND NOT (project_id = %d AND page_key = %s)", $project_id, $this->key() ) );
-		return $n >= self::SITE_MAX ? Db::bad( 'office_wall_site_limit', sprintf( 'Страниц «Стена» на сайте не больше %d. Выключи ненужную в другом проекте.', self::SITE_MAX ) ) : null;
 	}
 
 	/**
