@@ -757,4 +757,155 @@ class Wall_Page extends Tool_Page {
 		}
 		return array( 'Карточка', trim( (string) ( $data['t'] ?? '' ) . ( ! empty( $data['f'] ) ? ' (избранная)' : '' ) . ( ! empty( $data['p'] ) ? ' (закреплена)' : '' ) ) );
 	}
+
+	/**
+	 * Предпросмотр отличий при импорте: показывает, какие именно поля/свойства отличаются.
+	 *
+	 * @param string               $key     Ключ.
+	 * @param string               $old     Текущее значение.
+	 * @param string               $new     Новое значение.
+	 * @param array<string,string> $context Контекст значений (для названий полей и значений списков).
+	 * @return array{0:string,1:string,2:string}
+	 */
+	public function describe_diff( string $key, string $old, string $new, array $context = array() ): array {
+		$split = self::split_key( $key );
+		if ( null === $split ) {
+			return parent::describe_diff( $key, $old, $new, $context );
+		}
+		$fields = self::fields_of( $context );
+		if ( 'cfg' === $split[0] ) {
+			$label = $this->describe( $key, $new )[0];
+			if ( 'group' === $split[1] ) {
+				return array(
+					$label,
+					(string) ( $fields[ $old ]['n'] ?? $old ),
+					(string) ( $fields[ $new ]['n'] ?? $new ),
+				);
+			}
+			return array( $label, $old, $new );
+		}
+		$od = self::object( $old ) ?? array();
+		$nd = self::object( $new ) ?? array();
+		if ( 'field' === $split[0] ) {
+			$title = (string) ( $nd['n'] ?? $od['n'] ?? $split[1] );
+			$op    = array();
+			$np    = array();
+			$add   = static function ( string $lbl, string $ov, string $nv ) use ( &$op, &$np ): void {
+				if ( $ov !== $nv ) {
+					$op[] = $lbl . ': ' . $ov;
+					$np[] = $lbl . ': ' . $nv;
+				}
+			};
+			$add( 'название', (string) ( $od['n'] ?? '' ), (string) ( $nd['n'] ?? '' ) );
+			$add( 'вид', mb_strtolower( Wall_Markdown::KINDS[ $od['y'] ?? '' ] ?? (string) ( $od['y'] ?? '' ) ), mb_strtolower( Wall_Markdown::KINDS[ $nd['y'] ?? '' ] ?? (string) ( $nd['y'] ?? '' ) ) );
+			$add( 'порядок', (string) (int) ( $od['o'] ?? 0 ), (string) (int) ( $nd['o'] ?? 0 ) );
+			$add( 'фильтр', ! empty( $od['f'] ) ? 'да' : 'нет', ! empty( $nd['f'] ) ? 'да' : 'нет' );
+			$add( 'на карточке', ! empty( $od['k'] ) ? 'да' : 'нет', ! empty( $nd['k'] ) ? 'да' : 'нет' );
+			$fmt_opts = static fn( array $d ): string => implode(
+				', ',
+				array_map(
+					static fn( $o ) => (string) ( $o['n'] ?? '' ) . ' (' . ( self::COLOR_NAMES[ $o['c'] ?? '' ] ?? (string) ( $o['c'] ?? '' ) ) . ')',
+					(array) ( $d['v'] ?? array() )
+				)
+			) ?: '—';
+			if ( ( $od['v'] ?? array() ) !== ( $nd['v'] ?? array() ) ) {
+				$add( 'значения', $fmt_opts( $od ), $fmt_opts( $nd ) );
+			}
+			return array(
+				'Поле «' . $title . '»',
+				$op ? implode( '; ', $op ) : $this->describe( $key, $old )[1],
+				$np ? implode( '; ', $np ) : $this->describe( $key, $new )[1],
+			);
+		}
+		$title = (string) ( $nd['t'] ?? $od['t'] ?? $split[1] );
+		$op    = array();
+		$np    = array();
+		$add   = static function ( string $lbl, string $ov, string $nv ) use ( &$op, &$np ): void {
+			if ( $ov !== $nv ) {
+				$op[] = $lbl . ': ' . $ov;
+				$np[] = $lbl . ': ' . $nv;
+			}
+		};
+		$add( 'название', (string) ( $od['t'] ?? '' ), (string) ( $nd['t'] ?? '' ) );
+		$add( 'избранная', ! empty( $od['f'] ) ? 'да' : 'нет', ! empty( $nd['f'] ) ? 'да' : 'нет' );
+		$add( 'закреплена', ! empty( $od['p'] ) ? 'да' : 'нет', ! empty( $nd['p'] ) ? 'да' : 'нет' );
+		$add( 'порядок', (string) (int) ( $od['o'] ?? 0 ), (string) (int) ( $nd['o'] ?? 0 ) );
+
+		$all_fids = array();
+		foreach ( array( 'x', 'h', 'r', 'n', 'b', 'g' ) as $k ) {
+			foreach ( array_keys( (array) ( $od[ $k ] ?? array() ) ) as $fid ) {
+				$all_fids[ (string) $fid ] = true;
+			}
+			foreach ( array_keys( (array) ( $nd[ $k ] ?? array() ) ) as $fid ) {
+				$all_fids[ (string) $fid ] = true;
+			}
+		}
+		$ordered_fids = array_keys( $fields );
+		foreach ( array_keys( $all_fids ) as $fid ) {
+			if ( ! in_array( $fid, $ordered_fids, true ) ) {
+				$ordered_fids[] = $fid;
+			}
+		}
+		$val_of = static function ( array $card, string $fid, ?array $field ): string {
+			$raw = null;
+			foreach ( array( 'x', 'h', 'r', 'n', 'b', 'g' ) as $k ) {
+				if ( isset( $card[ $k ][ $fid ] ) ) {
+					$raw = $card[ $k ][ $fid ];
+					break;
+				}
+			}
+			if ( null === $raw ) {
+				return '—';
+			}
+			$type = (string) ( $field['y'] ?? '' );
+			if ( 'b' === $type || 1 === $raw ) {
+				if ( isset( $card['b'][ $fid ] ) ) {
+					return 'да';
+				}
+			}
+			if ( 'select' === $type && is_string( $raw ) ) {
+				foreach ( (array) ( $field['v'] ?? array() ) as $o ) {
+					if ( ( $o['i'] ?? '' ) === $raw ) {
+						return (string) $o['n'];
+					}
+				}
+				return $raw;
+			}
+			if ( ( 'tags' === $type || is_array( $raw ) ) && is_array( $raw ) ) {
+				$names = array();
+				foreach ( (array) ( $field['v'] ?? array() ) as $o ) {
+					$names[ (string) ( $o['i'] ?? '' ) ] = (string) ( $o['n'] ?? '' );
+				}
+				return implode( ', ', array_map( static fn( $id ) => $names[ (string) $id ] ?? (string) $id, $raw ) ) ?: '—';
+			}
+			if ( 'long' === $type || isset( $card['h'][ $fid ] ) ) {
+				$plain = Text::line( html_entity_decode( wp_strip_all_tags( (string) $raw ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				return mb_strlen( $plain ) > 80 ? mb_substr( $plain, 0, 79 ) . '…' : ( '' === $plain ? '—' : $plain );
+			}
+			$s = Text::line( (string) $raw );
+			return mb_strlen( $s ) > 80 ? mb_substr( $s, 0, 79 ) . '…' : $s;
+		};
+		foreach ( $ordered_fids as $fid ) {
+			if ( ! isset( $all_fids[ $fid ] ) ) {
+				continue;
+			}
+			$f   = $fields[ $fid ] ?? null;
+			$lbl = (string) ( $f['n'] ?? $fid );
+			$ov  = $val_of( $od, $fid, $f );
+			$nv  = $val_of( $nd, $fid, $f );
+			if ( $ov !== $nv ) {
+				$op[] = $lbl . ': ' . $ov;
+				$np[] = $lbl . ': ' . $nv;
+			}
+		}
+		if ( ! $op ) {
+			$add( 'создана', (string) ( $od['c'] ?? '' ), (string) ( $nd['c'] ?? '' ) );
+			$add( 'изменена', (string) ( $od['m'] ?? '' ), (string) ( $nd['m'] ?? '' ) );
+		}
+		return array(
+			'Карточка «' . $title . '»',
+			$op ? implode( '; ', $op ) : $this->describe( $key, $old )[1],
+			$np ? implode( '; ', $np ) : $this->describe( $key, $new )[1],
+		);
+	}
 }

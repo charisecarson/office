@@ -127,6 +127,7 @@ ok(
 		'text'     => Wall_Page::TEXT_MAX,
 		'title'    => Wall_Page::TITLE_MAX,
 		'longText' => \Office\Core\Wall_Markdown::MAX_BLOCK,
+		'prompt'   => Wall_Page::PROMPT_MAX,
 	) === $lim['wall'],
 	$lim['wall']
 );

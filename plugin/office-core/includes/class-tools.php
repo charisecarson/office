@@ -599,9 +599,9 @@ final class Tools {
 				'same'     => $plan['same'],
 				'keep'     => $plan['keep'],
 				'fill'     => count( $plan['fill'] ),
-				'fills'    => self::rows_of( $inst['page'], $plan['fill'], $current ),
-				'add_list' => self::rows_of( $inst['page'], $plan['add'], array() ),
-				'chg_list' => self::rows_of( $inst['page'], $plan['change'], $current ),
+				'fills'    => self::rows_of( $inst['page'], $plan['fill'], $current, $incoming + $current ),
+				'add_list' => self::rows_of( $inst['page'], $plan['add'], array(), $incoming + $current ),
+				'chg_list' => self::rows_of( $inst['page'], $plan['change'], $current, $incoming + $current ),
 				'errors'   => array_slice( $errors, 0, self::PREVIEW_ROWS ),
 				'warnings' => array_slice( $warnings, 0, self::PREVIEW_ROWS ),
 				'blocked'  => (bool) $errors,
@@ -1124,16 +1124,23 @@ final class Tools {
 	 * @param array<string,string> $old  Текущие значения.
 	 * @return list<array{key:string,value:string,old?:string}>
 	 */
-	private static function rows_of( Tool_Page $page, array $list, array $old ): array {
+	private static function rows_of( Tool_Page $page, array $list, array $old, array $context = array() ): array {
 		$out = array();
 		foreach ( array_slice( $list, 0, self::PREVIEW_ROWS, true ) as $key => $value ) {
-			$shown = $page->describe( (string) $key, $value );
-			$row   = array(
-				'key'   => $shown[0],
-				'value' => mb_substr( $shown[1], 0, 300 ),
-			);
+			$key = (string) $key;
 			if ( isset( $old[ $key ] ) ) {
-				$row['old'] = mb_substr( $page->describe( (string) $key, $old[ $key ] )[1], 0, 300 );
+				$diff = $page->describe_diff( $key, $old[ $key ], $value, $context );
+				$row  = array(
+					'key'   => $diff[0],
+					'old'   => mb_substr( $diff[1], 0, 300 ),
+					'value' => mb_substr( $diff[2], 0, 300 ),
+				);
+			} else {
+				$shown = $page->describe( $key, $value );
+				$row   = array(
+					'key'   => $shown[0],
+					'value' => mb_substr( $shown[1], 0, 300 ),
+				);
 			}
 			$out[] = $row;
 		}

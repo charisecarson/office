@@ -217,6 +217,23 @@ abstract class Tool_Page {
 	}
 
 	/**
+	 * Как показать отличие при импорте: [подпись, сейчас, в тексте].
+	 *
+	 * @param string               $key     Ключ поля.
+	 * @param string               $old     Текущее значение.
+	 * @param string               $new     Новое значение.
+	 * @param array<string,string> $context Контекст значений страницы (названия полей и т. п.).
+	 * @return array{0:string,1:string,2:string}
+	 */
+	public function describe_diff( string $key, string $old, string $new, array $context = array() ): array {
+		return array(
+			$this->describe( $key, $new )[0],
+			$this->describe( $key, $old )[1],
+			$this->describe( $key, $new )[1],
+		);
+	}
+
+	/**
 	 * Копия значений, которые «Заменить» затирает при импорте ($old — только они). По умолчанию — обычная выгрузка.
 	 *
 	 * @param array<string,string> $old     Старые значения заменяемых полей.

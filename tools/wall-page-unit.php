@@ -250,6 +250,16 @@ ok( 'describe: закреплённая карточка', false !== strpos( $pa
 
 // Предпросмотр импорта и пределы.
 ok( 'describe: поле и карточка', 'Поле' === $page->describe( 'field.abcd', $field() )[0] && 'Карточка' === $page->describe( 'card.abcd', $card( array( 'f' => 1 ) ) )[0] && false !== strpos( $page->describe( 'card.abcd', $card( array( 'f' => 1 ) ) )[1], 'избранная' ) );
+$diff_ctx = array(
+	'field.st01' => $field( array( 'n' => 'Статус', 'y' => 'select', 'v' => array( $opt( 'op01', 'Новое', 'accent' ), $opt( 'op02', 'Готово', 'green' ) ) ) ),
+);
+$diff = $page->describe_diff(
+	'card.c001',
+	$card( array( 't' => 'Задача', 'x' => array( 'st01' => 'op01' ) ) ),
+	$card( array( 't' => 'Задача', 'x' => array( 'st01' => 'op02' ) ) ),
+	$diff_ctx
+);
+ok( 'describe_diff: показывает конкретное отличие поля', 'Карточка «Задача»' === $diff[0] && 'Статус: Новое' === $diff[1] && 'Статус: Готово' === $diff[2], $diff );
 ok( 'пределы', 500 === Wall_Page::CARDS_MAX );
 
 // Markdown: длинный текст туда и обратно (только поддерживаемая разметка, поэтому HTML возвращается тем же).
