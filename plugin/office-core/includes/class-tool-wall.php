@@ -28,7 +28,6 @@ final class Tool_Wall {
 	 */
 	public static function limits(): array {
 		return array(
-			'filters' => P::FILTERS_MAX,
 			'cards'   => P::CARDS_MAX,
 			'title'   => P::TITLE_MAX,
 			'tab'     => P::TAB_MAX,

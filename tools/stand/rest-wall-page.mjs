@@ -55,7 +55,7 @@ check('чужая страница от этого не изменилась', O
 console.log('Состояние пустой страницы');
 let st = await state();
 check('настройки по умолчанию, полей и карточек нет', st.settings.title === 'Стена' && st.settings.tab === '' && st.settings.icon === 'reference' && st.settings.group === null && st.fields.length === 0 && st.cards.length === 0, st.settings);
-check('пределы и справочники приходят', st.limits.filters === 5 && st.limits.cards === 500 && st.types.length === 8 && st.colors.includes('pj-1') && st.colors.length === 14 && st.colors.includes('rose') && st.colors.includes('sky') && st.colors.includes('olive'), st.limits);
+check('пределы и справочники приходят', st.limits.cards === 500 && st.types.length === 8 && st.colors.includes('pj-1') && st.colors.length === 14 && st.colors.includes('rose') && st.colors.includes('sky') && st.colors.includes('olive'), st.limits);
 check('у второй страницы свои данные и название', (await state(proj.id, 'wall-2')).settings.title === 'Стена 2');
 
 console.log('Настройки');
@@ -162,24 +162,12 @@ check('удаление несуществующего поля — 404', r.stat
 r = await call('/fields/AB', 'PATCH', { name: 'x' });
 check('кривой id поля — 404 (маршрута нет)', r.status === 404, r.data);
 
-console.log('Предел фильтров на второй странице');
+console.log('Фильтры на второй странице (без лимита)');
 const W2 = 'wall-2';
-const filterIds = [];
-for (let i = 0; i < 5; i += 1) {
+for (let i = 0; i < 6; i += 1) {
   r = await s.api(`/projects/${proj.id}/tools/${W2}/wall/fields`, { method: 'POST', body: { name: `Вид ${i + 1}`, type: i % 2 ? 'tags' : 'select', filter: true, options: opts('А', 'Б') } });
-  filterIds.push(r.data?.field?.id);
-  check(`фильтр ${i + 1} из 5: 200`, r.status === 200 && r.data.field.filter === true, r.data);
+  check(`фильтр ${i + 1}: 200`, r.status === 200 && r.data.field.filter === true, r.data);
 }
-r = await s.api(`/projects/${proj.id}/tools/${W2}/wall/fields`, { method: 'POST', body: { name: 'Шестой', type: 'select', filter: true, options: opts('А') } });
-check('шестой фильтр — 400', r.status === 400 && r.data.code === 'office_tool_full' && /Фильтров не больше 5/.test(r.data.message), r.data);
-r = await s.api(`/projects/${proj.id}/tools/${W2}/wall/fields`, { method: 'POST', body: { name: 'Шестой', type: 'select', options: opts('А') } });
-const sixth = r.data?.field?.id;
-check('шестое поле без фильтра — 200', r.status === 200 && r.data.field.filter === false, r.data);
-r = await s.api(`/projects/${proj.id}/tools/${W2}/wall/fields/${sixth}`, { method: 'PATCH', body: { filter: true } });
-check('включить шестой фильтр правкой — 400', r.status === 400, r.data);
-r = await s.api(`/projects/${proj.id}/tools/${W2}/wall/fields/${filterIds[0]}`, { method: 'PATCH', body: { filter: false } });
-r = await s.api(`/projects/${proj.id}/tools/${W2}/wall/fields/${sixth}`, { method: 'PATCH', body: { filter: true } });
-check('снять один фильтр — шестой включается', r.status === 200 && r.data.field.filter === true, r.data);
 check('у первой страницы данные свои (7 полей)', (await state()).fields.length === 7 && (await state(proj.id, W2)).fields.length === 6);
 
 console.log('Порядок полей');

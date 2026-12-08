@@ -122,7 +122,6 @@ $lim = json_decode( (string) getenv( 'GUIDE_LIMITS' ), true );
 ok(
 	'пределы «Стены» в промпте совпадают с Wall_Page',
 	array(
-		'filters'  => Wall_Page::FILTERS_MAX,
 		'cards'    => Wall_Page::CARDS_MAX,
 		'name'     => Wall_Page::NAME_MAX,
 		'text'     => Wall_Page::TEXT_MAX,

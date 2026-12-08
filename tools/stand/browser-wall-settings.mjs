@@ -268,7 +268,7 @@ await page.keyboard.press('Escape');
 await settle(page);
 await ctx.close();
 
-console.log('Пределы: 5 фильтров (поля и значения без лимита)');
+console.log('Без лимитов на поля, фильтры и значения');
 await ctx.close();
 await s.api(`/projects/${P.id}/tools/wall-2`, { method: 'PATCH', body: { enabled: true } });
 const W2 = `/projects/${P.id}/tools/wall-2/wall`;
@@ -278,18 +278,12 @@ for (const [n, t] of [['Ссылка', 'link'], ['Дата', 'date'], ...Array.f
 ({ ctx, page } = await open(1440, 'light', 900, 'wall-2'));
 await page.click('[data-wl-settings]');
 check('18 полей: «Добавить поле» остаётся доступной', !(await page.locator('[data-k="add"]').isDisabled()));
-check('счётчик «Фильтры 5 из 5» красный, у полей просто число', (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt[data-full]').count()) === 1 && (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt').allTextContents()).join('|') === '18|5 из 5');
+check('счётчики полей и фильтров — просто числа без data-full', (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt[data-full]').count()) === 0 && (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt').allTextContents()).join('|') === '18|5');
 await page.click('.wl-setrow__b:has-text("Список 6")');
-check('шестой список: переключатель «Фильтр» недоступен, пояснение «5 из 5»', (await page.locator('.wl-sw:has-text("Фильтр в левой панели")').isDisabled()) && (await page.locator('.wl-set__warn:has-text("Фильтров уже 5 из 5")').count()) === 1);
+check('шестой список: переключатель «Фильтр» доступен', !(await page.locator('.wl-sw:has-text("Фильтр в левой панели")').isDisabled()));
 check('«Видно на свёрнутой карточке» доступно', !(await page.locator('.wl-sw:has-text("Видно на свёрнутой карточке")').isDisabled()));
 await page.click('.wl-setrow__b:has-text("Список 1")');
 check('14 значений: «Значение» остаётся доступной', !(await page.locator('[data-k="add-opt"]').isDisabled()));
-await page.click('.wl-sw:has-text("Фильтр в левой панели")');
-await settle(page);
-check('выключенный фильтр освобождает место: у шестого списка переключатель снова доступен', await (async () => {
-  await page.click('.wl-setrow__b:has-text("Список 6")');
-  return !(await page.locator('.wl-sw:has-text("Фильтр в левой панели")').isDisabled());
-})());
 await shot(page, 'limits');
 await ctx.close();
 

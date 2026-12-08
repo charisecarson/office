@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  *   и значения полей по роду: x {поле: строка} (короткий текст, ссылка, дата, id значения «Выбора»), h {поле: HTML} (длинный текст,
  *   очищается как «Общий список»), n {поле: число-строка}, b {поле: 1} (галочка), g {поле: [id значений]} (теги)}.
  * Род значения задаёт тип поля (kind_of): HTML бывает только в h и всегда очищается, поэтому сырого HTML в других местах нет.
- * Идентификаторы создаёт сервер (a–z, 0–9, 4–16 знаков). Пределы: 5 фильтров, 500 карточек.
+ * Идентификаторы создаёт сервер (a–z, 0–9, 4–16 знаков). Предел: 500 карточек.
  * Согласованность (значение есть только у существующего поля своего рода, значение списка — из списка поля) проверяет
  * check_write_for по итоговому состоянию на каждой записи, в том числе через общую запись значений и импорт.
  */
@@ -39,7 +39,6 @@ class Wall_Page extends Tool_Page {
 	 * Пределы страницы. VALUE_MAX — предел одного значения (JSON карточки); HTML_MAX — предел одного поля «текст с редактором» после очистки (технический потолок от перегрузки, не пользовательский лимит); столбец значений — mediumtext (схема 35).
 	 */
 	public const VALUE_MAX    = 400000;
-	public const FILTERS_MAX  = 5;
 	public const CARDS_MAX    = 500;
 	public const TITLE_MAX    = 120;
 	public const TAB_MAX      = 30;
@@ -648,18 +647,13 @@ class Wall_Page extends Tool_Page {
 			}
 		}
 		$fields  = self::fields_of( $base );
-		$filters = 0;
-		$titles  = array();
+		$titles = array();
 		foreach ( $fields as $f ) {
-			$filters += ! empty( $f['f'] ) ? 1 : 0;
-			$low      = mb_strtolower( (string) ( $f['n'] ?? '' ) );
+			$low = mb_strtolower( (string) ( $f['n'] ?? '' ) );
 			if ( isset( $titles[ $low ] ) ) {
 				return Db::bad( 'office_wall_dupe', sprintf( 'Поле «%s» уже есть: названия полей не повторяются.', Text::line( mb_substr( (string) $f['n'], 0, 40 ) ) ) );
 			}
 			$titles[ $low ] = true;
-		}
-		if ( $filters > self::FILTERS_MAX ) {
-			return Db::bad( 'office_tool_full', sprintf( 'Фильтров не больше %d.', self::FILTERS_MAX ) );
 		}
 		if ( isset( $base['cfg.group'] ) ) {
 			$group = $fields[ $base['cfg.group'] ] ?? null;

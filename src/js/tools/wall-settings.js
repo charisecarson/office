@@ -46,11 +46,6 @@ const section = (title, ...extra) => {
   sec.append(h);
   return sec;
 };
-const counter = (n, max) => {
-  const c = el('span', 'wl-set__cnt', `${n} из ${max}`);
-  if (n >= max) c.dataset.full = '1';
-  return c;
-};
 const field = (label, node, hint = '') => {
   const wrap = el('div', 'wl-set__f');
   wrap.append(el('span', 'field__label', label), node);
@@ -215,7 +210,7 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
   };
 
   const listSection = () => {
-    const sec = section('Поля', el('span', 'wl-set__cnt', String(st.fields.length)), el('span', 'wl-set__sp'), el('span', 'wl-set__cap', 'Фильтры'), counter(countFilters(st.fields), limits.filters));
+    const sec = section('Поля', el('span', 'wl-set__cnt', String(st.fields.length)), el('span', 'wl-set__sp'), el('span', 'wl-set__cap', 'Фильтры'), el('span', 'wl-set__cnt', String(countFilters(st.fields))));
     const list = el('div', 'wl-set__list');
     const lock = el('div', 'wl-setrow wl-setrow--lock');
     lock.append(icon('pin', 'icon--sm'), el('span', 'wl-setrow__n', 'Название'), el('span', 'wl-set__tag', 'всегда первое'));
@@ -449,11 +444,8 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
     const show = section('Показ');
     const swBox = el('div', 'wl-set__sws');
     if (isFilterable(f)) {
-      const nf = countFilters(st.fields);
-      const off = !f.filter && nf >= limits.filters;
       const rowF = el('div', 'wl-set__swr');
-      rowF.append(sw(f.filter, 'Фильтр в левой панели', () => patchField(f.id, { filter: !f.filter }), off, 'sw:filter'));
-      rowF.append(el('span', off ? 'wl-set__warn' : 'wl-set__hint', off ? `Фильтров уже ${limits.filters} из ${limits.filters}: выключи другой.` : `${nf} из ${limits.filters}`));
+      rowF.append(sw(f.filter, 'Фильтр в левой панели', () => patchField(f.id, { filter: !f.filter }), false, 'sw:filter'));
       swBox.append(rowF);
     } else {
       swBox.append(el('p', 'wl-set__hint', 'Фильтром могут быть поля «Выбор из списка», «Теги», «Число» и «Галочка».'));
