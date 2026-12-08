@@ -278,3 +278,8 @@ test('скрытые поля: список видимых, название н�
   assert.equal(shownFields(fields, { hidden: [] }).length, fields.length);
   assert.deepEqual(shownFields(fields, { hidden: fields.map((f) => f.id) }), []);
 });
+
+test('свёрнутые фильтры: хранятся только существующие фильтры без повторов', () => {
+  const p = cleanPrefs({ folded: ['typ', 'src', 'typ', 'txt', 'gone', 5] }, fields);
+  assert.deepEqual(p.folded, ['typ', 'src']);
+});

@@ -324,13 +324,17 @@ export function init(tool) {
     row.append(n);
     return { row, box, n };
   };
-  const groupHead = (f) => {
-    const h = el('span', 'gz-m wl-fg__h');
-    h.append(document.createTextNode(f.name));
+  const groupHead = (f, bodyId, onToggle) => {
+    const h = el('button', 'gz-m wl-fg__h');
+    h.type = 'button';
+    h.dataset.k = `fold:${f.id}`;
+    h.setAttribute('aria-controls', bodyId);
+    h.append(el('span', 'wl-fg__n', f.name));
     const hid = el('span', 'wl-fg__hid', 'скрыто в списке');
     hid.title = 'Поле скрыто в карточках и таблице, но фильтр по нему работает. Показать: «Поля» над списком.';
     hid.hidden = true;
-    h.append(hid);
+    h.append(hid, icon('chev-down', 'icon--sm wl-fg__chev'));
+    h.addEventListener('click', onToggle);
     return { h, hid };
   };
   const pick = (fid, oid) => {
@@ -344,7 +348,7 @@ export function init(tool) {
   };
 
   const buildSide = () => {
-    const refs = { fav: null, lists: [], nums: [], checks: [], hids: [], reset: null };
+    const refs = { fav: null, lists: [], nums: [], checks: [], hids: [], folds: [], reset: null };
     const fav = checkRow('Избранные', 'fav', icon('star', 'icon--sm'), () => {
       prefs.fav = !prefs.fav;
       remember();
@@ -356,9 +360,20 @@ export function init(tool) {
     parts[1].append(fav.row);
     for (const f of filterFields(st.fields)) {
       const g = el('div', 'ps-fg wl-fg');
-      const { h, hid } = groupHead(f);
+      const bodyId = `wl-fg-${tool.key}-${f.id}`;
+      const body = el('div', 'wl-fg__b');
+      body.id = bodyId;
+      const { h, hid } = groupHead(f, bodyId, () => {
+        const set = new Set(prefs.folded);
+        if (set.has(f.id)) set.delete(f.id);
+        else set.add(f.id);
+        prefs.folded = [...set];
+        remember();
+        paintSide();
+      });
       refs.hids.push({ id: f.id, hid });
-      g.append(h);
+      refs.folds.push({ id: f.id, g, h, body });
+      g.append(h, body);
       if (f.type === 'number') {
         const box = el('div', 'wl-rng');
         const err = el('p', 'wl-rng__e');
@@ -401,7 +416,7 @@ export function init(tool) {
           });
         }
         box.append(lo.label, hi.label);
-        g.append(box, err);
+        body.append(box, err);
         refs.nums.push({ f, lo: lo.input, hi: hi.input, err });
       } else if (f.type === 'check') {
         const seg = el('span', 'seg-cols wl-seg');
@@ -424,7 +439,7 @@ export function init(tool) {
           });
           return input;
         });
-        g.append(seg);
+        body.append(seg);
         refs.checks.push({ f, inputs });
       } else {
         const list = el('div', 'wl-cks');
@@ -433,7 +448,7 @@ export function init(tool) {
           list.append(it.row);
           return { o, ...it };
         });
-        g.append(list);
+        body.append(list);
         refs.lists.push({ f, items });
       }
       parts.push(g);
@@ -485,6 +500,12 @@ export function init(tool) {
     }
     for (const { f, inputs } of r.checks) for (const i of inputs) i.checked = i.value === (prefs.chk[f.id] ?? '');
     for (const { id, hid } of r.hids) hid.hidden = !prefs.hidden.includes(id);
+    for (const { id, g, h, body } of r.folds) {
+      const folded = prefs.folded.includes(id);
+      g.toggleAttribute('data-folded', folded);
+      h.setAttribute('aria-expanded', String(!folded));
+      body.hidden = folded;
+    }
     r.reset.hidden = !anySelected(prefs) && !query;
   };
 

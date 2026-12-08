@@ -45,7 +45,7 @@ export function haystack(card, fields) {
   return parts.join('\n').toLowerCase();
 }
 
-export const emptyPrefs = () => ({ f: {}, num: {}, chk: {}, hidden: [], fav: false, sort: { id: MANUAL, dir: 1 }, group: null, cols: 3, view: 'cards', side: true });
+export const emptyPrefs = () => ({ f: {}, num: {}, chk: {}, hidden: [], folded: [], fav: false, sort: { id: MANUAL, dir: 1 }, group: null, cols: 3, view: 'cards', side: true });
 
 // Выбор из памяти браузера: всё, чего нет на странице (удалённое поле, значение, чужой тип), отбрасывается, мусор сбрасывается к начальному.
 export function cleanPrefs(raw, fields) {
@@ -75,6 +75,7 @@ export function cleanPrefs(raw, fields) {
     }
   }
   if (Array.isArray(raw.hidden)) out.hidden = [...new Set(raw.hidden.filter((id) => typeof id === 'string' && fields.some((f) => f.id === id)))];
+  if (Array.isArray(raw.folded)) out.folded = [...new Set(raw.folded.filter((id) => typeof id === 'string' && filterFields(fields).some((f) => f.id === id)))];
   out.side = raw.side !== false;
   out.fav = raw.fav === true;
   const s = raw.sort;
