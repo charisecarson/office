@@ -366,8 +366,8 @@
 .wl-t { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--fz-note); }
 .wl-t th, .wl-t td { height: 44px; padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--surface); font-weight: 400; text-align: left; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .wl-t thead th { position: sticky; top: 0; z-index: 3; height: 40px; padding: 0; background: var(--lane); border-bottom-color: var(--line-2); }
-.wl-t thead th:first-child, .wl-t th.wl-t__n { position: sticky; left: 0; box-shadow: 1px 0 0 var(--line); }
-.wl-t thead th:first-child { z-index: 4; }
+.wl-t:not([data-no-title]) thead th:first-child, .wl-t th.wl-t__n { position: sticky; left: 0; box-shadow: 1px 0 0 var(--line); }
+.wl-t:not([data-no-title]) thead th:first-child { z-index: 4; }
 .wl-t th.wl-t__n { z-index: 2; padding: 0 4px; }
 .wl-t td[data-t="number"] { text-align: right; font-variant-numeric: tabular-nums; }
 .wl-t td .wl-pills { flex-wrap: nowrap; }

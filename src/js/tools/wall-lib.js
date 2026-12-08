@@ -4,6 +4,7 @@
 export const MANUAL = 'manual';
 export const VIEWS = ['cards', 'table'];
 export const BY_TITLE = 'title';
+export const TITLE_KEY = '__title';
 export const NO_VALUE = '__none';
 export const COLS = [3, 2, 1];
 export const MIN_COL = 280;
@@ -74,7 +75,7 @@ export function cleanPrefs(raw, fields) {
       if (raw.chk[f.id] === 'yes' || raw.chk[f.id] === 'no') out.chk[f.id] = raw.chk[f.id];
     }
   }
-  if (Array.isArray(raw.hidden)) out.hidden = [...new Set(raw.hidden.filter((id) => typeof id === 'string' && fields.some((f) => f.id === id)))];
+  if (Array.isArray(raw.hidden)) out.hidden = [...new Set(raw.hidden.filter((id) => typeof id === 'string' && (id === TITLE_KEY || fields.some((f) => f.id === id))))];
   if (Array.isArray(raw.folded)) out.folded = [...new Set(raw.folded.filter((id) => typeof id === 'string' && filterFields(fields).some((f) => f.id === id)))];
   out.side = raw.side !== false;
   out.fav = raw.fav === true;
@@ -188,7 +189,7 @@ export const ariaSort = (sort, id) => (sort.id !== id || sort.id === MANUAL ? 'n
 export const TITLE_W = 300;
 const COL_W = { text: 190, long: 280, prompt: 280, select: 170, tags: 210, link: 200, date: 140, number: 120, check: 100 };
 export const colWidth = (field) => COL_W[field.type] ?? 180;
-export const tableWidth = (fields) => TITLE_W + fields.reduce((sum, f) => sum + colWidth(f), 0);
+export const tableWidth = (fields, showTitle = true) => (showTitle ? TITLE_W : 0) + fields.reduce((sum, f) => sum + colWidth(f), 0);
 export const CELL_MAX = 300;
 
 // Простой текст значения (для подсказки у ячейки и для показа длинного текста без разметки); пусто — ''.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPrefs, counts, passes, sortCards, groupCards, effectiveCols, fitCols, readRange, shownFields, filterFields, parseNumber, fmtDate, loadPrefs, savePrefs, emptyPrefs, haystack, splitPinned, nextSort, ariaSort, cellText, colWidth, tableWidth, TITLE_W, CELL_MAX, MANUAL, TYPES, typeOf, nameTaken, countFilters, filledCount, optionUsed, moveItem, freeName, nextColor, checkName } from '../src/js/tools/wall-lib.js';
+import { cleanPrefs, counts, passes, sortCards, groupCards, effectiveCols, fitCols, readRange, shownFields, filterFields, parseNumber, fmtDate, loadPrefs, savePrefs, emptyPrefs, haystack, splitPinned, nextSort, ariaSort, cellText, colWidth, tableWidth, TITLE_W, TITLE_KEY, CELL_MAX, MANUAL, TYPES, typeOf, nameTaken, countFilters, filledCount, optionUsed, moveItem, freeName, nextColor, checkName } from '../src/js/tools/wall-lib.js';
 
 const opt = (id, name, color = 'accent') => ({ id, name, color });
 const fields = [
@@ -282,4 +282,10 @@ test('скрытые поля: список видимых, название н�
 test('свёрнутые фильтры: хранятся только существующие фильтры без повторов', () => {
   const p = cleanPrefs({ folded: ['typ', 'src', 'typ', 'txt', 'gone', 5] }, fields);
   assert.deepEqual(p.folded, ['typ', 'src']);
+});
+
+test('скрытие названия: сохраняется в hidden и убирает ширину колонки из таблицы', () => {
+  const p = cleanPrefs({ hidden: [TITLE_KEY, 'num', TITLE_KEY, 'gone'] }, fields);
+  assert.deepEqual(p.hidden, [TITLE_KEY, 'num']);
+  assert.equal(tableWidth(fields, false), fields.reduce((n, f) => n + colWidth(f), 0));
 });

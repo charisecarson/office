@@ -8,7 +8,7 @@ import { buildRow, buildTable, formRow, groupBody, updateHead } from './wall-tab
 import { editForm } from './wall-edit.js';
 import { openSettings as openSettingsDialog } from './wall-settings.js';
 import {
-  MANUAL, BY_TITLE, COLS, anySelected, counts, effectiveCols, filterFields, fitCols, groupCards, groupFields, loadPrefs, nextSort, passes, readRange, savePrefs, shownFields, sortCards, splitPinned,
+  MANUAL, BY_TITLE, TITLE_KEY, COLS, anySelected, counts, effectiveCols, filterFields, fitCols, groupCards, groupFields, loadPrefs, nextSort, passes, readRange, savePrefs, shownFields, sortCards, splitPinned,
 } from './wall-lib.js';
 
 // Страница «Стена»: слева фильтры со счётчиками, над карточками поиск, сортировка, группировка, колонки, «Свернуть все»; карточка свёрнута или развёрнута,
@@ -45,6 +45,7 @@ export function init(tool) {
   const remember = () => savePrefs(store(), tool.projectId, tool.key, prefs);
   const asTable = () => prefs.view === 'table' && !phone.matches;
   const visible = () => shownFields(st.fields, prefs);
+  const showTitle = () => !prefs.hidden.includes(TITLE_KEY);
   const groupField = () => {
     const id = prefs.group === null ? st.settings.group : prefs.group;
     return groupFields(st.fields).find((f) => f.id === id) ?? null;
@@ -231,13 +232,13 @@ export function init(tool) {
   };
   const buildFldMenu = () => {
     fldBoxes.clear();
-    const items = [el('p', 'wl-flds__note', 'Название карточки показывается всегда.')];
+    const items = [];
     const filtered = new Set(filterFields(st.fields).map((f) => f.id));
-    for (const f of st.fields) {
+    const addRow = (id, name, note = '') => {
       const row = el('label', 'wl-flds__i');
       const box = el('input', 'check');
       box.type = 'checkbox';
-      box.value = f.id;
+      box.value = id;
       box.addEventListener('change', () => {
         if (editing !== null) {
           syncFldMenu();
@@ -245,13 +246,15 @@ export function init(tool) {
           form?.focus();
           return;
         }
-        setHidden(box.checked ? prefs.hidden.filter((x) => x !== f.id) : [...prefs.hidden, f.id]);
+        setHidden(box.checked ? prefs.hidden.filter((x) => x !== id) : [...prefs.hidden, id]);
       });
-      fldBoxes.set(f.id, box);
-      row.append(box, el('span', 'wl-flds__n', f.name));
-      if (filtered.has(f.id)) row.append(el('small', '', 'фильтр'));
+      fldBoxes.set(id, box);
+      row.append(box, el('span', 'wl-flds__n', name));
+      if (note) row.append(el('small', '', note));
       items.push(row);
-    }
+    };
+    addRow(TITLE_KEY, 'Название');
+    for (const f of st.fields) addRow(f.id, f.name, filtered.has(f.id) ? 'фильтр' : '');
     const all = el('button', 'wl-flds__all', 'Показать все');
     all.type = 'button';
     all.addEventListener('click', () => {
@@ -600,7 +603,7 @@ export function init(tool) {
   // ——— карточки ———
   const canReorder = () => prefs.sort.id === MANUAL && !groupField() && editing === null;
 
-  const cardEl = (card) => buildCard(card, visible(), { expanded: expanded.has(card.id), fav: Boolean(card.fav), pin: Boolean(card.pin) });
+  const cardEl = (card) => buildCard(card, visible(), { expanded: expanded.has(card.id), fav: Boolean(card.fav), pin: Boolean(card.pin), showTitle: showTitle() });
 
   const closeForm = () => {
     form?.destroy();
@@ -656,7 +659,7 @@ export function init(tool) {
     const key = prefs.hidden.join('|');
     if (tbl && tbl.key !== key) dropTable();
     if (tbl) return tbl;
-    tbl = buildTable(visible());
+    tbl = buildTable(visible(), showTitle());
     tbl.key = key;
     rows = new WeakMap();
     tblSortable = Sortable.create(tbl.main, {
@@ -686,7 +689,7 @@ export function init(tool) {
     const rowFor = (c) => {
       let r = rows.get(c);
       if (!r) {
-        r = buildRow(c, visible());
+        r = buildRow(c, visible(), showTitle());
         rows.set(c, r);
       }
       if (used.has(r)) return r.cloneNode(true);

@@ -42,11 +42,13 @@ function valueNode(field, card) {
   }
 }
 
-export function colgroup(fields) {
+export function colgroup(fields, showTitle = true) {
   const g = el('colgroup');
-  const first = el('col');
-  first.style.width = `${TITLE_W}px`;
-  g.append(first);
+  if (showTitle) {
+    const first = el('col');
+    first.style.width = `${TITLE_W}px`;
+    g.append(first);
+  }
   for (const f of fields) {
     const c = el('col');
     c.style.width = `${colWidth(f)}px`;
@@ -56,7 +58,7 @@ export function colgroup(fields) {
 }
 
 // Шапка: у каждого столбца кнопка сортировки (по возрастанию, по убыванию, снять); aria-sort и стрелка обновляются в updateHead.
-export function buildHead(fields) {
+export function buildHead(fields, showTitle = true) {
   const head = el('thead');
   const tr = el('tr');
   const th = (id, name, type) => {
@@ -72,7 +74,7 @@ export function buildHead(fields) {
     cell.append(b);
     return cell;
   };
-  tr.append(th(BY_TITLE, 'Название', ''));
+  if (showTitle) tr.append(th(BY_TITLE, 'Название', ''));
   for (const f of fields) tr.append(th(f.id, f.name, f.type));
   head.append(tr);
   return head;
@@ -91,29 +93,31 @@ export function updateHead(head, sort) {
 }
 
 // Строка карточки. Кнопка с названием (data-act="edit") открывает форму правки и доступна с клавиатуры; щелчок по остальной строке делает то же.
-export function buildRow(card, fields) {
+export function buildRow(card, fields, showTitle = true) {
   const title = card.title;
   const tr = el('tr', card.fav ? 'wl-t__r is-fav' : 'wl-t__r');
   tr.dataset.id = card.id;
   if (card.pin) tr.dataset.pin = '1';
 
-  const first = el('th', 'wl-t__n');
-  first.scope = 'row';
-  const box = el('div', 'wl-t__nw');
-  const grip = ib('grip', 'grip', `Порядок карточки «${title}»: Alt + ↑ / ↓`, 'wl-hov wl-grip');
-  const open = el('button', 'wl-t__open', title);
-  open.type = 'button';
-  open.dataset.act = 'edit';
-  open.title = title;
-  open.setAttribute('aria-label', `Править карточку «${title}»`);
-  const star = ib('fav', 'star', card.fav ? `Убрать из избранного: «${title}»` : `В избранное: «${title}»`, 'wl-star');
-  star.setAttribute('aria-pressed', String(Boolean(card.fav)));
-  const pin = ib('pin', 'pin', card.pin ? `Открепить: «${title}»` : `Закрепить наверху списка: «${title}»`, 'wl-pin');
-  pin.setAttribute('aria-pressed', String(Boolean(card.pin)));
-  pin.title = card.pin ? 'Открепить: карточка вернётся на своё место' : 'Закрепить: карточка всегда будет сверху списка';
-  box.append(grip, open, star, pin);
-  first.append(box);
-  tr.append(first);
+  if (showTitle) {
+    const first = el('th', 'wl-t__n');
+    first.scope = 'row';
+    const box = el('div', 'wl-t__nw');
+    const grip = ib('grip', 'grip', `Порядок карточки «${title}»: Alt + ↑ / ↓`, 'wl-hov wl-grip');
+    const open = el('button', 'wl-t__open', title);
+    open.type = 'button';
+    open.dataset.act = 'edit';
+    open.title = title;
+    open.setAttribute('aria-label', `Править карточку «${title}»`);
+    const star = ib('fav', 'star', card.fav ? `Убрать из избранного: «${title}»` : `В избранное: «${title}»`, 'wl-star');
+    star.setAttribute('aria-pressed', String(Boolean(card.fav)));
+    const pin = ib('pin', 'pin', card.pin ? `Открепить: «${title}»` : `Закрепить наверху списка: «${title}»`, 'wl-pin');
+    pin.setAttribute('aria-pressed', String(Boolean(card.pin)));
+    pin.title = card.pin ? 'Открепить: карточка вернётся на своё место' : 'Закрепить: карточка всегда будет сверху списка';
+    box.append(grip, open, star, pin);
+    first.append(box);
+    tr.append(first);
+  }
 
   for (const f of fields) {
     const td = el('td');
@@ -157,18 +161,19 @@ export function formRow(root, span) {
   return tr;
 }
 
-export function buildTable(fields) {
+export function buildTable(fields, showTitle = true) {
   const wrap = el('div', 'wl-tbl');
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'region');
   wrap.setAttribute('aria-label', 'Таблица карточек');
   const table = el('table', 'wl-t');
-  table.style.minWidth = `${tableWidth(fields)}px`;
+  if (!showTitle) table.dataset.noTitle = '1';
+  table.style.minWidth = `${tableWidth(fields, showTitle)}px`;
   const caption = el('caption', 'sr', 'Карточки страницы');
-  const head = buildHead(fields);
+  const head = buildHead(fields, showTitle);
   const main = el('tbody');
   main.dataset.main = '';
-  table.append(caption, colgroup(fields), head, main);
+  table.append(caption, colgroup(fields, showTitle), head, main);
   wrap.append(table);
-  return { wrap, table, head, main, span: fields.length + 1 };
+  return { wrap, table, head, main, span: Math.max(1, fields.length + (showTitle ? 1 : 0)) };
 }

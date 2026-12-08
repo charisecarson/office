@@ -66,7 +66,7 @@ function valueEl(field, card) {
 }
 
 // Карточка: свёрнутая — только значения без подписей (подписи остаются для чтения с экрана), развёрнутая — с подписями.
-export function buildCard(card, fields, { expanded, fav, pin }) {
+export function buildCard(card, fields, { expanded, fav, pin, showTitle = true }) {
   const title = card.title;
   const art = el('article', fav ? 'wl-card wl-card--fav' : 'wl-card');
   art.dataset.id = card.id;
@@ -74,24 +74,27 @@ export function buildCard(card, fields, { expanded, fav, pin }) {
   if (expanded) art.dataset.expanded = '';
   if (pin) art.dataset.pin = '1';
 
-  const head = el('div', 'wl-card__h');
-  const h = el('h3', 'wl-card__t');
-  const lf = fields.find((f) => f.type === 'link' && /^https?:/.test(safeUrl(card.values?.[f.id]) ?? ''));
-  const titleBtn = el('button', 'wl-card__n wl-card__read', title);
-  titleBtn.type = 'button';
-  titleBtn.dataset.act = 'read';
-  titleBtn.setAttribute('aria-label', `Открыть карточку «${title}»`);
-  h.append(titleBtn);
-  if (lf) {
-    const ext = linkEl('', card.values[lf.id], 'wl-card__ext');
-    if (ext.tagName === 'A') {
-      ext.setAttribute('aria-label', `Открыть ссылку: «${title}»`);
-      ext.title = card.values[lf.id];
-      ext.append(icon('link', 'icon--sm'));
-      h.append(ext);
+  const lf = showTitle ? fields.find((f) => f.type === 'link' && /^https?:/.test(safeUrl(card.values?.[f.id]) ?? '')) : null;
+  let head = null;
+  if (showTitle) {
+    head = el('div', 'wl-card__h');
+    const h = el('h3', 'wl-card__t');
+    const titleBtn = el('button', 'wl-card__n wl-card__read', title);
+    titleBtn.type = 'button';
+    titleBtn.dataset.act = 'read';
+    titleBtn.setAttribute('aria-label', `Открыть карточку «${title}»`);
+    h.append(titleBtn);
+    if (lf) {
+      const ext = linkEl('', card.values[lf.id], 'wl-card__ext');
+      if (ext.tagName === 'A') {
+        ext.setAttribute('aria-label', `Открыть ссылку: «${title}»`);
+        ext.title = card.values[lf.id];
+        ext.append(icon('link', 'icon--sm'));
+        h.append(ext);
+      }
     }
+    head.append(h);
   }
-  head.append(h);
 
   const list = el('dl', 'wl-fv');
   let long = false;
@@ -110,7 +113,8 @@ export function buildCard(card, fields, { expanded, fav, pin }) {
     row.append(dd);
     list.append(row);
   }
-  art.append(head, list);
+  if (head) art.append(head);
+  art.append(list);
   if (long) {
     const more = el('button', 'wl-more', 'Показать целиком');
     more.type = 'button';
