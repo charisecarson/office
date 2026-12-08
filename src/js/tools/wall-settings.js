@@ -215,20 +215,17 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
   };
 
   const listSection = () => {
-    const sec = section('Поля', counter(st.fields.length, limits.fields), el('span', 'wl-set__sp'), el('span', 'wl-set__cap', 'Фильтры'), counter(countFilters(st.fields), limits.filters));
+    const sec = section('Поля', el('span', 'wl-set__cnt', String(st.fields.length)), el('span', 'wl-set__sp'), el('span', 'wl-set__cap', 'Фильтры'), counter(countFilters(st.fields), limits.filters));
     const list = el('div', 'wl-set__list');
     const lock = el('div', 'wl-setrow wl-setrow--lock');
     lock.append(icon('pin', 'icon--sm'), el('span', 'wl-setrow__n', 'Название'), el('span', 'wl-set__tag', 'всегда первое'));
     list.append(lock, ...st.fields.map(rowEl));
     sec.append(list);
     const add = el('div', 'wl-set__add');
-    const full = st.fields.length >= limits.fields;
     const addBtn = button('Добавить поле', 'soft');
     addBtn.classList.add('btn--sm');
     addBtn.dataset.k = 'add';
     addBtn.prepend(icon('plus', 'icon--sm'));
-    addBtn.disabled = full;
-    if (full) addBtn.title = `Полей уже ${limits.fields} из ${limits.fields}: удали ненужное.`;
     addBtn.addEventListener('click', () => {
       adding = true;
       addType = '';
@@ -236,7 +233,6 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
       draw();
     });
     add.append(addBtn);
-    if (full) add.append(el('span', 'wl-set__warn', `Поля закончились: ${limits.fields} из ${limits.fields}. Удали ненужное.`));
     sec.append(add);
     return sec;
   };
@@ -318,7 +314,7 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
   const saveOptions = (f, list, ask = null) => patchField(f.id, { options: list }, ask);
 
   const valuesSection = (f) => {
-    const sec = section('Значения', counter(f.options.length, limits.options), el('span', 'wl-set__hint', f.type === 'tags' ? 'теги без цвета' : 'цвет — из палитры темы'));
+    const sec = section('Значения', el('span', 'wl-set__cnt', String(f.options.length)), el('span', 'wl-set__hint', f.type === 'tags' ? 'теги без цвета' : 'цвет — из палитры темы'));
     const box = el('div', 'wl-vals');
     f.options.forEach((o, i) => {
       const row = el('div', 'wl-val');
@@ -384,13 +380,10 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
     });
     if (!f.options.length) box.append(el('p', 'wl-note', 'Значений пока нет. Добавь первое: без них поле нечем заполнить.'));
     sec.append(box);
-    const full = f.options.length >= limits.options;
     const add = button('Значение', 'soft');
     add.classList.add('btn--sm');
     add.dataset.k = 'add-opt';
     add.prepend(icon('plus', 'icon--sm'));
-    add.disabled = full;
-    if (full) add.title = `Значений уже ${limits.options} из ${limits.options}: удали ненужное.`;
     add.addEventListener('click', () => {
       const list = optionsList(f);
       saveOptions(f, [...list, { name: freeName(list), color: nextColor(st.colors, list.length) }]).then(() => {
@@ -402,7 +395,6 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
     });
     const addRow = el('div', 'wl-set__add');
     addRow.append(add);
-    if (full) addRow.append(el('span', 'wl-set__warn', `Значения закончились: ${limits.options} из ${limits.options}.`));
     sec.append(addRow);
     return sec;
   };

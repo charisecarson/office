@@ -149,7 +149,7 @@ foreach ( array( 'number', 'check' ) as $t ) {
 }
 ok( 'пустое и длинное название поля — ошибка', $bad( $page->clean_value( 'field.abcd', $field( array( 'n' => ' ' ) ) ) ) && $bad( $page->clean_value( 'field.abcd', $field( array( 'n' => str_repeat( 'я', 41 ) ) ) ) ) && ! $bad( $page->clean_value( 'field.abcd', $field( array( 'n' => str_repeat( 'я', 40 ) ) ) ) ) );
 $twelve = array_map( static fn( $i ) => $opt( 'o' . str_pad( (string) $i, 3, '0', STR_PAD_LEFT ), 'Знач' . $i, 'accent' ), range( 1, 12 ) );
-ok( '12 значений можно, 13 — ошибка', ! $bad( $page->clean_value( 'field.abcd', $field( array( 'v' => $twelve ) ) ) ) && $bad( $page->clean_value( 'field.abcd', $field( array( 'v' => array_merge( $twelve, array( $opt( 'o999', 'Лишнее', 'accent' ) ) ) ) ) ) ) );
+ok( '12 и 13 значений можно (без лимита)', ! $bad( $page->clean_value( 'field.abcd', $field( array( 'v' => $twelve ) ) ) ) && ! $bad( $page->clean_value( 'field.abcd', $field( array( 'v' => array_merge( $twelve, array( $opt( 'o999', 'Тринадцатое', 'accent' ) ) ) ) ) ) ) );
 foreach ( array( 'javascript:alert(1)', '#ff0000', 'red; background:url(x)', 'var(--x)', 'pj-7', '', 'RED' ) as $color ) {
 	ok( 'цвет вне белого списка отклоняется: ' . $color, $bad( $page->clean_value( 'field.abcd', $field( array( 'v' => array( $opt( 'aaaa', 'Х', $color ) ) ) ) ) ) );
 }
@@ -203,7 +203,7 @@ $many = array();
 foreach ( range( 1, 17 ) as $i ) {
 	$many[ 'ffff' . str_pad( (string) $i, 4, '0', STR_PAD_LEFT ) ] = 'v' . $i;
 }
-ok( 'семнадцать значений в карточке — ошибка, шестнадцать — можно', $bad( $page->clean_value( 'card.cccc1111', $card( array( 'x' => $many ) ) ) ) && ! $bad( $page->clean_value( 'card.cccc1111', $card( array( 'x' => array_slice( $many, 0, 16, true ) ) ) ) ) );
+ok( 'семнадцать значений в карточке — можно (без лимита полей)', ! $bad( $page->clean_value( 'card.cccc1111', $card( array( 'x' => $many ) ) ) ) );
 $r = $page->clean_value( 'card.cccc1111', $card( array( 'x' => array_fill_keys( array( 'ffff0001', 'ffff0002', 'ffff0003', 'ffff0004', 'ffff0005', 'ffff0006', 'ffff0007' ), str_repeat( 'я', 500 ) ), 'h' => array( 'abcd1234' => '<p>' . str_repeat( 'я', 4900 ) . '</p>' ) ) ) );
 ok( 'самая полная карточка (7 текстов по 500, длинный текст) помещается в предел значения', ! $bad( $r ) && mb_strlen( $r ) < Wall_Page::VALUE_MAX, is_string( $r ) ? mb_strlen( $r ) : null );
 
@@ -250,7 +250,7 @@ ok( 'describe: закреплённая карточка', false !== strpos( $pa
 
 // Предпросмотр импорта и пределы.
 ok( 'describe: поле и карточка', 'Поле' === $page->describe( 'field.abcd', $field() )[0] && 'Карточка' === $page->describe( 'card.abcd', $card( array( 'f' => 1 ) ) )[0] && false !== strpos( $page->describe( 'card.abcd', $card( array( 'f' => 1 ) ) )[1], 'избранная' ) );
-ok( 'пределы', 16 === Wall_Page::FIELDS_MAX && 5 === Wall_Page::FILTERS_MAX && 12 === Wall_Page::OPTIONS_MAX && 500 === Wall_Page::CARDS_MAX );
+ok( 'пределы', 5 === Wall_Page::FILTERS_MAX && 500 === Wall_Page::CARDS_MAX );
 
 // Markdown: длинный текст туда и обратно (только поддерживаемая разметка, поэтому HTML возвращается тем же).
 $html = '<p>Привет <strong>жирный</strong> <em>курс</em> <s>зач</s> <mark>м</mark> <code>к*</code> <a href="https://x.ru/a?b=1&amp;c=2">сс<strong>ыл</strong>ка</a><br>вторая \* [скобки] \\</p>'
@@ -330,7 +330,6 @@ foreach ( array(
 	'карточка без названия'  => "## Карточка: \n- x: 1",
 	'неверный номер карточки' => "## Карточка: Т\n> номер ABC",
 	'слишком длинная строка' => '- Формат: Стена 1' . "\n" . str_repeat( 'я', 40001 ),
-	'семнадцать полей'       => implode( "\n", array_map( static fn( $i ) => "## Поле: П$i", range( 1, 17 ) ) ),
 ) as $name => $text ) {
 	ok( "ошибка разбора: $name", (bool) $page->parse( $text )['errors'], $text );
 }

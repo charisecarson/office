@@ -1016,7 +1016,7 @@ export function init(tool) {
     title.textContent = st.settings.title;
     if (!st.fields.length) {
       addBtn.hidden = true;
-      meta.textContent = `Карточек: ${st.cards.length}. Полей: ${st.fields.length} из ${st.limits.fields}.`;
+      meta.textContent = `Карточек: ${st.cards.length}. Полей: ${st.fields.length}.`;
       root.append(head);
       const emptyBox = el('section', 'wl-empty');
       emptyBox.append(el('p', 'wl-empty__t', 'На странице пока нет полей'));

@@ -268,22 +268,22 @@ await page.keyboard.press('Escape');
 await settle(page);
 await ctx.close();
 
-console.log('Пределы: 16 полей, 5 фильтров, 12 значений');
+console.log('Пределы: 5 фильтров (поля и значения без лимита)');
 await ctx.close();
 await s.api(`/projects/${P.id}/tools/wall-2`, { method: 'PATCH', body: { enabled: true } });
 const W2 = `/projects/${P.id}/tools/wall-2/wall`;
-const many = Array.from({ length: 12 }, (_, i) => ({ name: `Знач ${i + 1}`, color: 'accent' }));
+const many = Array.from({ length: 14 }, (_, i) => ({ name: `Знач ${i + 1}`, color: 'accent' }));
 for (let i = 0; i < 6; i += 1) await s.api(`${W2}/fields`, { method: 'POST', body: { name: `Список ${i + 1}`, type: i % 2 ? 'tags' : 'select', filter: i < 5, options: i === 0 ? many : [{ name: 'а', color: 'red' }] } });
-for (const [n, t] of [['Ссылка', 'link'], ['Дата', 'date'], ...Array.from({ length: 8 }, (_, i) => [`Текст ${i + 1}`, 'text'])]) await s.api(`${W2}/fields`, { method: 'POST', body: { name: n, type: t } });
+for (const [n, t] of [['Ссылка', 'link'], ['Дата', 'date'], ...Array.from({ length: 10 }, (_, i) => [`Текст ${i + 1}`, 'text'])]) await s.api(`${W2}/fields`, { method: 'POST', body: { name: n, type: t } });
 ({ ctx, page } = await open(1440, 'light', 900, 'wall-2'));
 await page.click('[data-wl-settings]');
-check('16 полей из 16: «Добавить поле» недоступна, с подсказкой и пояснением', (await page.locator('[data-k="add"]').isDisabled()) && ((await page.locator('[data-k="add"]').getAttribute('title')) ?? '').includes('16 из 16') && (await page.locator('.wl-set__warn:has-text("Поля закончились")').count()) === 1);
-check('счётчики «16 из 16» и «Фильтры 5 из 5» красные', (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt[data-full]').count()) === 2 && (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt').allTextContents()).join('|') === '16 из 16|5 из 5');
+check('18 полей: «Добавить поле» остаётся доступной', !(await page.locator('[data-k="add"]').isDisabled()));
+check('счётчик «Фильтры 5 из 5» красный, у полей просто число', (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt[data-full]').count()) === 1 && (await page.locator('.wl-set__sec:has(h3:text("Поля")) .wl-set__cnt').allTextContents()).join('|') === '18|5 из 5');
 await page.click('.wl-setrow__b:has-text("Список 6")');
 check('шестой список: переключатель «Фильтр» недоступен, пояснение «5 из 5»', (await page.locator('.wl-sw:has-text("Фильтр в левой панели")').isDisabled()) && (await page.locator('.wl-set__warn:has-text("Фильтров уже 5 из 5")').count()) === 1);
 check('«Видно на свёрнутой карточке» доступно', !(await page.locator('.wl-sw:has-text("Видно на свёрнутой карточке")').isDisabled()));
 await page.click('.wl-setrow__b:has-text("Список 1")');
-check('12 значений из 12: «Значение» недоступна, с подсказкой', (await page.locator('[data-k="add-opt"]').isDisabled()) && ((await page.locator('[data-k="add-opt"]').getAttribute('title')) ?? '').includes('12 из 12') && (await page.locator('.wl-set__sec:has(h3:text("Значения")) .wl-set__cnt[data-full]').count()) === 1);
+check('14 значений: «Значение» остаётся доступной', !(await page.locator('[data-k="add-opt"]').isDisabled()));
 await page.click('.wl-sw:has-text("Фильтр в левой панели")');
 await settle(page);
 check('выключенный фильтр освобождает место: у шестого списка переключатель снова доступен', await (async () => {

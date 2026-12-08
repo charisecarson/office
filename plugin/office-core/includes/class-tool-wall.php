@@ -28,9 +28,7 @@ final class Tool_Wall {
 	 */
 	public static function limits(): array {
 		return array(
-			'fields'  => P::FIELDS_MAX,
 			'filters' => P::FILTERS_MAX,
-			'options' => P::OPTIONS_MAX,
 			'cards'   => P::CARDS_MAX,
 			'title'   => P::TITLE_MAX,
 			'tab'     => P::TAB_MAX,
@@ -267,8 +265,8 @@ final class Tool_Wall {
 	 * @return list<array{i:string,n:string,c:string}>|\WP_Error
 	 */
 	private static function options_in( $list ) {
-		if ( ! is_array( $list ) || ! array_is_list( $list ) || count( $list ) > P::OPTIONS_MAX ) {
-			return Db::bad( 'office_tool_value', sprintf( 'Значения списка — список, не длиннее %d.', P::OPTIONS_MAX ) );
+		if ( ! is_array( $list ) || ! array_is_list( $list ) ) {
+			return Db::bad( 'office_tool_value', 'Значения списка — список.' );
 		}
 		$taken = array();
 		foreach ( $list as $opt ) {
@@ -686,7 +684,7 @@ final class Tool_Wall {
 			case 'select':
 				return is_string( $raw ) && in_array( $raw, $ids, true ) ? array( 'x', $raw ) : $bad( 'значения нет в списке поля.' );
 		}
-		if ( ! is_array( $raw ) || ! array_is_list( $raw ) || count( $raw ) > P::OPTIONS_MAX ) {
+		if ( ! is_array( $raw ) || ! array_is_list( $raw ) ) {
 			return $bad( 'теги — список значений поля.' );
 		}
 		$out = array();

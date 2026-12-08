@@ -53,7 +53,6 @@ final class Tool_Wall extends Base {
 			'card'    => array( 'type' => 'boolean' ),
 			'options' => array(
 				'type'     => 'array',
-				'maxItems' => Wall_Page::OPTIONS_MAX,
 				'items'    => array( 'type' => 'object' ),
 			),
 		);
@@ -68,7 +67,6 @@ final class Tool_Wall extends Base {
 				'ids' => array(
 					'type'     => 'array',
 					'required' => true,
-					'maxItems' => Wall_Page::FIELDS_MAX,
 					'items'    => array( 'type' => 'string', 'maxLength' => 16 ),
 				),
 			)
@@ -80,7 +78,6 @@ final class Tool_Wall extends Base {
 			'pin'    => array( 'type' => 'boolean' ),
 			'values' => array(
 				'type'          => 'object',
-				'maxProperties' => Wall_Page::FIELDS_MAX,
 			),
 		);
 		$this->route( $base . '/cards', 'POST', 'add_card', $card );

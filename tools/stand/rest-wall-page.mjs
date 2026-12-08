@@ -55,7 +55,7 @@ check('чужая страница от этого не изменилась', O
 console.log('Состояние пустой страницы');
 let st = await state();
 check('настройки по умолчанию, полей и карточек нет', st.settings.title === 'Стена' && st.settings.tab === '' && st.settings.icon === 'reference' && st.settings.group === null && st.fields.length === 0 && st.cards.length === 0, st.settings);
-check('пределы и справочники приходят', st.limits.fields === 16 && st.limits.filters === 5 && st.limits.options === 12 && st.limits.cards === 500 && st.types.length === 8 && st.colors.includes('pj-1') && st.colors.length === 14 && st.colors.includes('rose') && st.colors.includes('sky') && st.colors.includes('olive'), st.limits);
+check('пределы и справочники приходят', st.limits.filters === 5 && st.limits.cards === 500 && st.types.length === 8 && st.colors.includes('pj-1') && st.colors.length === 14 && st.colors.includes('rose') && st.colors.includes('sky') && st.colors.includes('olive'), st.limits);
 check('у второй страницы свои данные и название', (await state(proj.id, 'wall-2')).settings.title === 'Стена 2');
 
 console.log('Настройки');
@@ -122,7 +122,6 @@ for (const [name, body] of [
   ['значения списка у текста', { name: 'Х', type: 'text', options: opts('А') }],
   ['цвет не из палитры', { name: 'Х', type: 'select', options: [{ name: 'А', color: '#ff0000' }] }],
   ['цвет javascript:', { name: 'Х', type: 'select', options: [{ name: 'А', color: 'javascript:alert(1)' }] }],
-  ['13 значений', { name: 'Х', type: 'select', options: opts(...Array.from({ length: 13 }, (_, i) => `З${i}`)) }],
   ['повтор названия значения', { name: 'Х', type: 'select', options: opts('Да', 'да') }],
   ['пустое значение списка', { name: 'Х', type: 'select', options: [{ name: ' ', color: 'red' }] }],
 ]) {
@@ -513,7 +512,7 @@ const wireText = await wire.text();
 const getMs = Date.now() - tGet;
 const hState = JSON.parse(wireText);
 console.log(`  GET …/wall: ${Buffer.byteLength(wireText)} байт, ${getMs} мс`);
-check('GET …/wall: 500 карточек, 16 полей', hState.cards.length === 500 && hState.fields.length === 16 && hState.limits.fields === 16 && hState.limits.cards === 500, hState.limits);
+check('GET …/wall: 500 карточек, 16 полей', hState.cards.length === 500 && hState.fields.length === 16 && hState.limits.cards === 500, hState.limits);
 check('ответ «Стены» без \\uXXXX-экранирования кириллицы и не больше 1,6 МБ', !/\\u04[0-9a-f]{2}/.test(wireText) && Buffer.byteLength(wireText) < 1600000, Buffer.byteLength(wireText));
 check('ответ «Стены» читается как обычный JSON, кириллица и разметка целы', hState.cards[7].title === 'Концепт 7: сайт психолога' && Object.values(hState.cards[7].values).some((v) => typeof v === 'string' && v.startsWith('<p>Описание концепта')));
 check('GET …/wall на 500 карточках быстрее 3 с', getMs < 3000, getMs);

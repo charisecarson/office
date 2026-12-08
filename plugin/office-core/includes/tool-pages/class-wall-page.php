@@ -24,12 +24,12 @@ defined( 'ABSPATH' ) || exit;
  *   cfg.title — название страницы (до 120); cfg.tab — название вкладки (до 30); cfg.icon — значок из Tools::ICONS;
  *   cfg.group — id поля группировки по умолчанию (поле «Выбор», «Теги» или «Галочка»);
  *   field.<id> — поле, JSON {n название ≤40, y тип, o порядок, f фильтр 0|1 («Выбор», «Теги», «Число», «Галочка»), k «видно на свёрнутой» 0|1,
- *   v значения списка [{i id, n название ≤40, c цвет из COLORS}] (только «Выбор» и «Теги», до 12)};
+ *   v значения списка [{i id, n название ≤40, c цвет из COLORS}] (только «Выбор» и «Теги»)};
  *   card.<id> — карточка, JSON {t название ≤120, f избранное 0|1, p закреплено (ключа нет, пока не закреплена; только 1), o порядок, c создана, m изменена (ГГГГ-ММ-ДДTЧЧ:ММ:ССZ),
  *   и значения полей по роду: x {поле: строка} (короткий текст, ссылка, дата, id значения «Выбора»), h {поле: HTML} (длинный текст,
  *   очищается как «Общий список»), n {поле: число-строка}, b {поле: 1} (галочка), g {поле: [id значений]} (теги)}.
  * Род значения задаёт тип поля (kind_of): HTML бывает только в h и всегда очищается, поэтому сырого HTML в других местах нет.
- * Идентификаторы создаёт сервер (a–z, 0–9, 4–16 знаков). Пределы: 16 полей, 5 фильтров, 12 значений списка, 500 карточек.
+ * Идентификаторы создаёт сервер (a–z, 0–9, 4–16 знаков). Пределы: 5 фильтров, 500 карточек.
  * Согласованность (значение есть только у существующего поля своего рода, значение списка — из списка поля) проверяет
  * check_write_for по итоговому состоянию на каждой записи, в том числе через общую запись значений и импорт.
  */
@@ -39,9 +39,7 @@ class Wall_Page extends Tool_Page {
 	 * Пределы страницы. VALUE_MAX — предел одного значения (JSON карточки); HTML_MAX — предел одного поля «текст с редактором» после очистки (технический потолок от перегрузки, не пользовательский лимит); столбец значений — mediumtext (схема 35).
 	 */
 	public const VALUE_MAX    = 400000;
-	public const FIELDS_MAX   = 16;
 	public const FILTERS_MAX  = 5;
-	public const OPTIONS_MAX  = 12;
 	public const CARDS_MAX    = 500;
 	public const TITLE_MAX    = 120;
 	public const TAB_MAX      = 30;
@@ -362,7 +360,7 @@ class Wall_Page extends Tool_Page {
 	}
 
 	/**
-	 * Значения списка: до 12, у каждого id, название (без повторов) и цвет из белого списка.
+	 * Значения списка: у каждого id, название (без повторов) и цвет из белого списка.
 	 *
 	 * @param mixed  $list  Список.
 	 * @param string $field Название поля для сообщения.
@@ -372,9 +370,6 @@ class Wall_Page extends Tool_Page {
 	private static function clean_options( $list, string $field, bool $plain = false ) {
 		if ( ! is_array( $list ) || ! array_is_list( $list ) ) {
 			return Db::bad( 'office_tool_value', sprintf( 'Поле «%s»: значения списка — список.', $field ) );
-		}
-		if ( count( $list ) > self::OPTIONS_MAX ) {
-			return Db::bad( 'office_tool_full', sprintf( 'Значений списка не больше %d.', self::OPTIONS_MAX ) );
 		}
 		$out   = array();
 		$ids   = array();
@@ -446,7 +441,6 @@ class Wall_Page extends Tool_Page {
 		if ( $pin ) {
 			$out['p'] = 1;
 		}
-		$total = 0;
 		foreach ( array( 'x', 'h', 'r', 'n', 'b', 'g' ) as $kind ) {
 			if ( ! isset( $in[ $kind ] ) || array() === $in[ $kind ] ) {
 				continue;
@@ -468,14 +462,10 @@ class Wall_Page extends Tool_Page {
 					$map[ $fid ] = $one;
 				}
 			}
-			$total += count( $map );
 			if ( $map ) {
 				ksort( $map );
 				$out[ $kind ] = $map;
 			}
-		}
-		if ( $total > self::FIELDS_MAX ) {
-			return Db::bad( 'office_tool_full', sprintf( 'У карточки не больше %d полей.', self::FIELDS_MAX ) );
 		}
 		$json = self::encode( $out );
 		return Text::length( $json ) <= self::VALUE_MAX ? $json : Db::bad( 'office_tool_value', 'Карточка слишком длинная: сократи тексты.' );
@@ -523,8 +513,8 @@ class Wall_Page extends Tool_Page {
 			case 'b':
 				return 1 === $raw || true === $raw || '1' === $raw ? 1 : ( 0 === $raw || false === $raw || '0' === $raw ? null : Db::bad( 'office_tool_value', 'Карточка: галочка — 0 или 1.' ) );
 		}
-		if ( ! is_array( $raw ) || ! array_is_list( $raw ) || count( $raw ) > self::OPTIONS_MAX ) {
-			return Db::bad( 'office_tool_value', sprintf( 'Карточка: теги — список не длиннее %d.', self::OPTIONS_MAX ) );
+		if ( ! is_array( $raw ) || ! array_is_list( $raw ) ) {
+			return Db::bad( 'office_tool_value', 'Карточка: теги — список.' );
 		}
 		$ids = array();
 		foreach ( $raw as $id ) {
@@ -635,20 +625,14 @@ class Wall_Page extends Tool_Page {
 			}
 		}
 		$cards = 0;
-		$nf    = 0;
 		foreach ( array_keys( $final ) as $key ) {
 			$split = self::split_key( (string) $key );
 			if ( $split && 'card' === $split[0] ) {
 				++$cards;
-			} elseif ( $split && 'field' === $split[0] ) {
-				++$nf;
 			}
 		}
 		if ( $cards > self::CARDS_MAX ) {
 			return Db::bad( 'office_tool_full', sprintf( 'Карточек не больше %d.', self::CARDS_MAX ) );
-		}
-		if ( $nf > self::FIELDS_MAX ) {
-			return Db::bad( 'office_tool_full', sprintf( 'Полей не больше %d (кроме названия).', self::FIELDS_MAX ) );
 		}
 
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT field_key, value FROM $table WHERE page_id = %d AND ( field_key LIKE 'field.%%' OR field_key = 'cfg.group' )", $inst['id'] ), ARRAY_A );

@@ -491,10 +491,6 @@ final class Wall_Markdown {
 			$colors[ mb_strtolower( $label ) ] = $token;
 			$colors[ $token ]                  = $token;
 		}
-		if ( count( $raw ) > P::FIELDS_MAX ) {
-			$errors[] = sprintf( 'В файле %d полей, на странице не больше %d.', count( $raw ), P::FIELDS_MAX );
-			$raw      = array_slice( $raw, 0, P::FIELDS_MAX );
-		}
 		$out   = array();
 		$ids   = array();
 		$names = array();
@@ -560,9 +556,6 @@ final class Wall_Markdown {
 					}
 					$taken[ $one['i'] ] = true;
 					$opts[]             = $one;
-				}
-				if ( count( $opts ) > P::OPTIONS_MAX ) {
-					$errors[] = sprintf( '%s: у поля «%s» значений больше %d.', $at, $name, P::OPTIONS_MAX );
 				}
 				$json['v'] = $opts;
 			} elseif ( $r['opts'] ) {

@@ -6,7 +6,7 @@ import { BODY_MAX, FRZ_MAX, TPL_MAX, WKT_MAX } from './tools/workouts-lib.js';
 import { LIMITS } from './markdown/parse.js';
 
 export const WALL_COLORS = ['pj-1', 'pj-2', 'pj-3', 'pj-4', 'pj-5', 'pj-6', 'accent', 'amber', 'green', 'red', 'ink-3', 'rose', 'sky', 'olive'];
-export const WALL_LIMITS = { fields: 16, filters: 5, options: 12, cards: 500, name: 40, text: 300, title: 120, longText: 20000 };
+export const WALL_LIMITS = { filters: 5, cards: 500, name: 40, text: 300, title: 120, longText: 20000 };
 export const GP_LIMITS = { notes: 400, tags: 20, noteTags: 5, noteHtml: 6500, span: 1100 };
 
 const KIND_WORDS = {
@@ -188,7 +188,7 @@ const wall = (fields) => {
       'Не повторяй названия полей и карточек. Пустые значения не пиши. Обратную черту в однострочном значении удваивай.',
     ],
     limits: [
-      `полей не больше ${WALL_LIMITS.fields}, из них фильтров слева ${WALL_LIMITS.filters}, значений у одного поля ${WALL_LIMITS.options}, карточек на странице ${WALL_LIMITS.cards}`,
+      `фильтров слева не больше ${WALL_LIMITS.filters}, карточек на странице не больше ${WALL_LIMITS.cards}`,
       `название поля и значения до ${WALL_LIMITS.name} знаков, название карточки до ${WALL_LIMITS.title}, короткий текст до ${WALL_LIMITS.text}, длинный текст до ${WALL_LIMITS.longText}`,
     ],
     sample: wallSample(list),
