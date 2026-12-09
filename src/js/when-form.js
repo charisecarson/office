@@ -1,5 +1,5 @@
 // Блок «Когда» без привязки к блоку календаря: день или «несколько дней», время, длительность, повтор. Общий для окна дела
-// (calendar-peek.js: правки сохраняются сразу) и окна «Добавить дело» (calendar-add.js: поля читаются при нажатии «Добавить»).
+// (calendar-peek.js: правки сохраняются по кнопке «Сохранить») и окна «Добавить дело» (calendar-add.js: поля читаются при нажатии «Добавить»).
 // Правила полей те же, что в окне «Когда» (when.js); оформление — классы pk__* (calendar.css).
 import { el } from './text.js';
 import { enhanceSelect } from './selectpop.js';
@@ -286,7 +286,8 @@ export function createWhenForm({ block: b, day: dayValue, onChange = () => {} })
     if (many) {
       show('');
       dayEnd.focus();
-    } else onChange();
+    }
+    onChange();
   }));
 
   timeModes.forEach((m) => m.addEventListener('click', () => {
@@ -305,15 +306,13 @@ export function createWhenForm({ block: b, day: dayValue, onChange = () => {} })
       renderedRange = '';
     }
     sync();
-    if (next === 'none') {
-      onChange();
-    } else if (next === 'same') {
-      if (start.value) onChange('start');
-      else start.focus();
+    if (next === 'same' && !start.value) {
+      start.focus();
     } else if (next === 'custom') {
       const first = daysBox.querySelector('input[data-wf]');
       if (first) first.focus();
     }
+    onChange(next === 'same' && start.value ? 'start' : undefined);
   }));
 
   Object.entries({ day, dayEnd, start, duration, kind, every, until }).forEach(([key, n]) => {
@@ -322,6 +321,10 @@ export function createWhenForm({ block: b, day: dayValue, onChange = () => {} })
       sync();
       onChange(key);
     });
+  });
+  every.addEventListener('input', () => {
+    sync();
+    onChange('every');
   });
   sync();
   return { root, collect, show, sync, fields: { day, dayEnd, start, duration, kind, every, until } };

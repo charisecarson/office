@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/js/peek-state.js';
+import { hasWhenChanges } from '../src/js/block-save.js';
 
 const TODAY = '2026-11-20';
 const block = (extra = {}) => ({
@@ -60,4 +61,16 @@ test('вид дела', () => {
   assert.equal(P.peekKind({ target: { kind: 'project' } }), 'project');
   assert.equal(P.peekKind({ target: { kind: 'item' } }), 'item');
   assert.equal(P.peekKind({}), 'item');
+});
+
+test('hasWhenChanges: определяет изменения даты, времени и повтора и откат к исходному', () => {
+  const base = block();
+  assert.equal(hasWhenChanges(base, { ...base }), false);
+  assert.equal(hasWhenChanges(base, { ...base, day: '2026-11-21' }), true);
+  assert.equal(hasWhenChanges(base, { ...base, start_min: 660 }), true);
+  assert.equal(hasWhenChanges(base, { ...base, duration_min: 90 }), true);
+  const rep = block({ day: '2026-11-16', date: '2026-11-20', repeat_kind: 'daily', repeat_n: 1 });
+  assert.equal(hasWhenChanges(rep, { ...rep, day: '2026-11-20' }), false);
+  assert.equal(hasWhenChanges(rep, { ...rep, day: '2026-11-21' }), true);
+  assert.equal(hasWhenChanges(rep, { ...rep, day: '2026-11-20', repeat_until: '2026-12-01' }), true);
 });

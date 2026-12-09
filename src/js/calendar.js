@@ -89,7 +89,7 @@ function readData() {
 
 const S = {
   today: config.today,
-  view: ['day', 'month'].includes(store.get(KEY_VIEW)) ? store.get(KEY_VIEW) : 'week',
+  view: ['day', 'three', 'month'].includes(store.get(KEY_VIEW)) ? store.get(KEY_VIEW) : 'week',
   dayDir: store.get(KEY_DIR) === 'h' ? 'h' : 'v',
   week: null,
   day: null,
@@ -112,7 +112,7 @@ const catName = new Map((D.categories || []).map((c) => [String(c.id), c.name]))
 
 const dayLabel = (date) => dateText(date, S.today);
 const weekDates = () => V.dateRange(S.week, addDays(S.week, 6));
-const shownDates = () => (S.view === 'day' ? [S.day] : weekDates());
+const shownDates = () => (S.view === 'day' ? [S.day] : S.view === 'three' ? V.threeDates(S.day) : weekDates());
 const isHoriz = () => S.view === 'day' && S.dayDir === 'h';
 const dayOf = (date) => S.range?.days.find((d) => d.date === date) ?? null;
 const visible = (target) => V.matchesCategory(target, S.cat) && (!S.imp || V.isImportant(target));
@@ -201,14 +201,15 @@ function renderPeriod() {
     sub = year(S.day);
     label = `${dayLabel(S.day)} ${sub}`;
   } else {
-    const end = addDays(S.week, 6);
-    main = name(S.week) === name(end) ? name(S.week) : `${name(S.week)} / ${name(end)}`;
-    sub = year(S.week) === year(end) ? year(end) : `${year(S.week)} / ${year(end)}`;
-    label = weekLabel();
+    const start = S.view === 'three' ? S.day : S.week;
+    const end = addDays(start, S.view === 'three' ? 2 : 6);
+    main = name(start) === name(end) ? name(start) : `${name(start)} / ${name(end)}`;
+    sub = year(start) === year(end) ? year(end) : `${year(start)} / ${year(end)}`;
+    label = rangeLabel(start, end);
   }
   period.replaceChildren(document.createTextNode(main), h('small', {}, sub));
   period.title = label;
-  $('#cal-week').setAttribute('aria-label', S.view === 'day' ? `День: ${dayLabel(S.day)}` : `Неделя ${weekLabel()}`);
+  $('#cal-week').setAttribute('aria-label', S.view === 'day' ? `День: ${dayLabel(S.day)}` : S.view === 'three' ? `3 дня: ${label}` : `Неделя ${label}`);
   $('#cal-month').setAttribute('aria-label', `Месяц: ${name(S.month)} ${year(S.month)}`);
   $$('[data-cal-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.calView === S.view)));
   const orient = $('[data-cal-orient]');
@@ -218,12 +219,13 @@ function renderPeriod() {
   }
 }
 
-function weekLabel() {
-  const end = addDays(S.week, 6);
-  const a = Number(S.week.slice(8));
-  const sameMonth = S.week.slice(0, 7) === end.slice(0, 7);
-  return `${sameMonth ? a : dateText(S.week, end)}–${dateText(end, end)} ${end.slice(0, 4)}`;
+function rangeLabel(from, to) {
+  const a = Number(from.slice(8));
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  return `${sameMonth ? a : dateText(from, to)}–${dateText(to, to)} ${to.slice(0, 4)}`;
 }
+
+const weekLabel = () => rangeLabel(S.week, addDays(S.week, 6));
 
 // ---------- Неделя и день ----------
 
@@ -467,10 +469,12 @@ function renderWeek() {
 }
 
 function renderStrip() {
-  const all = weekDates();
+  const all = S.view === 'three' ? V.threeDates(S.day) : weekDates();
   if (!all.includes(S.mDay)) S.mDay = all.includes(S.today) ? S.today : all[0];
   const sel = S.view === 'day' ? S.day : S.mDay;
-  $('#cal-strip').replaceChildren(...all.map((date) => {
+  const strip = $('#cal-strip');
+  strip.dataset.mode = S.view;
+  strip.replaceChildren(...all.map((date) => {
     const st = V.dayState(dayOf(date) ?? { date });
     return h('button', { type: 'button', class: ['sd', date === sel && 'is-sel', date < S.today && 'is-past', date === S.today && 'is-today', st.over && 'is-over'].filter(Boolean).join(' '), 'data-go': date, 'aria-current': date === sel ? 'date' : null, 'aria-label': `Перейти к дню · ${dayLabel(date)}` }, DOW[weekdayOf(date)], h('b', {}, Number(date.slice(8))));
   }));
@@ -513,6 +517,16 @@ function goDay(date) {
     S.day = date;
     S.week = V.mondayOf(date);
     render();
+    return;
+  }
+  if (S.view === 'three' && !V.threeDates(S.day).includes(date)) {
+    S.day = date;
+    S.mDay = date;
+    const nextWeek = V.mondayOf(date);
+    if (nextWeek !== S.week) {
+      S.week = nextWeek;
+      loadRange();
+    } else render();
     return;
   }
   if (phone.matches) {
@@ -926,10 +940,11 @@ function renderEmptyNote() {
   const dates = S.view === 'month' ? (() => {
     const { from, to } = V.monthGrid(S.month);
     return Array.from({ length: V.daysBetween(from, to) + 1 }, (_, i) => addDays(from, i));
-  })() : S.view === 'day' ? [S.day] : Array.from({ length: 7 }, (_, i) => addDays(S.week, i));
+  })() : shownDates();
   const none = S.imp && S.range && !dates.some((d) => (dayOf(d)?.blocks ?? []).some((b) => visible(b.target)) || (dayOf(d)?.due ?? []).some(visible));
   note.hidden = !none;
-  note.textContent = none ? `Важного и срочного ${S.view === 'month' ? 'в этом месяце' : S.view === 'day' ? 'в этот день' : 'на этой неделе'} нет. Выключи фильтр «Только важное и срочное», чтобы увидеть все дела.` : '';
+  const periodWord = S.view === 'month' ? 'в этом месяце' : S.view === 'day' ? 'в этот день' : S.view === 'three' ? 'в эти 3 дня' : 'на этой неделе';
+  note.textContent = none ? `Важного и срочного ${periodWord} нет. Выключи фильтр «Только важное и срочное», чтобы увидеть все дела.` : '';
 }
 
 function render() {
@@ -949,19 +964,20 @@ function render() {
 function setView(v) {
   if (v === S.view) return;
   const inWeek = (d) => d >= S.week && d <= addDays(S.week, 6);
+  const inThree = (d) => d >= S.day && d <= addDays(S.day, 2);
   if (v === 'month') {
-    S.month = S.view === 'day' ? S.day : inWeek(S.today) ? S.today : addDays(S.week, 3);
+    S.month = S.view === 'day' ? S.day : S.view === 'three' ? (inThree(S.today) ? S.today : addDays(S.day, 1)) : inWeek(S.today) ? S.today : addDays(S.week, 3);
   } else if (S.view === 'month') {
     const inMonth = S.today.slice(0, 7) === S.month.slice(0, 7);
     const base = inMonth ? S.today : V.monthStart(S.month);
     S.week = V.mondayOf(base);
     S.day = base;
-  } else if (v === 'day') {
-    S.day = inWeek(S.today) ? S.today : S.week;
+  } else if (v === 'day' || v === 'three') {
+    if (S.view === 'week') S.day = inWeek(S.today) ? S.today : S.week;
+    S.week = V.mondayOf(S.day);
   } else {
     S.week = V.mondayOf(S.day);
   }
-  if (v === 'day') S.week = V.mondayOf(S.day);
   S.view = v;
   store.set(KEY_VIEW, v);
   S.range = null;
@@ -974,7 +990,7 @@ function step(dir) {
     const [y, m] = S.month.split('-').map(Number);
     const d = new Date(Date.UTC(y, m - 1 + dir, 1));
     S.month = d.toISOString().slice(0, 10);
-  } else if (S.view === 'day') {
+  } else if (S.view === 'day' || S.view === 'three') {
     S.day = addDays(S.day, dir);
     if (S.day < S.week || S.day > addDays(S.week, 6)) S.week = V.mondayOf(S.day);
     else {
@@ -1119,7 +1135,13 @@ async function openWhen(target, { block = null, title = '', suggest = null } = {
 
 // Период показывает день, на который поставили дело, и перечитывается.
 async function showDay(day) {
-  if (day && S.view !== 'month' && (day < S.week || day > addDays(S.week, 6))) {
+  if (day && S.view === 'three' && (day < S.day || day > addDays(S.day, 2))) {
+    S.day = day;
+    S.week = V.mondayOf(day);
+  } else if (day && S.view === 'day' && day !== S.day) {
+    S.day = day;
+    S.week = V.mondayOf(day);
+  } else if (day && S.view === 'week' && (day < S.week || day > addDays(S.week, 6))) {
     S.week = V.mondayOf(day);
     S.day = day;
   } else if (day && S.view === 'month' && day.slice(0, 7) !== S.month.slice(0, 7)) {

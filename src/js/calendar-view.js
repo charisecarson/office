@@ -37,6 +37,8 @@ export function dateRange(from, to) {
   return out;
 }
 
+export const threeDates = (day) => dateRange(day, addDays(day, 2));
+
 // Минуты загрузки дня, как Calendar::load_minutes на сервере: блоки со временем начала — объединение интервалов (конец не
 // позже 24:00, касание не пересечение), без времени начала — складываются, без длительности не входят.
 export function loadMinutes(slots) {

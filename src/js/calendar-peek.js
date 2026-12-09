@@ -1,12 +1,12 @@
 // Окно дела в календаре (шаг «Календарь, часть 1», макет docs/variants/calendar, раздел 1): открывается по клику на дело.
 // Сверху вниз: проект и название, описание, статус (у дела — группа) и метка, время, действия (включая «Убрать из календаря»), «Дело сделано» и «Закрыть».
-// Правки сохраняются сразу тем же маршрутом, что и раньше; блок «Когда» — те же правила, что в окне «Когда» (when.js).
+// Правки блока «Когда» применяются по клику на «Сохранить» (кнопка заменяет «Закрыть» при наличии изменений); остальные действия — сразу.
 import { api } from './api.js';
 import { toast } from './toast.js';
 import { choose, customDialog, button as dialogButton } from './dialog.js';
 import { openMenu } from './action-menu.js';
 import { el, icon, STATUSES, FLAGS, FLAG_ORDER, FLAG_CLASS } from './text.js';
-import { saveWhen } from './block-save.js';
+import { hasWhenChanges, saveWhen } from './block-save.js';
 import { createWhenForm, labeled } from './when-form.js';
 import { peekKind, summaryText, scheduleLines, spanCaption, moveChoices } from './peek-state.js';
 import { parseDoc, renderRich } from './tools/goal-path-rich.js';
@@ -20,6 +20,8 @@ export function createPeek(host) {
   const peekEl = () => document.querySelector('#cal-peek');
   const phoneQ = matchMedia('(max-width: 720px)');
   let whenOpen = false;
+  let whenForm = null;
+  let whenDirty = false;
   let pos = { x: 0, y: 0 };
 
   const kindOf = (b) => peekKind(b);
@@ -40,6 +42,8 @@ export function createPeek(host) {
 
   function hide() {
     wanted = '';
+    whenForm = null;
+    whenDirty = false;
     hideSoft();
   }
 
@@ -238,33 +242,72 @@ export function createPeek(host) {
     close.type = 'button';
     close.dataset.pk = 'close';
     close.textContent = 'Закрыть';
+    close.hidden = whenDirty;
     box.append(close);
+    const save = el('button', 'pk__save');
+    save.type = 'button';
+    save.dataset.pk = 'save';
+    save.textContent = 'Сохранить';
+    save.hidden = !whenDirty;
+    box.append(save);
     return box;
+  }
+
+  function syncBar() {
+    const p = peekEl();
+    if (!p) return;
+    const close = p.querySelector('.pk__bar [data-pk="close"]');
+    const save = p.querySelector('.pk__bar [data-pk="save"]');
+    if (close) close.hidden = whenDirty;
+    if (save) save.hidden = !whenDirty;
   }
 
   // ---------- Блок «Когда» ----------
 
+  function isWhenDirty(b, form) {
+    const read = form.collect();
+    if (read.error) return true;
+    return hasWhenChanges(b, read.fields);
+  }
+
   function whenBlock(b) {
-    const form = createWhenForm({ block: b, day: (b.repeat_kind && b.date) || b.day, onChange: (key) => save(key) });
-    const { collect, show } = form;
-    const patch = (body) => host.run(() => api(`/blocks/${b.id}`, { method: 'PATCH', body }));
-
-    // key — поле, которое правили: после перерисовки окна фокус возвращается в него (поля выбора даты и времени оживают после вставки в документ).
-    async function save(key) {
-      const read = collect();
-      if (read.error) {
-        show(read.error);
-        return;
-      }
-      show('');
-      const ok = await act(() => saveWhen({ block: b, fields: read.fields, patch, askScope: host.askScope, dayLabel: host.dayLabel }));
-      if (ok === null) return;
-      reopen(b);
-      if (key) setTimeout(() => peekEl().querySelector(`#cal-peek-when [data-wf="${key}"]`)?.focus({ preventScroll: true }), 0);
+    if (!whenForm) {
+      whenForm = createWhenForm({
+        block: b,
+        day: (b.repeat_kind && b.date) || b.day,
+        onChange: () => {
+          whenForm.show('');
+          whenDirty = isWhenDirty(b, whenForm);
+          syncBar();
+        },
+      });
+      whenForm.root.id = 'cal-peek-when';
     }
+    return whenForm.root;
+  }
 
-    form.root.id = 'cal-peek-when';
-    return form.root;
+  async function saveWhenForm(b) {
+    if (!whenForm) {
+      hide();
+      return;
+    }
+    const read = whenForm.collect();
+    if (read.error) {
+      if (!whenOpen) {
+        const btn = peekEl().querySelector('[data-pk="time"]');
+        if (btn) toggleWhen(btn, b);
+      }
+      whenForm.show(read.error);
+      return;
+    }
+    whenForm.show('');
+    if (!hasWhenChanges(b, read.fields)) {
+      hide();
+      return;
+    }
+    const patch = (body) => host.run(() => api(`/blocks/${b.id}`, { method: 'PATCH', body }));
+    const ok = await act(() => saveWhen({ block: b, fields: read.fields, patch, askScope: host.askScope, dayLabel: host.dayLabel }));
+    if (ok) hide();
   }
 
   // ---------- Меню и действия ----------
@@ -408,6 +451,7 @@ export function createPeek(host) {
     if (!btn || btn.disabled) return;
     switch (btn.dataset.pk) {
       case 'close': closeFocus(); break;
+      case 'save': await saveWhenForm(b); break;
       case 'status': statusMenu(btn, b); break;
       case 'flag': flagMenu(btn, b); break;
       case 'group': groupMenu(btn, b); break;
@@ -452,6 +496,8 @@ export function createPeek(host) {
     document.querySelectorAll('.is-open:is(.t, .mt)').forEach((n) => n.classList.remove('is-open'));
     anchor.classList.add('is-open');
     if (!keep) whenOpen = false;
+    whenForm = null;
+    whenDirty = false;
     S.peek = { id: b.id, date: b.date, anchor: anchor.matches('.mt') ? 'mt' : 't' };
     wanted = keyOf(b);
     const p = peekEl();

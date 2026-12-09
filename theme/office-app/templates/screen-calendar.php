@@ -1,6 +1,6 @@
 <?php
 /**
- * Календарь владелицы по макету `calendar.*`: шапка (период, «Раньше / Сегодня / Позже», вид «День / Неделя / Месяц»,
+ * Календарь владелицы по макету `calendar.*`: шапка (период, «Раньше / Сегодня / Позже», вид «День / 3 дня / Неделя / Месяц»,
  * «Определить приоритеты», «Запланировать»), статистика недели, фильтры категорий и «Только важное и срочное», неделя или день
  * с сеткой по часам, месяц; правая колонка «Не сделано» и «Не распределено». Содержимое рисует calendar.js по REST
  * (`/calendar`, `/calendar/pool`), в разметке — каркас и справочные данные (категории, проекты для фильтра).
@@ -44,6 +44,7 @@ $office_data = array(
 			<h1 class="period" id="cal-period">Календарь</h1>
 			<div class="seg cal-views" role="group" aria-label="Вид">
 				<button type="button" data-cal-view="day" aria-pressed="false">День</button>
+				<button type="button" data-cal-view="three" aria-pressed="false">3 дня</button>
 				<button type="button" data-cal-view="week" aria-pressed="true">Неделя</button>
 				<button type="button" data-cal-view="month" aria-pressed="false">Месяц</button>
 			</div>
