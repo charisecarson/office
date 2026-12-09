@@ -27,6 +27,7 @@ final class Tools {
 		'wall'          => Tool_Pages\Wall_Page::class,
 		'wall-2'        => Tool_Pages\Wall_Page_Two::class,
 		'workouts'      => Tool_Pages\Workouts::class,
+		'promo'         => Tool_Pages\Promo::class,
 	);
 
 	/**
@@ -179,6 +180,9 @@ final class Tools {
 		if ( 1 === preg_match( '/^workouts(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
 			return 'workouts';
 		}
+		if ( 1 === preg_match( '/^promo(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
+			return 'promo';
+		}
 		if ( 'dev-sample' === $key && self::dev() ) {
 			return 'dev-sample';
 		}
@@ -201,6 +205,8 @@ final class Tools {
 			$dynamic[ $key ] = new Tool_Pages\Goal_Path( $key );
 		} elseif ( 'workouts' === $type ) {
 			$dynamic[ $key ] = new Tool_Pages\Workouts( $key );
+		} elseif ( 'promo' === $type ) {
+			$dynamic[ $key ] = new Tool_Pages\Promo( $key );
 		} else {
 			$dynamic[ $key ] = null;
 		}
@@ -216,6 +222,144 @@ final class Tools {
 		'tab-board' => 'board',
 		'tab-wall'  => 'wall',
 	);
+
+	public const TAB_META_KEY        = 'project-tabs';
+	public const RENAMABLE_MAIN_TABS = array( 'tasks', 'board', 'wall', 'files' );
+
+	/**
+	 * Порядок вкладок и переименованные основные вкладки проекта (без миграций БД: хранятся в tool_pages/tool_values под ключом project-tabs).
+	 *
+	 * @param int $project_id Проект.
+	 * @return array{order:list<string>,names:array<string,string>}
+	 */
+	public static function tab_prefs( int $project_id ): array {
+		global $wpdb;
+		$pages  = Schema::table( 'tool_pages' );
+		$values = Schema::table( 'tool_values' );
+		$pid    = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT id FROM $pages WHERE project_id = %d AND page_key = %s", $project_id, self::TAB_META_KEY )
+		);
+		$out    = array(
+			'order' => array(),
+			'names' => array(),
+		);
+		if ( ! $pid ) {
+			return $out;
+		}
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT field_key, value FROM $values WHERE tool_page_id = %d AND field_key IN ('order','names')", $pid ),
+			ARRAY_A
+		);
+		foreach ( $rows ? $rows : array() as $row ) {
+			$decoded = json_decode( (string) $row['value'], true );
+			if ( 'order' === $row['field_key'] && is_array( $decoded ) ) {
+				foreach ( $decoded as $k ) {
+					if ( is_string( $k ) && self::valid_tab_order_key( $k ) ) {
+						$out['order'][] = $k;
+					}
+				}
+			} elseif ( 'names' === $row['field_key'] && is_array( $decoded ) ) {
+				foreach ( $decoded as $k => $v ) {
+					if ( in_array( $k, self::RENAMABLE_MAIN_TABS, true ) && is_string( $v ) && '' !== trim( $v ) ) {
+						$out['names'][ $k ] = trim( $v );
+					}
+				}
+			}
+		}
+		return $out;
+	}
+
+	private static function valid_tab_order_key( string $key ): bool {
+		if ( in_array( $key, self::RENAMABLE_MAIN_TABS, true ) ) {
+			return true;
+		}
+		return 1 === preg_match( '/^tool:[a-z][a-z0-9-]{1,39}\z/D', $key );
+	}
+
+	/**
+	 * Сохраняет порядок вкладок и/или переименования основных вкладок проекта.
+	 *
+	 * @param int                       $project_id Проект.
+	 * @param list<string>|null         $order      Новый порядок ключей (null — не менять).
+	 * @param array<string,string>|null $names      Частичное обновление имён основных вкладок (пустая строка сбрасывает имя).
+	 * @return array{order:list<string>,names:array<string,string>}|\WP_Error
+	 */
+	public static function save_tab_prefs( int $project_id, ?array $order = null, ?array $names = null ) {
+		$cur = self::tab_prefs( $project_id );
+		if ( null !== $order ) {
+			if ( count( $order ) > 60 ) {
+				return Db::bad( 'office_tool_value', 'Слишком много вкладок в порядке.' );
+			}
+			$clean_order = array();
+			$seen        = array();
+			foreach ( $order as $k ) {
+				if ( ! is_string( $k ) || ! self::valid_tab_order_key( $k ) ) {
+					return Db::bad( 'office_tool_value', 'Неверный ключ вкладки в порядке.' );
+				}
+				if ( ! isset( $seen[ $k ] ) ) {
+					$seen[ $k ]    = true;
+					$clean_order[] = $k;
+				}
+			}
+			$cur['order'] = $clean_order;
+		}
+		if ( null !== $names ) {
+			foreach ( $names as $k => $v ) {
+				if ( ! in_array( $k, self::RENAMABLE_MAIN_TABS, true ) || ! is_string( $v ) ) {
+					return Db::bad( 'office_tool_value', 'Переименовать можно только основные вкладки проекта.' );
+				}
+				$t = trim( (string) preg_replace( '/\s+/u', ' ', self::plain( $v ) ) );
+				if ( '' === $t ) {
+					unset( $cur['names'][ $k ] );
+				} elseif ( Text::length( $t ) > 30 ) {
+					return Db::bad( 'office_tool_value', 'Название вкладки: не длиннее 30 знаков.' );
+				} else {
+					$cur['names'][ $k ] = $t;
+				}
+			}
+		}
+
+		global $wpdb;
+		$pages  = Schema::table( 'tool_pages' );
+		$values = Schema::table( 'tool_values' );
+		$now    = Schema::now();
+		$pid    = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT id FROM $pages WHERE project_id = %d AND page_key = %s", $project_id, self::TAB_META_KEY )
+		);
+		if ( ! $pid ) {
+			$wpdb->insert(
+				$pages,
+				array(
+					'project_id' => $project_id,
+					'page_key'   => self::TAB_META_KEY,
+					'enabled'    => 0,
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%d', '%s', '%d', '%s', '%s' )
+			);
+			$pid = (int) $wpdb->insert_id;
+		}
+		if ( ! $pid ) {
+			return Db::bad( 'office_db', 'Не удалось сохранить настройки вкладок.' );
+		}
+		$uid = get_current_user_id();
+		foreach ( array( 'order' => $cur['order'], 'names' => $cur['names'] ) as $fk => $val ) {
+			$json = wp_json_encode( $val, JSON_UNESCAPED_UNICODE );
+			$wpdb->query(
+				$wpdb->prepare(
+					"INSERT INTO $values (tool_page_id, field_key, value, updated_by, updated_at) VALUES (%d, %s, %s, %d, %s)
+					ON DUPLICATE KEY UPDATE value = VALUES(value), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)",
+					$pid,
+					$fk,
+					$json,
+					$uid,
+					$now
+				)
+			);
+		}
+		return $cur;
+	}
 
 	/**
 	 * Скрытые основные вкладки проекта.
@@ -684,7 +828,7 @@ final class Tools {
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function create_page( int $project_id, string $type, string $title, string $icon, int $user_id ) {
-		if ( ! in_array( $type, array( 'wall', 'goal-path', 'workouts' ), true ) ) {
+		if ( ! in_array( $type, array( 'wall', 'goal-path', 'workouts', 'promo' ), true ) ) {
 			return Db::bad( 'office_bad_tool_type', 'Неизвестный тип вкладки.' );
 		}
 		$clean_title = Text::line( $title );

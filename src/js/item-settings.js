@@ -1,6 +1,6 @@
 import { api, config } from './api.js';
 import { toast, flash } from './toast.js';
-import { customDialog, confirmDialog, button } from './dialog.js';
+import { customDialog, confirmDialog, inputDialog, button } from './dialog.js';
 import { el, icon } from './text.js';
 import { iconPicker } from './tools/tool-icon.js';
 
@@ -76,6 +76,11 @@ export function initItemSettings(projectId) {
         box.checked = res.enabled;
         const tab = mainTabs.find((a) => a.dataset.mainTab === key);
         if (tab) tab.hidden = !res.enabled;
+        const orow = dialog.querySelector(`[data-order-row="${CSS.escape(key)}"]`);
+        if (orow) {
+          if (res.enabled) orow.removeAttribute('data-order-hidden');
+          else orow.setAttribute('data-order-hidden', '1');
+        }
         toast(`Вкладка «${box.dataset.tabTitle}» ${res.enabled ? 'показывается' : 'скрыта'} в проекте.`);
         if (!res.enabled && tab?.getAttribute('aria-current') === 'page') {
           const next = [...document.querySelectorAll('.navg__t .navg__a')].find((a) => !a.hidden);
@@ -101,7 +106,14 @@ export function initItemSettings(projectId) {
         const node = await api(`/nodes/${projectId}`, { method: 'PATCH', body: { tabs: { [key]: wanted } } });
         const on = Boolean(node.tabs?.[key]);
         box.checked = on;
-        if (key === 'files') document.querySelectorAll('[data-main-tab="files"]').forEach((a) => { a.hidden = !on; });
+        if (key === 'files') {
+          document.querySelectorAll('[data-main-tab="files"]').forEach((a) => { a.hidden = !on; });
+          const orow = dialog.querySelector('[data-order-row="files"]');
+          if (orow) {
+            if (on) orow.removeAttribute('data-order-hidden');
+            else orow.setAttribute('data-order-hidden', '1');
+          }
+        }
         toast(key === 'files' ? `Вкладка «Файлы» ${on ? 'включена' : 'выключена'} в проекте.` : `«Обсуждения» ${on ? 'включены' : 'выключены'} в проекте.`);
         if (key === 'files' && !on && document.querySelector('main[data-project-files]')) location.assign(`${config.home}project/${projectId}/`);
       } catch (err) {
@@ -137,6 +149,8 @@ export function initItemSettings(projectId) {
       try {
         await api(`/projects/${projectId}/tools/${key}`, { method: 'DELETE' });
         dialog.querySelector(`[data-tool-row="${CSS.escape(key)}"]`)?.remove();
+        dialog.querySelector(`[data-order-row="${CSS.escape('tool:' + key)}"]`)?.remove();
+        syncOrderButtons();
         document.querySelectorAll(`[data-tool-tab="${CSS.escape(key)}"]`).forEach((a) => a.remove());
         const empty = dialog.querySelector('[data-tools-empty]');
         if (empty && !dialog.querySelector('[data-tool-row]')) empty.hidden = false;
@@ -152,12 +166,116 @@ export function initItemSettings(projectId) {
       }
     });
   });
+
+  // Переименование основных вкладок проекта («Задачи», «Канбан», «Информация», «Файлы»).
+  dialog.querySelectorAll('[data-rename-tab]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.renameTab;
+      const def = btn.dataset.tabDefault || '';
+      const current = btn.dataset.tabCurrent || def;
+      const next = await inputDialog({
+        title: 'Переименовать вкладку',
+        label: `Название (пустое вернёт «${def}»)`,
+        value: current,
+        ok: 'Сохранить',
+        placeholder: def,
+        maxLength: 30,
+      });
+      if (next === null) return;
+      const trimmed = next.trim();
+      btn.disabled = true;
+      try {
+        const res = await api(`/projects/${projectId}/tabs-prefs`, {
+          method: 'PATCH',
+          body: { names: { [key]: trimmed } },
+        });
+        const title = res.names?.[key] || def;
+        btn.dataset.tabCurrent = title;
+        btn.setAttribute('aria-label', `Переименовать вкладку «${title}»`);
+        const lbl = dialog.querySelector(`[data-tab-label="${CSS.escape(key)}"]`);
+        if (lbl) lbl.textContent = title;
+        const ck = dialog.querySelector(`[data-tab-key="${CSS.escape(key)}"]`);
+        if (ck) ck.dataset.tabTitle = title;
+        const olbl = dialog.querySelector(`[data-order-label="${CSS.escape(key)}"]`);
+        if (olbl) olbl.textContent = title;
+        document.querySelectorAll(`[data-main-tab="${CSS.escape(key)}"] > span`).forEach((sp) => {
+          sp.textContent = title;
+        });
+        toast(trimmed ? `Вкладка переименована в «${title}».` : `Возвращено название «${title}».`);
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Порядок вкладок проекта: перестановка стрелками с мгновенным сохранением и обновлением шапки.
+  const orderList = dialog.querySelector('[data-tab-order-list]');
+  function syncOrderButtons() {
+    if (!orderList) return;
+    const rows = [...orderList.querySelectorAll('[data-order-row]')];
+    rows.forEach((row, idx) => {
+      const up = row.querySelector('[data-tab-move="-1"]');
+      const down = row.querySelector('[data-tab-move="1"]');
+      if (up) up.disabled = idx === 0;
+      if (down) down.disabled = idx === rows.length - 1;
+    });
+  }
+  function applyTabOrderDom(order) {
+    const nav = document.querySelector('.navg__t');
+    if (!nav) return;
+    const addBtn = nav.querySelector('.navg__add');
+    const byKey = new Map();
+    nav.querySelectorAll('[data-tab-order-key]').forEach((a) => {
+      byKey.set(a.dataset.tabOrderKey, a);
+    });
+    order.forEach((k) => {
+      const a = byKey.get(k);
+      if (!a) return;
+      if (addBtn) nav.insertBefore(a, addBtn);
+      else nav.append(a);
+    });
+  }
+  syncOrderButtons();
+  let orderBusy = false;
+  orderList?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-tab-move]');
+    if (!btn || btn.disabled || orderBusy) return;
+    const row = btn.closest('[data-order-row]');
+    if (!row) return;
+    const dir = Number(btn.dataset.tabMove);
+    const sibling = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
+    if (!sibling) return;
+    if (dir < 0) orderList.insertBefore(row, sibling);
+    else orderList.insertBefore(sibling, row);
+    syncOrderButtons();
+    const order = [...orderList.querySelectorAll('[data-order-row]')].map((r) => r.dataset.orderRow);
+    applyTabOrderDom(order);
+    orderBusy = true;
+    try {
+      await api(`/projects/${projectId}/tabs-prefs`, {
+        method: 'PATCH',
+        body: { order },
+      });
+    } catch (err) {
+      // Откатываем DOM при ошибке.
+      if (dir < 0) orderList.insertBefore(sibling, row);
+      else orderList.insertBefore(row, sibling);
+      syncOrderButtons();
+      applyTabOrderDom([...orderList.querySelectorAll('[data-order-row]')].map((r) => r.dataset.orderRow));
+      toast(err.message, 'error');
+    } finally {
+      orderBusy = false;
+    }
+  });
 }
 
 const TOOL_TYPES = [
   { id: 'wall', label: 'Стена', icon: 'reference', placeholder: 'Например: Идеи', desc: 'Карточки со своими полями, фильтрами, группировкой и таблицей.' },
   { id: 'goal-path', label: 'Путь к цели', icon: 'checks', placeholder: 'Например: Запуск', desc: 'Цели, этапы, шаги с календарём, статистика и заметки.' },
   { id: 'workouts', label: 'Трекер тренировок', icon: 'timer', placeholder: 'Например: Тренировки', desc: 'Шаблоны и смешанные тренировки, запись с телефона, графики прогресса и замеры тела.' },
+  { id: 'promo', label: 'Маркетинг', icon: 'chart', placeholder: 'Например: Маркетинг', desc: 'Задачи дня, площадки и календарь контента, лиды, практика продаж, аналитика и итоги недели.' },
 ];
 
 function openAddTabDialog(projectId) {

@@ -754,3 +754,9 @@
 .add__ed .ProseMirror > p:only-child:has(> br:only-child)::before { content: "Заметки, шаги или детали дела"; }
 .pk__ex--rich { padding: 10px 14px; }
 .pk__ex--rich .gn-rich { color: var(--ink); font-size: 14.5px; }
+
+/* Карточки дел в правой колонке: кнопки отдельной строкой под названием */
+.cside .pr--item { flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 10px; }
+.cside .pr--item .pr__acts { display: flex; align-items: center; gap: 4px; margin-left: -4px; }
+.cside .pr--item .ibtn { opacity: 1; }
+.cside .pr--item .ibtn--d:hover { background: var(--red-bg); color: var(--red); }

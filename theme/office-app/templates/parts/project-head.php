@@ -129,20 +129,35 @@ office_mbar( true );
 					<button class="swt swt--v swt--w" style="--w:170px" type="button" role="switch" aria-checked="<?php echo $office_off ? 'false' : 'true'; ?>" data-project-calendar="<?php echo $office_off ? '0' : '1'; ?>"><i></i><span data-project-calendar-label><?php echo $office_off ? 'Не показывать' : 'Показывать'; ?></span></button>
 				</div>
 			</div>
+			<?php
+			$office_default_tab_names = array(
+				'tasks' => 'Задачи',
+				'board' => 'Канбан',
+				'wall'  => 'Информация',
+				'files' => 'Файлы',
+			);
+			$office_files_title       = $office_tabs['files'][0] ?? 'Файлы';
+			?>
 			<fieldset class="sets__blocks" data-tabs-of="<?php echo (int) $office_pid; ?>">
-				<legend class="sets__h">Основные вкладки<?php office_info_tip( 'tip-set-tabs', 'Выключенное прячется в проекте, данные не удаляются. Хотя бы одна вкладка должна остаться.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+				<legend class="sets__h">Основные вкладки<?php office_info_tip( 'tip-set-tabs', 'Выключенное прячется в проекте, данные не удаляются. Хотя бы одна вкладка должна остаться. Названия вкладок можно переименовать.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
 				<?php foreach ( $office_main_tabs as $office_k => $office_t ) : ?>
-					<label class="sets__ck"><input class="check" type="checkbox" data-set-tab="tab-<?php echo esc_attr( $office_k ); ?>" data-tab-key="<?php echo esc_attr( $office_k ); ?>" data-tab-title="<?php echo esc_attr( $office_t[0] ); ?>"<?php checked( ! in_array( $office_k, $office_hidden, true ) ); ?>><span><?php echo esc_html( $office_t[0] ); ?></span></label>
+					<div class="sets__tmain">
+						<label class="sets__ck"><input class="check" type="checkbox" data-set-tab="tab-<?php echo esc_attr( $office_k ); ?>" data-tab-key="<?php echo esc_attr( $office_k ); ?>" data-tab-title="<?php echo esc_attr( $office_t[0] ); ?>"<?php checked( ! in_array( $office_k, $office_hidden, true ) ); ?>><span data-tab-label="<?php echo esc_attr( $office_k ); ?>"><?php echo esc_html( $office_t[0] ); ?></span></label>
+						<button class="sets__tbtn" type="button" data-rename-tab="<?php echo esc_attr( $office_k ); ?>" data-tab-default="<?php echo esc_attr( $office_default_tab_names[ $office_k ] ); ?>" data-tab-current="<?php echo esc_attr( $office_t[0] ); ?>" aria-label="<?php echo esc_attr( 'Переименовать вкладку «' . $office_t[0] . '»' ); ?>" title="Переименовать вкладку"><?php echo office_icon( 'pencil', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+					</div>
 				<?php endforeach; ?>
 				<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="talk"<?php checked( $office_extra['talk'] ); ?>><span>Обсуждения<?php office_info_tip( 'tip-set-talk', 'Обсуждение под задачами проекта: вкладка, счётчики новых комментариев и письма о них. Выключено для всех, и для клиентов тоже. Комментарии не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
-				<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="files"<?php checked( $office_extra['files'] ); ?>><span>Файлы<?php office_info_tip( 'tip-set-files', 'Вкладка «Файлы» в проекте: все файлы проекта и его задач одним списком. Сами файлы не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
+				<div class="sets__tmain">
+					<label class="sets__ck"><input class="check" type="checkbox" data-set-ptab="files"<?php checked( $office_extra['files'] ); ?>><span><span data-tab-label="files"><?php echo esc_html( $office_files_title ); ?></span><?php office_info_tip( 'tip-set-files', 'Вкладка «Файлы» в проекте: все файлы проекта и его задач одним списком. Сами файлы не удаляются.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span></label>
+					<button class="sets__tbtn" type="button" data-rename-tab="files" data-tab-default="Файлы" data-tab-current="<?php echo esc_attr( $office_files_title ); ?>" aria-label="<?php echo esc_attr( 'Переименовать вкладку «' . $office_files_title . '»' ); ?>" title="Переименовать вкладку"><?php echo office_icon( 'pencil', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+				</div>
 			</fieldset>
 			<fieldset class="sets__blocks" data-tools-of="<?php echo (int) $office_pid; ?>">
-				<legend class="sets__h">Дополнительные вкладки<?php office_info_tip( 'tip-set-tools', 'Вкладки «Стена», «Путь к цели» и «Трекер тренировок» можно добавлять с любым названием и значком. Клиенты их не видят. Удаление вкладки удаляет и все её данные.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+				<legend class="sets__h">Дополнительные вкладки<?php office_info_tip( 'tip-set-tools', 'Вкладки «Стена», «Путь к цели», «Трекер тренировок» и «Маркетинг» можно добавлять с любым названием и значком. Клиенты их не видят. Удаление вкладки удаляет и все её данные.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
 				<div class="sets__tlist" data-tools-list>
 					<?php foreach ( $office_tools as $office_tool ) : ?>
 						<?php
-						$office_ttype_map = array( 'wall' => 'Стена', 'goal-path' => 'Путь к цели', 'workouts' => 'Трекер тренировок' );
+						$office_ttype_map = array( 'wall' => 'Стена', 'goal-path' => 'Путь к цели', 'workouts' => 'Трекер тренировок', 'promo' => 'Маркетинг' );
 						$office_ttype     = $office_ttype_map[ $office_tool['type'] ?? '' ] ?? 'Вкладка';
 						$office_turl  = home_url( '/project/' . $office_pid . '/tool/' . $office_tool['key'] . '/' );
 						?>
@@ -155,6 +170,20 @@ office_mbar( true );
 				</div>
 				<p class="sets__note" data-tools-empty<?php echo $office_tools ? ' hidden' : ''; ?>>Дополнительных вкладок пока нет.</p>
 				<button class="btn btn--soft btn--sm sets__tadd" type="button" data-add-tab><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Добавить вкладку</button>
+			</fieldset>
+			<fieldset class="sets__blocks" data-tab-order-of="<?php echo (int) $office_pid; ?>">
+				<legend class="sets__h">Порядок вкладок<?php office_info_tip( 'tip-set-order', 'Переставляйте вкладки стрелками — порядок сразу сохраняется для этого проекта.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+				<div class="sets__tlist" data-tab-order-list>
+					<?php foreach ( $office_tabs as $office_tk => $office_tv ) : ?>
+						<div class="sets__orow" data-order-row="<?php echo esc_attr( $office_tk ); ?>"<?php echo $office_tv[4] ? '' : ' data-order-hidden="1"'; ?>>
+							<span class="sets__tlink"><?php echo office_icon( $office_tv[2], 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span data-order-label="<?php echo esc_attr( $office_tk ); ?>"><?php echo esc_html( $office_tv[0] ); ?></span></span>
+							<div class="sets__oacts">
+								<button class="sets__tbtn" type="button" data-tab-move="-1" aria-label="Выше" title="Выше"><?php echo office_icon( 'chev-up', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+								<button class="sets__tbtn" type="button" data-tab-move="1" aria-label="Ниже" title="Ниже"><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+							</div>
+						</div>
+					<?php endforeach; ?>
+				</div>
 			</fieldset>
 			<?php office_block_switches( $office_project, array( 'checklist', 'materials', 'payments', 'fact', 'links' ), 'Клиенты эти блоки не видят. Данные блока не удаляются при отключении.' ); ?>
 			<div class="sets__blocks sets__acts"><button class="menu__item menu__item--danger" type="button" data-project-archive><?php echo office_icon( 'archive' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Отправить в архив</button></div>

@@ -4,7 +4,7 @@
 import { api, config, BLOCKS_EVENT } from './api.js';
 import { toast } from './toast.js';
 import { STATUSES, FLAGS, count } from './text.js';
-import { choose, inputDialog } from './dialog.js';
+import { choose, confirmDialog, inputDialog } from './dialog.js';
 import { whenDialog } from './when.js';
 import { addDays, weekdayOf, dateText, minutesLabel, clockLabel, repeatLabel, hoursToMinutes, minutesToHours } from './calendar-text.js';
 import * as V from './calendar-view.js';
@@ -698,8 +698,16 @@ function moveActs(kind) {
     kind === 'block' ? h('button', { class: 'sbtn mi__drop', type: 'button', 'data-mv': 'drop', title: 'Убрать из календаря', 'aria-label': 'Убрать из календаря' }, 'Убрать') : null);
 }
 
-function poolRow(row, kind, { project = null, q = '' } = {}) {
+function poolRow(row, kind, { project = null, q = '', itemActions = false } = {}) {
   const title = row.title;
+  if (kind === 'item' && itemActions) {
+    return h('div', { class: 'pr pr--item', 'data-kind': kind, 'data-pid': row.id, draggable: 'true' },
+      h('span', { class: 'pr__b' }, h('span', { class: 'pr__t' }, hl(title, q))),
+      h('div', { class: 'pr__acts' },
+        h('button', { class: 'ibtn', type: 'button', 'data-when': '', 'aria-label': `Выбрать день для «${title}»`, title: 'Выбрать день' }, ic('calplus', 'icon--sm')),
+        h('button', { class: 'ibtn', type: 'button', 'data-item-edit': '', 'aria-label': `Изменить дело «${title}»`, title: 'Изменить' }, ic('pencil', 'icon--sm')),
+        h('button', { class: 'ibtn ibtn--d', type: 'button', 'data-item-del': '', 'aria-label': `Удалить дело «${title}»`, title: 'Удалить' }, ic('trash', 'icon--sm'))));
+  }
   return h('div', { class: 'pr', 'data-kind': kind, 'data-pid': row.id, draggable: 'true' },
     h('span', { class: 'pr__b' }, project ? h('span', { class: 'pr__p' }, project) : null, h('span', { class: 'pr__t' }, hl(title, q))),
     row.url ? h('a', { class: 'ibtn', href: row.url, 'aria-label': `Открыть задачу «${title}»`, title: 'Открыть задачу', 'data-open': '' }, ic('open', 'icon--sm')) : null,
@@ -874,10 +882,11 @@ function renderSide() {
   if (wz) root.append(wz);
   const seen = missedItemIds();
   const items = S.pool.items.filter((r) => (r.rank === null || r.rank === undefined) && !seen.has(String(r.id)));
-  root.append(h('section', { class: 'blk', 'aria-labelledby': 'cal-items-t', id: 'cal-items' },
-    h('div', { class: 'blk__head' }, h('h2', { id: 'cal-items-t' }, 'Дела')),
-    h('div', { class: 'ilist' }, items.map((r) => poolRow(r, 'item')),
-      h('button', { class: 'addrow', type: 'button', 'data-add-open': 'pool', 'aria-haspopup': 'dialog' }, ic('plus', 'icon--sm'), 'Добавить дело'))));
+  if (items.length) {
+    root.append(h('section', { class: 'blk', 'aria-labelledby': 'cal-items-t', id: 'cal-items' },
+      h('div', { class: 'blk__head' }, h('h2', { id: 'cal-items-t' }, 'Дела')),
+      h('div', { class: 'ilist' }, items.map((r) => poolRow(r, 'item', { itemActions: true })))));
+  }
   root.append(projectsBlock());
   if (keep.q !== null) {
     const inp = $('[data-srch]', root);
@@ -1770,6 +1779,43 @@ function bind() {
       const pr = wb.closest('.pr');
       const row = poolFind(pr.dataset.kind, pr.dataset.pid);
       if (row) openWhen(pr.dataset.kind === 'item' ? { item_id: row.id } : { node_id: row.id }, { title: `«${row.title}»`, suggest: V.poolDuration(row) });
+      return;
+    }
+    const eb = e.target.closest('[data-item-edit]');
+    if (eb) {
+      const pr = eb.closest('.pr');
+      const row = poolFind('item', pr.dataset.pid);
+      if (!row) return;
+      const next = await inputDialog({ title: 'Изменить дело', value: row.title, placeholder: 'Название дела', okLabel: 'Сохранить' });
+      if (!next || next.trim() === row.title) return;
+      try {
+        await api(`/plan/${row.id}`, { method: 'PATCH', body: { title: next.trim() } });
+        toast('Дело обновлено');
+        await loadPool();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      return;
+    }
+    const db = e.target.closest('[data-item-del]');
+    if (db) {
+      const pr = db.closest('.pr');
+      const row = poolFind('item', pr.dataset.pid);
+      if (!row) return;
+      const ok = await confirmDialog({
+        title: 'Удалить дело?',
+        message: `Дело «${row.title}» будет удалено из списка.`,
+        okLabel: 'Удалить',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await api(`/plan/${row.id}`, { method: 'DELETE' });
+        toast('Дело удалено');
+        await loadPool();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
       return;
     }
     if (e.target.closest('[data-flt-btn]')) {

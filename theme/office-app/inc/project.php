@@ -132,11 +132,12 @@ function office_project_stats( array $project, array $dirs ): void {
  * @return array<string,array{0:string,1:string,2:string}>
  */
 function office_project_main_tabs( int $project_id ): array {
-	$base = home_url( '/project/' . $project_id . '/' );
+	$base  = home_url( '/project/' . $project_id . '/' );
+	$names = Office\Core\Tools::tab_prefs( $project_id )['names'];
 	return array(
-		'tasks' => array( 'Задачи', $base, 'list-tree' ),
-		'board' => array( 'Канбан', $base . 'board/', 'kanban' ),
-		'wall'  => array( 'Информация', $base . 'wall/', 'info' ),
+		'tasks' => array( $names['tasks'] ?? 'Задачи', $base, 'list-tree' ),
+		'board' => array( $names['board'] ?? 'Канбан', $base . 'board/', 'kanban' ),
+		'wall'  => array( $names['wall'] ?? 'Информация', $base . 'wall/', 'info' ),
 	);
 }
 
@@ -161,8 +162,19 @@ function office_project_tabs( array $project ): array {
 		$tabs[ 'tool:' . $tool['key'] ] = array( $titles[ $tool['key'] ] ?? $tool['title'], $base . 'tool/' . $tool['key'] . '/', $tool['icon'], $tool['key'], $tool['enabled'] );
 	}
 	// «Файлы» включаются в настройках проекта (по умолчанию выключены, DECISIONS № 882) и стоят в конце ряда.
+	$prefs          = Office\Core\Tools::tab_prefs( $pid );
 	$extra          = $project['tabs'] ?? array( 'talk' => false, 'files' => false );
-	$tabs['files']  = array( 'Файлы', $base . 'files/', 'clip', null, ! empty( $extra['files'] ) );
+	$tabs['files']  = array( $prefs['names']['files'] ?? 'Файлы', $base . 'files/', 'clip', null, ! empty( $extra['files'] ) );
+	if ( $prefs['order'] ) {
+		$ordered = array();
+		foreach ( $prefs['order'] as $k ) {
+			if ( isset( $tabs[ $k ] ) ) {
+				$ordered[ $k ] = $tabs[ $k ];
+				unset( $tabs[ $k ] );
+			}
+		}
+		$tabs = $ordered + $tabs;
+	}
 	return $tabs;
 }
 
@@ -187,10 +199,11 @@ function office_project_tab_links( array $tabs, string $current, string $aria = 
 			continue;
 		}
 		printf(
-			'<a class="navg__a" href="%s"%s %s%s>%s%s</a>',
+			'<a class="navg__a" href="%s"%s %s data-tab-order-key="%s"%s>%s<span>%s</span></a>',
 			esc_url( $tab[1] ),
 			$key === $current ? ' aria-current="' . esc_attr( $aria ) . '"' : '',
 			null !== $tab[3] ? 'data-tool-tab="' . esc_attr( $tab[3] ) . '"' : 'data-main-tab="' . esc_attr( $key ) . '"',
+			esc_attr( $key ),
 			$tab[4] ? '' : ' hidden',
 			office_icon( $tab[2] ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			esc_html( $tab[0] )

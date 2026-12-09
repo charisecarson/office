@@ -3,6 +3,7 @@
 // констант того же экрана; образцы проходят собственный разбор на сервере и в браузере (tests/import-guide.test.mjs, tools/import-guide-unit.php).
 import { COLORS, GOALS_MAX, LOG_MAX, NUM_MAX, STAGES_MAX, STEPS_MAX, STEP_DESC_MAX } from './tools/goal-path-lib.js';
 import { BODY_MAX, FRZ_MAX, TPL_MAX, WKT_MAX } from './tools/workouts-lib.js';
+import { CMT_MAX, DAY_MAX, LEAD_MAX, PL_MAX, POST_MAX, PR_MAX, WK_MAX } from './tools/promo-lib.js';
 import { LIMITS } from './markdown/parse.js';
 
 export const WALL_COLORS = ['pj-1', 'pj-2', 'pj-3', 'pj-4', 'pj-5', 'pj-6', 'accent', 'amber', 'green', 'red', 'ink-3', 'rose', 'sky', 'olive'];
@@ -299,11 +300,46 @@ const workouts = () => ({
 `,
 });
 
-const BUILDERS = { 'goal-path': goalPath, wall, workouts, tasks, task };
+const promo = () => ({
+  about: 'В файле: настройки трекера «Маркетинг», площадки, публикации с замерами D+1/D+7, комментарии, лиды, записи практики продаж, задачи дней и итоги недель.',
+  format: [
+    'Каждая запись — одна строка «- ключ: значение». Заголовок «# …» и пустые строки можно оставить.',
+    'cfg.tab, cfg.icon, cfg.off (выходные 1–7 через запятую), cfg.pstart / cfg.pend (период целей ГГГГ-ММ-ДД), cfg.g_emails / cfg.g_practice / cfg.g_orders (цели периода), cfg.h_posts / cfg.h_emails / cfg.h_replies / cfg.h_dialogs (пороги подсказок).',
+    'pl.<id> — площадка, JSON: n название, u? ссылка, r? правила, gp цель постов/нед, lp? лимит постов/нед, gc цель комм./нед, lc? лимит комм./нед, c цвет 1–6, o порядок.',
+    'post.<id> — публикация, JSON: p id площадки, t тема, f? формат, x? текст, s ("idea", "draft", "pub"), d? дата ГГГГ-ММ-ДД, u? ссылка, m1?/m7? замеры {v?, r?, c?, cl?, l?, d?}.',
+    'cmt.<id> — комментарий, JSON: p id площадки, d дата, u? ссылка, r отклик (0|1), x? заметка.',
+    'lead.<id> — лид, JSON: n имя, w? сайт, e? email, src? источник, au? аудит, sk? эскиз, ab? ("A"|"B"), d? дата отправки, amt? сумма, st ("new", "sent", "replied", "dialog", "priced", "paid", "declined"), x? заметка.',
+    'pr.<id> — практика продаж, JSON: d дата, w что тренировала/с кем говорила, f? чего боялась, h? что произошло, imp? что улучшить.',
+    'day.<ГГГГ-ММ-ДД> — задачи дня {a?: [ключи автозадач], t?: [{id, n, d 0|1}]}; wk.<ГГГГ-Wнн> — итоги недели {w?, n?, c?}.',
+  ],
+  rules: [
+    'id придумывай сам: латинские строчные буквы и цифры, от 4 до 16 знаков, у каждой записи свой.',
+    'JSON пиши в одну строку, без переносов. Даты — в формате ГГГГ-ММ-ДД, ссылки — только https://, http:// или mailto:.',
+  ],
+  limits: [
+    `площадок не больше ${PL_MAX}, публикаций ${POST_MAX}, комментариев ${CMT_MAX}, лидов ${LEAD_MAX}, практики продаж ${PR_MAX}, дней ${DAY_MAX}, итогов недель ${WK_MAX}`,
+  ],
+  sample: `# Маркетинг: Личный проект
+
+- cfg.tab: Маркетинг
+- cfg.off: 6,7
+- cfg.g_emails: 30
+- cfg.g_practice: 10
+- cfg.g_orders: 1
+- pl.plb170: {"n":"B17","u":"https://www.b17.ru","gp":2,"lp":4,"gc":3,"lc":10,"c":2,"o":0}
+- post.ps0001: {"p":"plb170","t":"Как выбрать психолога","f":"Статья","s":"pub","d":"2026-03-10","m1":{"v":180,"r":6,"c":2,"cl":4,"l":1,"d":"2026-03-11"}}
+- cmt.cm0001: {"p":"plb170","d":"2026-03-10","r":1,"x":"Полезный ответ в теме"}
+- lead.ld0001: {"n":"Анна","e":"anna@example.com","src":"B17","ab":"A","d":"2026-03-11","st":"sent"}
+- pr.pr0001: {"d":"2026-03-11","w":"Разбор оффера с коллегой","f":"Назвать полную цену","h":"Спокойно озвучила","imp":"Добавить кейс в конце"}
+- wk.2026-W11: {"w":"Статья на B17 дала обращение","n":"Мало комментариев","c":"Писать по 1 комментарию утром"}
+`,
+});
+
+const BUILDERS = { 'goal-path': goalPath, wall, workouts, promo, tasks, task };
 
 // kind: 'goal-path' | 'goal-path-2' | 'wall' | 'wall-2' | 'tasks' (проект) | 'task' (задача); ctx.fields — текущие поля «Стены». Возвращает null для вида без образца.
 export function importGuide(kind, ctx = {}) {
-  const type = kind.startsWith('wall') ? 'wall' : kind.startsWith('goal-path') ? 'goal-path' : kind.startsWith('workouts') ? 'workouts' : kind;
+  const type = kind.startsWith('wall') ? 'wall' : kind.startsWith('goal-path') ? 'goal-path' : kind.startsWith('workouts') ? 'workouts' : kind.startsWith('promo') ? 'promo' : kind;
   const build = BUILDERS[type];
   if (!build) return null;
   const spec = build(ctx.fields, kind);

@@ -421,6 +421,25 @@ body.lock { overflow: hidden; }
   transition: background-color var(--t-fast), color var(--t-fast);
 }
 .sets__tdel:hover { background: var(--red-bg); color: var(--red); }
+.sets__tmain {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px;
+}
+.sets__tmain .sets__ck { min-width: 0; }
+.sets__tbtn {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.sets__tbtn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.sets__tbtn:disabled { opacity: .32; cursor: default; }
+.sets__orow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 36px; margin: 0 -10px; padding: 4px 6px 4px 10px; border-radius: 10px;
+  transition: background-color var(--t-fast);
+}
+.sets__orow:hover { background: var(--hover); }
+.sets__orow[data-order-hidden="1"] .sets__tlink { color: var(--ink-3); opacity: .7; }
+.sets__oacts { display: inline-flex; align-items: center; gap: 2px; }
 .sets__tadd { justify-self: start; margin-top: 8px; }
 .add-tab__field { display: grid; gap: 6px; }
 .add-tab__types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

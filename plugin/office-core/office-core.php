@@ -68,6 +68,7 @@ require_once __DIR__ . '/includes/class-wall-markdown.php';
 require_once __DIR__ . '/includes/tool-pages/class-wall-page.php';
 require_once __DIR__ . '/includes/tool-pages/class-wall-page-two.php';
 require_once __DIR__ . '/includes/tool-pages/class-workouts.php';
+require_once __DIR__ . '/includes/tool-pages/class-promo.php';
 if ( Office\Core\Tools::dev() ) {
 	require_once __DIR__ . '/includes/tool-pages/class-dev-sample.php';
 }

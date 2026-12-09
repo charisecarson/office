@@ -47,7 +47,7 @@ final class Tools extends Base {
 						'type'  => array(
 							'type'     => 'string',
 							'required' => true,
-							'enum'     => array( 'wall', 'goal-path', 'workouts' ),
+							'enum'     => array( 'wall', 'goal-path', 'workouts', 'promo' ),
 						),
 						'title' => array(
 							'type'      => 'string',
@@ -58,6 +58,33 @@ final class Tools extends Base {
 							'type'      => 'string',
 							'default'   => '',
 							'maxLength' => 40,
+						),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/tabs-prefs',
+			array(
+				'args' => $ids,
+				array(
+					'methods'             => 'PATCH',
+					'callback'            => array( $this, 'tabs_prefs' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+					'args'                => array(
+						'order' => array(
+							'type'     => 'array',
+							'items'    => array( 'type' => 'string' ),
+							'maxItems' => 60,
+						),
+						'names' => array(
+							'type'                 => 'object',
+							'additionalProperties' => array(
+								'type'      => 'string',
+								'maxLength' => 100,
+							),
 						),
 					),
 				),
@@ -229,6 +256,23 @@ final class Tools extends Base {
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
+	/**
+	 * Сохраняет порядок вкладок и переименования основных вкладок проекта.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function tabs_prefs( \WP_REST_Request $request ) {
+		$project = self::project_node( (int) $request['id'], true );
+		if ( is_wp_error( $project ) ) {
+			return $project;
+		}
+		$order  = $request->has_param( 'order' ) ? (array) $request->get_param( 'order' ) : null;
+		$names  = $request->has_param( 'names' ) ? (array) $request->get_param( 'names' ) : null;
+		$result = Store::save_tab_prefs( $project['id'], $order, $names );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
 	public function toggle( \WP_REST_Request $request ) {
 		$project = self::project_node( (int) $request['id'] );
 		if ( is_wp_error( $project ) ) {
