@@ -389,8 +389,12 @@ button.hsd:disabled { opacity: .6; cursor: default; }
 .pjs[data-view="list"] .pj__p .bar { width: 72px; height: 5px; border-radius: 3px; background: var(--track); }
 .pjs[data-view="list"] .pj__grip { order: 7; width: 22px; height: 24px; }
 .pjs[data-view="list"] .pj__grip:hover { background: var(--hov2); }
-.pjs[data-view="list"] .pj:is(:hover, :focus-within) .pj__grip, .pjs[data-view="list"] .pj:is(:hover, :focus-within) .row__flag .flag-mark[data-flag="none"] { opacity: 0; }
+.pjs[data-view="list"] .pj[data-flag="important"]:not([data-color="done"]) .pj__n { color: var(--accent); font-weight: 600; }
+.pjs[data-view="list"] .pj[data-flag="urgent"]:not([data-color="done"]) .pj__n { color: var(--red); font-weight: 600; }
+.pjs[data-view="list"] .pj .row__flag .flag-mark { opacity: 0; transition: opacity var(--t-fast); }
+.pjs[data-view="list"] .pj:is(:hover, :focus-within) .pj__grip { opacity: 0; }
 .pjs[data-view="list"] .pj__r:is(:hover, :focus-within) .pj__grip, .pjs[data-view="list"] .pj__grip:focus-visible { opacity: 1; }
+.pjs[data-view="list"] .pj__r:is(:hover, :focus-within) .row__flag .flag-mark, .pjs[data-view="list"] .pj .row__flag:focus-visible .flag-mark { opacity: 1; }
 .pjs[data-view="list"] .pj__r:is(:hover, :focus-within) .row__flag .flag-mark[data-flag="none"], .pjs[data-view="list"] .pj .row__flag:focus-visible .flag-mark[data-flag="none"] { opacity: .85; }
 .pjs[data-view="list"] .pj :is(.due, .newc, .flag-mark) { height: auto; padding: 1px 8px; font-size: 12.5px; font-weight: 400; line-height: 1.4; }
 .pjs[data-view="list"] .pj .flag-mark { padding: 1px 9px; }
@@ -431,9 +435,11 @@ button.hsd:disabled { opacity: .6; cursor: default; }
 .pj .ptree__note { padding: 4px 8px 4px 56px; color: var(--ink-3); font-size: 14px; }
 
 /* Метка и «Запланировать» у задачи и подзадачи (макет projects, раздел 5): без наведения пусто, движения нет — меняются фон, цвет, прозрачность */
+.pj .ptree__task[data-flag="important"]:not([data-status="done"]) > .ptree__row > .ptree__link { color: var(--accent); font-weight: 600; }
+.pj .ptree__task[data-flag="urgent"]:not([data-status="done"]) > .ptree__row > .ptree__link { color: var(--red); font-weight: 600; }
 .pj .ptree__flag { display: inline-flex; align-items: center; flex: none; margin-left: 4px; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; }
-.pj .ptree__flag .flag-mark { margin: 0; }
-.pj .ptree__flag .flag-mark[data-flag="none"] { opacity: 0; transition: opacity var(--t-fast); }
+.pj .ptree__flag .flag-mark { margin: 0; opacity: 0; transition: opacity var(--t-fast); }
+.pj .ptree__row:is(:hover, :focus-within) .ptree__flag .flag-mark, .pj .ptree__flag:focus-visible .flag-mark, .pj .ptree__flag[aria-expanded="true"] .flag-mark { opacity: 1; }
 .pj .ptree__row:is(:hover, :focus-within) .ptree__flag .flag-mark[data-flag="none"], .pj .ptree__flag:focus-visible .flag-mark[data-flag="none"], .pj .ptree__flag[aria-expanded="true"] .flag-mark[data-flag="none"] { opacity: .85; }
 .pj .ptree__flag:hover .flag-mark { filter: brightness(.95); }
 .pj .ptree__flag:hover .flag-mark[data-flag="none"] { filter: none; background: var(--hov2); color: var(--ink); }

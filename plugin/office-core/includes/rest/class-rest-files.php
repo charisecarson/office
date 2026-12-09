@@ -95,7 +95,14 @@ final class Files extends Base {
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'index' ),
 					'permission_callback' => array( $this, 'can_manage' ),
-					'args'                => array( 'id' => self::id_arg() ),
+					'args'                => array(
+						'id'    => self::id_arg(),
+						'scope' => array(
+							'type'    => 'string',
+							'enum'    => array( 'node', 'project' ),
+							'default' => 'node',
+						),
+					),
 				),
 				array(
 					'methods'             => \WP_REST_Server::DELETABLE,
@@ -218,14 +225,23 @@ final class Files extends Base {
 	}
 
 	/**
-	 * Файлы задачи.
+	 * Файлы задачи (или всего проекта при scope=project — для вставки картинки в пост).
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function index( \WP_REST_Request $request ) {
 		$node = self::readable_node( (int) $request['id'] );
-		return is_wp_error( $node ) ? $node : rest_ensure_response( Store::for_node( $node['id'] ) );
+		if ( is_wp_error( $node ) ) {
+			return $node;
+		}
+		if ( 'project' === (string) $request['scope'] ) {
+			$project_id = 0 === (int) $node['depth'] ? (int) $node['id'] : (int) ( $node['project_id'] ?? 0 );
+			if ( $project_id > 0 ) {
+				return rest_ensure_response( Store::for_project( $project_id ) );
+			}
+		}
+		return rest_ensure_response( Store::for_node( $node['id'] ) );
 	}
 
 	/**

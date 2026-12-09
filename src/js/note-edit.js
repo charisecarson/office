@@ -153,7 +153,7 @@ export async function startEdit(host, note, opts) {
   ed = chunk.mountEditor(surface, {
     nodeId: opts.nodeId,
     images: card?.scope !== 'reference',
-    where: card ? ['проекта', 'проекте'] : undefined,
+    where: ['проекта', 'проекте'],
     html: note?.html ?? '',
     onChange: remember,
     onSubmit: () => doSave(),

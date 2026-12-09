@@ -67,6 +67,67 @@ function promptView({ node, getPos, editor }) {
   };
 }
 
+function imageView({ node, getPos, editor }) {
+  const dom = document.createElement('figure');
+  dom.className = 'ed-img';
+  dom.contentEditable = 'false';
+
+  const img = document.createElement('img');
+  img.src = node.attrs.src || '';
+  img.alt = node.attrs.alt || '';
+  if (node.attrs.title) img.title = node.attrs.title;
+  img.draggable = false;
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'ed-img__del';
+  del.setAttribute('aria-label', 'Удалить картинку из текста');
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'icon icon--sm');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', '#i-trash');
+  svg.append(use);
+  del.append(svg, document.createTextNode('Удалить'));
+
+  del.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  del.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const pos = getPos();
+    if (typeof pos !== 'number') return;
+    const cur = editor.state.doc.nodeAt(pos);
+    if (!cur) return;
+    editor.view.dispatch(editor.state.tr.delete(pos, pos + cur.nodeSize));
+    editor.commands.focus();
+  });
+
+  dom.append(img, del);
+
+  return {
+    dom,
+    update(next) {
+      if (next.type !== node.type) return false;
+      if (img.getAttribute('src') !== (next.attrs.src || '')) img.src = next.attrs.src || '';
+      img.alt = next.attrs.alt || '';
+      if (next.attrs.title) img.title = next.attrs.title;
+      else img.removeAttribute('title');
+      return true;
+    },
+    selectNode() {
+      dom.classList.add('ProseMirror-selectednode');
+    },
+    deselectNode() {
+      dom.classList.remove('ProseMirror-selectednode');
+    },
+    stopEvent: (event) => del.contains(event.target),
+    ignoreMutation: () => true,
+  };
+}
+
 export const Prompt = Node.create({
   name: 'prompt',
   group: 'block',
@@ -271,6 +332,7 @@ export function createExtensions({ nodeViews = false, light = false, minimal = f
   if (light) return lightExtensions(withPrompt, nodeViews);
   if (minimal) return minimalExtensions();
   const prompt = nodeViews ? Prompt.extend({ addNodeView: () => promptView }) : Prompt;
+  const image = (nodeViews ? Image.extend({ addNodeView: () => imageView }) : Image).configure({ inline: false, allowBase64: false });
   return [
     StarterKit.configure({
       heading: { levels: [2, 3, 4] },
@@ -278,7 +340,7 @@ export function createExtensions({ nodeViews = false, light = false, minimal = f
       link: LINK,
     }),
     Highlight.configure({ multicolor: false }),
-    Image.configure({ inline: false, allowBase64: false }),
+    image,
     Table.configure({ resizable: true, cellMinWidth: 60 }),
     TableRow,
     HeaderCell,

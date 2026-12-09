@@ -85,7 +85,7 @@ class Promo extends Tool_Page {
 		if ( 1 === preg_match( '/^cfg\.(title|tab|icon|seed|off|ab|pstart|pend|g_emails|g_practice|g_orders|h_posts|h_emails|h_replies|h_dialogs)\z/D', $key, $m ) ) {
 			return array( 'cfg', $m[1] );
 		}
-		if ( 1 === preg_match( '/^(pl|post|cmt|lead|pr)\.([a-z0-9]{4,16})\z/D', $key, $m ) ) {
+		if ( 1 === preg_match( '/^(pl|post|cmt|lead|pr)\.([a-z0-9][a-z0-9_-]{2,23})\z/D', $key, $m ) ) {
 			return array( $m[1], $m[2] );
 		}
 		if ( 1 === preg_match( '/^day\.(\d{4}-\d{2}-\d{2})\z/D', $key, $m ) && self::day_ok( $m[1] ) ) {
@@ -99,6 +99,52 @@ class Promo extends Tool_Page {
 
 	public function valid_key( string $key ): bool {
 		return null !== self::split_key( $key );
+	}
+
+	/**
+	 * Разбор Markdown для «Маркетинга»: поддерживает обычные строки «- ключ: значение»,
+	 * маркеры «*»/«–»/«—», обратные кавычки или жирный шрифт вокруг ключа, строки без маркера
+	 * и не ломает экранированные \n / \\ внутри готового JSON от ИИ.
+	 *
+	 * @param string $markdown Текст.
+	 * @return array{values:array<string,string>,errors:list<string>,warnings:list<string>}
+	 */
+	public function parse( string $markdown ): array {
+		$values   = array();
+		$warnings = array();
+		foreach ( preg_split( '/\R/u', $markdown ) as $n => $line ) {
+			if ( preg_match( '/^\s*[-*–—]\s+([^:\s]+):[ \t]?(.*)$/u', $line, $m ) ) {
+				$raw_key = trim( $m[1], "`*" );
+				$raw_val = rtrim( $m[2] );
+			} elseif ( preg_match( '/^\s*(?:`|\*\*)?((?:cfg|pl|post|cmt|lead|pr|day|wk)\.[a-z0-9._-]+)(?:`|\*\*)?:[ \t]?(.*)$/u', $line, $m ) ) {
+				$raw_key = $m[1];
+				$raw_val = rtrim( $m[2] );
+			} else {
+				continue;
+			}
+			if ( isset( $values[ $raw_key ] ) ) {
+				$warnings[] = sprintf( 'Строка %d: ключ «%s» повторяется, взято первое значение.', $n + 1, $raw_key );
+				continue;
+			}
+			if ( strlen( $raw_val ) >= 2 && '`' === $raw_val[0] && '`' === $raw_val[ strlen( $raw_val ) - 1 ] ) {
+				$inner = substr( $raw_val, 1, -1 );
+				if ( str_starts_with( $inner, '{' ) || str_starts_with( $inner, '[' ) ) {
+					$raw_val = $inner;
+				}
+			}
+			$split   = self::split_key( $raw_key );
+			$is_json = null !== $split && ( 'cfg' !== $split[0] || 'ab' === $split[1] );
+			if ( $is_json && null !== json_decode( $raw_val, true ) ) {
+				$values[ $raw_key ] = $raw_val;
+			} else {
+				$values[ $raw_key ] = (string) preg_replace_callback( '/\\\\(\\\\|n)/', static fn( $x ) => 'n' === $x[1] ? "\n" : '\\', $raw_val );
+			}
+		}
+		return array(
+			'values'   => $values,
+			'errors'   => array(),
+			'warnings' => $warnings,
+		);
 	}
 
 	private static function line( $value, int $max ): string {
@@ -381,7 +427,10 @@ class Promo extends Tool_Page {
 			return Db::bad( 'office_tool_value', 'Публикация: неверный формат.' );
 		}
 		$pid = $in['p'] ?? '';
-		if ( ! is_string( $pid ) || 1 !== preg_match( '/^[a-z0-9]{4,16}\z/D', $pid ) ) {
+		if ( is_string( $pid ) && str_starts_with( $pid, 'pl.' ) ) {
+			$pid = substr( $pid, 3 );
+		}
+		if ( ! is_string( $pid ) || 1 !== preg_match( '/^[a-z0-9][a-z0-9_-]{2,23}\z/D', $pid ) ) {
 			return Db::bad( 'office_tool_value', 'Публикация: укажи площадку.' );
 		}
 		$topic = self::line( $in['t'] ?? '', 201 );
@@ -452,14 +501,18 @@ class Promo extends Tool_Page {
 			return Db::bad( 'office_tool_value', 'Комментарий: неверный формат.' );
 		}
 		$pid = $in['p'] ?? '';
-		if ( ! is_string( $pid ) || 1 !== preg_match( '/^[a-z0-9]{4,16}\z/D', $pid ) ) {
+		if ( is_string( $pid ) && str_starts_with( $pid, 'pl.' ) ) {
+			$pid = substr( $pid, 3 );
+		}
+		if ( ! is_string( $pid ) || 1 !== preg_match( '/^[a-z0-9][a-z0-9_-]{2,23}\z/D', $pid ) ) {
 			return Db::bad( 'office_tool_value', 'Комментарий: укажи площадку.' );
 		}
 		$day = $in['d'] ?? '';
 		if ( ! self::day_ok( $day ) ) {
 			return Db::bad( 'office_tool_value', 'Комментарий: дата в формате ГГГГ-ММ-ДД.' );
 		}
-		$reply = self::int_in( $in['r'] ?? 0, 0, 1 );
+		$raw_r = $in['r'] ?? 0;
+		$reply = self::int_in( is_bool( $raw_r ) ? (int) $raw_r : $raw_r, 0, 1 );
 		if ( null === $reply ) {
 			return Db::bad( 'office_tool_value', 'Комментарий: отклик — 0 или 1.' );
 		}
@@ -584,6 +637,9 @@ class Promo extends Tool_Page {
 			'd' => $day,
 			'w' => $what,
 		);
+		if ( ! isset( $in['imp'] ) && isset( $in['i'] ) && '' !== $in['i'] ) {
+			$in['imp'] = $in['i'];
+		}
 		foreach ( array( 'f', 'h', 'imp' ) as $k ) {
 			if ( isset( $in[ $k ] ) && '' !== $in[ $k ] ) {
 				$txt = self::multiline( $in[ $k ], 1501 );
@@ -629,15 +685,16 @@ class Promo extends Tool_Page {
 				return Db::bad( 'office_tool_value', 'Задачи дня: не больше 50 своих задач в день.' );
 			}
 			$tasks = array();
-			foreach ( $in['t'] as $t ) {
+			foreach ( $in['t'] as $idx => $t ) {
 				if ( ! is_array( $t ) ) {
 					return Db::bad( 'office_tool_value', 'Задачи дня: неверный формат задачи.' );
 				}
-				$tid  = $t['id'] ?? '';
-				$name = self::line( $t['n'] ?? '', 201 );
-				$done = self::int_in( $t['d'] ?? 0, 0, 1 );
-				$goal = isset( $t['g'] ) ? self::int_in( $t['g'], 1, 100 ) : 1;
-				if ( ! is_string( $tid ) || 1 !== preg_match( '/^[a-z0-9]{2,16}\z/D', $tid ) || '' === $name || Text::length( $name ) > 200 || null === $done || null === $goal ) {
+				$tid   = isset( $t['id'] ) && '' !== trim( (string) $t['id'] ) ? trim( (string) $t['id'] ) : 't' . ( $idx + 1 );
+				$name  = self::line( $t['n'] ?? '', 201 );
+				$raw_d = $t['d'] ?? 0;
+				$done  = self::int_in( is_bool( $raw_d ) ? (int) $raw_d : $raw_d, 0, 1 );
+				$goal  = isset( $t['g'] ) ? self::int_in( $t['g'], 1, 100 ) : 1;
+				if ( ! is_string( $tid ) || 1 !== preg_match( '/^[a-z0-9][a-z0-9_-]{1,23}\z/D', $tid ) || '' === $name || Text::length( $name ) > 200 || null === $done || null === $goal ) {
 					return Db::bad( 'office_tool_value', 'Задачи дня: у задачи нужен id, текст (1–200 знаков), отметка 0|1 и цель 1–100.' );
 				}
 				$row = array(

@@ -186,4 +186,43 @@ $clean_long   = $page->clean_value(
 );
 ok( is_string( $clean_long ) && mb_strlen( $clean_long ) > 20000, 'статья длиннее 20 000 знаков сохраняется' );
 
+// Устойчивый разбор Markdown из чата с ИИ: JSON с \n, бэктики, дефисы в ID, префикс pl., boolean d/r, алиас i -> imp.
+$ai_md = "# Маркетинг: Тест ИИ\n\n"
+	. "- `cfg.tab`: Маркетинг\n"
+	. "* pl.pl_b17-1: `{\"n\":\"B17\",\"r\":\"Строка 1\\nСтрока 2\",\"gp\":2}`\n"
+	. "post.post-01: {\"p\":\"pl.pl_b17-1\",\"t\":\"Заметка\",\"s\":\"draft\",\"x\":\"Текст\\nс переносом\"}\n"
+	. "- cmt.cm_01: {\"p\":\"pl.pl_b17-1\",\"d\":\"2026-12-10\",\"r\":true,\"tx\":\"Комментарий\"}\n"
+	. "- day.2026-12-10: {\"t\":[{\"n\":\"Позвонить\",\"d\":true},{\"n\":\"Комментарии\",\"g\":3,\"c\":1}]}\n"
+	. "- pr.pr-01: {\"d\":\"2026-12-10\",\"w\":\"Разговор с Аней\",\"i\":\"Собрала 2 инсайта\"}\n";
+$parsed_ai = $page->parse( $ai_md );
+ok( ! is_wp_error( $parsed_ai ), 'AI-Markdown разбирается без ошибки' );
+ok( isset( $parsed_ai['values']['pl.pl_b17-1'] ) && isset( $parsed_ai['values']['post.post-01'] ), 'ключи с дефисами/подчёркиванием и без дефиса списка сохраняются' );
+foreach ( $parsed_ai['values'] as $k => $v ) {
+	ok( $page->valid_key( $k ), "valid_key принимает $k" );
+	$cv = $page->clean_value( $k, $v );
+	ok( ! is_wp_error( $cv ), "clean_value принимает $k" );
+	if ( 'post.post-01' === $k ) {
+		$dec = json_decode( $cv, true );
+		ok( 'pl_b17-1' === ( $dec['p'] ?? '' ), 'префикс pl. снимается из post.p' );
+		ok( str_contains( (string) ( $dec['x'] ?? '' ), "\n" ), 'перенос \n внутри JSON-строки сохраняется' );
+	}
+	if ( 'day.2026-12-10' === $k ) {
+		$dec = json_decode( $cv, true );
+		ok( 't1' === ( $dec['t'][0]['id'] ?? '' ) && 1 === ( $dec['t'][0]['d'] ?? 0 ), 'day.t автогенерирует id и принимает boolean d' );
+	}
+	if ( 'pr.pr-01' === $k ) {
+		$dec = json_decode( $cv, true );
+		ok( 'Собрала 2 инсайта' === ( $dec['imp'] ?? '' ), 'алиас i в pr.* переносится в imp' );
+	}
+}
+
+// Вторая страница «Маркетинг» с динамическим ключом promo-ab12cd: тот же разбор, валидация и экспорт.
+$parsed_dyn = $dyn->parse( $exported );
+ok( count( $parsed_dyn['values'] ) === 4 && empty( $parsed_dyn['errors'] ), 'динамическая страница Маркетинг разбирает Markdown' );
+foreach ( $parsed_dyn['values'] as $k => $v ) {
+	ok( $dyn->valid_key( $k ), "динамическая страница принимает ключ $k" );
+	ok( ! is_wp_error( $dyn->clean_value( $k, $v ) ), "динамическая страница очищает $k" );
+}
+ok( $dyn->export( $parsed_dyn['values'], array( 'title' => 'Тест' ) ) === $exported, 'динамическая страница экспортирует так же' );
+
 echo "OK: promo-unit\n";

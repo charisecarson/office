@@ -185,17 +185,20 @@ function initChips(main, id, links) {
       const value = kind === 'status' ? item.dataset.setStatus : item.dataset.setFlag;
       try {
         await api(`/nodes/${id}`, { method: 'PATCH', body: { [kind]: value } });
-        menu.querySelectorAll('.menu__item').forEach((b) => b.toggleAttribute('aria-current', b === item));
-        const summary = menu.querySelector('summary');
         const label = kind === 'status' ? STATUSES[value] : FLAGS[value];
-        summary.querySelector('[data-chip-label]').textContent = label;
-        summary.setAttribute('aria-label', `${kind === 'status' ? 'Статус' : 'Метка'}: ${label}. Изменить`);
+        const attr = kind === 'status' ? 'setStatus' : 'setFlag';
+        main.querySelectorAll(`[data-chip-menu="${kind}"]`).forEach((m) => {
+          m.querySelectorAll('.menu__item').forEach((b) => b.toggleAttribute('aria-current', b.dataset[attr] === value));
+          const summary = m.querySelector('summary');
+          summary.querySelector('[data-chip-label]').textContent = label;
+          summary.setAttribute('aria-label', `${kind === 'status' ? 'Статус' : 'Метка'}: ${label}. Изменить`);
+          if (kind === 'status') summary.querySelector('.st-dot').dataset.status = value;
+          else summary.dataset.flag = value;
+        });
         if (kind === 'status') {
-          summary.querySelector('.st-dot').dataset.status = value;
           links?.setCurrent({ status: value });
           document.dispatchEvent(new CustomEvent('office:task-changed', { detail: { id, status: value } }));
         }
-        else summary.dataset.flag = value;
       } catch (err) {
         toast(err.message, 'error');
       }

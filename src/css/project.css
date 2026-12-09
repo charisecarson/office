@@ -143,6 +143,10 @@
 .tr__t { min-width: 0; overflow: hidden; color: inherit; font-size: 14.5px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .tr__t:hover { text-decoration: none; }
 .tr__r.is-new .tr__t { font-weight: 600; }
+li[data-flag="important"] > .tr__r:not([data-done]) .tr__t,
+li[data-flag="important"] > details > .tr__r:not([data-done]) .tr__t { color: var(--accent); font-weight: 600; }
+li[data-flag="urgent"] > .tr__r:not([data-done]) .tr__t,
+li[data-flag="urgent"] > details > .tr__r:not([data-done]) .tr__t { color: var(--red); font-weight: 600; }
 .tr__r[data-done] .tr__t { color: var(--ink-3); }
 .tr__tw { width: 24px; height: 24px; }
 .tr__tw .icon { width: 14px; height: 14px; }
@@ -178,13 +182,13 @@
 .tr__plan--on:hover { background: var(--flag-fill-h); color: var(--ink); }
 .tr__plan:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tr__f { display: inline-flex; align-items: center; flex: none; height: 24px; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; }
-.tr__f .flag-mark[data-flag="none"] { opacity: 0; transition: opacity var(--t-fast); }
+.tr__f .flag-mark { opacity: 0; transition: opacity var(--t-fast); }
+.tr__r:is(:hover, :focus-within) .tr__f .flag-mark, .tr__f:focus-visible .flag-mark { opacity: 1; }
 .tr__r:is(:hover, :focus-within) .tr__f .flag-mark[data-flag="none"], .tr__f:focus-visible .flag-mark[data-flag="none"] { opacity: .85; }
 .tr__f:hover .flag-mark { box-shadow: inset 0 0 0 1px currentColor; }
 @media (hover: none) {
   .tr__h, .tr__more, .tr__grip, .tr__peek, .tr__plan { opacity: 1; }
   .tr__h { display: inline-flex; }
-  .tr__f .flag-mark[data-flag="none"] { opacity: .85; }
 }
 .tr__sub { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 0 6px 40px; padding: 0 0 0 10px; border-left: 1.5px solid var(--line); list-style: none; }
 .tr--s > .tr__r, .tr--s > details > .tr__r { min-height: 34px; }
@@ -338,3 +342,4 @@
 .main--soft .wallbar .chip--pick:not(:has(:checked)) { background: none; }
 .main--soft .wallbar .chip--pick:not(:has(:checked)):hover { background: var(--hover); }
 .wallbar__list .menu__item > span { display: inline-flex; align-items: center; gap: 8px; }
+.snote__mob-edit { display: none; }

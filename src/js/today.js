@@ -1,6 +1,6 @@
 import { api, config, BLOCKS_EVENT } from './api.js';
 import { toast } from './toast.js';
-import { el, icon } from './text.js';
+import { FLAGS, el, icon } from './text.js';
 import { choose } from './dialog.js';
 import { setAlertTitle } from './title.js';
 import { WEEKDAYS, clockLabel, dateText, minutesLabel, weekdayOf } from './calendar-text.js';
@@ -49,10 +49,24 @@ export async function refresh() {
 
 const urlOf = (target) => (target.kind === 'item' ? target.url ?? planUrl() : target.url);
 
-function titleLink(target, cls) {
+function flagDot(flag) {
+  if (flag !== 'important' && flag !== 'urgent') return null;
+  const dot = el('span', 'today__flag');
+  dot.dataset.flag = flag;
+  dot.title = FLAGS[flag];
+  dot.setAttribute('aria-label', FLAGS[flag]);
+  dot.setAttribute('role', 'img');
+  return dot;
+}
+
+function titleLink(target, cls, showFlag = false) {
   const a = el('a', cls, target.title);
   a.href = urlOf(target);
   if (target.kind === 'item') a.title = target.url ? 'Шаг «Пути к цели»: открыть страницу' : 'Дело без проекта: открыть календарь';
+  if (showFlag) {
+    const dot = flagDot(target.flag);
+    if (dot) a.append(dot);
+  }
   return a;
 }
 
@@ -85,31 +99,21 @@ function focusControl(target) {
   return menu;
 }
 
-// Дело с меткой «Важное» или «Важное и срочное»: фон карточки задаёт CSS по data-flag
+// Дело с меткой «Важное» или «Важное и срочное»: кружок после названия и data-flag на строке
 function markFlag(node, block) {
   const flag = block.target?.flag;
   if (!block.done && (flag === 'important' || flag === 'urgent')) node.dataset.flag = flag;
 }
 
 function nowPart(blocks) {
-  const { now, next } = nowAndNext(blocks, nowMin());
-  const out = [];
-  if (now) {
-    const box = el('div', 'today__now');
-    box.dataset.todayNow = String(now.id);
-    markFlag(box, now);
-    if (reminding.has(remindKey(now))) box.dataset.remind = '';
-    box.append(el('p', 'today__label', `Сейчас · ${timeRange(now)}`), titleLink(now.target, 'today__title'), focusControl(now.target));
-    out.push(box);
-  }
-  if (next) {
-    const box = el('div', 'today__next');
-    box.dataset.todayNext = String(next.id);
-    markFlag(box, next);
-    box.append(el('p', 'today__label', `Далее · ${timeRange(next)}`), titleLink(next.target, 'today__title'));
-    out.push(box);
-  }
-  return out;
+  const { now } = nowAndNext(blocks, nowMin());
+  if (!now) return [];
+  const box = el('div', 'today__now');
+  box.dataset.todayNow = String(now.id);
+  markFlag(box, now);
+  if (reminding.has(remindKey(now))) box.dataset.remind = '';
+  box.append(el('p', 'today__label', `Сейчас · ${timeRange(now)}`), titleLink(now.target, 'today__title', !now.done), focusControl(now.target));
+  return [box];
 }
 
 function blockRow(block) {
@@ -123,7 +127,7 @@ function blockRow(block) {
   check.setAttribute('aria-label', `Сделано: ${block.target.title}`);
   const time = el('span', 'today__time', block.start_min === null ? '' : clockLabel(block.start_min));
   const sub = [block.span ? `день ${block.span.n} из ${block.span.of}` : '', minutesLabel(block.duration_min)].filter(Boolean).join(' · ');
-  li.append(check, time, titleLink(block.target, 'row__text'));
+  li.append(check, time, titleLink(block.target, 'row__text', !block.done));
   if (sub) li.append(el('span', 'row__sub today__sub', sub));
   return li;
 }
@@ -134,7 +138,8 @@ function planPart(day) {
   list.setAttribute('aria-label', 'План на день');
   day.due.forEach((target) => {
     const li = el('li', 'row today__row today__row--due');
-    li.append(icon('calendar', 'icon--sm'), el('span', 'today__time', 'срок'), titleLink(target, 'row__text'));
+    if (target.flag === 'important' || target.flag === 'urgent') li.dataset.flag = target.flag;
+    li.append(icon('calendar', 'icon--sm'), el('span', 'today__time', 'срок'), titleLink(target, 'row__text', true));
     list.append(li);
   });
   day.blocks.forEach((b) => list.append(blockRow(b)));

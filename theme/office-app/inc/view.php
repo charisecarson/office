@@ -270,11 +270,14 @@ function office_nav_toggle(): string {
  *
  * @param bool $side Показать кнопку правой колонки.
  */
-function office_mbar( bool $side = false ): void {
+function office_mbar( bool $side = false, string $settings = '' ): void {
 	?>
 	<div class="mbar">
 		<?php echo office_nav_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 		<span><?php echo esc_html( get_bloginfo( 'name' ) ); ?></span>
+		<?php if ( '' !== $settings ) : ?>
+			<button class="icon-btn mbar__set" type="button" aria-haspopup="dialog" aria-controls="item-settings" aria-label="<?php echo esc_attr( $settings ); ?>" title="<?php echo esc_attr( $settings ); ?>" data-settings-open><?php echo office_icon( 'settings' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+		<?php endif; ?>
 		<?php
 		if ( $side ) {
 			office_side_toggle();

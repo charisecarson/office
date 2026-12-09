@@ -1,14 +1,18 @@
 import { api } from '../api.js';
 import { flash } from '../toast.js';
 import { customDialog, button } from '../dialog.js';
-import { el, count, icon, flagMark, STATUSES } from '../text.js';
+import { el, count } from '../text.js';
 import { parseMarkdown, buildPayload } from './parse.js';
-import { CARD_TYPES } from '../cards.js';
 import { copyFromApi } from '../copy-data.js';
 import { ioItems, openIo } from '../io-menu.js';
 
-const KIND = { 0: 'проект', 1: 'направление' };
-const ROWS = 400;
+const KIND_LABEL = {
+  direction: 'Направление',
+  task: 'Задача',
+  subtask: 'Подзадача',
+  note: 'Пост',
+  card: 'Карточка',
+};
 
 let converter = null;
 const loadConverter = () => {
@@ -68,6 +72,16 @@ function directionIoItems(nodeId) {
   });
 }
 
+function bucketParts(b) {
+  if (!b) return [];
+  const parts = [];
+  if (b.directions) parts.push(count(b.directions, 'направление', 'направления', 'направлений'));
+  if (b.tasks) parts.push(count(b.tasks, 'задача', 'задачи', 'задач'));
+  if (b.notes) parts.push(count(b.notes, 'пост', 'поста', 'постов'));
+  if (b.cards) parts.push(count(b.cards, 'карточка', 'карточки', 'карточек'));
+  return parts;
+}
+
 export async function openImport(defaultId) {
   const pid = projectId();
   const { dialog, body, foot } = customDialog('Импорт из Markdown', { wide: true });
@@ -89,29 +103,42 @@ export async function openImport(defaultId) {
   area.placeholder = 'Вставь данные из чата с ИИ или скопированные из этого сайта';
   area.setAttribute('aria-describedby', 'import-hint');
   source.append(area);
-  const hint = el('p', 'field__hint', 'Существующие направления, задачи, посты и карточки «Информации» с тем же названием не дублируются — добавляется только новое. Ничего не создаётся, пока ты не нажмёшь «Создать».');
+  const hint = el(
+    'p',
+    'field__hint',
+    'Импорт сверяет направления, задачи, посты и карточки с уже существующими в выбранном месте. Существующее обновляется, только если отметить «Обновить существующие».'
+  );
   hint.id = 'import-hint';
 
   const preview = el('div', 'import__preview');
   preview.setAttribute('aria-live', 'polite');
+
+  const replace = el('label', 'check-row tool-replace');
+  const replaceBox = el('input', 'check');
+  replaceBox.type = 'checkbox';
+  const replaceText = el('span');
+  replace.append(replaceBox, replaceText);
+  replace.hidden = true;
+
   const message = el('p', 'form-msg');
   message.setAttribute('role', 'alert');
   message.hidden = true;
 
-  body.append(where, source, hint, preview, message);
+  body.append(where, source, hint, preview, replace, message);
 
   const cancel = button('Отменить');
-  const create = button('Создать', 'primary');
+  const create = button('Импортировать', 'primary');
   create.disabled = true;
   foot.append(cancel, create);
   cancel.addEventListener('click', () => dialog.close());
 
   const nodes = new Map();
-  const existing = new Map();
-  let result = null;
+  let parsed = null;
+  let serverDiff = null;
+  let lastPayload = null;
   let busy = false;
   let timer = 0;
-  let serial = 0;
+  let checkSerial = 0;
 
   const destination = () => nodes.get(Number(select.value)) ?? null;
   // Неявное «Общее» (№ 719) выбрано само; пока место не выбрано руками, текст уровня проекта (выгрузка проекта,
@@ -120,93 +147,166 @@ export async function openImport(defaultId) {
   let wholeId = 0;
   let touched = false;
 
-  const paint = () => {
-    const dest = destination();
+  const ready = () => {
+    if (!parsed || !serverDiff || busy || parsed.errors.length > 0) return false;
+    return serverDiff.add > 0 || (replaceBox.checked && serverDiff.change > 0);
+  };
+
+  const refreshBtn = () => {
+    create.disabled = !ready();
+  };
+
+  const paintDiff = (dest) => {
     preview.replaceChildren();
-    result = null;
-    create.disabled = true;
+    replace.hidden = true;
     if (!dest) return;
     if (!area.value.trim()) {
-      preview.append(el('p', 'import__empty', 'Здесь появится предпросмотр: что будет создано, что пропущено и что не так.'));
+      preview.append(el('p', 'import__empty', 'Здесь появится предпросмотр: что добавится, что уже есть и что отличается.'));
+      refreshBtn();
       return;
     }
-    result = parseMarkdown(area.value, { depth: dest.depth, existingNotes: existing.get(dest.id) ?? [] });
+    if (!parsed) return;
+    if (parsed.errors.length) {
+      preview.append(el('p', 'import__summary', 'Импортировать пока нельзя: исправь отмеченное ниже или выбери другое место.'));
+      preview.append(messages('Нужно исправить', parsed.errors, 'error'));
+      if (parsed.warnings.length) preview.append(messages('Будет пропущено или изменено', parsed.warnings, 'warn'));
+      refreshBtn();
+      return;
+    }
+    const total = parsed.counts.nodes + parsed.counts.notes + parsed.counts.cards;
+    if (!total) {
+      preview.append(el('p', 'import__summary', 'В тексте нет того, что можно импортировать в выбранное место.'));
+      if (parsed.warnings.length) preview.append(messages('Будет пропущено или изменено', parsed.warnings, 'warn'));
+      refreshBtn();
+      return;
+    }
+    if (!serverDiff) {
+      preview.append(el('p', 'import__empty', 'Сверяю с существующими задачами и направлениями…'));
+      refreshBtn();
+      return;
+    }
+
+    const p = el('p', 'import__summary');
+    const parts = [];
+    if (serverDiff.add) {
+      const detail = bucketParts(serverDiff.counts?.add).join(', ');
+      parts.push(`добавится ${count(serverDiff.add, 'элемент', 'элемента', 'элементов')}${detail ? ` (${detail})` : ''}`);
+    } else {
+      parts.push('нового нет');
+    }
+    if (serverDiff.change) {
+      const detail = bucketParts(serverDiff.counts?.change).join(', ');
+      parts.push(`отличается от текущего ${count(serverDiff.change, 'элемент', 'элемента', 'элементов')}${detail ? ` (${detail})` : ''}`);
+    }
+    if (serverDiff.same) {
+      parts.push(`совпадает без изменений ${count(serverDiff.same, 'элемент', 'элемента', 'элементов')}`);
+    }
+    p.append(el('strong', '', `В «${dest.title}»: `), document.createTextNode(`${parts.join(', ')}.`));
+    preview.append(p);
+
+    if (parsed.warnings.length) preview.append(messages('Будет пропущено или изменено', parsed.warnings, 'warn'));
+    if (serverDiff.add_list?.length) preview.append(diffTable('Добавится', serverDiff.add_list, serverDiff.add, false));
+    if (serverDiff.chg_list?.length) preview.append(diffTable('Уже есть, в тексте другое', serverDiff.chg_list, serverDiff.change, true));
+
+    if (serverDiff.change > 0) {
+      replace.hidden = false;
+      replaceText.textContent = `Обновить существующие значениями из текста (${count(serverDiff.change, 'элемент', 'элемента', 'элементов')})`;
+    }
+    refreshBtn();
+  };
+
+  const runCheck = async () => {
+    const dest = destination();
+    const mine = ++checkSerial;
+    message.hidden = true;
+    serverDiff = null;
+    lastPayload = null;
+    if (!dest || !area.value.trim()) {
+      parsed = null;
+      paintDiff(dest);
+      return;
+    }
+    parsed = parseMarkdown(area.value, { depth: dest.depth, existingNotes: [] });
     if (!touched && dest.id === implicitId) {
-      // Ошибка в задачах проекта или раздел «Информация» (карточки бывают только у проекта) — значит, текст уровня проекта.
       const whole = parseMarkdown(area.value, { depth: 0, existingNotes: [] });
-      if (!whole.errors.length && (result.errors.length || whole.counts.cards > 0)) {
+      if (!whole.errors.length && (parsed.errors.length || whole.counts.cards > 0)) {
         select.value = String(wholeId);
-        paint();
+        runCheck();
         return;
       }
     }
-    const total = result.counts.nodes + result.counts.notes + result.counts.cards + result.counts.checklists;
-    preview.append(summary(result, dest));
-    const blocked = result.errors.length > 0;
-    if (result.errors.length) preview.append(messages('Нужно исправить', result.errors, 'error'));
-    if (result.warnings.length) preview.append(messages('Будет пропущено или изменено', result.warnings, 'warn'));
-    if (total) preview.append(tree(result.root, blocked ? 'Как разобран текст' : 'Что будет создано'));
-    create.disabled = busy || result.errors.length > 0 || total === 0;
+    const total = parsed.counts.nodes + parsed.counts.notes + parsed.counts.cards;
+    paintDiff(dest);
+    if (parsed.errors.length || !total) return;
+
+    try {
+      const { noteFromMarkdown } = await loadConverter();
+      if (mine !== checkSerial) return;
+      const payload = buildPayload(parsed.root, dest.id, noteFromMarkdown);
+      const res = await api('/import', { method: 'POST', body: { ...payload, apply: false } });
+      if (mine !== checkSerial) return;
+      lastPayload = payload;
+      serverDiff = res;
+      paintDiff(dest);
+    } catch (err) {
+      if (mine !== checkSerial) return;
+      serverDiff = null;
+      lastPayload = null;
+      message.textContent = err.message;
+      message.hidden = false;
+      preview.replaceChildren();
+      refreshBtn();
+    }
   };
 
   const schedule = () => {
+    serverDiff = null;
+    lastPayload = null;
+    create.disabled = true;
     clearTimeout(timer);
-    timer = setTimeout(paint, 250);
-  };
-
-  const loadExisting = async () => {
-    const dest = destination();
-    if (!dest || dest.depth < 2 || existing.has(dest.id)) return;
-    const mine = ++serial;
-    try {
-      const notes = await api(`/nodes/${dest.id}/notes`);
-      existing.set(dest.id, notes.map((n) => n.title).filter(Boolean));
-    } catch {
-      existing.set(dest.id, []);
-    }
-    if (mine === serial) paint();
+    timer = setTimeout(runCheck, 300);
   };
 
   area.addEventListener('input', schedule);
+  replaceBox.addEventListener('change', refreshBtn);
   select.addEventListener('change', () => {
     touched = true;
+    replaceBox.checked = false;
     message.hidden = true;
-    paint();
-    loadExisting();
+    runCheck();
   });
   area.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !create.disabled) create.click();
   });
 
   create.addEventListener('click', async () => {
-    if (!result || busy) return;
+    if (!ready() || !lastPayload) return;
     busy = true;
     create.disabled = true;
-    create.textContent = 'Создаю…';
+    create.textContent = 'Импортирую…';
     message.hidden = true;
     const dest = destination();
     try {
-      const { noteFromMarkdown } = await loadConverter();
-      const payload = buildPayload(result.root, dest.id, noteFromMarkdown);
-      const res = await api('/import', { method: 'POST', body: payload });
-      const made = res.created;
-      const parts = [];
-      if (made.directions) parts.push(count(made.directions, 'направление', 'направления', 'направлений'));
-      if (made.tasks) parts.push(count(made.tasks, 'задача', 'задачи', 'задач'));
-      if (made.notes) parts.push(count(made.notes, 'пост', 'поста', 'постов'));
-      if (made.cards) parts.push(count(made.cards, 'карточка', 'карточки', 'карточек'));
-      if (made.checklists) parts.push(count(made.checklists, 'чек-лист', 'чек-листа', 'чек-листов'));
-      const skipText = res.skipped ? ` Пропущено совпадений: ${res.skipped}.` : '';
-      flash(parts.length ? `Создано: ${parts.join(', ')}.${skipText}` : (res.skipped ? `Ничего нового не добавлено: все элементы уже есть (${res.skipped}).` : 'Создано: ничего.'));
+      const res = await api('/import', {
+        method: 'POST',
+        body: { ...lastPayload, apply: true, overwrite: replaceBox.checked },
+      });
+      const added = bucketParts(res.created);
+      const updated = bucketParts(res.updated);
+      const chunks = [];
+      if (added.length) chunks.push(`Добавлено: ${added.join(', ')}.`);
+      if (updated.length) chunks.push(`Обновлено: ${updated.join(', ')}.`);
+      if (res.skipped) chunks.push(`Без изменений: ${res.skipped}.`);
+      flash(chunks.length ? chunks.join(' ') : 'Ничего не изменено.');
       dialog.close();
       if (dest.depth <= 1 || dest.id === pageNode()) location.reload();
       else location.assign(res.url);
     } catch (err) {
       busy = false;
-      create.textContent = 'Создать';
+      create.textContent = 'Импортировать';
       message.textContent = err.message;
       message.hidden = false;
-      paint();
+      runCheck();
     }
   });
 
@@ -237,35 +337,12 @@ export async function openImport(defaultId) {
     implicitId = implicit && start === implicit.id ? implicit.id : 0;
     wholeId = data.project.id;
     select.value = nodes.has(start) ? String(start) : String(data.project.id);
-    loadExisting();
-    paint();
+    runCheck();
   } catch (err) {
     select.replaceChildren(new Option('Не загрузилось', ''));
     message.textContent = err.message;
     message.hidden = false;
   }
-}
-
-function summary(result, dest) {
-  const c = result.counts;
-  const parts = [];
-  if (c.directions) parts.push(count(c.directions, 'направление', 'направления', 'направлений'));
-  if (c.tasks) parts.push(count(c.tasks, 'задача', 'задачи', 'задач'));
-  if (c.notes) parts.push(count(c.notes, 'пост', 'поста', 'постов'));
-  if (c.cards) parts.push(count(c.cards, 'карточка', 'карточки', 'карточек'));
-  if (c.checklists) parts.push(`${count(c.checklists, 'чек-лист', 'чек-листа', 'чек-листов')}, ${count(c.items, 'пункт', 'пункта', 'пунктов')}`);
-  const p = el('p', 'import__summary');
-  if (result.errors.length) {
-    p.textContent = 'Создать пока нельзя: исправь отмеченное ниже или выбери другое место.';
-    return p;
-  }
-  if (!parts.length) {
-    p.textContent = 'В тексте нет того, что можно создать в выбранном месте.';
-    return p;
-  }
-  const strong = el('strong', '', 'Будет создано: ');
-  p.append(strong, document.createTextNode(`${parts.join(', ')} — в «${dest.title}».`));
-  return p;
 }
 
 function messages(title, list, kind) {
@@ -278,72 +355,39 @@ function messages(title, list, kind) {
   return box;
 }
 
-function excerpt(md) {
-  const text = md.slice(0, 1000).replace(/```[\s\S]*?```/g, ' код ').replace(/[#>*_`~[\]|-]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
-}
-
-function tree(root, title) {
+function diffTable(title, rows, total, withOld) {
   const box = el('div', 'import__tree');
-  box.append(el('h3', 'import__msgs-title', title));
-  let used = 0;
-  let hidden = 0;
-  const row = (ul, build) => {
-    if (used >= ROWS) {
-      hidden += 1;
-      return null;
+  box.append(el('h3', 'import__msgs-title', `${title} (${total})`));
+  const wrap = el('div', 'tool-diff');
+  const table = el('table');
+  const head = el('tr');
+  ['Элемент', ...(withOld ? ['Сейчас', 'В тексте'] : ['Детали'])].forEach((t) => {
+    const th = el('th', '', t);
+    th.scope = 'col';
+    head.append(th);
+  });
+  const thead = el('thead');
+  thead.append(head);
+  const tbody = el('tbody');
+  rows.forEach((r) => {
+    const tr = el('tr');
+    const tdName = el('td');
+    const kind = KIND_LABEL[r.kind] ?? 'Элемент';
+    const label = r.path ? `${kind}: ${r.title} (${r.path})` : `${kind}: ${r.title}`;
+    tdName.textContent = label;
+    tr.append(tdName);
+    if (withOld) {
+      tr.append(el('td', '', r.old || '—'), el('td', '', r.new || '—'));
+    } else {
+      tr.append(el('td', '', r.value || '—'));
     }
-    used += 1;
-    const li = el('li');
-    build(li);
-    ul.append(li);
-    return li;
-  };
-  const walk = (owner, ul) => {
-    owner.checklists.forEach((l) => row(ul, (li) => {
-      li.className = 'imp imp--list';
-      li.append(icon('list', 'icon--sm'));
-      li.append(el('span', 'imp__title', `Чек-лист «${l.title}»`));
-      const done = l.items.filter((i) => i.done).length;
-      li.append(el('span', 'imp__meta', `${count(l.items.length, 'пункт', 'пункта', 'пунктов')}${done ? `, отмечено ${done}` : ''}`));
-    }));
-    owner.notes.forEach((n) => row(ul, (li) => {
-      li.className = 'imp imp--note';
-      li.append(icon(n.pinned ? 'pin' : 'note', 'icon--sm'));
-      li.append(el('span', 'imp__title', n.title ? `Пост «${n.title}»` : 'Пост без заголовка'));
-      li.append(el('span', 'imp__meta', excerpt(n.md)));
-    }));
-    owner.children.forEach((c) => {
-      const li = row(ul, (item) => {
-        item.className = 'imp imp--node';
-        if (c.depth >= 2) {
-          const dot = el('span', 'st-dot');
-          dot.dataset.status = c.status;
-          dot.title = STATUSES[c.status];
-          item.append(dot);
-        } else {
-          item.append(icon('list-tree', 'icon--sm'));
-        }
-        item.append(el('span', 'imp__title', c.title));
-        if (c.depth >= 2 && c.flag !== 'none') item.append(flagMark(c.flag));
-        item.append(el('span', 'imp__meta', c.depth === 1 ? KIND[1] : c.depth > 2 ? 'подзадача' : 'задача'));
-      });
-      if (li && (c.children.length || c.notes.length || c.checklists.length)) {
-        const inner = el('ul', 'import__tree-list');
-        li.append(inner);
-        walk(c, inner);
-      }
-    });
-    (owner.cards ?? []).forEach((c) => row(ul, (li) => {
-      li.className = 'imp imp--note';
-      li.append(icon(CARD_TYPES[c.type].icon, 'icon--sm'));
-      li.append(el('span', 'imp__title', `Карточка «${c.title}»`));
-      li.append(el('span', 'imp__meta', `${CARD_TYPES[c.type].label.toLowerCase()}${c.md ? `. ${excerpt(c.md)}` : ''}`));
-    }));
-  };
-  const ul = el('ul', 'import__tree-list');
-  walk(root, ul);
-  box.append(ul);
-  if (hidden) box.append(el('p', 'field__hint', `Показаны первые ${ROWS} строк, ещё ${hidden} тоже будет создано.`));
+    tbody.append(tr);
+  });
+  table.append(thead, tbody);
+  wrap.append(table);
+  box.append(wrap);
+  if (total > rows.length) {
+    box.append(el('p', 'field__hint', `Показаны первые ${rows.length} из ${total}.`));
+  }
   return box;
 }

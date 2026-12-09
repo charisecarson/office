@@ -58,7 +58,7 @@ export function mountEditor(host, opts) {
   const minimal = opts.minimal === true;
   const light = opts.light === true;
   const images = opts.images !== false && !minimal && !light;
-  const [whereOf, whereIn] = opts.where ?? ['задачи', 'задаче'];
+  const [whereOf, whereIn] = opts.where ?? ['проекта', 'проекте'];
   const toolbar = el('div', 'toolbar');
   toolbar.setAttribute('role', 'toolbar');
   toolbar.setAttribute('aria-label', 'Форматирование');
@@ -127,9 +127,12 @@ export function mountEditor(host, opts) {
           }
         });
         box.append(status, list, upload, input);
-        api(`/nodes/${opts.nodeId}/files`)
+        api(`/nodes/${opts.nodeId}/files?scope=project`)
           .then((files) => {
-            const pictures = files.filter((f) => f.is_image);
+            const cur = Number(opts.nodeId);
+            const pictures = files
+              .filter((f) => f.is_image)
+              .sort((a, b) => (Number(b.node_id) === cur ? 1 : 0) - (Number(a.node_id) === cur ? 1 : 0));
             status.textContent = pictures.length ? '' : `В ${whereIn} пока нет изображений.`;
             pictures.forEach((f) => {
               const b = el('button', 'pick');
@@ -138,7 +141,11 @@ export function mountEditor(host, opts) {
               img.src = f.url;
               img.alt = '';
               img.loading = 'lazy';
-              b.append(img, el('span', 'pick__name', f.name));
+              const parts = [img, el('span', 'pick__name', f.name)];
+              const srcTitle = f.source?.title
+                || (f.source?.kind === 'project' && Number(f.node_id) !== cur ? 'Файлы проекта' : '');
+              if (srcTitle) parts.push(el('span', 'pick__src', srcTitle));
+              b.append(...parts);
               b.addEventListener('click', () => {
                 close();
                 chain().setImage({ src: f.url, alt: f.name.replace(/\.[^.]+$/, '') }).run();

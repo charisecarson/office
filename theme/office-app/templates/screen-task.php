@@ -57,7 +57,7 @@ $office_presets  = array(
 <main class="main" id="main" data-task="<?php echo (int) $office_id; ?>" data-project="<?php echo (int) $office_project['id']; ?>" data-parent="<?php echo (int) $office_parent['id']; ?>"<?php echo ! empty( $office_task['client_closed'] ) ? ' data-client-closed' : ''; ?> data-back="<?php echo esc_url( $office_parent['url'] ); ?>">
 
 			<?php
-			office_mbar( true );
+			office_mbar( true, 'Настройки задачи' );
 			$office_chev      = office_icon( 'chev-down', 'icon--sm icon--chev' );
 			$office_overdue   = $office_due && $office_due < $office_plan['today'] && 'done' !== $office_status;
 			$office_est_label = $office_estimate ? office_minutes_label( $office_estimate ) : 'Нет';
@@ -132,13 +132,15 @@ $office_presets  = array(
 					</div>
 				</div>
 				<div class="navg__f" data-pane="posts">
+					<?php if ( $office_talk_on ) : ?>
 					<div class="chips" role="group" aria-label="Показать посты" data-post-filters>
 						<button class="chip" type="button" data-post-filter="all" aria-pressed="true">Все посты</button>
 						<button class="chip" type="button" data-post-filter="cl" aria-pressed="false">Для клиентов</button>
 						<button class="chip" type="button" data-post-filter="me" aria-pressed="false">Только для меня</button>
 					</div>
+					<?php endif; ?>
+					<button class="sbtn sbtn--fold" type="button" data-notes-fold aria-expanded="false" aria-controls="task-feed"<?php echo $office_notes ? '' : ' hidden'; ?>><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-down"/></svg><span data-fold-text>Развернуть посты</span></button>
 					<div class="navg__r">
-
 						<?php office_io_button( 'task', $office_id ); ?>
 					</div>
 				</div>
@@ -192,7 +194,6 @@ $office_presets  = array(
 							<div class="dir__t">
 								<h2 class="dir__n" id="pnp-title">Посты задачи</h2>
 							</div>
-							<button class="sbtn sbtn--fold" type="button" data-notes-fold aria-expanded="false" aria-controls="task-feed"<?php echo $office_notes ? '' : ' hidden'; ?>><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-chev-down"/></svg><span data-fold-text>Развернуть посты</span></button>
 							<button class="icon-btn icon-btn--sm" type="button" data-note-new aria-label="Новый пост" title="Новый пост"><?php echo office_icon( 'plus', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 						</div>
 						<div class="pn__b">
@@ -211,6 +212,28 @@ $office_presets  = array(
 					<div class="dialog__body">
 						<h2 class="dialog__title" id="item-settings-title">Настройки <?php echo esc_html( 'подзадачей' === $office_kind ? 'подзадачи' : 'задачи' ); ?></h2>
 						<div class="sets">
+							<div class="prop prop--mob">
+								<span class="prop__l">Статус</span>
+								<details class="menu" data-chip-menu="status">
+									<summary class="prop__v prop__v--w" style="--w:152px" aria-label="<?php echo esc_attr( 'Статус: ' . OFFICE_APP_STATUSES[ $office_status ] . '. Изменить' ); ?>"><span class="st-dot" data-status="<?php echo esc_attr( $office_status ); ?>"></span><span class="prop__t" data-chip-label><?php echo esc_html( OFFICE_APP_STATUSES[ $office_status ] ); ?></span><?php echo $office_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+									<div class="menu__list">
+										<?php foreach ( OFFICE_APP_STATUSES as $office_key => $office_label ) : ?>
+											<button class="menu__item" type="button" data-set-status="<?php echo esc_attr( $office_key ); ?>"<?php echo $office_key === $office_status ? ' aria-current="true"' : ''; ?>><span class="st-dot" data-status="<?php echo esc_attr( $office_key ); ?>"></span><?php echo esc_html( $office_label ); ?><?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+										<?php endforeach; ?>
+									</div>
+								</details>
+							</div>
+							<div class="prop prop--mob">
+								<span class="prop__l">Метка</span>
+								<details class="menu" data-chip-menu="flag">
+									<summary class="prop__v prop__v--w" style="--w:152px" data-flag="<?php echo esc_attr( $office_flag ); ?>" aria-label="<?php echo esc_attr( 'Метка: ' . OFFICE_APP_FLAGS[ $office_flag ] . '. Изменить' ); ?>"><span class="flag-dot" aria-hidden="true"></span><span class="prop__t" data-chip-label><?php echo esc_html( OFFICE_APP_FLAGS[ $office_flag ] ); ?></span><?php echo $office_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></summary>
+									<div class="menu__list">
+										<?php foreach ( OFFICE_APP_FLAGS as $office_key => $office_label ) : ?>
+											<button class="menu__item" type="button" data-set-flag="<?php echo esc_attr( $office_key ); ?>"<?php echo $office_key === $office_flag ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $office_label ); ?><?php echo office_icon( 'check', 'icon--current' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+										<?php endforeach; ?>
+									</div>
+								</details>
+							</div>
 							<div class="prop">
 								<span class="prop__l">Срок</span>
 								<details class="menu" data-due-menu>

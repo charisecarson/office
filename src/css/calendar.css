@@ -677,7 +677,7 @@
 
 /* ---------- Метка «Важное» и «Важное и срочное»: фон карточки дела (№ 874) ----------
    Голубой в светлой и холодной темах, песочный в тёмной (--accent-bg). Локальный токен --flag-fill: общих токенов не меняем.
-   Затрагивает неделю, день, месяц, блок «Сегодня» и «Сегодня» на главной; при наведении меняется только фон. */
+   Затрагивает неделю, день, месяц и «Сегодня» на главной; при наведении меняется только фон. */
 
 :root { --flag-fill: #D9E6F7; --flag-fill-h: #C9DAF0; }
 :root[data-theme="cold"] { --flag-fill: #CFE0FA; --flag-fill-h: #BDD3F6; }
@@ -691,8 +691,6 @@
 .cal .mt:is([data-st="important"], [data-st="urgent"]):is(:hover, .is-open) { background: var(--flag-fill-h); }
 :root[data-theme="dark"] .cal .t[data-priority="urgent"]:not([data-st="missed"]) .t__priority { color: inherit; }
 
-:is(.today__now, .today__next)[data-flag]:not([data-remind]) { padding: 10px 12px; border-radius: var(--r-today); background: var(--flag-fill); }
-.today__row[data-flag], .block--col .today__row[data-flag]:is(:hover, :focus-within) { background: var(--flag-fill); }
 .hnt[data-flag], .hev[data-flag] { background: var(--flag-fill); }
 .hev[data-flag]:hover { background: var(--flag-fill-h); }
 

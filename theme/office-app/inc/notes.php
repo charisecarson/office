@@ -486,6 +486,7 @@ function office_snote( array $note ): void {
 	echo '<details class="menu menu--end">';
 	printf( '<summary class="icon-btn icon-btn--sm" aria-label="Действия с заметкой" title="Действия с заметкой">%s</summary>', office_icon( 'more' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '<div class="menu__list">';
+	printf( '<button class="menu__item snote__mob-edit" type="button" data-note-edit>%sПравить</button>', office_icon( 'pencil' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	printf( '<button class="menu__item" type="button" data-snote-move="up">%sВыше</button>', office_icon( 'chev-up' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	printf( '<button class="menu__item" type="button" data-snote-move="down">%sНиже</button>', office_icon( 'chev-down' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	printf( '<button class="menu__item menu__item--gap" type="button" data-note-delete>%sУдалить</button>', office_icon( 'trash' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

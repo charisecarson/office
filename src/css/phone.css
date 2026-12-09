@@ -31,20 +31,30 @@ body.lock { overflow: hidden; }
 .rail__item[aria-expanded="true"] .rail__t { opacity: 1; }
 .nav-panel { left: 0; width: min(320px, 92vw); z-index: 45; }
 
-.main, .main--bare { margin: 0; padding: 0 14px 14px; }
-.mbar { display: flex; align-items: center; gap: 8px; height: 48px; margin: 0 -6px; font-size: 16px; font-weight: 600; }
+.main, .main--bare { margin: 0; gap: 12px; padding: 0 14px 14px; }
+.mbar { display: flex; align-items: center; gap: 4px; height: 44px; margin: 0 -6px; font-size: 16px; font-weight: 600; }
 .mbar .logo, .mbar > span { display: none; }
 .nav-toggle { display: inline-grid; margin-left: -6px; }
 .mbar > .nav-toggle { margin-left: 0; }
+.mbar__set { width: 40px; height: 40px; margin-left: auto; color: var(--ink-2); }
+.mbar__set .icon { width: 20px; height: 20px; }
+.mbar__set + [data-side-toggle] { margin-left: 0; }
+.mbar + .pathbar { margin-top: -8px; }
 
 .page-head__top { gap: 8px; }
 .page-head__top > nav { flex: 1; min-width: 0; }
 .crumbs { position: relative; font-size: var(--fz-sm); }
 .crumbs__menu { position: static; }
 .crumbs__list { left: 0; right: auto; max-width: calc(100vw - 64px); }
-/* Путь в одну строку: длинное название обрезается многоточием (высота строки пути 38 px, шаг 14). */
+/* Путь в одну строку: компактные отступы до стрелочек и слэшей, чтобы помещалось больше текста. */
+.pathbar { min-height: 30px; }
+.pathbar > nav { flex: 1; min-width: 0; }
+.pathbar .crumbs { min-height: 30px; }
 .pathbar .crumbs li { min-width: 0; white-space: nowrap; }
-.pathbar .crumbs li > a { display: inline-block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.pathbar .crumbs li + li::before { margin: 0 4px; }
+.pathbar .crumbs__menu { margin-left: 1px; }
+.pathbar .qb { width: 20px; height: 26px; }
+.pathbar .crumbs li > a { display: inline-block; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .page-title { flex-basis: 100%; margin-right: 0; }
 
 /* Правая колонка на весь экран по кнопке в верхней строке */
@@ -79,17 +89,16 @@ body.lock { overflow: hidden; }
 .shell[data-screen="task"] .rcol__in { padding: 0 14px 14px; }
 .shell[data-screen="task"] .mbar > [data-side-toggle] { display: none; }
 
-/* Путь, заголовок и действия. Кнопка колонки на телефоне — в верхней строке, в строке пути остаётся «Настройки» */
-.pathbar .tgl { display: none; }
-.pbtn span { display: none; }
-.pbtn { width: 32px; padding: 0; }
+/* Путь, заголовок и действия. Кнопка колонки и «Настройки» на телефоне перенесены в верхнюю строку .mbar */
+.pathbar__a { display: none; }
+.sets .prop--mob { display: grid; }
 .sets { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .dialog--set .dialog__body { padding: 18px 16px 6px; }
 .ttl { gap: 10px 12px; }
 .ttl .page-title { font-size: 28px; }
 .ttl__a { width: 100%; margin-left: 0; }
-.ttl__a .btn--ink { order: -1; flex: 1 1 100%; justify-content: center; }
-.tfeed__add .btn { flex: 1 1 100%; justify-content: center; }
+.ttl__a .btn--ink { order: -1; flex: none; width: auto; }
+.tfeed__add .btn { flex: none; width: auto; }
 
 /* Разделы и фильтры без общей плашки: переключатель разделов, фильтры и «Скрыть сделанные» отдельными строками */
 .navg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; overflow: visible; background: none; box-shadow: none; border-radius: 0; }
@@ -222,35 +231,47 @@ body.lock { overflow: hidden; }
 .dcols { grid-template-columns: minmax(0, 1fr); }
 .dcol { min-height: 0; }
 .dcol:not(:has(> .dir)) { display: none; }
-.dir__grip, .snote__h .dir__grip { opacity: 1; width: 32px; height: 32px; }
-.snote__h .icon-btn, .snote__h .dir__tog { min-width: 32px; min-height: 32px; }
-/* Ровная 2-строчная структура задачи: 1-я строка — статус, название, булавка/стрелка, «…»; 2-я — метка, календарь, срок, счётчики */
+.dir__grip, .snote__h .dir__grip { display: none; }
+.pn > .dir__h { gap: 6px; }
+.pn > .dir__h .dir__n { white-space: nowrap; font-size: 16px; }
+.pn > .dir__h .sbtn--fold { height: 30px; margin-left: auto; padding: 0 10px; font-size: 13px; }
+.snote__h { gap: 4px; padding: 0 2px; }
+.snote__h .icon-btn, .snote__h .dir__tog { min-width: 30px; min-height: 30px; }
+.snote__h > [data-note-client], .snote__h > [data-note-edit] { display: none; }
+.snote__mob-edit { display: flex; }
+/* Чистая однострочная задача на телефоне; 2-я строка метаданных появляется только если они реально есть */
 .tr__r:not(.sub__r) {
-  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 6px;
-  min-height: 44px; padding: 8px 4px 8px 2px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px;
+  min-height: 38px; padding: 5px 2px;
 }
-.tr__r:not(.sub__r)::after { content: ""; order: 9; flex-basis: 100%; height: 0; }
 .tr__grip { display: none; }
 .tr__sp { display: none; }
-.tr__r:not(.sub__r) > .st-btn { order: 1; flex: none; margin: -2px 0 0; }
+.tr__r:not(.sub__r) > .st-btn { order: 1; flex: none; width: 26px; height: 30px; margin: 0 0 0 -2px; }
 .tr__r:not(.sub__r) > .tr__tt { display: contents; }
 .tr__r:not(.sub__r) .tr__t {
-  order: 2; flex: 1 1 0; min-width: 0; max-width: none; padding-top: 4px;
+  order: 2; flex: 1 1 0; min-width: 0; max-width: none; padding-top: 0;
   white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
-.tr__r:not(.sub__r) .tr__pin { order: 3; flex: none; margin-top: 6px; }
-.tr__r:not(.sub__r) .tr__tw { order: 4; flex: none; margin-top: 2px; }
-.tr__r:not(.sub__r) > .tr__more { order: 5; flex: none; width: 32px; height: 28px; margin-left: auto; }
-.tr__r:not(.sub__r) .tr__f { order: 10; flex: none; height: 26px; margin-left: 38px; }
-.tr__r:not(.sub__r) .tr__plan { order: 11; flex: none; gap: 0; width: 28px; height: 26px; padding: 0; justify-content: center; opacity: 1; }
-.tr__plan .icon { width: 15px; height: 15px; }
-.tr__plan-t { display: none; }
-.tr__plan-d { display: none; }
-.tr__r:not(.sub__r) > .tr__m { display: contents; }
-.tr__r:not(.sub__r) > .tr__m > * { order: 12; }
-.tr__f .flag-mark[data-flag="none"] { width: 24px; padding: 0; justify-content: center; font-size: 0; }
-.tr__f .flag-mark[data-flag="none"]::before { content: "+"; font-size: 16px; }
+.tr__r:not(.sub__r) .tr__pin { order: 3; flex: none; }
+.tr__r:not(.sub__r) .tr__tw { order: 4; flex: none; }
+.tr__r:not(.sub__r) .tr__f,
+.tr__r:not(.sub__r):is(:hover, :focus-within) .tr__f { display: none; }
+.tr__r:not(.sub__r) .tr__plan:not(.tr__plan--on) { display: none; }
+.tr__r:not(.sub__r) .tr__plan--on {
+  order: 5; flex: none; justify-content: center; gap: 0;
+  width: 26px; height: 26px; padding: 0; opacity: 1;
+}
+.tr__plan .icon { width: 14px; height: 14px; }
+.tr__plan-t, .tr__plan-d { display: none; }
+.tr__r:not(.sub__r) > .tr__more { order: 6; flex: none; width: 28px; height: 28px; margin-left: 0; }
+.tr__r:not(.sub__r) > .tr__m {
+  display: none; order: 10; flex: 1 1 100%; flex-wrap: wrap; gap: 6px;
+  padding: 0 0 2px 28px;
+}
+.tr__r:not(.sub__r) > .tr__m:has(.tr__c:not([hidden]), .tr__s:not([hidden]), .tr__d:not(:empty), .row__sub--talk.talk--new, .row__sub--talk.talk--agg),
+li[data-client-hidden] > .tr__r:not(.sub__r) > .tr__m,
+li[data-client-hidden] > details > .tr__r:not(.sub__r) > .tr__m { display: flex; }
 .tr__sub { margin-left: 18px; padding-left: 8px; }
 .bcol__b { max-height: calc(100dvh - 190px); overflow-y: auto; scrollbar-width: none; }
 .bcol__b::-webkit-scrollbar { display: none; }
@@ -279,7 +300,6 @@ body.lock { overflow: hidden; }
 /* Комментарии на телефоне: лист шире, пять вкладок переключателя помельче */
 .cmt { max-width: 94%; }
 
-.nav-panel__focus { display: inline-flex; }
 
 /* ---------- Шаг 10.2: «Главная» и «Все проекты» ---------- */
 
@@ -321,15 +341,16 @@ body.lock { overflow: hidden; }
 [data-projects] .navg__f .chips { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; margin: 0; padding: 0; overflow: visible; gap: 6px; }
 .navg .navg__s { display: flex; justify-content: space-between; }
 .pj { min-height: 0; }
-.pjs[data-view="list"] .pj__r, .pj .ptree__head, .pj .ptree__row { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 4px; padding-block: 6px; overflow: visible; }
+.pjs[data-view="list"] .pjg__l { padding: 10px 8px; }
+.pjs[data-view="list"] .pj__r, .pj .ptree__head, .pj .ptree__row { height: auto; min-height: 38px; flex-wrap: wrap; row-gap: 4px; overflow: visible; }
+.pjs[data-view="list"] .pj__r { padding: 5px 2px; }
+.pjs[data-view="list"] .pj .ptree { padding: 0 0 6px; }
+.pjs[data-view="list"] .pj .ptree__head, .pjs[data-view="list"] .pj .ptree__row { padding: 5px 2px 5px calc(2px + 12px * var(--lvl, 1)); }
 .pjs[data-view="list"] .pj__n, .pj .ptree__link { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 .pjs[data-view="list"] .pj__p { display: none; }
-.pjs[data-view="list"] .pj__tg, .pj .ex { width: 24px; height: 32px; }
-.pjs[data-view="list"] .pj .st-btn, .pj .ptree .st-btn { width: 24px; height: 32px; }
-.pj .ptree__flag { min-width: 32px; height: 32px; justify-content: center; margin-left: 0; }
-.pj .ptree__flag .flag-mark[data-flag="none"] { width: 22px; padding: 0; justify-content: center; font-size: 0; opacity: .85; }
-.pj .ptree__flag .flag-mark[data-flag="none"]::before { content: "+"; font-size: 16px; }
-.pj .ptree__row { padding-right: 0; }
+.pjs[data-view="list"] .pj__tg, .pj .ex { width: 22px; height: 30px; }
+.pjs[data-view="list"] .pj .st-btn, .pj .ptree .st-btn { width: 24px; height: 30px; }
+.pjs[data-view="list"] .pj .row__flag, .pjs[data-view="list"] .pj .ptree__flag { display: none; }
 .pj .ptree__plan { position: sticky; right: 0; justify-content: center; gap: 0; width: 32px; height: 32px; margin-left: auto; padding: 0; background: var(--surface); opacity: 1; }
 .pj .ptree__plan .icon { width: 16px; height: 16px; }
 .pj .ptree__plan-t { display: none; }
@@ -338,11 +359,8 @@ body.lock { overflow: hidden; }
 .pjs[data-view="list"] .pj__grip { position: sticky; right: 0; width: 28px; height: 32px; background: var(--surface); }
 .pj__grip { opacity: 1; width: 28px; height: 32px; }
 .pj .row__flag { min-width: 32px; min-height: 32px; justify-content: center; }
-.pjs[data-view="list"] .pj .row__flag { min-width: 0; min-height: 0; }
 .pj .row__flag .flag-mark[data-flag="none"] { width: 22px; padding: 0; justify-content: center; font-size: 0; }
 .pj .row__flag .flag-mark[data-flag="none"]::before { content: "+"; font-size: 16px; }
-.pjs[data-view="list"] .pj .row__flag .flag-mark[data-flag="none"] { width: auto; padding: 1px 9px; font-size: 12.5px; }
-.pjs[data-view="list"] .pj .row__flag .flag-mark[data-flag="none"]::before { content: none; }
 
 /* ---------- Календарь (шаг 10.5, макет calendar.css и mobile.css): один день недели, полоса дней, колонка на весь экран ---------- */
 
@@ -448,6 +466,15 @@ body.cal-side-open .cal { display: none; }
 
 .shell[data-screen="task"] .ttl { gap: 8px 10px; }
 .shell[data-screen="task"] .ttl .page-title { flex: 1 1 100%; font-size: 24px; }
+.shell[data-screen="task"] .ttl > [data-chip-menu],
+.shell[data-screen="task"] .ttl > .ttl__archive,
+.shell[data-screen="task"] [data-focus-go],
+.shell[data-screen="task"] [data-focus-dur],
+.nav-panel__focus { display: none; }
+.shell[data-screen="task"] .tnotes { order: -1; }
+.shell[data-screen="task"] .navg__f[data-pane="posts"] { align-items: center; gap: 8px; }
+.shell[data-screen="task"] .navg__f[data-pane="posts"] .chips { flex: 1 1 100%; }
+.shell[data-screen="task"] .navg__f[data-pane="posts"] .navg__r { flex: none; margin-left: auto; }
 .post { padding: 12px 14px 14px; }
 .post__h { flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .post__t { flex: 1 1 100%; order: 10; padding: 2px 0 4px; font-size: 16.5px; line-height: 1.35; overflow-wrap: anywhere; }

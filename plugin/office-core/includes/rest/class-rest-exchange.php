@@ -52,6 +52,14 @@ final class Exchange extends Base {
 						'type'     => 'object',
 						'required' => true,
 					),
+					'apply'          => array(
+						'type'    => 'boolean',
+						'default' => true,
+					),
+					'overwrite'      => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
 				),
 			)
 		);
@@ -73,18 +81,20 @@ final class Exchange extends Base {
 	}
 
 	/**
-	 * Создание содержимого по готовой структуре.
+	 * Сверка (apply=false) или создание/обновление содержимого по готовой структуре (apply=true).
 	 *
 	 * @param \WP_REST_Request $request Запрос.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function import( \WP_REST_Request $request ) {
-		$result = Importer::run( (int) $request['destination_id'], $request['content'], get_current_user_id() );
+		$apply     = (bool) $request['apply'];
+		$overwrite = (bool) $request['overwrite'];
+		$result    = Importer::run( (int) $request['destination_id'], $request['content'], get_current_user_id(), $apply, $overwrite );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
 		$response = rest_ensure_response( $result );
-		$response->set_status( 201 );
+		$response->set_status( $apply ? 201 : 200 );
 		return $response;
 	}
 }

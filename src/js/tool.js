@@ -77,12 +77,14 @@ export function initTool() {
 
 // Общая часть для скрипта страницы: значения с сервера, запись с задержкой пачкой, выгрузка, перечитывание после импорта.
 // Значения — строки; на экран их выводить только как текст (textContent, value), не как HTML.
+const asMap = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
 function createTool(main, projectId, key) {
   const base = `/projects/${projectId}/tools/${key}`;
   let data = { values: {}, meta: {} };
   try {
     const raw = JSON.parse(document.getElementById('tool-data')?.textContent || '{}');
-    data = { values: raw.values && typeof raw.values === 'object' ? raw.values : {}, meta: raw.meta && typeof raw.meta === 'object' ? raw.meta : {} };
+    data = { values: asMap(raw.values), meta: asMap(raw.meta) };
   } catch {
     // пусто: страница перечитает значения сама
   }
@@ -195,9 +197,10 @@ function createTool(main, projectId, key) {
     async reload() {
       await flush();
       const res = await api(`${base}/values`);
-      data = { values: res.values, meta: res.meta };
+      const values = asMap(res.values);
+      data = { values, meta: asMap(res.meta) };
       Object.keys(saved).forEach((k) => delete saved[k]);
-      Object.assign(saved, res.values);
+      Object.assign(saved, values);
       emit(null);
     },
     async clear() {
@@ -362,6 +365,8 @@ function openImport(tool) {
       return;
     }
     try {
+      await tool.flush();
+      if (mine !== serial) return;
       const res = await api(tool.importUrl, { method: 'POST', body: { markdown: area.value } });
       if (mine !== serial) return;
       result = res;
@@ -403,6 +408,7 @@ function openImport(tool) {
     go.textContent = 'Импортирую…';
     message.hidden = true;
     try {
+      await tool.flush();
       const res = await api(tool.importUrl, { method: 'POST', body: { markdown: area.value, apply: true, overwrite: replaceBox.checked, token: result.token } });
       const parts = [];
       if (res.added) parts.push(`добавлено ${count(res.added, ...unit)}`);
@@ -411,9 +417,15 @@ function openImport(tool) {
       if (res.skipped) parts.push(`не тронуто ${count(res.skipped, ...unit)}`);
       if (res.kept) parts.push(`оставлено заполненных на странице ${count(res.kept, ...unit)}`);
       if (res.backup) tool.download(res.backup.markdown, res.backup.filename);
+      try {
+        await tool.reload();
+        await tool.afterImport?.();
+      } catch (err) {
+        dialog.close();
+        toast(err.message || 'Импорт выполнен, но страницу не удалось обновить. Обнови её вручную.', 'error');
+        return;
+      }
       dialog.close();
-      await tool.reload();
-      await tool.afterImport?.();
       toast(`Импорт: ${parts.join(', ') || 'нового нет'}.${res.backup ? ` Старые значения сохранены в файле ${res.backup.filename}.` : ''}`);
     } catch (err) {
       busy = false;

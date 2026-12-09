@@ -43,7 +43,7 @@ $office_extra     = $office_project['tabs'] ?? array( 'talk' => false, 'files' =
 $office_chev      = office_icon( 'chev-down', 'icon--sm icon--chev' );
 // Быстрый переход к другому проекту: активные проекты в порядке списка «Проекты», архивные не показываются (№ 731).
 $office_switch = Office\Core\Projects::visible( get_current_user_id() );
-office_mbar( true );
+office_mbar( true, 'Настройки проекта' );
 ?>
 <div class="pathbar">
 	<nav aria-label="Путь">

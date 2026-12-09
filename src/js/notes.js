@@ -40,7 +40,7 @@ export function initNotes(nodeId) {
   const template = document.querySelector('[data-note-template]');
   const empty = feed.querySelector('[data-notes-empty]');
   const none = feed.querySelector('[data-notes-none]');
-  const fold = document.querySelector('[data-notes-fold]');
+  const fold = document.querySelector('[data-notes-fold][aria-controls="task-feed"]') ?? document.querySelector('[data-notes-fold]');
   const filters = document.querySelector('[data-post-filters]');
   const counter = document.querySelector('[data-tab-count="posts"]');
   const pnav = document.querySelector('[data-pnp-nav]');
@@ -358,21 +358,31 @@ export function initNotes(nodeId) {
     if (chip) setFilter(chip.dataset.postFilter);
   });
 
-  // «Развернуть / свернуть посты»: все посты разом. Свёрнутый вид — обычный: высокий пост обрезан, у него «Показать целиком».
-  // Выбор не запоминается: на каждой странице посты свёрнуты. Новый, отредактированный и открытый по ссылке пост остаются раскрытыми.
+  // «Развернуть / свернуть посты»: все посты разом; выбор запоминается для всего сайта.
+  const FOLD_KEY = 'office-notes-expanded';
+  const readFold = () => {
+    try { return localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; }
+  };
+  const saveFold = (open) => {
+    try { localStorage.setItem(FOLD_KEY, open ? '1' : '0'); } catch {}
+  };
   const paintFold = (open) => {
     if (!fold) return;
     fold.setAttribute('aria-expanded', String(open));
     fold.querySelector('[data-fold-text]').textContent = open ? 'Свернуть посты' : 'Развернуть посты';
     fold.querySelector('use').setAttribute('href', open ? '#i-chev-up' : '#i-chev-down');
   };
-  fold?.addEventListener('click', () => {
-    const open = fold.getAttribute('aria-expanded') !== 'true';
+  const applyFold = (open) => {
     articles().forEach((a) => {
       a.toggleAttribute('data-expanded', open);
       measure(a);
     });
     paintFold(open);
+  };
+  fold?.addEventListener('click', () => {
+    const open = fold.getAttribute('aria-expanded') !== 'true';
+    saveFold(open);
+    applyFold(open);
   });
 
   // Ссылки на пост («в посте» у файла, пункт чек-листа, адрес #note-N) открывают вкладку «Посты» и подсвечивают пост.
@@ -393,10 +403,13 @@ export function initNotes(nodeId) {
   document.addEventListener('scroll', schedule, { capture: true, passive: true });
   window.addEventListener('resize', schedule);
 
+  const initialOpen = readFold();
   articles().forEach((a) => {
     a.dataset.i = String(seq += 1);
+    if (initialOpen) a.setAttribute('data-expanded', '');
     heights.observe(a.querySelector('[data-note-body]'));
   });
+  paintFold(initialOpen);
   good = ranked().map((a) => Number(a.dataset.note));
   lastSent = good;
   sync();

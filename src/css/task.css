@@ -105,10 +105,10 @@
 .post__t { flex: 1; min-width: 0; margin: 0; padding: 4px 0; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .post__b { min-width: 0; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
 .post__b pre, .post__b .table-wrap, .tnotes .prose pre, .tnotes .prose .table-wrap { max-width: 100%; overflow-x: auto; }
-.post__b .prose > *, .tnotes .prose > * { max-width: none; }
+.post__b .prose > :not(img):not(.ed-img), .tnotes .prose > :not(img):not(.ed-img) { max-width: none; }
 .post__b[data-clamped] { max-height: 200px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); }
-.post__more { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 500; cursor: pointer; transition: color var(--t-fast); }
-.post__more:hover { color: var(--ink); }
+.post__more { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; transition: color var(--t-fast); }
+.post__more:hover { color: var(--ink-2); }
 .post.is-new { padding: 0; background: none; box-shadow: none; }
 
 /* ---------- Обсуждение (у владелицы и у клиента одна разметка) ---------- */

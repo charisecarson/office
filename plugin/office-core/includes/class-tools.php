@@ -247,7 +247,7 @@ final class Tools {
 			return $out;
 		}
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( "SELECT field_key, value FROM $values WHERE tool_page_id = %d AND field_key IN ('order','names')", $pid ),
+			$wpdb->prepare( "SELECT field_key, value FROM $values WHERE page_id = %d AND field_key IN ('order','names')", $pid ),
 			ARRAY_A
 		);
 		foreach ( $rows ? $rows : array() as $row ) {
@@ -346,17 +346,21 @@ final class Tools {
 		$uid = get_current_user_id();
 		foreach ( array( 'order' => $cur['order'], 'names' => $cur['names'] ) as $fk => $val ) {
 			$json = wp_json_encode( $val, JSON_UNESCAPED_UNICODE );
-			$wpdb->query(
+			$ok = $wpdb->query(
 				$wpdb->prepare(
-					"INSERT INTO $values (tool_page_id, field_key, value, updated_by, updated_at) VALUES (%d, %s, %s, %d, %s)
+					"INSERT INTO $values (page_id, project_id, field_key, value, updated_by, updated_at) VALUES (%d, %d, %s, %s, %d, %s)
 					ON DUPLICATE KEY UPDATE value = VALUES(value), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)",
 					$pid,
+					$project_id,
 					$fk,
 					$json,
 					$uid,
 					$now
 				)
 			);
+			if ( false === $ok ) {
+				return Db::bad( 'office_db', 'Не удалось сохранить настройки вкладок.' );
+			}
 		}
 		return $cur;
 	}
@@ -716,7 +720,8 @@ final class Tools {
 			}
 			$value = $inst['page']->clean_value( $key, (string) $value );
 			if ( is_wp_error( $value ) ) {
-				$errors[] = $value->get_error_message();
+				$msg      = $value->get_error_message();
+				$errors[] = false !== strpos( $msg, $key ) ? $msg : sprintf( '%s: %s', $key, $msg );
 				continue;
 			}
 			$incoming[ $key ] = $value;
