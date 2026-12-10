@@ -1,4 +1,5 @@
 // Вкладка «Маркетинг»: Сегодня, Контент (площадки, публикации, комментарии, замеры, календарь), Лиды, Практика продаж, Аналитика, Итоги недели и Настройки.
+import { config } from '../api.js';
 import { toast } from '../toast.js';
 import { customDialog, confirmDialog, infoDialog, button } from '../dialog.js';
 import { el, icon, count } from '../text.js';
@@ -2353,7 +2354,7 @@ export function init(tool) {
       });
       if (!ok) return;
       await tool.deletePage();
-      window.location.href = `/project/${tool.projectId}/`;
+      location.assign(`${config.home}project/${tool.projectId}/`);
     });
     danger.append(clearBtn, delPageBtn);
 

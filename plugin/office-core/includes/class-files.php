@@ -391,11 +391,11 @@ final class Files {
 	 * @param array<string,mixed> $file    Строка файла.
 	 */
 	private static function can_read( int $user_id, array $file ): bool {
-		if ( ! $file['project_id'] || ! office_can_read_project( $user_id, (int) $file['project_id'] ) ) {
-			return false;
-		}
 		if ( office_can_manage( $user_id ) ) {
 			return true;
+		}
+		if ( ! $file['project_id'] || ! office_can_read_project( $user_id, (int) $file['project_id'] ) ) {
+			return false;
 		}
 		$note = $file['note_id'] ? Notes::row( (int) $file['note_id'] ) : null;
 		return $note && office_can_read_note( $user_id, $note );
@@ -437,7 +437,7 @@ final class Files {
 		header( 'Content-Type: ' . $type );
 		header( 'Content-Length: ' . (int) filesize( $disk ) );
 		header( 'Content-Disposition: ' . ( $inline ? 'inline' : 'attachment' ) . '; filename="' . $name . '"; filename*=UTF-8\'\'' . rawurlencode( $file['original_name'] ) );
-		if ( $file['is_image'] ) {
+		if ( $inline ) {
 			header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox" );
 		}
 		status_header( 200 );

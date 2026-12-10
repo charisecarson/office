@@ -473,7 +473,7 @@ function office_app_task_screen( int $id ): array {
  */
 function office_app_old_prompts_redirect( int $id ): array {
 	$row = Office\Core\Nodes::row( $id );
-	if ( ! $row || $row['depth'] < 2 ) {
+	if ( ! $row || $row['depth'] < 2 || ! office_can_read_node( get_current_user_id(), $row ) ) {
 		return office_app_make_screen( '404', 'Страница не найдена', 404 );
 	}
 	wp_safe_redirect( Office\Core\Nodes::url( $row ), 301 );

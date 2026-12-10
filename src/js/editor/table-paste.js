@@ -379,9 +379,9 @@ export const TablePaste = Extension.create({
             if (plain || $context.parent.type.spec.code) return null;
             const html = tsvToHtml(text);
             if (!html) return null;
-            const holder = document.createElement('div');
-            holder.innerHTML = normalizeTablesHtml(html);
-            return PMParser.fromSchema(schema).parseSlice(holder, { preserveWhitespace: false, context: $context });
+            const tpl = document.createElement('template');
+            tpl.innerHTML = normalizeTablesHtml(html);
+            return PMParser.fromSchema(schema).parseSlice(tpl.content, { preserveWhitespace: false, context: $context });
           },
         },
       }),

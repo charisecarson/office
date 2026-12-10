@@ -93,6 +93,8 @@ function createTool(main, projectId, key) {
   const listeners = new Set();
   let timer = 0;
   let inflight = null;
+  let gen = 0;
+  let lastFailed = false;
 
   // Признак «запись ещё идёт» для сценариев проверки; на экране не показывается.
   const busy = () => {
@@ -124,6 +126,7 @@ function createTool(main, projectId, key) {
         emit(Object.keys(batch));
       })
       .catch((err) => {
+        lastFailed = true;
         Object.keys(batch).forEach((k) => {
           if (pending.has(k)) return;
           if (k in saved) data.values[k] = saved[k];
@@ -144,14 +147,17 @@ function createTool(main, projectId, key) {
     clearTimeout(timer);
     const wake = waiters;
     waiters = [];
+    lastFailed = false;
     try {
       while (inflight || pending.size) {
         if (!inflight) send();
         await inflight;
       }
     } finally {
-      wake.forEach((fn) => fn());
+      const ok = !lastFailed;
+      wake.forEach((fn) => fn(ok));
     }
+    return !lastFailed;
   };
 
   window.addEventListener('beforeunload', (e) => {
@@ -180,6 +186,7 @@ function createTool(main, projectId, key) {
     },
     // Значение null удаляет поле. Запись уходит пачкой через SAVE_DELAY; возвращает обещание сохранения.
     set(k, value, { now = false } = {}) {
+      gen += 1;
       if (value === null) delete data.values[k];
       else data.values[k] = String(value);
       pending.set(k, value === null ? null : String(value));
@@ -195,15 +202,25 @@ function createTool(main, projectId, key) {
       return () => listeners.delete(fn);
     },
     async reload() {
-      await flush();
+      const ok = await flush();
+      if (!ok) return;
+      const before = gen;
       const res = await api(`${base}/values`);
       const values = asMap(res.values);
-      data = { values, meta: asMap(res.meta) };
       Object.keys(saved).forEach((k) => delete saved[k]);
       Object.assign(saved, values);
+      const merged = { ...values };
+      if (gen !== before || pending.size) {
+        pending.forEach((v, k) => {
+          if (v === null) delete merged[k];
+          else merged[k] = v;
+        });
+      }
+      data = { values: merged, meta: asMap(res.meta) };
       emit(null);
     },
     async clear() {
+      gen += 1;
       clearTimeout(timer);
       pending.clear();
       if (inflight) await inflight.catch(() => {});

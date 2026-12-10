@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { toast } from '../toast.js';
 import { el, icon } from '../text.js';
 import { inputDialog, infoDialog, button, choose, customDialog } from '../dialog.js';
+import { safeUrl } from '../tool-link.js';
 
 export const CELL_BG_NAMES = { grey: 'Серый', yellow: 'Жёлтый', sand: 'Песочный', red: 'Красный', green: 'Зелёный', teal: 'Бирюзовый', blue: 'Синий', violet: 'Фиолетовый' };
 
@@ -39,10 +40,11 @@ function gap() {
 function normalizeUrl(raw) {
   const value = raw.trim();
   if (!value) return '';
-  if (/^(https?:|mailto:|tel:)/i.test(value)) return value;
+  if (/^tel:[+\d().\-\s]{3,30}$/i.test(value)) return value;
+  if (/^(https?:|mailto:)/i.test(value)) return safeUrl(value);
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return `mailto:${value}`;
-  return `https://${value}`;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return safeUrl(`mailto:${value}`);
+  return safeUrl(`https://${value}`);
 }
 
 /**

@@ -67,13 +67,27 @@ function promptView({ node, getPos, editor }) {
   };
 }
 
+function safeImgSrc(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value) return '';
+  if (value.startsWith('/') && !value.startsWith('//')) return value;
+  if (/^data:image\/(png|jpe?g|gif|webp|avif);base64,/i.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 function imageView({ node, getPos, editor }) {
   const dom = document.createElement('figure');
   dom.className = 'ed-img';
   dom.contentEditable = 'false';
 
   const img = document.createElement('img');
-  img.src = node.attrs.src || '';
+  img.src = safeImgSrc(node.attrs.src);
   img.alt = node.attrs.alt || '';
   if (node.attrs.title) img.title = node.attrs.title;
   img.draggable = false;
@@ -111,7 +125,8 @@ function imageView({ node, getPos, editor }) {
     dom,
     update(next) {
       if (next.type !== node.type) return false;
-      if (img.getAttribute('src') !== (next.attrs.src || '')) img.src = next.attrs.src || '';
+      const nextSrc = safeImgSrc(next.attrs.src);
+      if (img.getAttribute('src') !== nextSrc) img.src = nextSrc;
       img.alt = next.attrs.alt || '';
       if (next.attrs.title) img.title = next.attrs.title;
       else img.removeAttribute('title');

@@ -169,7 +169,9 @@ final class Comment_Mail {
 		if ( ! self::budget( $uid ) ) {
 			return;
 		}
-		wp_mail( $user->user_email, $subject, $body );
+		if ( ! wp_mail( $user->user_email, $subject, $body ) ) {
+			return;
+		}
 
 		$wpdb->query(
 			$wpdb->prepare(

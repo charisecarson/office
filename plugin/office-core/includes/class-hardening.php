@@ -75,8 +75,11 @@ final class Hardening {
 	 * Клиент не попадает в консоль WordPress: у него только приложение.
 	 */
 	public static function keep_clients_out(): void {
-		if ( wp_doing_ajax() || office_can_manage() || ! current_user_can( 'office_read' ) ) {
+		if ( office_can_manage() || ! current_user_can( 'office_read' ) ) {
 			return;
+		}
+		if ( wp_doing_ajax() ) {
+			wp_die( 'Доступ запрещён.', 403 );
 		}
 		wp_safe_redirect( home_url( '/' ) );
 		exit;

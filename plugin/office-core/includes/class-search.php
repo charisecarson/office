@@ -19,6 +19,8 @@ defined( 'ABSPATH' ) || exit;
 final class Search {
 
 	public const MAX_TERMS      = 8;
+	public const MAX_LIKE_TERMS = 2;
+	public const RATE_PER_MIN   = 60;
 	public const MAX_LENGTH     = 200;
 	public const DEFAULT_LIMIT  = 50;
 	public const MAX_LIMIT      = 100;
@@ -318,20 +320,29 @@ final class Search {
 	private static function conditions( array $terms, string $fulltext, array $columns, bool $ft ): array {
 		global $wpdb;
 		$min     = max( 3, self::min_token() );
-		$against = array();
-		$where   = array();
-		$args    = array();
+		$against    = array();
+		$where      = array();
+		$args       = array();
+		$like_terms = 0;
 
 		foreach ( $terms as $term ) {
 			if ( $ft && Text::length( $term ) >= $min && ! in_array( $term, self::STOPWORDS, true ) ) {
 				$against[] = '+' . $term . '*';
 				continue;
 			}
+			++$like_terms;
 			$parts = array();
-			foreach ( $columns as $column ) {
-				foreach ( self::WORD_STARTS as $before ) {
+			if ( $like_terms <= self::MAX_LIKE_TERMS ) {
+				foreach ( $columns as $column ) {
+					foreach ( self::WORD_STARTS as $before ) {
+						$parts[] = "$column LIKE %s";
+						$args[]  = ( '' === $before ? '' : '%' ) . $wpdb->esc_like( $before . $term ) . '%';
+					}
+				}
+			} else {
+				foreach ( $columns as $column ) {
 					$parts[] = "$column LIKE %s";
-					$args[]  = ( '' === $before ? '' : '%' ) . $wpdb->esc_like( $before . $term ) . '%';
+					$args[]  = '%' . $wpdb->esc_like( $term ) . '%';
 				}
 			}
 			$where[] = '(' . implode( ' OR ', $parts ) . ')';

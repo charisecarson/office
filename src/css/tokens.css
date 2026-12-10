@@ -21,7 +21,7 @@
   /* Текст */
   --ink: #1E1B16;
   --ink-2: #514A3E;
-  --ink-3: #6F6757;
+  --ink-3: #5E5647;
   --grey: #A39A86;
   --mark: #F2E79A;
 
@@ -170,7 +170,7 @@
   --line-2: #55565F;
   --ink: #F3F1EA;
   --ink-2: #CDCBC4;
-  --ink-3: #A0A0A6;
+  --ink-3: #BEBFC6;
   --grey: #8A8D96;
   --mark: #6B6038;
   --accent: #D3AE75;
@@ -181,12 +181,12 @@
   --solid: #D3AE75;
   --on-solid: #1E1B16;
   --solid-h: #E3C08B;
-  --amber: #ECCA87;
+  --amber: #F5D99B;
   --amber-fill: #C9A15C;
-  --amber-bg: #7A6955;
-  --red: #E0A29C;
-  --red-bg: #763D33;
-  --red-bg-h: #954739;
+  --amber-bg: #594A37;
+  --red: #F2BEB8;
+  --red-bg: #5C2C25;
+  --red-bg-h: #6E3329;
   --urgent: #E0A29C;
   --green: #8FB580;
   --free-bg: #3E4A40;
@@ -216,7 +216,7 @@
   --bar: #8A8D96;
   --bar-2: #7F828C;
   --dash: #5A5B64;
-  --axis-ink: #8B8C94;
+  --axis-ink: #A4A6AE;
   --ring-miss: #D9685D;
   --hatch-c: rgba(255, 255, 255, .045);
   --pj-1: #E08A74;
@@ -250,7 +250,7 @@
     --line-2: #55565F;
     --ink: #F3F1EA;
     --ink-2: #CDCBC4;
-    --ink-3: #A0A0A6;
+    --ink-3: #BEBFC6;
     --grey: #8A8D96;
     --mark: #6B6038;
     --accent: #D3AE75;
@@ -261,12 +261,12 @@
     --solid: #D3AE75;
     --on-solid: #1E1B16;
     --solid-h: #E3C08B;
-    --amber: #ECCA87;
+    --amber: #F5D99B;
     --amber-fill: #C9A15C;
-    --amber-bg: #7A6955;
-    --red: #E0A29C;
-    --red-bg: #763D33;
-    --red-bg-h: #954739;
+    --amber-bg: #594A37;
+    --red: #F2BEB8;
+    --red-bg: #5C2C25;
+    --red-bg-h: #6E3329;
     --urgent: #E0A29C;
     --green: #8FB580;
     --free-bg: #3E4A40;
@@ -296,7 +296,7 @@
     --bar: #8A8D96;
     --bar-2: #7F828C;
     --dash: #5A5B64;
-    --axis-ink: #8B8C94;
+    --axis-ink: #A4A6AE;
     --ring-miss: #D9685D;
     --hatch-c: rgba(255, 255, 255, .045);
     --pj-1: #E08A74;
