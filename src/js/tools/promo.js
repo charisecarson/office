@@ -19,7 +19,6 @@ import {
   POST_SORTS,
   POST_STATUSES,
   POST_STATUS_MAP,
-  PR_MAX,
   PROMO_EXPORT_SECTIONS,
   STARTER_PLATFORMS,
   WEEKDAY_LABELS,
@@ -80,7 +79,6 @@ const TABS = [
   ['today', 'Сегодня'],
   ['content', 'Контент'],
   ['leads', 'Лиды'],
-  ['practice', 'Практика продаж'],
   ['analytics', 'Аналитика'],
   ['weekly', 'Итоги недели'],
 ];
@@ -115,7 +113,6 @@ export function init(tool) {
     leadAb: 'all',
     leadSrc: 'all',
     leadSearch: '',
-    prSearch: '',
     weekKey: isoWeekKey(todayIso()),
   };
 
@@ -1286,74 +1283,6 @@ export function init(tool) {
     return wrap;
   }
 
-  // --- Вкладка 4: Практика продаж ---
-
-  function renderPractice() {
-    const wrap = el('div', 'pm-view');
-    const bar = el('div', 'pm-subbar');
-    const qInp = makeInput('search', ui.prSearch, { placeholder: 'Поиск по записям практики продаж…' });
-    qInp.addEventListener('input', () => {
-      ui.prSearch = qInp.value;
-      repaint();
-    });
-    const addBtn = el('button', 'btn btn--primary btn--sm');
-    addBtn.type = 'button';
-    addBtn.append(icon('plus', 'icon--sm'), el('span', '', 'Запись практики'));
-    addBtn.addEventListener('click', () => openPracticeDialog(null));
-    bar.append(qInp, addBtn);
-    wrap.append(bar);
-
-    const q = ui.prSearch.trim().toLowerCase();
-    const filtered = st.practices.filter((p) => !q || `${p.w} ${p.f} ${p.h} ${p.imp}`.toLowerCase().includes(q));
-
-    if (!filtered.length) {
-      const card = el('div', 'pm-card');
-      card.append(el('p', 'pm-empty', st.practices.length ? 'По запросу записей не найдено.' : 'Записей практики продаж пока нет — фиксируй звонки, переписки и тренировки.'));
-      wrap.append(card);
-      return wrap;
-    }
-
-    const list = el('div', 'pm-list');
-    for (const pr of filtered) {
-      const card = el('article', 'pm-card pm-pr');
-      const head = el('div', 'pm-item__top');
-      head.append(el('strong', 'pm-pr__d', dayShort(pr.d)));
-      const acts = el('div', 'pm-row-acts');
-      const ed = el('button', 'btn btn--soft btn--xs', 'Изменить');
-      ed.type = 'button';
-      ed.addEventListener('click', () => openPracticeDialog(pr));
-      const dl = el('button', 'pm-ib pm-ib--d');
-      dl.type = 'button';
-      dl.setAttribute('aria-label', 'Удалить запись');
-      dl.append(icon('trash', 'icon--sm'));
-      dl.addEventListener('click', () => {
-        removeKey(`pr.${pr.id}`);
-        repaint();
-      });
-      acts.append(ed, dl);
-      head.append(acts);
-      card.append(head);
-
-      const grid = el('div', 'pm-pr__grid');
-      const rows = [
-        ['Что тренировала / с кем говорила', pr.w],
-        ['Чего боялась', pr.f],
-        ['Что произошло', pr.h],
-        ['Что улучшить', pr.imp],
-      ];
-      for (const [lbl, val] of rows) {
-        if (!val) continue;
-        const blk = el('div', 'pm-pr__blk');
-        blk.append(el('span', 'pm-pr__lbl', lbl), el('p', 'pm-pr__txt', val));
-        grid.append(blk);
-      }
-      card.append(grid);
-      list.append(card);
-    }
-    wrap.append(list);
-    return wrap;
-  }
-
   // --- Вкладка 5: Аналитика ---
 
   function renderAnalytics() {
@@ -1589,11 +1518,13 @@ export function init(tool) {
       toast('Итоги недели сохранены.');
     });
 
+    const formFoot = el('div', 'pm-form-foot');
+    formFoot.append(saveBtn);
     formCard.append(
       makeField('Что сработало', fWorked),
       makeField('Что нет', fFailed),
       makeField('Что меняю', fChange),
-      el('div', 'pm-form-foot', saveBtn)
+      formFoot
     );
     wrap.append(formCard);
 
@@ -2379,50 +2310,6 @@ export function init(tool) {
     area.focus();
   }
 
-  function openPracticeDialog(existing) {
-    if (!existing && st.practices.length >= PR_MAX) {
-      toast(`Записей практики продаж не больше ${PR_MAX}.`, 'error');
-      return;
-    }
-    const { dialog, form, body, foot } = customDialog(existing ? 'Изменить запись практики' : 'Новая запись практики продаж', { wide: true });
-    const dateInp = makeInput('date', existing?.d || todayIso(), { required: true });
-    const whatInp = makeTextarea(existing?.w || '', 3, 'Что тренировала или с кем говорила?');
-    whatInp.required = true;
-    const fearInp = makeTextarea(existing?.f || '', 2, 'Чего боялась перед разговором/действием?');
-    const hapInp = makeTextarea(existing?.h || '', 3, 'Что произошло на самом деле?');
-    const impInp = makeTextarea(existing?.imp || '', 3, 'Что сделаю иначе в следующий раз?');
-
-    body.append(
-      makeField('Дата', dateInp),
-      makeField('Что тренировала / с кем говорила', whatInp),
-      makeField('Чего боялась', fearInp),
-      makeField('Что произошло', hapInp),
-      makeField('Что улучшить', impInp)
-    );
-
-    const cancel = button('Отменить');
-    const save = button('Сохранить', 'primary');
-    save.type = 'submit';
-    foot.append(cancel, save);
-    cancel.addEventListener('click', () => dialog.close());
-
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (!whatInp.value.trim()) return;
-      const obj = { d: dateInp.value || todayIso(), w: whatInp.value.trim() };
-      if (fearInp.value.trim()) obj.f = fearInp.value.trim();
-      if (hapInp.value.trim()) obj.h = hapInp.value.trim();
-      if (impInp.value.trim()) obj.imp = impInp.value.trim();
-      const id = existing ? existing.id : uid('pr');
-      saveJson(`pr.${id}`, obj);
-      dialog.close();
-      repaint();
-    });
-
-    dialog.showModal();
-    whatInp.focus();
-  }
-
   function openSettingsDialog() {
     const { dialog, form, body, foot } = customDialog('Настройки «Маркетинга»', { wide: true });
 
@@ -2551,7 +2438,6 @@ export function init(tool) {
       return 'posts';
     }
     if (ui.tab === 'leads') return 'leads';
-    if (ui.tab === 'practice') return 'practice';
     if (ui.tab === 'today') return 'days';
     if (ui.tab === 'weekly') return 'weeks';
     return 'all';
@@ -2751,7 +2637,6 @@ export function init(tool) {
     if (ui.tab === 'today') root.append(renderToday());
     else if (ui.tab === 'content') root.append(renderContent());
     else if (ui.tab === 'leads') root.append(renderLeads());
-    else if (ui.tab === 'practice') root.append(renderPractice());
     else if (ui.tab === 'analytics') root.append(renderAnalytics());
     else root.append(renderWeekly());
   }

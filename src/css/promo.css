@@ -488,9 +488,9 @@
 }
 .pm-ptable td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .pm-ptable tbody tr:last-child td { border-bottom: 0; }
-.pm-ptable tbody tr:hover { background: var(--lane); }
+.pm-ptable tbody tr:hover { background: color-mix(in srgb, var(--hover) 50%, transparent); }
 .pm-ptable tbody tr.is-overdue { background: color-mix(in srgb, var(--red-bg) 35%, transparent); }
-.pm-ptable tbody tr.is-overdue:hover { background: color-mix(in srgb, var(--red-bg) 55%, transparent); }
+.pm-ptable tbody tr.is-overdue:hover { background: color-mix(in srgb, var(--red-bg) 45%, transparent); }
 .pm-ptable__date { width: 96px; white-space: nowrap; }
 .pm-ptable__pl { width: 140px; white-space: nowrap; }
 .pm-ptable__title { min-width: 220px; }
