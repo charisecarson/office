@@ -180,9 +180,10 @@ li[data-flag="urgent"] > details > .tr__r:not([data-done]) .tr__t { color: var(-
 .tr__plan[hidden] { display: none; }
 .tr__plan--on { background: var(--flag-fill); color: var(--ink); text-decoration: none; opacity: 1; }
 .tr__plan--on:hover { background: var(--flag-fill-h); color: var(--ink); }
+.tr__plan-d:empty { display: none; }
 .tr__plan:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tr__f { display: inline-flex; align-items: center; flex: none; height: 24px; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; }
-.tr__f .flag-mark { opacity: 0; transition: opacity var(--t-fast); }
+.tr__f .flag-mark[data-flag="none"] { opacity: 0; transition: opacity var(--t-fast); }
 .tr__r:is(:hover, :focus-within) .tr__f .flag-mark, .tr__f:focus-visible .flag-mark { opacity: 1; }
 .tr__r:is(:hover, :focus-within) .tr__f .flag-mark[data-flag="none"], .tr__f:focus-visible .flag-mark[data-flag="none"] { opacity: .85; }
 .tr__f:hover .flag-mark { box-shadow: inset 0 0 0 1px currentColor; }

@@ -257,13 +257,13 @@ function office_planned_link( int $id, string $title ): void {
 	$when = $next ? office_short_date( $next ) : '';
 	$more = ( $info['blocks'] ?? 0 ) > 1 ? ' и ещё ' . ( $info['blocks'] - 1 ) : '';
 	printf(
-		'<a class="tr__plan tr__plan--on" href="%1$s" data-plan-link%2$s title="%3$s" aria-label="%4$s">%5$s<span class="tr__plan-t">В календаре</span><span class="tr__plan-d">%6$s</span></a>',
+		'<a class="tr__plan tr__plan--on" href="%1$s" data-plan-link%2$s title="%3$s" aria-label="%4$s">%5$s<span class="tr__plan-d">%6$s</span></a>',
 		esc_url( home_url( '/calendar/' ) ),
 		$info ? '' : ' hidden',
 		esc_attr( 'В календаре' . ( $when ? ' · ' . $when . $more : '' ) ),
 		esc_attr( 'В календаре: «' . $title . '»' . ( $when ? ', ' . $when . $more : '' ) . '. Открыть календарь' ),
 		office_icon( 'calendar', 'icon--sm' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		esc_html( $when ? '· ' . $when : '' )
+		esc_html( $when )
 	);
 }
 

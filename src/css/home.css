@@ -453,6 +453,7 @@ button.hsd:disabled { opacity: .6; cursor: default; }
 .pj .ptree__plan[hidden] { display: none; }
 .pj .ptree__plan--on { background: var(--flag-fill); color: var(--ink); text-decoration: none; opacity: 1; }
 .pj .ptree__plan--on:hover { background: var(--flag-fill-h); color: var(--ink); }
+.pj .ptree__plan-d:empty { display: none; }
 
 /* Окно «Новый проект» */
 .np { width: min(460px, calc(100vw - 24px)); }

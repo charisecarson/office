@@ -25,7 +25,7 @@ export function plannedLink(prefix) {
   a.href = `${config.home}calendar/`;
   a.dataset.planLink = '';
   a.hidden = true;
-  a.append(icon('calendar'), el('span', `${prefix}-t`, 'В календаре'), el('span', `${prefix}-d`));
+  a.append(icon('calendar'), el('span', `${prefix}-d`));
   return a;
 }
 
@@ -40,7 +40,7 @@ export function syncPlanned(scope, data, { button, title }) {
     if (!info) return;
     const { when, more } = plannedText(info, data.today);
     const name = title(li);
-    a.querySelector('[class$="-d"]').textContent = when ? `· ${when}` : '';
+    a.querySelector('[class$="-d"]').textContent = when;
     const label = `В календаре${when ? ` · ${when}${more}` : ''}`;
     a.title = label;
     a.setAttribute('aria-label', `В календаре: «${name}»${when ? `, ${when}${more}` : ''}. Открыть календарь`);
