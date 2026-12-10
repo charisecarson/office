@@ -100,10 +100,10 @@ final class Nodes {
 		foreach ( $order as $i => $sid ) {
 			$was = $sid === $node['id'] ? $node['position'] : (int) ( $positions[ $sid ] ?? 0 );
 			if ( $was !== $i + 1 ) {
-				self::ok( $wpdb->update( $nodes, array( 'position' => $i + 1 ), array( 'id' => $sid ), array( '%d' ), array( '%d' ) ) );
+				Db::ok( $wpdb->update( $nodes, array( 'position' => $i + 1 ), array( 'id' => $sid ), array( '%d' ), array( '%d' ) ) );
 			}
 		}
-		self::ok( $wpdb->update( $nodes, array( 'is_pinned' => $pinned ? 1 : 0 ), array( 'id' => $node['id'] ), array( '%d' ), array( '%d' ) ) );
+		Db::ok( $wpdb->update( $nodes, array( 'is_pinned' => $pinned ? 1 : 0 ), array( 'id' => $node['id'] ), array( '%d' ), array( '%d' ) ) );
 	}
 
 	/**
@@ -221,7 +221,7 @@ final class Nodes {
 			return array();
 		}
 		$nodes    = Schema::table( 'nodes' );
-		$in       = self::ids_sql( $project_ids );
+		$in       = Db::ids( $project_ids );
 		$projects = $wpdb->get_col( "SELECT DISTINCT project_id FROM $nodes WHERE client_hidden = 1 AND project_id IN ($in)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- список id приведён к int.
 		$closed   = array();
 		foreach ( array_map( 'intval', $projects ? $projects : array() ) as $pid ) {
@@ -248,7 +248,7 @@ final class Nodes {
 			return array();
 		}
 		$nodes = Schema::table( 'nodes' );
-		$in    = self::ids_sql( $project_ids );
+		$in    = Db::ids( $project_ids );
 		$rows  = $wpdb->get_results( "SELECT project_id, COUNT(*) AS n FROM $nodes WHERE client_hidden = 1 AND is_archived = 0 AND project_id IN ($in) GROUP BY project_id", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- список id приведён к int.
 		$out   = array();
 		foreach ( $rows ? $rows : array() as $row ) {
@@ -271,14 +271,14 @@ final class Nodes {
 			return Rest\Base::not_found( 'Родитель не найден. Обнови страницу.' );
 		}
 		if ( self::is_hidden( $parent ) ) {
-			return self::conflict( 'office_archived', 'Место в архиве. Сначала верни его.' );
+			return Db::conflict( 'office_archived', 'Место в архиве. Сначала верни его.' );
 		}
 		$depth = $parent['depth'] + 1;
 		if ( $depth > self::MAX_DEPTH ) {
-			return self::bad( 'office_too_deep', 'Слишком глубокая вложенность.' );
+			return Db::bad( 'office_too_deep', 'Слишком глубокая вложенность.' );
 		}
 
-		return self::transaction(
+		return Db::transaction(
 			static function () use ( $parent, $title, $user_id ) {
 				return self::get( self::insert_child( $parent, $title, $user_id ) );
 			}
@@ -323,7 +323,7 @@ final class Nodes {
 			$formats[]              = '%d';
 		}
 
-		self::ok( $wpdb->insert( $nodes, $data, $formats ) );
+		Db::ok( $wpdb->insert( $nodes, $data, $formats ) );
 		$id = (int) $wpdb->insert_id;
 		self::touch( $parent['project_id'] );
 		return $id;
@@ -344,7 +344,7 @@ final class Nodes {
 			return Rest\Base::not_found( 'Не найдено. Обнови страницу.' );
 		}
 		if ( self::is_hidden( $node ) ) {
-			return self::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
+			return Db::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
 		}
 
 		$data    = array();
@@ -355,13 +355,13 @@ final class Nodes {
 			$formats[]     = '%s';
 		}
 		if ( isset( $fields['status'] ) && $node['depth'] < 2 ) {
-			return self::bad( 'office_no_status', 'Статус есть только у задач и подзадач.' );
+			return Db::bad( 'office_no_status', 'Статус есть только у задач и подзадач.' );
 		}
 		if ( isset( $fields['flag'] ) && 1 === $node['depth'] ) {
-			return self::bad( 'office_no_status', 'Метка есть у проекта, задач и подзадач.' );
+			return Db::bad( 'office_no_status', 'Метка есть у проекта, задач и подзадач.' );
 		}
 		if ( isset( $fields['color'] ) && 0 !== $node['depth'] ) {
-			return self::bad( 'office_no_color', 'Цвет есть только у проекта.' );
+			return Db::bad( 'office_no_color', 'Цвет есть только у проекта.' );
 		}
 		if ( isset( $fields['status'] ) || isset( $fields['flag'] ) || isset( $fields['color'] ) ) {
 			if ( isset( $fields['status'] ) ) {
@@ -390,7 +390,7 @@ final class Nodes {
 		$pin = null;
 		if ( isset( $fields['pinned'] ) ) {
 			if ( $node['depth'] < 2 ) {
-				return self::bad( 'office_no_pin', 'Закрепить можно задачу или подзадачу.' );
+				return Db::bad( 'office_no_pin', 'Закрепить можно задачу или подзадачу.' );
 			}
 			$pin = (bool) $fields['pinned'];
 			if ( $pin === $node['is_pinned'] ) {
@@ -399,17 +399,17 @@ final class Nodes {
 		}
 		if ( isset( $fields['client_hidden'] ) ) {
 			if ( $node['depth'] < 1 ) {
-				return self::bad( 'office_no_client_flag', 'Скрыть от клиентов можно направление, задачу или подзадачу, проект нельзя.' );
+				return Db::bad( 'office_no_client_flag', 'Скрыть от клиентов можно направление, задачу или подзадачу, проект нельзя.' );
 			}
 			$data['client_hidden'] = $fields['client_hidden'] ? 1 : 0;
 			$formats[]             = '%d';
 		}
 		if ( isset( $fields['group_id'] ) ) {
 			if ( 0 !== $node['depth'] ) {
-				return self::bad( 'office_no_group', 'Группа есть только у проекта.' );
+				return Db::bad( 'office_no_group', 'Группа есть только у проекта.' );
 			}
 			if ( ! Groups::exists( (int) $fields['group_id'] ) ) {
-				return self::bad( 'office_bad_group', 'Такой группы нет. Обнови страницу.' );
+				return Db::bad( 'office_bad_group', 'Такой группы нет. Обнови страницу.' );
 			}
 			$data['group_id'] = (int) $fields['group_id'];
 			$formats[]        = '%d';
@@ -428,7 +428,7 @@ final class Nodes {
 			$formats[]    = in_array( $key, array( 'due_on' ), true ) ? '%s' : '%d';
 		}
 		if ( ! $data && ! isset( $fields['pinned'] ) ) {
-			return self::bad( 'office_nothing', 'Нечего сохранять.' );
+			return Db::bad( 'office_nothing', 'Нечего сохранять.' );
 		}
 		// Видимость, закрепление, цвет и метка проекта правкой не считаются: время узла и активность проекта не меняются.
 		// То же срок, оценка, категория, «не показывать в календаре» (ТЗ, 11.2) и блоки правой колонки проекта.
@@ -445,7 +445,7 @@ final class Nodes {
 			return Rest\Base::db_error();
 		}
 		if ( null !== $pin ) {
-			$done = self::transaction(
+			$done = Db::transaction(
 				static function () use ( $node, $pin ) {
 					self::set_pinned( $node, $pin );
 					return true;
@@ -485,53 +485,53 @@ final class Nodes {
 		$out = array();
 		if ( array_key_exists( 'due_on', $fields ) ) {
 			if ( 1 === $node['depth'] ) {
-				return self::bad( 'office_no_due', 'Срок есть у проекта, задач и подзадач.' );
+				return Db::bad( 'office_no_due', 'Срок есть у проекта, задач и подзадач.' );
 			}
 			$due = null === $fields['due_on'] || '' === $fields['due_on'] ? null : Calendar::date( $fields['due_on'] );
 			if ( null === $due && null !== $fields['due_on'] && '' !== $fields['due_on'] ) {
-				return self::bad( 'office_bad_date', 'Срок: нужна дата.' );
+				return Db::bad( 'office_bad_date', 'Срок: нужна дата.' );
 			}
 			$out['due_on'] = $due;
 		}
 		if ( array_key_exists( 'estimate_min', $fields ) ) {
 			if ( $node['depth'] < 2 ) {
-				return self::bad( 'office_no_estimate', 'Оценка есть только у задач и подзадач.' );
+				return Db::bad( 'office_no_estimate', 'Оценка есть только у задач и подзадач.' );
 			}
 			$estimate = null === $fields['estimate_min'] ? null : (int) $fields['estimate_min'];
 			if ( null !== $estimate && ( $estimate < self::ESTIMATE_MIN || $estimate > self::ESTIMATE_MAX ) ) {
-				return self::bad( 'office_bad_estimate', sprintf( 'Оценка: от %d минут до %d часов.', self::ESTIMATE_MIN, self::ESTIMATE_MAX / 60 ) );
+				return Db::bad( 'office_bad_estimate', sprintf( 'Оценка: от %d минут до %d часов.', self::ESTIMATE_MIN, self::ESTIMATE_MAX / 60 ) );
 			}
 			$out['estimate_min'] = $estimate;
 		}
 		if ( array_key_exists( 'category_id', $fields ) ) {
 			if ( 0 !== $node['depth'] ) {
-				return self::bad( 'office_no_category', 'Категория есть только у проекта: задачи берут её у него.' );
+				return Db::bad( 'office_no_category', 'Категория есть только у проекта: задачи берут её у него.' );
 			}
 			$category = null === $fields['category_id'] ? null : (int) $fields['category_id'];
 			if ( null !== $category && ! Categories::exists( $category ) ) {
-				return self::bad( 'office_bad_category', 'Такой категории нет. Обнови страницу.' );
+				return Db::bad( 'office_bad_category', 'Такой категории нет. Обнови страницу.' );
 			}
 			$out['category_id'] = $category;
 		}
 		if ( array_key_exists( 'type_id', $fields ) ) {
 			if ( 0 !== $node['depth'] ) {
-				return self::bad( 'office_no_type', 'Тип есть только у проекта.' );
+				return Db::bad( 'office_no_type', 'Тип есть только у проекта.' );
 			}
 			$type = null === $fields['type_id'] ? null : (int) $fields['type_id'];
 			if ( null !== $type && ! Project_Types::exists( $type ) ) {
-				return self::bad( 'office_bad_type', 'Такого типа нет. Обнови страницу.' );
+				return Db::bad( 'office_bad_type', 'Такого типа нет. Обнови страницу.' );
 			}
 			$out['type_id'] = $type;
 		}
 		if ( isset( $fields['calendar_off'] ) ) {
 			if ( 0 !== $node['depth'] ) {
-				return self::bad( 'office_no_calendar_flag', '«Не показывать в календаре» есть только у проекта.' );
+				return Db::bad( 'office_no_calendar_flag', '«Не показывать в календаре» есть только у проекта.' );
 			}
 			$out['calendar_off'] = $fields['calendar_off'] ? 1 : 0;
 		}
 		if ( isset( $fields['blocks'] ) ) {
 			if ( 0 !== $node['depth'] ) {
-				return self::bad( 'office_no_blocks', 'Блоки правой колонки настраиваются только у проекта.' );
+				return Db::bad( 'office_no_blocks', 'Блоки правой колонки настраиваются только у проекта.' );
 			}
 			foreach ( Projects::BLOCKS as $key => $column ) {
 				if ( isset( $fields['blocks'][ $key ] ) ) {
@@ -539,12 +539,12 @@ final class Nodes {
 				}
 			}
 			if ( ! array_intersect_key( $fields['blocks'], Projects::BLOCKS ) ) {
-				return self::bad( 'office_nothing', 'Нечего сохранять.' );
+				return Db::bad( 'office_nothing', 'Нечего сохранять.' );
 			}
 		}
 		if ( isset( $fields['tabs'] ) ) {
 			if ( 0 !== $node['depth'] ) {
-				return self::bad( 'office_no_tabs', '«Обсуждения» и «Файлы» настраиваются только у проекта.' );
+				return Db::bad( 'office_no_tabs', '«Обсуждения» и «Файлы» настраиваются только у проекта.' );
 			}
 			foreach ( Projects::TABS as $key => $column ) {
 				if ( isset( $fields['tabs'][ $key ] ) ) {
@@ -552,7 +552,7 @@ final class Nodes {
 				}
 			}
 			if ( ! array_intersect_key( $fields['tabs'], Projects::TABS ) ) {
-				return self::bad( 'office_nothing', 'Нечего сохранять.' );
+				return Db::bad( 'office_nothing', 'Нечего сохранять.' );
 			}
 		}
 		return $out;
@@ -574,11 +574,11 @@ final class Nodes {
 			return Rest\Base::not_found( 'Не найдено. Обнови страницу.' );
 		}
 		if ( 0 === $node['depth'] ) {
-			return self::bad( 'office_bad_move', 'Проект не переносится.' );
+			return Db::bad( 'office_bad_move', 'Проект не переносится.' );
 		}
 		$old_map = self::project_rows( $node['project_id'] );
 		if ( self::is_hidden( $node, $old_map ) ) {
-			return self::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
+			return Db::conflict( 'office_archived', 'Это в архиве. Сначала верни.' );
 		}
 
 		$parent = self::row( $parent_id );
@@ -587,24 +587,24 @@ final class Nodes {
 		}
 		$new_map = $parent['project_id'] === $node['project_id'] ? $old_map : self::project_rows( $parent['project_id'] );
 		if ( self::is_hidden( $parent, $new_map ) ) {
-			return self::conflict( 'office_archived', 'Место назначения в архиве.' );
+			return Db::conflict( 'office_archived', 'Место назначения в архиве.' );
 		}
 		if ( 1 === $node['depth'] && 0 !== $parent['depth'] ) {
-			return self::bad( 'office_bad_move', 'Направление может лежать только в проекте.' );
+			return Db::bad( 'office_bad_move', 'Направление может лежать только в проекте.' );
 		}
 		if ( $node['depth'] >= 2 && $parent['depth'] < 1 ) {
-			return self::bad( 'office_bad_move', 'Задача лежит в направлении или в другой задаче.' );
+			return Db::bad( 'office_bad_move', 'Задача лежит в направлении или в другой задаче.' );
 		}
 
 		$subtree = self::subtree_ids( $id, $old_map );
 		if ( in_array( $parent_id, $subtree, true ) ) {
-			return self::bad( 'office_bad_move', 'Нельзя перенести внутрь самого себя.' );
+			return Db::bad( 'office_bad_move', 'Нельзя перенести внутрь самого себя.' );
 		}
 
 		$delta     = $parent['depth'] + 1 - $node['depth'];
 		$max_depth = max( array_map( static fn( $sid ) => $old_map[ $sid ]['depth'], $subtree ) );
 		if ( $max_depth + $delta > self::MAX_DEPTH ) {
-			return self::bad( 'office_too_deep', 'Слишком глубокая вложенность.' );
+			return Db::bad( 'office_too_deep', 'Слишком глубокая вложенность.' );
 		}
 
 		$siblings = array_values(
@@ -619,7 +619,7 @@ final class Nodes {
 		if ( null !== $before_id ) {
 			$at = array_search( $before_id, $order, true );
 			if ( false === $at ) {
-				return self::conflict( 'office_stale', 'Порядок устарел. Обнови страницу.' );
+				return Db::conflict( 'office_stale', 'Порядок устарел. Обнови страницу.' );
 			}
 			array_splice( $order, (int) $at, 0, array( $id ) );
 		} else {
@@ -634,24 +634,24 @@ final class Nodes {
 		$old_pid   = $node['project_id'];
 		$new_pid   = $parent['project_id'];
 		$positions = array_column( $siblings, 'position', 'id' );
-		$ids_sql   = self::ids_sql( $subtree );
+		$ids_sql   = Db::ids( $subtree );
 		$now       = Schema::now();
 		// Перенос не открывает скрытое: узел, который был закрыт от клиентов, остаётся закрытым и на новом месте (№ 288).
 		$keep_hidden = ! $node['client_hidden'] && self::is_client_closed( $node, $old_map ) && ! self::is_client_closed( $parent, $new_map );
 		$entering    = 2 === $parent['depth'] + 1 && ( 2 !== $node['depth'] || $old_pid !== $new_pid );
 		$tail        = $entering ? self::board_tail( $new_pid, (string) ( $node['status'] ?? 'none' ) ) : null;
 
-		return self::transaction(
+		return Db::transaction(
 			static function () use ( $wpdb, $nodes, $id, $parent_id, $order, $positions, $ids_sql, $subtree, $delta, $old_pid, $new_pid, $now, $tail, $keep_hidden ) {
 				if ( 0 !== $delta || $old_pid !== $new_pid ) {
-					self::ok( $wpdb->query( $wpdb->prepare( "UPDATE $nodes SET project_id = %d, depth = depth + %d WHERE id IN ($ids_sql)", $new_pid, $delta ) ) );
+					Db::ok( $wpdb->query( $wpdb->prepare( "UPDATE $nodes SET project_id = %d, depth = depth + %d WHERE id IN ($ids_sql)", $new_pid, $delta ) ) );
 				}
 				if ( $old_pid !== $new_pid ) {
 					// Разделы чек-листа переехавших задач уходят в чек-лист нового проекта; ссылки пунктов через границу проектов обнуляются.
 					Checklists::on_move( $subtree, $new_pid );
 					foreach ( array( 'notes', 'files', 'comments' ) as $table ) {
 						$name = Schema::table( $table );
-						self::ok( $wpdb->query( $wpdb->prepare( "UPDATE $name SET project_id = %d WHERE node_id IN ($ids_sql)", $new_pid ) ) );
+						Db::ok( $wpdb->query( $wpdb->prepare( "UPDATE $name SET project_id = %d WHERE node_id IN ($ids_sql)", $new_pid ) ) );
 					}
 				}
 				$fields  = array(
@@ -668,11 +668,11 @@ final class Nodes {
 					$fields['client_hidden'] = 1;
 					$formats[]               = '%d';
 				}
-				self::ok( $wpdb->update( $nodes, $fields, array( 'id' => $id ), $formats, array( '%d' ) ) );
+				Db::ok( $wpdb->update( $nodes, $fields, array( 'id' => $id ), $formats, array( '%d' ) ) );
 
 				foreach ( $order as $i => $sid ) {
 					if ( ( $positions[ $sid ] ?? null ) !== $i + 1 ) {
-						self::ok( $wpdb->update( $nodes, array( 'position' => $i + 1 ), array( 'id' => $sid ), array( '%d' ), array( '%d' ) ) );
+						Db::ok( $wpdb->update( $nodes, array( 'position' => $i + 1 ), array( 'id' => $sid ), array( '%d' ), array( '%d' ) ) );
 					}
 				}
 
@@ -702,13 +702,13 @@ final class Nodes {
 		$right = array_map( 'intval', $right );
 		$given = array_merge( $left, $right );
 		if ( count( array_unique( $given ) ) !== count( $given ) ) {
-			return self::bad( 'office_bad_layout', 'Направление указано дважды.' );
+			return Db::bad( 'office_bad_layout', 'Направление указано дважды.' );
 		}
 
 		global $wpdb;
 		$nodes = Schema::table( 'nodes' );
 
-		return self::transaction(
+		return Db::transaction(
 			static function () use ( $wpdb, $nodes, $project_id, $left, $right, $given ) {
 				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, position, is_archived FROM $nodes WHERE parent_id = %d AND depth = 1 ORDER BY position, id FOR UPDATE", $project_id ), ARRAY_A );
 				$live = array();
@@ -724,11 +724,11 @@ final class Nodes {
 				sort( $sorted );
 				sort( $live );
 				if ( $sorted !== $live ) {
-					return self::conflict( 'office_stale', 'Состав направлений изменился. Обнови страницу.' );
+					return Db::conflict( 'office_stale', 'Состав направлений изменился. Обнови страницу.' );
 				}
 				$now = Schema::now();
 				foreach ( $given as $i => $id ) {
-					self::ok(
+					Db::ok(
 						$wpdb->update(
 							$nodes,
 							array(
@@ -802,7 +802,7 @@ final class Nodes {
 			return Rest\Base::not_found( 'Не найдено. Обнови страницу.' );
 		}
 		if ( self::is_hidden( $node ) ) {
-			return self::conflict( 'office_archived', 'Уже в архиве.' );
+			return Db::conflict( 'office_archived', 'Уже в архиве.' );
 		}
 		return self::set_archived( $node, true );
 	}
@@ -819,11 +819,11 @@ final class Nodes {
 			return Rest\Base::not_found( 'Не найдено. Обнови страницу.' );
 		}
 		if ( ! $node['is_archived'] ) {
-			return self::conflict( 'office_not_archived', 'Это не в архиве.' );
+			return Db::conflict( 'office_not_archived', 'Это не в архиве.' );
 		}
 		$blocker = self::archived_ancestor( $id );
 		if ( $blocker ) {
-			return self::conflict( 'office_archived_parent', sprintf( 'Сначала верни «%s»: оно тоже в архиве.', $blocker['title'] ) );
+			return Db::conflict( 'office_archived_parent', sprintf( 'Сначала верни «%s»: оно тоже в архиве.', $blocker['title'] ) );
 		}
 		return self::set_archived( $node, false );
 	}
@@ -843,10 +843,10 @@ final class Nodes {
 			return Rest\Base::not_found( 'Не найдено. Обнови страницу.' );
 		}
 		if ( ! $node['is_archived'] ) {
-			return self::conflict( 'office_not_archived', 'Удалить можно только из архива.' );
+			return Db::conflict( 'office_not_archived', 'Удалить можно только из архива.' );
 		}
 		if ( 0 === $node['depth'] && $confirm !== $node['title'] ) {
-			return self::bad( 'office_confirm', 'Название проекта не совпадает.' );
+			return Db::bad( 'office_confirm', 'Название проекта не совпадает.' );
 		}
 
 		return self::remove_tree( $node );
@@ -863,7 +863,7 @@ final class Nodes {
 		global $wpdb;
 		$map     = self::project_rows( $node['project_id'] );
 		$subtree = self::subtree_ids( $id, $map );
-		$ids_sql = self::ids_sql( $subtree );
+		$ids_sql = Db::ids( $subtree );
 		$t       = array(
 			'nodes'   => Schema::table( 'nodes' ),
 			'notes'   => Schema::table( 'notes' ),
@@ -874,7 +874,7 @@ final class Nodes {
 			'revs'    => Schema::table( 'note_revisions' ),
 		);
 
-		$result = self::transaction(
+		$result = Db::transaction(
 			static function () use ( $wpdb, $t, $node, $id, $subtree, $ids_sql ) {
 				$is_project = 0 === $node['depth'];
 				$note_sql   = "SELECT id FROM {$t['notes']} WHERE node_id IN ($ids_sql)" . ( $is_project ? $wpdb->prepare( ' OR project_id = %d', $id ) : '' );
@@ -886,20 +886,20 @@ final class Nodes {
 				$tokens   = array_column( $files ? $files : array(), 'token' );
 
 				if ( $list_ids ) {
-					$lists_sql = self::ids_sql( $list_ids );
-					self::ok( $wpdb->query( "DELETE FROM {$t['items']} WHERE checklist_id IN ($lists_sql)" ) );
+					$lists_sql = Db::ids( $list_ids );
+					Db::ok( $wpdb->query( "DELETE FROM {$t['items']} WHERE checklist_id IN ($lists_sql)" ) );
 				}
 				Checklists::unlink_tasks( $subtree );
 				if ( $note_ids ) {
-					$notes_sql = self::ids_sql( $note_ids );
-					self::ok( $wpdb->query( "UPDATE {$t['items']} SET note_id = NULL WHERE note_id IN ($notes_sql)" ) );
-					self::ok( $wpdb->query( "DELETE FROM {$t['revs']} WHERE note_id IN ($notes_sql)" ) );
-					self::ok( $wpdb->query( "DELETE FROM {$t['notes']} WHERE id IN ($notes_sql)" ) );
+					$notes_sql = Db::ids( $note_ids );
+					Db::ok( $wpdb->query( "UPDATE {$t['items']} SET note_id = NULL WHERE note_id IN ($notes_sql)" ) );
+					Db::ok( $wpdb->query( "DELETE FROM {$t['revs']} WHERE note_id IN ($notes_sql)" ) );
+					Db::ok( $wpdb->query( "DELETE FROM {$t['notes']} WHERE id IN ($notes_sql)" ) );
 				}
 				if ( $files ) {
-					self::ok( $wpdb->query( 'DELETE FROM ' . $t['files'] . ' WHERE id IN (' . self::ids_sql( array_column( $files, 'id' ) ) . ')' ) );
+					Db::ok( $wpdb->query( 'DELETE FROM ' . $t['files'] . ' WHERE id IN (' . Db::ids( array_column( $files, 'id' ) ) . ')' ) );
 				}
-				self::ok( $wpdb->query( "DELETE FROM {$t['lists']} WHERE node_id IN ($ids_sql) OR task_id IN ($ids_sql)" ) );
+				Db::ok( $wpdb->query( "DELETE FROM {$t['lists']} WHERE node_id IN ($ids_sql) OR task_id IN ($ids_sql)" ) );
 				Comments::delete_for_nodes( $ids_sql );
 				Blocks::delete_for( 'node_id', $subtree );
 				Focus::delete_for_nodes( $subtree );
@@ -909,10 +909,10 @@ final class Nodes {
 					Materials::delete_for_project( $id );
 					Payments::delete_for_project( $id );
 					Tools::delete_for_project( $id );
-					self::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['members']} WHERE project_id = %d", $id ) ) );
+					Db::ok( $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['members']} WHERE project_id = %d", $id ) ) );
 				}
 
-				self::ok( $wpdb->query( "DELETE FROM {$t['nodes']} WHERE id IN ($ids_sql)" ) );
+				Db::ok( $wpdb->query( "DELETE FROM {$t['nodes']} WHERE id IN ($ids_sql)" ) );
 
 				if ( ! $is_project ) {
 					self::touch( $node['project_id'] );
@@ -950,7 +950,7 @@ final class Nodes {
 	 */
 	public static function purge_archive( string $confirm, int $seconds = 15 ) {
 		if ( mb_strtolower( Text::line( $confirm ) ) !== self::PURGE_WORD ) {
-			return self::bad( 'office_confirm', 'Слово подтверждения не совпадает.' );
+			return Db::bad( 'office_confirm', 'Слово подтверждения не совпадает.' );
 		}
 		$seconds = (int) apply_filters( 'office_purge_seconds', $seconds );
 
@@ -1227,7 +1227,7 @@ final class Nodes {
 		}
 		global $wpdb;
 		$nodes = Schema::table( 'nodes' );
-		$in    = self::ids_sql( $project_ids );
+		$in    = Db::ids( $project_ids );
 		$wpdb->query( $wpdb->prepare( "UPDATE $nodes SET activity_at = %s WHERE depth = 0 AND id IN ($in)", Schema::now() ) );
 	}
 
@@ -1264,9 +1264,9 @@ final class Nodes {
 			'flag'        => $has_flag ? ( in_array( $row['flag'], self::FLAGS, true ) ? $row['flag'] : 'none' ) : null,
 			'position'    => $row['position'],
 			'archived'    => $row['is_archived'],
-			'archived_at' => self::iso( $row['archived_at'] ),
-			'created_at'  => self::iso( $row['created_at'] ),
-			'updated_at'  => self::iso( $row['updated_at'] ),
+			'archived_at' => Db::iso( $row['archived_at'] ),
+			'created_at'  => Db::iso( $row['created_at'] ),
+			'updated_at'  => Db::iso( $row['updated_at'] ),
 			'url'         => self::url( $row ),
 		);
 		if ( 0 === $row['depth'] ) {
@@ -1347,7 +1347,7 @@ final class Nodes {
 		if ( ! $pick ) {
 			return array();
 		}
-		$ids  = self::ids_sql( array_values( $pick ) );
+		$ids  = Db::ids( array_values( $pick ) );
 		$html = $wpdb->get_results( "SELECT id, title, content_html FROM $notes WHERE id IN ($ids)", OBJECT_K ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- id приведены к числам в ids_sql().
 		$out  = array();
 		foreach ( $pick as $node_id => $note_id ) {
@@ -1413,9 +1413,9 @@ final class Nodes {
 		// Задача или направление в архиве: пункты чек-листа проекта перестают на неё ссылаться (возврат ссылки не восстанавливает).
 		// Проект уходит в архив целиком вместе со своим чек-листом, поэтому его ссылки остаются.
 		$unlink = $archived && $node['depth'] > 0 ? self::subtree_ids( $node['id'], self::project_rows( $node['project_id'] ) ) : array();
-		$result = self::transaction(
+		$result = Db::transaction(
 			static function () use ( $wpdb, $data, $formats, $node, $unlink ) {
-				self::ok( $wpdb->update( Schema::table( 'nodes' ), $data, array( 'id' => $node['id'] ), $formats, array( '%d' ) ) );
+				Db::ok( $wpdb->update( Schema::table( 'nodes' ), $data, array( 'id' => $node['id'] ), $formats, array( '%d' ) ) );
 				if ( $unlink ) {
 					Checklists::unlink_tasks( $unlink );
 				}
@@ -1427,38 +1427,6 @@ final class Nodes {
 		}
 		self::touch( $node['project_id'] );
 		return self::get( $node['id'] ) ?? Rest\Base::db_error();
-	}
-
-	/**
-	 * Выполняет работу в транзакции. Ошибка запроса откатывает всё.
-	 *
-	 * @param callable $work Работа; бросает Db_Failure при ошибке запроса.
-	 * @return mixed|\WP_Error
-	 */
-	private static function transaction( callable $work ) {
-		return Db::transaction( $work );
-	}
-
-	/**
-	 * Проверка результата запроса внутри транзакции.
-	 *
-	 * @param mixed $result Ответ $wpdb.
-	 * @throws Db_Failure Если запрос не выполнился.
-	 */
-	private static function ok( $result ): void {
-		if ( false === $result ) {
-			throw new Db_Failure();
-		}
-	}
-
-	/**
-	 * Список id для IN (): только целые числа.
-	 *
-	 * @param int[] $ids Id.
-	 */
-	private static function ids_sql( array $ids ): string {
-		$ids = array_map( 'intval', $ids );
-		return $ids ? implode( ',', $ids ) : '0';
 	}
 
 	/**
@@ -1504,32 +1472,4 @@ final class Nodes {
 		return $row;
 	}
 
-	/**
-	 * DATETIME в UTC → ISO 8601.
-	 *
-	 * @param string|null $value Значение из базы.
-	 */
-	private static function iso( ?string $value ): ?string {
-		return $value ? str_replace( ' ', 'T', $value ) . 'Z' : null;
-	}
-
-	/**
-	 * Ошибка 400.
-	 *
-	 * @param string $code    Код.
-	 * @param string $message Сообщение.
-	 */
-	private static function bad( string $code, string $message ): \WP_Error {
-		return new \WP_Error( $code, $message, array( 'status' => 400 ) );
-	}
-
-	/**
-	 * Ошибка 409.
-	 *
-	 * @param string $code    Код.
-	 * @param string $message Сообщение.
-	 */
-	private static function conflict( string $code, string $message ): \WP_Error {
-		return new \WP_Error( $code, $message, array( 'status' => 409 ) );
-	}
 }

@@ -32,6 +32,36 @@ final class Plugin {
 	 * Регистрирует маршруты REST.
 	 */
 	public static function register_routes(): void {
+		$controllers = array(
+			'groups',
+			'projects',
+			'nodes',
+			'settings',
+			'notes',
+			'checklists',
+			'files',
+			'board',
+			'clients',
+			'comments',
+			'wall',
+			'search',
+			'exchange',
+			'plan',
+			'categories',
+			'blocks',
+			'focus',
+			'project-types',
+			'materials',
+			'payments',
+			'links',
+			'general-list',
+			'tools',
+			'tool-wall',
+		);
+		foreach ( $controllers as $slug ) {
+			require_once OFFICE_CORE_DIR . '/includes/rest/class-rest-' . $slug . '.php';
+		}
+
 		( new Rest\Groups() )->register();
 		( new Rest\Projects() )->register();
 		( new Rest\Nodes() )->register();

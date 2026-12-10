@@ -73,30 +73,6 @@ if ( Office\Core\Tools::dev() ) {
 	require_once __DIR__ . '/includes/tool-pages/class-dev-sample.php';
 }
 require_once __DIR__ . '/includes/rest/class-rest-base.php';
-require_once __DIR__ . '/includes/rest/class-rest-groups.php';
-require_once __DIR__ . '/includes/rest/class-rest-projects.php';
-require_once __DIR__ . '/includes/rest/class-rest-nodes.php';
-require_once __DIR__ . '/includes/rest/class-rest-settings.php';
-require_once __DIR__ . '/includes/rest/class-rest-notes.php';
-require_once __DIR__ . '/includes/rest/class-rest-checklists.php';
-require_once __DIR__ . '/includes/rest/class-rest-files.php';
-require_once __DIR__ . '/includes/rest/class-rest-board.php';
-require_once __DIR__ . '/includes/rest/class-rest-clients.php';
-require_once __DIR__ . '/includes/rest/class-rest-comments.php';
-require_once __DIR__ . '/includes/rest/class-rest-wall.php';
-require_once __DIR__ . '/includes/rest/class-rest-search.php';
-require_once __DIR__ . '/includes/rest/class-rest-exchange.php';
-require_once __DIR__ . '/includes/rest/class-rest-plan.php';
-require_once __DIR__ . '/includes/rest/class-rest-categories.php';
-require_once __DIR__ . '/includes/rest/class-rest-blocks.php';
-require_once __DIR__ . '/includes/rest/class-rest-focus.php';
-require_once __DIR__ . '/includes/rest/class-rest-project-types.php';
-require_once __DIR__ . '/includes/rest/class-rest-materials.php';
-require_once __DIR__ . '/includes/rest/class-rest-payments.php';
-require_once __DIR__ . '/includes/rest/class-rest-links.php';
-require_once __DIR__ . '/includes/rest/class-rest-general-list.php';
-require_once __DIR__ . '/includes/rest/class-rest-tools.php';
-require_once __DIR__ . '/includes/rest/class-rest-tool-wall.php';
 require_once __DIR__ . '/includes/class-plugin.php';
 
 register_activation_hook( __FILE__, array( Office\Core\Schema::class, 'upgrade' ) );
