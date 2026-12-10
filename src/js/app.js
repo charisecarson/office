@@ -1,5 +1,5 @@
 import { initShell } from './shell.js';
-import { showFlash } from './toast.js';
+import { showFlash, toast } from './toast.js';
 import { initPromptCopy } from './prompt.js';
 import { initFocus } from './focus.js';
 import { initToday } from './today.js';
@@ -23,40 +23,44 @@ if (screen && !screen.startsWith('client')) {
   initToday();
 }
 
+const loadScreen = (loader, run) => loader().then(run).catch(() => {
+  toast('Не удалось загрузить экран. Обнови страницу.', 'error');
+});
+
 if (screen === 'home') {
-  import('./home.js').then((m) => m.initHome());
+  loadScreen(() => import('./home.js'), (m) => m.initHome());
 } else if (screen === 'projects') {
-  import('./projects.js').then((m) => m.initProjects());
+  loadScreen(() => import('./projects.js'), (m) => m.initProjects());
 } else if (screen === 'settings') {
-  import('./settings.js').then((m) => m.initSettings());
+  loadScreen(() => import('./settings.js'), (m) => m.initSettings());
 } else if (screen === 'project') {
-  import('./project.js').then((m) => m.initProject());
+  loadScreen(() => import('./project.js'), (m) => m.initProject());
 } else if (screen === 'board') {
-  import('./board.js').then((m) => m.initBoard());
+  loadScreen(() => import('./board.js'), (m) => m.initBoard());
 } else if (screen === 'wall') {
-  import('./wall.js').then((m) => m.initWall());
+  loadScreen(() => import('./wall.js'), (m) => m.initWall());
 } else if (screen === 'project-files') {
-  import('./project-files.js').then((m) => m.initProjectFiles());
+  loadScreen(() => import('./project-files.js'), (m) => m.initProjectFiles());
 } else if (screen === 'tool') {
-  import('./tool.js').then((m) => m.initTool());
+  loadScreen(() => import('./tool.js'), (m) => m.initTool());
 } else if (screen === 'task') {
-  import('./task.js').then((m) => m.initTask());
+  loadScreen(() => import('./task.js'), (m) => m.initTask());
 } else if (screen === 'archive') {
-  import('./archive.js').then((m) => m.initArchive());
+  loadScreen(() => import('./archive.js'), (m) => m.initArchive());
 } else if (screen === 'calendar') {
-  import('./calendar.js').then((m) => m.initCalendar());
+  loadScreen(() => import('./calendar.js'), (m) => m.initCalendar());
 } else if (screen === 'client-home') {
-  import('./home-tree.js').then((m) => m.initHomeTree());
+  loadScreen(() => import('./home-tree.js'), (m) => m.initHomeTree());
 } else if (screen === 'search') {
-  import('./search.js').then((m) => m.initSearch());
+  loadScreen(() => import('./search.js'), (m) => m.initSearch());
 }
 
 // «Заметки» владелицы: правая колонка главной, «Всех проектов», проекта, задачи, страниц-инструментов и панель календаря.
 if (document.querySelector('[data-gl-slot]')) {
-  import('./general-list.js').then((m) => m.initGeneralList());
+  loadScreen(() => import('./general-list.js'), (m) => m.initGeneralList());
 }
 
 // Обсуждение задачи: у владелицы и у клиента один скрипт.
 if (screen === 'task' || screen === 'client-task') {
-  import('./comments.js').then((m) => m.initComments());
+  loadScreen(() => import('./comments.js'), (m) => m.initComments());
 }

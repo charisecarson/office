@@ -39,35 +39,19 @@ function save(theme) {
   document.cookie = `${COOKIE}=${theme}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 }
 
-function syncSystemTheme() {
-  const root = document.documentElement;
-  if (root.dataset.theme && root.dataset.themeAuto !== '1') return;
-  root.dataset.themeAuto = '1';
-  if (systemDark().matches) root.dataset.theme = 'dark';
-  else delete root.dataset.theme;
-}
-
 export function initTheme() {
-  syncSystemTheme();
   const buttons = [...document.querySelectorAll('[data-theme-toggle]')];
-  if (!buttons.length) {
-    systemDark().addEventListener('change', syncSystemTheme);
-    return;
-  }
+  if (!buttons.length) return;
 
   paint(buttons);
 
   buttons.forEach((b) => b.addEventListener('click', () => {
     const next = nextTheme(currentTheme());
-    delete document.documentElement.dataset.themeAuto;
     document.documentElement.dataset.theme = next;
     save(next);
     setMeta(next);
     paint(buttons);
   }));
 
-  systemDark().addEventListener('change', () => {
-    syncSystemTheme();
-    paint(buttons);
-  });
+  systemDark().addEventListener('change', () => paint(buttons));
 }

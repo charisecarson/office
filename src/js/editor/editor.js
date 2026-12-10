@@ -211,9 +211,10 @@ export function mountEditor(host, opts) {
     styleList.append(item);
   });
   styleMenu.append(styleSummary, styleList);
-  document.addEventListener('click', (e) => {
+  const onStyleDocClick = (e) => {
     if (!styleMenu.contains(e.target)) styleMenu.open = false;
-  });
+  };
+  document.addEventListener('click', onStyleDocClick);
 
   // Голосовой ввод: только в полном редакторе и только если браузер умеет распознавать речь.
   const Recognition = minimal || (light && opts.voice !== true) ? null : speechApi();
@@ -389,9 +390,10 @@ export function mountEditor(host, opts) {
       ['table-del', 'Удалить таблицу', () => chain().deleteTable().run()],
     ]),
   );
-  document.addEventListener('click', (e) => {
+  const onTableDocClick = (e) => {
     if (!tableTools.contains(e.target)) closeMenus();
-  });
+  };
+  document.addEventListener('click', onTableDocClick);
 
   const pick = (name, value, label, checked, swatch = null) => {
     const wrap = el('label', 'chip chip--pick');
@@ -653,6 +655,8 @@ export function mountEditor(host, opts) {
     focus: (end = false) => (source !== null ? code.focus() : editor.commands.focus(end ? 'end' : 'start')),
     stopVoice,
     destroy: () => {
+      document.removeEventListener('click', onStyleDocClick);
+      document.removeEventListener('click', onTableDocClick);
       stopVoice();
       editor.destroy();
     },

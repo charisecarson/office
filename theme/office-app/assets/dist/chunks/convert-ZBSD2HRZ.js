@@ -1,3 +1,0 @@
-import{g as l,p as m,q as c}from"./chunk-3RPXMW7T.js";var t=null;function s(r){let n=null;return r.split(`
-`).map(o=>{let e=/^ {0,3}(`{3,}|~{3,})(.*)$/.exec(o);if(n)return e&&e[1][0]===n.ch&&e[1].length>=n.len&&!e[2].trim()&&(n=null),o;if(e)return n={ch:e[1][0],len:e[1].length},o;let i=/^(#{1,6})([ \t]+.*)$/.exec(o);return i?`${"#".repeat(Math.min(4,Math.max(2,i[1].length)))}${i[2]}`:o}).join(`
-`)}function a(r){return t??=new l({element:document.createElement("div"),extensions:c(),content:""}),t.commands.setContent(m(s(r)),{contentType:"markdown",emitUpdate:!1}),{html:t.getHTML(),md:t.getMarkdown()}}function p(){t?.destroy(),t=null}export{p as disposeConverter,a as noteFromMarkdown};

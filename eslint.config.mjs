@@ -5,7 +5,19 @@ export default [
   {
     files: ['src/js/**/*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.browser },
-    rules: { 'no-undef': 'error', 'no-unused-vars': 'error' },
+    rules: {
+      'no-undef': 'error',
+      'no-unused-vars': 'error',
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-debugger': 'error',
+      'no-dupe-keys': 'error',
+      'no-duplicate-case': 'error',
+      'no-const-assign': 'error',
+      'no-unreachable': 'error',
+      'use-isnan': 'error',
+      'valid-typeof': 'error',
+    },
   },
   {
     files: ['tools/**/*.mjs', 'tests/**/*.mjs', '*.mjs'],

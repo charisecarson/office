@@ -128,7 +128,7 @@ export function init(tool) {
 
   // Обновление минутного таймера активной сессии без перерисовки DOM.
   setInterval(() => {
-    if (!ui.activeOpen || !draft) return;
+    if (document.hidden || !ui.activeOpen || !draft) return;
     const node = root.querySelector('[data-wk-elapsed]');
     if (node) {
       const m = Math.max(0, Math.round((Date.now() - (draft.startedAt || Date.now())) / 60000));

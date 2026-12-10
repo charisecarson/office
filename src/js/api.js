@@ -27,9 +27,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, form } = {}) {
+export async function api(path, { method = 'GET', body, form, signal } = {}) {
   const headers = { 'X-WP-Nonce': config.nonce, Accept: 'application/json' };
   const init = { method, headers, credentials: 'same-origin' };
+  if (signal) init.signal = signal;
   if (form) {
     init.body = form;
   } else if (body !== undefined) {
@@ -40,7 +41,8 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   let res;
   try {
     res = await fetch(config.rest + path, init);
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
     throw new ApiError('Нет связи с сервером.', 0, 'network');
   }
 

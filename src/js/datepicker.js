@@ -262,15 +262,21 @@ function enhance(input) {
     pop.querySelector('.datepop__day[tabindex="0"]')?.focus();
   };
 
+  const onScroll = () => {
+    if (pop.matches(':popover-open')) place();
+  };
   button.addEventListener('click', open);
   pop.addEventListener('toggle', (e) => {
     button.setAttribute('aria-expanded', String(e.newState === 'open'));
-    if (e.newState === 'closed') field.focus({ preventScroll: true });
+    if (e.newState === 'open') {
+      window.addEventListener('resize', close);
+      window.addEventListener('scroll', onScroll, true);
+    } else {
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', onScroll, true);
+      field.focus({ preventScroll: true });
+    }
   });
-  window.addEventListener('resize', close);
-  window.addEventListener('scroll', () => {
-    if (pop.matches(':popover-open')) place();
-  }, true);
 
   // Кнопки календаря перерисовываются при щелчке: к моменту, когда щелчок дойдёт до страницы, их уже нет в документе,
   // и меню вокруг поля сочло бы щелчок внешним и закрылось. Щелчок внутри календаря дальше не идёт.

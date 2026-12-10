@@ -139,17 +139,23 @@ function rangeOf() {
   return { from: S.week, to: addDays(S.week, 13) };
 }
 
+let rangeAbort = null;
+let poolAbort = null;
+
 async function loadRange() {
   const { from, to } = rangeOf();
   const seq = ++S.seq;
+  rangeAbort?.abort();
+  rangeAbort = new AbortController();
   $('#cal-week').setAttribute('aria-busy', 'true');
   try {
-    const data = await api(`/calendar?from=${from}&to=${to}`);
+    const data = await api(`/calendar?from=${from}&to=${to}`, { signal: rangeAbort.signal });
     if (seq !== S.seq) return;
     S.range = data;
     if (data.today && data.today !== S.today) S.today = data.today;
     render();
   } catch (err) {
+    if (err?.name === 'AbortError' || seq !== S.seq) return;
     toast(err.message, 'error');
   } finally {
     if (seq === S.seq) $('#cal-week').removeAttribute('aria-busy');
@@ -157,11 +163,14 @@ async function loadRange() {
 }
 
 async function loadPool() {
+  poolAbort?.abort();
+  poolAbort = new AbortController();
   const q = new URLSearchParams({ status: 'deadline,in_progress,queued,paused,none' });
   try {
-    S.pool = await api(`/calendar/pool?${q}`);
+    S.pool = await api(`/calendar/pool?${q}`, { signal: poolAbort.signal });
     renderSide();
   } catch (err) {
+    if (err?.name === 'AbortError') return;
     toast(err.message, 'error');
   }
 }
@@ -1260,12 +1269,16 @@ function statsData() {
 
 // «Проекты ждут» и «Проекты стоят» — состояние на сегодня с сервера, перечитывается при каждом открытии окна.
 let watch = { state: 'idle', data: null };
+let watchAbort = null;
 
 async function loadWatch() {
+  watchAbort?.abort();
+  watchAbort = new AbortController();
   watch = { state: 'load', data: watch.data };
   try {
-    watch = { state: 'ok', data: await api('/calendar/projects') };
-  } catch {
+    watch = { state: 'ok', data: await api('/calendar/projects', { signal: watchAbort.signal }) };
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
     watch = { state: 'error', data: null };
   }
   if ($('#cal-stats').open) fillStats();
@@ -1951,7 +1964,9 @@ export function initCalendar() {
   syncView();
   renderSide();
   reload();
-  setInterval(tickClock, 30000);
+  setInterval(() => {
+    if (!document.hidden) tickClock();
+  }, 30000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tickClock();
   });

@@ -186,24 +186,25 @@ function enhance(input) {
     hourCells[roved(hourCells)]?.focus();
   };
 
+  const onViewport = () => {
+    if (pop.matches(':popover-open')) place();
+  };
   button.addEventListener('click', open);
   pop.addEventListener('toggle', (e) => {
     button.setAttribute('aria-expanded', String(e.newState === 'open'));
     if (e.newState === 'open') {
       window.visualViewport?.addEventListener('resize', place);
       window.visualViewport?.addEventListener('scroll', place);
+      window.addEventListener('resize', onViewport);
+      window.addEventListener('scroll', onViewport, true);
     } else {
       window.visualViewport?.removeEventListener('resize', place);
       window.visualViewport?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', onViewport);
+      window.removeEventListener('scroll', onViewport, true);
       field.focus({ preventScroll: true });
     }
   });
-  window.addEventListener('resize', () => {
-    if (pop.matches(':popover-open')) place();
-  });
-  window.addEventListener('scroll', () => {
-    if (pop.matches(':popover-open')) place();
-  }, true);
   clear.addEventListener('click', () => {
     commit('');
     close();
