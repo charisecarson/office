@@ -364,7 +364,12 @@
 
 /* Редактор текста публикации и просмотр на карточке */
 .pm-ed .ProseMirror > p:only-child:has(> br:only-child)::before { content: "Текст или тезисы публикации…"; }
-.pm-ed .editor__body.prose { min-height: 150px; max-height: 320px; overflow-y: auto; }
+.pm-ed .editor__body.prose { min-height: 150px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+.pm-ed .editor__body.prose::-webkit-scrollbar { width: 12px; }
+.pm-ed .editor__body.prose::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
+.pm-ed .editor__body.prose::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
+.pm-ed .editor__body.prose::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
+@supports (-moz-appearance: none) { .pm-ed .editor__body.prose { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; } }
 .pm-post-text { border-top: 1px solid var(--line); padding-top: 8px; }
 .pm-post-text__sum { cursor: pointer; font-size: var(--fz-xs); font-weight: 500; color: var(--ink-2); user-select: none; }
 .pm-post-text .gn-rich { margin-top: 8px; font-size: var(--fz-sm); color: var(--ink); }
@@ -490,7 +495,8 @@
 .pm-ptable__title { min-width: 220px; }
 .pm-ptable__st { width: 172px; white-space: nowrap; }
 .pm-ptable__m { width: 100px; white-space: nowrap; }
-.pm-ptable__acts { width: 104px; white-space: nowrap; text-align: right; }
+.pm-ptable__acts { width: 1%; white-space: nowrap; text-align: right; }
+.pm-ptable__acts .pm-row-acts { flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
 .pm-pdate { font-size: var(--fz-xs); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pm-pdate.is-overdue { display: inline-block; padding: 2px 7px; border-radius: var(--r-pill); background: var(--red-bg); color: var(--red); font-weight: 600; }
 .pm-pdate.is-today { display: inline-block; padding: 2px 7px; border-radius: var(--r-pill); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
@@ -515,3 +521,67 @@
 .pm-io-more { border-top: 1px solid var(--line); padding-top: 10px; }
 .pm-io-more__sum { cursor: pointer; font-size: var(--fz-xs); font-weight: 600; color: var(--ink-2); user-select: none; }
 .pm-io-more__list { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: var(--fz-xs); color: var(--ink-2); line-height: 1.45; }
+
+/* Вкладки, сросшиеся с верхней плашкой («Сегодня» и «Контент»): верх как пилюля, низ с плавным вогнутым скруглением */
+.pm-folder { display: flex; flex-direction: column; }
+.pm-folder__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pm-folder__tabs {
+  display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 6px;
+  padding: 6px 14px 0; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--lane);
+}
+.pm-folder__tab {
+  position: relative; height: 38px; padding: 0 18px; border: 0;
+  border-radius: 19px 19px 0 0; background: transparent; color: var(--ink-2);
+  font: inherit; font-size: var(--fz-base); font-weight: 500; cursor: pointer;
+  white-space: nowrap; transition: background-color var(--t-fast), color var(--t-fast);
+}
+.pm-folder__tab:hover { color: var(--ink); background: var(--hover); }
+.pm-folder__tab[aria-selected="true"] {
+  background: var(--surface); color: var(--ink); font-weight: 600; z-index: 2;
+}
+.pm-folder__tab[aria-selected="true"]::before,
+.pm-folder__tab[aria-selected="true"]::after {
+  content: ""; position: absolute; bottom: 0; width: 14px; height: 14px; pointer-events: none;
+}
+.pm-folder__tab[aria-selected="true"]::before {
+  left: -14px; background: radial-gradient(circle at 0 0, transparent 13.5px, var(--surface) 14px);
+}
+.pm-folder__tab[aria-selected="true"]::after {
+  right: -14px; background: radial-gradient(circle at 100% 0, transparent 13.5px, var(--surface) 14px);
+}
+.pm-folder__acts { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; flex-wrap: wrap; }
+.pm-folder__panel {
+  position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px;
+  padding: 14px 16px; border: 1px solid var(--line); border-top: 0;
+  border-radius: 0 var(--r-l) var(--r-l) var(--r-l); background: var(--surface); box-shadow: var(--sh-1);
+}
+.pm-folder__panel .pm-hero { padding: 4px 2px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* Лёгкие подвкладки «Контента» с нижней линией и строка фильтров */
+.pm-subtabs--line { display: inline-flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+.pm-subtab--line {
+  position: relative; height: 34px; padding: 0 12px; border: 0; border-radius: var(--r-s) var(--r-s) 0 0;
+  background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fz-sm); font-weight: 500;
+  cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast);
+}
+.pm-subtab--line:hover { color: var(--ink); background: var(--hover); }
+.pm-subtab--line[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.pm-subtab--line[aria-pressed="true"]::after {
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px;
+  border-radius: 2px; background: var(--accent);
+}
+.pm-filters-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pm-filters-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pm-filters-group .selpop-wrap { min-width: 148px; }
+.pm-filters-group .selpop__btn { width: 100%; justify-content: space-between; background: transparent; border-color: var(--line-2); }
+.pm-filters-group .selpop__btn:hover { background: var(--hover); }
+.pm-filters-group .input { width: auto; min-width: 180px; background: transparent; }
+
+@media (max-width: 760px) {
+  .pm-folder__tabs { padding: 4px; border-radius: var(--r); gap: 4px; width: 100%; }
+  .pm-folder__tab { flex: 1 0 auto; height: 34px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--fz-sm); }
+  .pm-folder__tab[aria-selected="true"] { box-shadow: var(--sh-1); }
+  .pm-folder__tab[aria-selected="true"]::before,
+  .pm-folder__tab[aria-selected="true"]::after { display: none; }
+  .pm-folder__panel { border-top: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-top: 8px; }
+}

@@ -913,7 +913,12 @@ a.btn { text-decoration: none; }
 .dialog[open] { animation: pop var(--t-mid) var(--ease); }
 .dialog::backdrop { background: color-mix(in srgb, var(--shade) 30%, transparent); }
 .dialog__form { display: flex; flex-direction: column; max-height: inherit; }
-.dialog__body { display: grid; gap: 14px; padding: 20px 22px 6px; overflow-y: auto; }
+.dialog__body { display: grid; gap: 14px; padding: 20px 22px 6px; overflow-y: auto; --scroll-gap: 10px; overscroll-behavior: contain; }
+.dialog__body::-webkit-scrollbar { width: 12px; }
+.dialog__body::-webkit-scrollbar-track { margin: var(--scroll-gap) 0; background: transparent; }
+.dialog__body::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
+.dialog__body::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
+@supports (-moz-appearance: none) { .dialog__body { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; } }
 .dialog__title { font-size: 24px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .dialog__text { color: var(--ink-2); overflow-wrap: anywhere; }
 .dialog__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 16px 16px; }

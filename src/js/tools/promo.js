@@ -218,11 +218,14 @@ export function init(tool) {
     return ta;
   }
 
-  function platformBadge(plId) {
+  function platformBadge(plId, withDot = true) {
     const pl = st.platformMap.get(plId);
     const badge = el('span', 'pm-pl-tag');
-    const dot = el('span', `pm-dot pm-c${pl ? pl.c : 1}`);
-    badge.append(dot, el('span', '', pl ? pl.n : 'Без площадки'));
+    if (withDot) {
+      const dot = el('span', `pm-dot pm-c${pl ? pl.c : 1}`);
+      badge.append(dot);
+    }
+    badge.append(el('span', '', pl ? pl.n : 'Без площадки'));
     return badge;
   }
 
@@ -240,12 +243,7 @@ export function init(tool) {
 
   // --- Вкладка 1: Сегодня ---
 
-  function renderToday() {
-    const wrap = el('div', 'pm-view');
-    const today = todayIso();
-    const hints = renderHintsBlock();
-    if (hints) wrap.append(hints);
-
+  function renderTodayHero(today = todayIso()) {
     const autoTasks = todayAutoTasks(st, today);
     const dayRec = st.days.get(today) || { a: [], t: [] };
     const manualTasks = dayRec.t || [];
@@ -253,8 +251,7 @@ export function init(tool) {
     const doneTasks = autoTasks.filter((t) => t.done).length + manualTasks.filter((t) => t.d).length;
     const streak = workStreak(st, today);
 
-    // Карточка прогресса дня и серии рабочих дней.
-    const hero = el('section', 'pm-card pm-hero');
+    const hero = el('section', 'pm-hero');
     const ringWrap = el('div', 'pm-hero__ring');
     ringWrap.append(
       ringDonut({
@@ -305,7 +302,18 @@ export function init(tool) {
     quickActs.append(addPostBtn, addLeadBtn);
 
     hero.append(ringWrap, info, quickActs);
-    wrap.append(hero);
+    return hero;
+  }
+
+  function renderToday() {
+    const wrap = el('div', 'pm-view');
+    const today = todayIso();
+    const hints = renderHintsBlock();
+    if (hints) wrap.append(hints);
+
+    const autoTasks = todayAutoTasks(st, today);
+    const dayRec = st.days.get(today) || { a: [], t: [] };
+    const manualTasks = dayRec.t || [];
 
     // Сетка из 2 колонок: Задачи дня + Запланированные публикации и Замеры.
     const grid = el('div', 'pm-today-grid');
@@ -622,30 +630,169 @@ export function init(tool) {
 
   // --- Вкладка 2: Контент ---
 
-  function renderContent() {
-    const wrap = el('div', 'pm-view');
+  function renderPostsTableOnly(today = todayIso()) {
+    const q = ui.postSearch.trim().toLowerCase();
+    const filtered = sortPosts(
+      st.posts.filter((p) => {
+        if (ui.postPl !== 'all' && p.p !== ui.postPl) return false;
+        if (ui.postStatus !== 'all' && p.s !== ui.postStatus) return false;
+        if (ui.postDue === 'overdue' && !(p.s !== 'pub' && Boolean(p.d) && p.d < today)) return false;
+        if (ui.postDue === 'today' && !(p.s !== 'pub' && p.d === today)) return false;
+        if (ui.postDue === 'week' && !(p.s !== 'pub' && Boolean(p.d) && p.d >= today && p.d <= addDays(today, 6))) return false;
+        if (ui.postDue === 'nodate' && !(p.s !== 'pub' && !p.d)) return false;
+        if (q && !`${p.t} ${p.f} ${p.x}`.toLowerCase().includes(q)) return false;
+        return true;
+      }),
+      ui.postSort,
+      st.platformMap,
+      today
+    );
 
-    // Предупреждения о превышении недельных лимитов площадок.
-    const wkStats = platformWeekStats(st, isoWeekKey(todayIso()));
-    const overList = wkStats.filter((s) => s.postsOver || s.cmtOver);
-    if (overList.length) {
-      const warn = el('div', 'pm-alert pm-alert--warn');
-      warn.append(icon('info', 'icon--sm'));
-      const msgs = overList.map((s) => {
-        const parts = [];
-        if (s.postsOver) parts.push(`публикации ${s.plannedCount} при лимите ${s.postsLimit}`);
-        if (s.cmtOver) parts.push(`комментарии ${s.cmtCount} при лимите ${s.cmtLimit}`);
-        return `${s.platform.n}: ${parts.join(', ')}`;
-      });
-      warn.append(el('span', '', `Превышен недельный лимит: ${msgs.join(' · ')}`));
-      wrap.append(warn);
+    const slot = el('div', '');
+    slot.dataset.pmPostsSlot = '';
+    if (!filtered.length) {
+      const card = el('div', 'pm-card');
+      card.append(el('p', 'pm-empty', st.posts.length ? 'По фильтру публикаций не найдено.' : 'Публикаций пока нет — добавь первую идею или задачу в работе.'));
+      slot.append(card);
+      return slot;
     }
 
-    // Подвкладки Контента.
+    const wrap = el('div', 'pm-card pm-ptable-wrap');
+    const table = el('table', 'pm-ptable');
+    const thead = el('thead');
+    const hrow = el('tr');
+    for (const [cls, text] of [
+      ['pm-ptable__date', 'Дата'],
+      ['pm-ptable__pl', 'Площадка'],
+      ['pm-ptable__title', 'Публикация'],
+      ['pm-ptable__st', 'Статус'],
+      ['pm-ptable__m', 'Замеры'],
+      ['pm-ptable__acts', ''],
+    ]) {
+      hrow.append(el('th', cls, text));
+    }
+    thead.append(hrow);
+    table.append(thead);
+
+    const tbody = el('tbody');
+    for (const post of filtered) {
+      const isOverdue = post.s !== 'pub' && Boolean(post.d) && post.d < today;
+      const isToday = post.s !== 'pub' && post.d === today;
+      const tr = el('tr', isOverdue ? 'is-overdue' : isToday ? 'is-today' : '');
+
+      // 1. Дата
+      const tdDate = el('td', 'pm-ptable__date');
+      if (post.d) {
+        const dSpan = el('span', `pm-pdate${isOverdue ? ' is-overdue' : isToday ? ' is-today' : ''}`, isToday ? 'Сегодня' : dayShort(post.d));
+        if (isOverdue) dSpan.title = `Просрочено (${dayShort(post.d)})`;
+        else if (isToday) dSpan.title = `Сегодня (${dayShort(post.d)})`;
+        tdDate.append(dSpan);
+      } else {
+        tdDate.append(el('span', 'pm-muted', '—'));
+      }
+
+      // 2. Площадка (без цветных кружочков)
+      const tdPl = el('td', 'pm-ptable__pl');
+      tdPl.append(platformBadge(post.p, false));
+
+      // 3. Публикация (тема, формат, ссылка, кнопка текста)
+      const tdTitle = el('td', 'pm-ptable__title');
+      const titleLine = el('div', 'pm-ptitle__line');
+      titleLine.append(el('span', 'pm-ptitle__name', post.t));
+      if (post.f) titleLine.append(el('span', 'pm-pill pm-pill--xs', post.f));
+      if (post.u) titleLine.append(linkEl('↗', post.u, 'pm-link pm-ptitle__url'));
+      if (post.x) {
+        const txtBtn = el('button', 'pm-ib pm-ib--txt');
+        txtBtn.type = 'button';
+        txtBtn.title = 'Открыть текст публикации';
+        txtBtn.setAttribute('aria-label', `Открыть текст: ${post.t}`);
+        txtBtn.append(icon('file-text', 'icon--sm'));
+        txtBtn.addEventListener('click', () => openPostTextDialog(post));
+        titleLine.append(txtBtn);
+      }
+      tdTitle.append(titleLine);
+
+      // 4. Статус (смена прямо в таблице)
+      const tdSt = el('td', 'pm-ptable__st');
+      const statusSel = makeSelect(POST_STATUSES, post.s);
+      statusSel.className = `input pm-st-sel pm-pst--${post.s}`;
+      statusSel.setAttribute('aria-label', `Статус публикации ${post.t}`);
+      statusSel.addEventListener('change', () => {
+        saveJson(`post.${post.id}`, { ...post, s: statusSel.value });
+        repaint();
+      });
+      const statusWrap = enhanceSelect(statusSel);
+      statusWrap.classList.add('pm-st-sel', 'pm-pst', `pm-pst--${post.s}`);
+      tdSt.append(statusWrap);
+
+      // 5. Замеры (компактно)
+      const tdM = el('td', 'pm-ptable__m');
+      const best = postBestMetrics(post);
+      if (best) {
+        const parts = [];
+        if (best.v !== undefined) parts.push(`Просмотры: ${fmtNum(best.v)}`);
+        if (best.r !== undefined) parts.push(`Реакции: ${fmtNum(best.r)}`);
+        if (best.c !== undefined) parts.push(`Комм.: ${fmtNum(best.c)}`);
+        if (best.cl !== undefined) parts.push(`Переходы: ${fmtNum(best.cl)}`);
+        if (best.l !== undefined) parts.push(`Обращения: ${fmtNum(best.l)}`);
+        const per100 = postRespPer100(best);
+        if (per100 !== null) parts.push(`Отклик/100: ${fmtNum(per100, 1)}`);
+        const tag = hasMetricValues(post.m7) ? 'D+7' : 'D+1';
+        const shortVal = best.v !== undefined ? `${tag} · ${fmtNum(best.v)}` : tag;
+        const mSpan = el('span', 'pm-pmetrics', shortVal);
+        mSpan.title = `${tag} · ${parts.join(' · ')}`;
+        tdM.append(mSpan);
+      } else {
+        tdM.append(el('span', 'pm-muted', '—'));
+      }
+
+      // 6. Действия
+      const tdActs = el('td', 'pm-ptable__acts');
+      const acts = el('div', 'pm-row-acts');
+      const mState = postMetricsState(post, today);
+      const mCls = mState === 'due' ? 'pm-ib pm-ib--m-due' : mState === 'done' ? 'pm-ib pm-ib--m-done' : 'pm-ib';
+      const mLabel = mState === 'due' ? 'Пора сделать замеры (D+1 / D+7)' : mState === 'done' ? 'Замеры заполнены' : 'Замеры';
+      const mBtn = el('button', mCls);
+      mBtn.type = 'button';
+      mBtn.title = mLabel;
+      mBtn.setAttribute('aria-label', mLabel);
+      mBtn.append(icon('chart', 'icon--sm'));
+      mBtn.addEventListener('click', () => openMetricsDialog(post));
+
+      const edBtn = el('button', 'pm-ib');
+      edBtn.type = 'button';
+      edBtn.title = 'Изменить';
+      edBtn.setAttribute('aria-label', 'Изменить публикацию');
+      edBtn.append(icon('pencil', 'icon--sm'));
+      edBtn.addEventListener('click', () => openPostDialog(post));
+
+      const delBtn = el('button', 'pm-ib pm-ib--d');
+      delBtn.type = 'button';
+      delBtn.title = 'Удалить';
+      delBtn.setAttribute('aria-label', 'Удалить публикацию');
+      delBtn.append(icon('trash', 'icon--sm'));
+      delBtn.addEventListener('click', () => deletePost(post));
+      acts.append(mBtn, edBtn, delBtn);
+      tdActs.append(acts);
+
+      tr.append(tdDate, tdPl, tdTitle, tdSt, tdM, tdActs);
+      tbody.append(tr);
+    }
+    table.append(tbody);
+    wrap.append(table);
+    slot.append(wrap);
+    return slot;
+  }
+
+  function renderContentPanel() {
+    const frag = document.createDocumentFragment();
+    const today = todayIso();
+    const weekEnd = addDays(today, 6);
+
     const bar = el('div', 'pm-subbar');
-    const subTabs = el('div', 'pm-subtabs');
+    const subTabs = el('div', 'pm-subtabs--line');
     for (const [id, label] of CONTENT_SUBS) {
-      const b = el('button', 'pm-subtab', label);
+      const b = el('button', 'pm-subtab--line', label);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(ui.contentSub === id));
       b.addEventListener('click', () => {
@@ -654,7 +801,18 @@ export function init(tool) {
       });
       subTabs.append(b);
     }
-    const rightActs = el('div', 'pm-subbar__a');
+
+    const rightActs = el('div', 'pm-filters-group');
+    if (ui.contentSub === 'posts') {
+      const qInp = makeInput('search', ui.postSearch, { placeholder: 'Поиск по теме, формату, тексту…' });
+      qInp.addEventListener('input', () => {
+        ui.postSearch = qInp.value;
+        const oldSlot = root.querySelector('[data-pm-posts-slot]');
+        if (oldSlot) oldSlot.replaceWith(renderPostsTableOnly(today));
+        else repaint();
+      });
+      rightActs.append(qInp);
+    }
     if (ui.contentSub === 'posts' || ui.contentSub === 'calendar') {
       const b = el('button', 'btn btn--primary btn--sm');
       b.type = 'button';
@@ -675,7 +833,87 @@ export function init(tool) {
       rightActs.append(b);
     }
     bar.append(subTabs, rightActs);
-    wrap.append(bar);
+    frag.append(bar);
+
+    if (ui.contentSub === 'posts') {
+      const matchDue = (p, mode) => {
+        if (mode === 'overdue') return p.s !== 'pub' && Boolean(p.d) && p.d < today;
+        if (mode === 'today') return p.s !== 'pub' && p.d === today;
+        if (mode === 'week') return p.s !== 'pub' && Boolean(p.d) && p.d >= today && p.d <= weekEnd;
+        if (mode === 'nodate') return p.s !== 'pub' && !p.d;
+        return true;
+      };
+      const byPlatform = ui.postPl === 'all' ? st.posts : st.posts.filter((p) => p.p === ui.postPl);
+      const dueChips = [
+        ['all', 'Все', byPlatform.length],
+        ['overdue', 'Просрочено', byPlatform.filter((p) => matchDue(p, 'overdue')).length],
+        ['today', 'Сегодня', byPlatform.filter((p) => matchDue(p, 'today')).length],
+        ['week', 'На неделю', byPlatform.filter((p) => matchDue(p, 'week')).length],
+        ['nodate', 'Без даты', byPlatform.filter((p) => matchDue(p, 'nodate')).length],
+      ];
+
+      const fRow = el('div', 'pm-filters-row');
+      const quickRow = el('div', 'pm-quick-chips');
+      quickRow.setAttribute('role', 'group');
+      quickRow.setAttribute('aria-label', 'Быстрый фильтр по сроку');
+      for (const [id, label, n] of dueChips) {
+        const chip = el('button', `pm-qchip${id === 'overdue' && n > 0 ? ' pm-qchip--overdue' : ''}`);
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(ui.postDue === id));
+        chip.append(el('span', '', label), el('span', 'pm-qchip__n', String(n)));
+        chip.addEventListener('click', () => {
+          ui.postDue = id;
+          repaint();
+        });
+        quickRow.append(chip);
+      }
+
+      const sels = el('div', 'pm-filters-group');
+      const plSel = makeSelect([['all', 'Все площадки'], ...st.platforms.map((p) => [p.id, p.n])], ui.postPl);
+      plSel.addEventListener('change', () => {
+        ui.postPl = plSel.value;
+        repaint();
+      });
+      const stSel = makeSelect([['all', 'Все статусы'], ...POST_STATUSES], ui.postStatus);
+      stSel.addEventListener('change', () => {
+        ui.postStatus = stSel.value;
+        repaint();
+      });
+      const sortSel = makeSelect(POST_SORTS, ui.postSort);
+      sortSel.addEventListener('change', () => {
+        ui.postSort = sortSel.value;
+        repaint();
+      });
+      plSel.setAttribute('aria-label', 'Площадка');
+      stSel.setAttribute('aria-label', 'Статус');
+      sortSel.setAttribute('aria-label', 'Сортировка');
+      sels.append(enhanceSelect(plSel), enhanceSelect(stSel), enhanceSelect(sortSel));
+
+      fRow.append(quickRow, sels);
+      frag.append(fRow);
+    }
+
+    return frag;
+  }
+
+  function renderContent() {
+    const wrap = el('div', 'pm-view');
+
+    // Предупреждения о превышении недельных лимитов площадок.
+    const wkStats = platformWeekStats(st, isoWeekKey(todayIso()));
+    const overList = wkStats.filter((s) => s.postsOver || s.cmtOver);
+    if (overList.length) {
+      const warn = el('div', 'pm-alert pm-alert--warn');
+      warn.append(icon('info', 'icon--sm'));
+      const msgs = overList.map((s) => {
+        const parts = [];
+        if (s.postsOver) parts.push(`публикации ${s.plannedCount} при лимите ${s.postsLimit}`);
+        if (s.cmtOver) parts.push(`комментарии ${s.cmtCount} при лимите ${s.cmtLimit}`);
+        return `${s.platform.n}: ${parts.join(', ')}`;
+      });
+      warn.append(el('span', '', `Превышен недельный лимит: ${msgs.join(' · ')}`));
+      wrap.append(warn);
+    }
 
     if (ui.contentSub === 'posts') wrap.append(renderPostsSub());
     else if (ui.contentSub === 'comments') wrap.append(renderCommentsSub());
@@ -766,214 +1004,7 @@ export function init(tool) {
 
   function renderPostsSub() {
     const box = el('div', 'pm-sec');
-    const today = todayIso();
-    const weekEnd = addDays(today, 6);
-
-    const matchDue = (p, mode) => {
-      if (mode === 'overdue') return p.s !== 'pub' && Boolean(p.d) && p.d < today;
-      if (mode === 'today') return p.s !== 'pub' && p.d === today;
-      if (mode === 'week') return p.s !== 'pub' && Boolean(p.d) && p.d >= today && p.d <= weekEnd;
-      if (mode === 'nodate') return p.s !== 'pub' && !p.d;
-      return true;
-    };
-
-    const byPlatform = ui.postPl === 'all' ? st.posts : st.posts.filter((p) => p.p === ui.postPl);
-    const dueChips = [
-      ['all', 'Все', byPlatform.length],
-      ['overdue', 'Просрочено', byPlatform.filter((p) => matchDue(p, 'overdue')).length],
-      ['today', 'Сегодня', byPlatform.filter((p) => matchDue(p, 'today')).length],
-      ['week', 'На неделю', byPlatform.filter((p) => matchDue(p, 'week')).length],
-      ['nodate', 'Без даты', byPlatform.filter((p) => matchDue(p, 'nodate')).length],
-    ];
-
-    const quickRow = el('div', 'pm-quick-chips');
-    quickRow.setAttribute('role', 'group');
-    quickRow.setAttribute('aria-label', 'Быстрый фильтр по сроку');
-    for (const [id, label, n] of dueChips) {
-      const chip = el('button', `pm-qchip${id === 'overdue' && n > 0 ? ' pm-qchip--overdue' : ''}`);
-      chip.type = 'button';
-      chip.setAttribute('aria-pressed', String(ui.postDue === id));
-      chip.append(el('span', '', label), el('span', 'pm-qchip__n', String(n)));
-      chip.addEventListener('click', () => {
-        ui.postDue = id;
-        repaint();
-      });
-      quickRow.append(chip);
-    }
-    box.append(quickRow);
-
-    const filters = el('div', 'pm-filters');
-    const plSel = makeSelect([['all', 'Все площадки'], ...st.platforms.map((p) => [p.id, p.n])], ui.postPl);
-    plSel.addEventListener('change', () => {
-      ui.postPl = plSel.value;
-      repaint();
-    });
-    const stSel = makeSelect([['all', 'Все статусы'], ...POST_STATUSES], ui.postStatus);
-    stSel.addEventListener('change', () => {
-      ui.postStatus = stSel.value;
-      repaint();
-    });
-    const qInp = makeInput('search', ui.postSearch, { placeholder: 'Поиск по теме, формату, тексту…' });
-    qInp.addEventListener('input', () => {
-      ui.postSearch = qInp.value;
-      repaint();
-    });
-    const sortSel = makeSelect(POST_SORTS, ui.postSort);
-    sortSel.addEventListener('change', () => {
-      ui.postSort = sortSel.value;
-      repaint();
-    });
-    plSel.setAttribute('aria-label', 'Площадка');
-    stSel.setAttribute('aria-label', 'Статус');
-    sortSel.setAttribute('aria-label', 'Сортировка');
-    filters.append(enhanceSelect(plSel), enhanceSelect(stSel), enhanceSelect(sortSel), qInp);
-    box.append(filters);
-
-    const q = ui.postSearch.trim().toLowerCase();
-    const filtered = sortPosts(
-      st.posts.filter((p) => {
-        if (ui.postPl !== 'all' && p.p !== ui.postPl) return false;
-        if (ui.postStatus !== 'all' && p.s !== ui.postStatus) return false;
-        if (!matchDue(p, ui.postDue)) return false;
-        if (q && !`${p.t} ${p.f} ${p.x}`.toLowerCase().includes(q)) return false;
-        return true;
-      }),
-      ui.postSort,
-      st.platformMap,
-      today
-    );
-
-    if (!filtered.length) {
-      const card = el('div', 'pm-card');
-      card.append(el('p', 'pm-empty', st.posts.length ? 'По фильтру публикаций не найдено.' : 'Публикаций пока нет — добавь первую идею или задачу в работе.'));
-      box.append(card);
-      return box;
-    }
-
-    const wrap = el('div', 'pm-card pm-ptable-wrap');
-    const table = el('table', 'pm-ptable');
-    const thead = el('thead');
-    const hrow = el('tr');
-    for (const [cls, text] of [
-      ['pm-ptable__date', 'Дата'],
-      ['pm-ptable__pl', 'Площадка'],
-      ['pm-ptable__title', 'Публикация'],
-      ['pm-ptable__st', 'Статус'],
-      ['pm-ptable__m', 'Замеры'],
-      ['pm-ptable__acts', ''],
-    ]) {
-      hrow.append(el('th', cls, text));
-    }
-    thead.append(hrow);
-    table.append(thead);
-
-    const tbody = el('tbody');
-    for (const post of filtered) {
-      const isOverdue = post.s !== 'pub' && Boolean(post.d) && post.d < today;
-      const isToday = post.s !== 'pub' && post.d === today;
-      const tr = el('tr', isOverdue ? 'is-overdue' : isToday ? 'is-today' : '');
-
-      // 1. Дата
-      const tdDate = el('td', 'pm-ptable__date');
-      if (post.d) {
-        const dSpan = el('span', `pm-pdate${isOverdue ? ' is-overdue' : isToday ? ' is-today' : ''}`, isToday ? 'Сегодня' : dayShort(post.d));
-        if (isOverdue) dSpan.title = `Просрочено (${dayShort(post.d)})`;
-        else if (isToday) dSpan.title = `Сегодня (${dayShort(post.d)})`;
-        tdDate.append(dSpan);
-      } else {
-        tdDate.append(el('span', 'pm-muted', '—'));
-      }
-
-      // 2. Площадка
-      const tdPl = el('td', 'pm-ptable__pl');
-      tdPl.append(platformBadge(post.p));
-
-      // 3. Публикация (тема, формат, ссылка, кнопка текста)
-      const tdTitle = el('td', 'pm-ptable__title');
-      const titleLine = el('div', 'pm-ptitle__line');
-      titleLine.append(el('span', 'pm-ptitle__name', post.t));
-      if (post.f) titleLine.append(el('span', 'pm-pill pm-pill--xs', post.f));
-      if (post.u) titleLine.append(linkEl('↗', post.u, 'pm-link pm-ptitle__url'));
-      if (post.x) {
-        const txtBtn = el('button', 'pm-ib pm-ib--txt');
-        txtBtn.type = 'button';
-        txtBtn.title = 'Открыть текст публикации';
-        txtBtn.setAttribute('aria-label', `Открыть текст: ${post.t}`);
-        txtBtn.append(icon('file-text', 'icon--sm'));
-        txtBtn.addEventListener('click', () => openPostTextDialog(post));
-        titleLine.append(txtBtn);
-      }
-      tdTitle.append(titleLine);
-
-      // 4. Статус (смена прямо в таблице)
-      const tdSt = el('td', 'pm-ptable__st');
-      const statusSel = makeSelect(POST_STATUSES, post.s);
-      statusSel.className = `input pm-st-sel pm-pst--${post.s}`;
-      statusSel.setAttribute('aria-label', `Статус публикации ${post.t}`);
-      statusSel.addEventListener('change', () => {
-        saveJson(`post.${post.id}`, { ...post, s: statusSel.value });
-        repaint();
-      });
-      const statusWrap = enhanceSelect(statusSel);
-      statusWrap.classList.add('pm-st-sel', 'pm-pst', `pm-pst--${post.s}`);
-      tdSt.append(statusWrap);
-
-      // 5. Замеры (компактно)
-      const tdM = el('td', 'pm-ptable__m');
-      const best = postBestMetrics(post);
-      if (best) {
-        const parts = [];
-        if (best.v !== undefined) parts.push(`Просмотры: ${fmtNum(best.v)}`);
-        if (best.r !== undefined) parts.push(`Реакции: ${fmtNum(best.r)}`);
-        if (best.c !== undefined) parts.push(`Комм.: ${fmtNum(best.c)}`);
-        if (best.cl !== undefined) parts.push(`Переходы: ${fmtNum(best.cl)}`);
-        if (best.l !== undefined) parts.push(`Обращения: ${fmtNum(best.l)}`);
-        const per100 = postRespPer100(best);
-        if (per100 !== null) parts.push(`Отклик/100: ${fmtNum(per100, 1)}`);
-        const tag = hasMetricValues(post.m7) ? 'D+7' : 'D+1';
-        const shortVal = best.v !== undefined ? `${tag} · ${fmtNum(best.v)}` : tag;
-        const mSpan = el('span', 'pm-pmetrics', shortVal);
-        mSpan.title = `${tag} · ${parts.join(' · ')}`;
-        tdM.append(mSpan);
-      } else {
-        tdM.append(el('span', 'pm-muted', '—'));
-      }
-
-      // 6. Действия
-      const tdActs = el('td', 'pm-ptable__acts');
-      const acts = el('div', 'pm-row-acts');
-      const mState = postMetricsState(post, today);
-      const mCls = mState === 'due' ? 'pm-ib pm-ib--m-due' : mState === 'done' ? 'pm-ib pm-ib--m-done' : 'pm-ib';
-      const mLabel = mState === 'due' ? 'Пора сделать замеры (D+1 / D+7)' : mState === 'done' ? 'Замеры заполнены' : 'Замеры';
-      const mBtn = el('button', mCls);
-      mBtn.type = 'button';
-      mBtn.title = mLabel;
-      mBtn.setAttribute('aria-label', mLabel);
-      mBtn.append(icon('chart', 'icon--sm'));
-      mBtn.addEventListener('click', () => openMetricsDialog(post));
-
-      const edBtn = el('button', 'pm-ib');
-      edBtn.type = 'button';
-      edBtn.title = 'Изменить';
-      edBtn.setAttribute('aria-label', 'Изменить публикацию');
-      edBtn.append(icon('pencil', 'icon--sm'));
-      edBtn.addEventListener('click', () => openPostDialog(post));
-
-      const delBtn = el('button', 'pm-ib pm-ib--d');
-      delBtn.type = 'button';
-      delBtn.title = 'Удалить';
-      delBtn.setAttribute('aria-label', 'Удалить публикацию');
-      delBtn.append(icon('trash', 'icon--sm'));
-      delBtn.addEventListener('click', () => deletePost(post));
-      acts.append(mBtn, edBtn, delBtn);
-      tdActs.append(acts);
-
-      tr.append(tdDate, tdPl, tdTitle, tdSt, tdM, tdActs);
-      tbody.append(tr);
-    }
-    table.append(tbody);
-    wrap.append(table);
-    box.append(wrap);
+    box.append(renderPostsTableOnly(todayIso()));
     return box;
   }
 
@@ -2649,22 +2680,7 @@ export function init(tool) {
   function repaint() {
     root.replaceChildren();
 
-    const topbar = el('div', 'pm-topbar');
-    const tabs = el('div', 'pm-tabs');
-    tabs.setAttribute('role', 'tablist');
-    for (const [id, label] of TABS) {
-      const btn = el('button', 'pm-tab', label);
-      btn.type = 'button';
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', String(ui.tab === id));
-      btn.addEventListener('click', () => {
-        ui.tab = id;
-        repaint();
-      });
-      tabs.append(btn);
-    }
-
-    const topActs = el('div', 'pm-topbar__a');
+    const hasTopPanel = ui.tab === 'today' || ui.tab === 'content';
 
     const guideBtn = el('button', 'btn btn--soft btn--sm pm-io-btn');
     guideBtn.type = 'button';
@@ -2684,9 +2700,52 @@ export function init(tool) {
     secIoBtn.append(icon('copy', 'icon--sm'), el('span', '', 'Раздел: экспорт / импорт'));
     secIoBtn.addEventListener('click', () => openSectionIoDialog());
 
-    topActs.append(guideBtn, secIoBtn);
-    topbar.append(tabs, topActs);
-    root.append(topbar);
+    if (hasTopPanel) {
+      const folder = el('div', 'pm-folder');
+      const head = el('div', 'pm-folder__head');
+      const tabs = el('div', 'pm-folder__tabs');
+      tabs.setAttribute('role', 'tablist');
+      for (const [id, label] of TABS) {
+        const btn = el('button', 'pm-folder__tab', label);
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(ui.tab === id));
+        btn.addEventListener('click', () => {
+          ui.tab = id;
+          repaint();
+        });
+        tabs.append(btn);
+      }
+      const topActs = el('div', 'pm-folder__acts');
+      topActs.append(guideBtn, secIoBtn);
+      head.append(tabs, topActs);
+
+      const panel = el('div', 'pm-folder__panel');
+      if (ui.tab === 'today') panel.append(renderTodayHero());
+      else panel.append(renderContentPanel());
+
+      folder.append(head, panel);
+      root.append(folder);
+    } else {
+      const topbar = el('div', 'pm-topbar');
+      const tabs = el('div', 'pm-tabs');
+      tabs.setAttribute('role', 'tablist');
+      for (const [id, label] of TABS) {
+        const btn = el('button', 'pm-tab', label);
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(ui.tab === id));
+        btn.addEventListener('click', () => {
+          ui.tab = id;
+          repaint();
+        });
+        tabs.append(btn);
+      }
+      const topActs = el('div', 'pm-topbar__a');
+      topActs.append(guideBtn, secIoBtn);
+      topbar.append(tabs, topActs);
+      root.append(topbar);
+    }
 
     if (ui.tab === 'today') root.append(renderToday());
     else if (ui.tab === 'content') root.append(renderContent());
