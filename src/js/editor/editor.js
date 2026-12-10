@@ -76,6 +76,9 @@ export function mountEditor(host, opts) {
   if (light) {
     (opts.toolbarHost ?? host).append(toolbar);
     host.append(...(opts.prompt === true ? [tableTools] : []), body);
+  } else if (opts.toolbarHost) {
+    opts.toolbarHost.append(toolbar);
+    host.append(tableTools, body, code);
   } else {
     host.append(toolbar, tableTools, body, code);
   }
@@ -627,7 +630,7 @@ export function mountEditor(host, opts) {
     // В режиме кода, пока его правят, html() — сам код: по нему видно, что пост изменён, и он уходит в черновик.
     html: () => (source !== null && code.value !== source.initial ? code.value : editor.getHTML()),
     markdown: () => editor.getMarkdown(),
-    isEmpty: () => editor.isEmpty,
+    isEmpty: () => (source !== null ? code.value.trim() === '' : editor.isEmpty),
     // «Общий список»: сколько пунктов с галочками и сколько из них отмечено.
     checks: () => {
       let done = 0;

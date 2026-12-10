@@ -56,8 +56,15 @@ export function renderRich(html, onTick) {
         li.dataset.checked = String(box.checked);
         li.append(box, text);
         into.append(li);
-      } else if (['P', 'LI', 'STRONG', 'EM', 'S', 'MARK', 'CODE'].includes(tag)) {
+      } else if (tag === 'HR') {
+        into.append(el('hr'));
+      } else if (['P', 'LI', 'STRONG', 'EM', 'S', 'MARK', 'CODE', 'BLOCKQUOTE', 'PRE', 'DETAILS', 'SUMMARY'].includes(tag)) {
         const out = el(tag.toLowerCase());
+        walk(n, out, depth + 1);
+        into.append(out);
+      } else if (tag === 'B' || tag === 'I' || tag === 'DEL' || tag === 'H1') {
+        const map = { B: 'strong', I: 'em', DEL: 's', H1: 'h2' };
+        const out = el(map[tag]);
         walk(n, out, depth + 1);
         into.append(out);
       } else if (tag === 'H2' || tag === 'H3' || tag === 'H4') {

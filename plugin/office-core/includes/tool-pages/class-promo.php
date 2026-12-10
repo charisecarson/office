@@ -134,10 +134,19 @@ class Promo extends Tool_Page {
 			}
 			$split   = self::split_key( $raw_key );
 			$is_json = null !== $split && ( 'cfg' !== $split[0] || 'ab' === $split[1] );
-			if ( $is_json && null !== json_decode( $raw_val, true ) ) {
-				$values[ $raw_key ] = $raw_val;
+			$unesc   = (string) preg_replace_callback( '/\\\\(\\\\|n)/', static fn( $x ) => 'n' === $x[1] ? "\n" : '\\', $raw_val );
+			if ( $is_json ) {
+				$raw_ok   = null !== json_decode( $raw_val, true );
+				$unesc_ok = $unesc !== $raw_val && null !== json_decode( $unesc, true );
+				if ( $unesc_ok && ( ! $raw_ok || str_contains( $raw_val, '\\\\n' ) || str_contains( $raw_val, '\\\\"' ) ) ) {
+					$values[ $raw_key ] = $unesc;
+				} elseif ( $raw_ok ) {
+					$values[ $raw_key ] = $raw_val;
+				} else {
+					$values[ $raw_key ] = $unesc;
+				}
 			} else {
-				$values[ $raw_key ] = (string) preg_replace_callback( '/\\\\(\\\\|n)/', static fn( $x ) => 'n' === $x[1] ? "\n" : '\\', $raw_val );
+				$values[ $raw_key ] = $unesc;
 			}
 		}
 		return array(
@@ -157,6 +166,15 @@ class Promo extends Tool_Page {
 		}
 		$clean = trim( Tools::plain( $value ) );
 		return mb_substr( $clean, 0, $max );
+	}
+
+	private static function clean_rich_html( string $raw ): string {
+		$norm = (string) preg_replace(
+			array( '~<b\b[^>]*>~i', '~</b>~i', '~<i\b[^>]*>~i', '~</i>~i', '~<del\b[^>]*>~i', '~</del>~i', '~<h1\b[^>]*>~i', '~</h1>~i' ),
+			array( '<strong>', '</strong>', '<em>', '</em>', '<s>', '</s>', '<h2>', '</h2>' ),
+			$raw
+		);
+		return Sanitizer::clean( $norm );
 	}
 
 	private static function day_ok( $day ): bool {
@@ -324,7 +342,7 @@ class Promo extends Tool_Page {
 					'n'  => $name,
 				);
 				if ( isset( $item['x'] ) && is_string( $item['x'] ) && '' !== trim( $item['x'] ) ) {
-					$html = Sanitizer::clean( $item['x'] );
+					$html = self::clean_rich_html( $item['x'] );
 					if ( Text::length( $html ) > 50000 ) {
 						return Db::bad( 'office_tool_value', 'Вариант письма: текст не длиннее 50 000 знаков.' );
 					}
@@ -472,7 +490,7 @@ class Promo extends Tool_Page {
 			if ( ! is_string( $in['x'] ) ) {
 				return Db::bad( 'office_tool_value', 'Публикация: текст должен быть строкой.' );
 			}
-			$html = Sanitizer::clean( $in['x'], false, true );
+			$html = self::clean_rich_html( $in['x'] );
 			if ( ! Sanitizer::is_blank( $html ) ) {
 				if ( Text::length( $html ) > self::POST_HTML_MAX ) {
 					return Db::bad( 'office_tool_value', sprintf( 'Публикация: текст после очистки не длиннее %d знаков.', self::POST_HTML_MAX ) );

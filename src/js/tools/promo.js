@@ -1689,8 +1689,7 @@ export function init(tool) {
         edBody.replaceChildren();
         edBody.classList.remove('gn-ed__b');
         ed = chunk.mountEditor(edBody, {
-          light: true,
-          voice: true,
+          images: false,
           toolbarHost: edBar,
           html: initialHtml,
           label: 'Текст публикации',
@@ -1941,8 +1940,7 @@ export function init(tool) {
         edBody.replaceChildren();
         edBody.classList.remove('gn-ed__b');
         ed = chunk.mountEditor(edBody, {
-          light: true,
-          voice: true,
+          images: false,
           toolbarHost: edBar,
           html: initialHtml,
           label: 'Текст письма',
