@@ -21,12 +21,13 @@
 .pm-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .pm-topbar__a { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pm-topbar__a .btn,
+.pm-folder__acts .btn,
 .pm-subbar__a .btn,
 .pm-hero__acts .btn { height: 38px; padding: 0 18px; font-size: var(--fz-base); }
 .pm-io-btn { display: inline-flex; align-items: center; gap: 6px; }
 .pm-tabs {
-  display: inline-flex; flex-wrap: wrap; gap: 4px; align-self: flex-start;
-  padding: 4px; border-radius: var(--r-pill); background: var(--lane);
+  display: inline-flex; flex-wrap: wrap; gap: 6px; align-self: flex-start;
+  padding: 4px 14px; border-radius: var(--r-pill); background: var(--lane);
 }
 .pm-tab {
   height: 38px; padding: 0 18px; border: 0; border-radius: var(--r-pill);
@@ -524,20 +525,21 @@
 
 /* Вкладки, сросшиеся с верхней плашкой («Сегодня» и «Контент»): верх как пилюля, низ с плавным вогнутым скруглением */
 .pm-folder { display: flex; flex-direction: column; }
-.pm-folder__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pm-folder__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .pm-folder__tabs {
   display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 6px;
-  padding: 6px 14px 0; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--lane);
+  padding: 4px 14px 0; border-radius: 23px 23px 0 0; background: var(--lane);
 }
 .pm-folder__tab {
-  position: relative; height: 38px; padding: 0 18px; border: 0;
-  border-radius: 19px 19px 0 0; background: transparent; color: var(--ink-2);
+  position: relative; height: 38px; margin-bottom: 4px; padding: 0 18px; border: 0;
+  border-radius: var(--r-pill); background: transparent; color: var(--ink-2);
   font: inherit; font-size: var(--fz-base); font-weight: 500; cursor: pointer;
   white-space: nowrap; transition: background-color var(--t-fast), color var(--t-fast);
 }
 .pm-folder__tab:hover { color: var(--ink); background: var(--hover); }
 .pm-folder__tab[aria-selected="true"] {
-  background: var(--surface); color: var(--ink); font-weight: 600; z-index: 2;
+  height: 42px; margin-bottom: 0; padding-bottom: 4px; border-radius: 19px 19px 0 0;
+  background: var(--surface); color: var(--ink); font-weight: 500; z-index: 2;
 }
 .pm-folder__tab[aria-selected="true"]::before,
 .pm-folder__tab[aria-selected="true"]::after {
@@ -549,7 +551,7 @@
 .pm-folder__tab[aria-selected="true"]::after {
   right: -14px; background: radial-gradient(circle at 100% 0, transparent 13.5px, var(--surface) 14px);
 }
-.pm-folder__acts { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; flex-wrap: wrap; }
+.pm-folder__acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pm-folder__panel {
   position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px;
   padding: 14px 16px; border: 1px solid var(--line); border-top: 0;
