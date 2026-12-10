@@ -137,6 +137,14 @@
   --side-w: 344px;
   --lane-min: 136px;
 
+  /* Шкала слоёв z-index */
+  --z-sticky: 35;
+  --z-rail: 40;
+  --z-float: 42;
+  --z-pop: 50;
+  --z-dialog: 55;
+  --z-toast: 60;
+
   /* Календарь: тень карточки дела при наведении */
   --sh-hover: 0 3px 10px #1E1B1616;
 

@@ -171,15 +171,14 @@ final class Groups {
 			);
 		}
 
-		$wpdb->query( 'START TRANSACTION' );
-		foreach ( $given as $i => $id ) {
-			if ( false === $wpdb->update( $table, array( 'position' => $i + 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) ) {
-				$wpdb->query( 'ROLLBACK' );
-				return Rest\Base::db_error();
+		return Db::transaction(
+			static function () use ( $wpdb, $table, $given ) {
+				foreach ( $given as $i => $id ) {
+					Db::ok( $wpdb->update( $table, array( 'position' => $i + 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) );
+				}
+				return true;
 			}
-		}
-		$wpdb->query( 'COMMIT' );
-		return true;
+		);
 	}
 
 	/**

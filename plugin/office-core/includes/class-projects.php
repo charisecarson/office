@@ -131,45 +131,47 @@ final class Projects {
 		);
 		$formats = array( '%s', '%s', '%d', '%d', '%s', '%s', '%d' );
 
-		$wpdb->query( 'START TRANSACTION' );
-
-		$ok = $wpdb->insert(
-			$nodes,
-			array_replace( $base, array( 'position' => self::top_position( $group_id ) ) ) + array(
-				'project_id'  => 0,
-				'parent_id'   => null,
-				'depth'       => 0,
-				'title'       => $title,
-				'group_id'    => $group_id,
-				'activity_at' => $now,
-				// Новый проект получает первую категорию списка (№ 451); список пуст — без категории.
-				'category_id' => Categories::first_id(),
-			),
-			array_merge( $formats, array( '%d', '%s', '%d', '%s', '%d', '%s', '%d' ) )
+		$id = Db::transaction(
+			static function () use ( $wpdb, $nodes, $base, $formats, $group_id, $title, $now ) {
+				Db::ok(
+					$wpdb->insert(
+						$nodes,
+						array_replace( $base, array( 'position' => self::top_position( $group_id ) ) ) + array(
+							'project_id'  => 0,
+							'parent_id'   => null,
+							'depth'       => 0,
+							'title'       => $title,
+							'group_id'    => $group_id,
+							'activity_at' => $now,
+							// Новый проект получает первую категорию списка (№ 451); список пуст — без категории.
+							'category_id' => Categories::first_id(),
+						),
+						array_merge( $formats, array( '%d', '%s', '%d', '%s', '%d', '%s', '%d' ) )
+					)
+				);
+				$created_id = (int) $wpdb->insert_id;
+				Db::ok( $wpdb->update( $nodes, array( 'project_id' => $created_id ), array( 'id' => $created_id ), array( '%d' ), array( '%d' ) ) );
+				Db::ok(
+					$wpdb->insert(
+						$nodes,
+						$base + array(
+							'project_id' => $created_id,
+							'parent_id'  => $created_id,
+							'depth'      => 1,
+							'title'      => self::DEFAULT_DIRECTION,
+							'dir_col'    => 0,
+						),
+						array_merge( $formats, array( '%d', '%d', '%d', '%s', '%d' ) )
+					)
+				);
+				return $created_id;
+			}
 		);
-		$id = (int) $wpdb->insert_id;
-
-		$ok = $ok && false !== $wpdb->update( $nodes, array( 'project_id' => $id ), array( 'id' => $id ), array( '%d' ), array( '%d' ) );
-
-		$ok = $ok && $wpdb->insert(
-			$nodes,
-			$base + array(
-				'project_id' => $id,
-				'parent_id'  => $id,
-				'depth'      => 1,
-				'title'      => self::DEFAULT_DIRECTION,
-				'dir_col'    => 0,
-			),
-			array_merge( $formats, array( '%d', '%d', '%d', '%s', '%d' ) )
-		);
-
-		if ( ! $ok ) {
-			$wpdb->query( 'ROLLBACK' );
-			return Rest\Base::db_error();
+		if ( is_wp_error( $id ) ) {
+			return $id;
 		}
-		$wpdb->query( 'COMMIT' );
 
-		return self::get( $id ) ?? Rest\Base::db_error();
+		return self::get( (int) $id ) ?? Rest\Base::db_error();
 	}
 
 	/**

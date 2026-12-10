@@ -53,7 +53,7 @@ body.lock { overflow: hidden; }
 .pathbar .crumbs li { min-width: 0; white-space: nowrap; }
 .pathbar .crumbs li + li::before { margin: 0 4px; }
 .pathbar .crumbs__menu { margin-left: 1px; }
-.pathbar .qb { width: 20px; height: 26px; }
+.pathbar .qb { width: 28px; height: 28px; }
 .pathbar .crumbs li > a { display: inline-block; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .page-title { flex-basis: 100%; margin-right: 0; }
 
@@ -348,8 +348,8 @@ li[data-client-hidden] > details > .tr__r:not(.sub__r) > .tr__m { display: flex;
 .pjs[data-view="list"] .pj .ptree__head, .pjs[data-view="list"] .pj .ptree__row { padding: 5px 2px 5px calc(2px + 12px * var(--lvl, 1)); }
 .pjs[data-view="list"] .pj__n, .pj .ptree__link { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 .pjs[data-view="list"] .pj__p { display: none; }
-.pjs[data-view="list"] .pj__tg, .pj .ex { width: 22px; height: 30px; }
-.pjs[data-view="list"] .pj .st-btn, .pj .ptree .st-btn { width: 24px; height: 30px; }
+.pjs[data-view="list"] .pj__tg, .pj .ex { width: 28px; height: 30px; }
+.pjs[data-view="list"] .pj .st-btn, .pj .ptree .st-btn { width: 28px; height: 30px; }
 .pjs[data-view="list"] .pj .row__flag, .pjs[data-view="list"] .pj .ptree__flag { display: none; }
 .pj .ptree__plan { position: sticky; right: 0; justify-content: center; gap: 0; width: 32px; height: 32px; margin-left: auto; padding: 0; background: var(--surface); opacity: 1; }
 .pj .ptree__plan .icon { width: 16px; height: 16px; }
@@ -433,14 +433,9 @@ body.cal-side-open .cal { display: none; }
 .cstats .st__h h2 { font-size: 22px; }
 .cstats .st__body { padding-left: 18px; padding-right: 18px; }
 
-@media (max-width: 760px) {
-  .srow { grid-template-columns: minmax(0, 1fr); padding: 16px; }
-  .srow__c { flex-wrap: wrap; }
-}
-
-@media (max-width: 760px) {
-  .ttl:not(:has(> :nth-child(2))) { align-items: flex-start; }
-}
+.srow { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+.srow__c { flex-wrap: wrap; }
+.ttl:not(:has(> :nth-child(2))) { align-items: flex-start; }
 [data-projects] .pjs[data-view="cards"] .pj .st-btn { width: 28px; height: 28px; margin: -3px 0 -3px -4px; }
 [data-projects] .pjs[data-view="cards"] .pj { height: auto; min-height: 98px; }
 [data-projects] .pjs[data-view="cards"] .pj__r { height: auto; min-height: 76px; }

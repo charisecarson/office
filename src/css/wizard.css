@@ -57,7 +57,8 @@ dialog.wz::backdrop { background: var(--backdrop); }
 .wz .inp, .wz .sel { display: block; width: 100%; height: 40px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-s); background: var(--lane); color: var(--ink); font: inherit; font-size: 15px; line-height: 1.45; }
 .wz textarea.inp { height: auto; min-height: 112px; padding: 10px 12px; resize: vertical; }
 .wz .inp:focus, .wz .sel:focus, .wz .datefield__input:focus { outline: 0; border-color: transparent; background: var(--field); box-shadow: inset 0 0 0 1px var(--line-2); }
-dialog.wz:focus, dialog.wz:focus-visible, .wz__t:focus, .wz__t:focus-visible { outline: 0; }
+dialog.wz:focus:not(:focus-visible), .wz__t:focus:not(:focus-visible) { outline: 0; }
+dialog.wz:focus-visible, .wz__t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wz__date { display: grid; gap: 6px; max-width: 240px; color: var(--ink-3); font-size: 13.5px; }
 .wz__date .field__label { color: var(--ink-3); font-size: 13.5px; font-weight: 400; }
 .wz__time { display: flex; flex-wrap: wrap; gap: 12px; }

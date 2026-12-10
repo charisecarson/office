@@ -23,6 +23,7 @@ final class Importer {
 	public const MAX_NOTES        = 500;
 	public const MAX_ITEMS        = 2000;
 	public const MAX_CARDS        = 200;
+	public const MAX_TOTAL_CHARS  = 5000000;
 	private const MAX_PREVIEW     = 120;
 
 	private const STATUS_LABEL = array(
@@ -171,8 +172,13 @@ final class Importer {
 				return $title;
 			}
 			$html = Sanitizer::clean( is_string( $note['html'] ?? null ) ? $note['html'] : '' );
-			if ( strlen( $html ) > Sanitizer::MAX ) {
+			$len  = mb_strlen( $html, 'UTF-8' );
+			if ( $len > Sanitizer::MAX ) {
 				return self::bad( 'Пост слишком большой.' );
+			}
+			$budget['chars'] = ( $budget['chars'] ?? 0 ) + $len;
+			if ( $budget['chars'] > self::MAX_TOTAL_CHARS ) {
+				return self::bad( 'Файл импорта слишком большой.' );
 			}
 			if ( Sanitizer::is_blank( $html ) ) {
 				++$budget['skipped'];
@@ -209,8 +215,13 @@ final class Importer {
 				return self::bad( 'Такого тега нет.' );
 			}
 			$html = Sanitizer::clean( is_string( $card['html'] ?? null ) ? $card['html'] : '' );
-			if ( strlen( $html ) > Sanitizer::MAX ) {
+			$len  = mb_strlen( $html, 'UTF-8' );
+			if ( $len > Sanitizer::MAX ) {
 				return self::bad( 'Карточка слишком большая.' );
+			}
+			$budget['chars'] = ( $budget['chars'] ?? 0 ) + $len;
+			if ( $budget['chars'] > self::MAX_TOTAL_CHARS ) {
+				return self::bad( 'Файл импорта слишком большой.' );
 			}
 			if ( ++$budget['cards'] > self::MAX_CARDS ) {
 				return self::bad( sprintf( 'За один раз можно создать не больше %d карточек.', self::MAX_CARDS ) );

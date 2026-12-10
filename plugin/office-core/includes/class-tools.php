@@ -341,7 +341,7 @@ final class Tools {
 			$pid = (int) $wpdb->insert_id;
 		}
 		if ( ! $pid ) {
-			return Db::bad( 'office_db', 'Не удалось сохранить настройки вкладок.' );
+			return Rest\Base::db_error();
 		}
 		$uid = get_current_user_id();
 		foreach ( array( 'order' => $cur['order'], 'names' => $cur['names'] ) as $fk => $val ) {
@@ -359,7 +359,7 @@ final class Tools {
 				)
 			);
 			if ( false === $ok ) {
-				return Db::bad( 'office_db', 'Не удалось сохранить настройки вкладок.' );
+				return Rest\Base::db_error();
 			}
 		}
 		return $cur;

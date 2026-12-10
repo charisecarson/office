@@ -213,19 +213,21 @@ final class Clients {
 			return Rest\Base::not_found( 'Клиент не найден. Обнови страницу.' );
 		}
 		global $wpdb;
-		$table = Schema::table( 'project_members' );
-		$wpdb->delete( $table, array( 'user_id' => $id ), array( '%d' ) );
-		// Комментарии клиента остаются у владелицы (автор подписан «Удалённый пользователь»), его отметки и письма — нет.
-		$wpdb->delete( Schema::table( 'comment_reads' ), array( 'user_id' => $id ), array( '%d' ) );
-		$wpdb->delete( Schema::table( 'comment_notices' ), array( 'user_id' => $id ), array( '%d' ) );
-
 		require_once ABSPATH . 'wp-admin/includes/user.php';
-		if ( ! wp_delete_user( $id ) ) {
-			return Rest\Base::db_error();
-		}
-		return array(
-			'deleted' => true,
-			'id'      => $id,
+		return Db::transaction(
+			static function () use ( $wpdb, $id ) {
+				Db::ok( $wpdb->delete( Schema::table( 'project_members' ), array( 'user_id' => $id ), array( '%d' ) ) );
+				// Комментарии клиента остаются у владелицы (автор подписан «Удалённый пользователь»), его отметки и письма — нет.
+				Db::ok( $wpdb->delete( Schema::table( 'comment_reads' ), array( 'user_id' => $id ), array( '%d' ) ) );
+				Db::ok( $wpdb->delete( Schema::table( 'comment_notices' ), array( 'user_id' => $id ), array( '%d' ) ) );
+				if ( ! wp_delete_user( $id ) ) {
+					return Rest\Base::db_error();
+				}
+				return array(
+					'deleted' => true,
+					'id'      => $id,
+				);
+			}
 		);
 	}
 

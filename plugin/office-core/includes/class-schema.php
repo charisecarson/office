@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION = 37;
+	public const VERSION = 38;
 
 	/**
 	 * Полнотекстовые индексы: таблица => [имя индекса, столбцы по порядку].
@@ -290,7 +290,10 @@ final class Schema {
   PRIMARY KEY  (id),
   KEY project_id (project_id),
   KEY parent_id (parent_id),
-  KEY group_id (group_id)
+  KEY group_id (group_id),
+  KEY proj_depth_arch (project_id,depth,is_archived),
+  KEY parent_arch (parent_id,is_archived),
+  KEY due_on (due_on)
 ) $c;",
 			"CREATE TABLE $groups (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -318,7 +321,9 @@ final class Schema {
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY project_id (project_id),
-  KEY node_id (node_id)
+  KEY node_id (node_id),
+  KEY scope_project (scope,project_id),
+  KEY scope_node (scope,node_id)
 ) $c;",
 			"CREATE TABLE $checklists (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -431,7 +436,8 @@ final class Schema {
   UNIQUE KEY user_step (user_id,step_ref),
   KEY step_ref (step_ref),
   KEY user_id (user_id),
-  KEY node_id (node_id)
+  KEY node_id (node_id),
+  KEY user_done_due (user_id,is_done,due_on)
 ) $c;",
 			"CREATE TABLE $plan_steps (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
