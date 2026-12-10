@@ -3,6 +3,7 @@ import { initColumnChecklists } from './column.js';
 import { toast } from './toast.js';
 import { clockMinutes, addDays } from './calendar-text.js';
 import { GROUPS_KEY, groupOpen, parseGroups } from './home-state.js';
+import { readStore, writeStore } from './lib/storage.js';
 
 const STATS_KEY = 'office-home-stats';
 
@@ -21,12 +22,7 @@ export function initHome() {
 function initProjectGroups() {
   const groups = [...document.querySelectorAll('[data-home-projects] [data-group]')];
   if (!groups.length) return;
-  let saved = {};
-  try {
-    saved = parseGroups(localStorage.getItem(GROUPS_KEY));
-  } catch {
-    saved = {};
-  }
+  const saved = parseGroups(readStore(GROUPS_KEY));
   const set = (group, open) => {
     group.querySelector('[data-group-toggle]').setAttribute('aria-expanded', String(open));
     group.querySelector('ul').hidden = !open;
@@ -37,11 +33,7 @@ function initProjectGroups() {
       const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
       set(group, open);
       saved[group.dataset.status] = open;
-      try {
-        localStorage.setItem(GROUPS_KEY, JSON.stringify(saved));
-      } catch {
-        // Хранилище недоступно: выбор живёт до закрытия страницы.
-      }
+      writeStore(GROUPS_KEY, JSON.stringify(saved));
     });
   });
 }
@@ -56,21 +48,12 @@ function initStatsToggle() {
     btn.querySelector('span').textContent = on ? 'Скрыть статистику' : 'Показать статистику';
     btn.querySelector('use').setAttribute('href', on ? '#i-chart' : '#i-chart-off');
   };
-  let saved = null;
-  try {
-    saved = localStorage.getItem(STATS_KEY);
-  } catch {
-    saved = null;
-  }
+  const saved = readStore(STATS_KEY);
   set(saved !== '0');
   btn.addEventListener('click', () => {
     const on = stats.hidden;
     set(on);
-    try {
-      localStorage.setItem(STATS_KEY, on ? '1' : '0');
-    } catch {
-      // Хранилище недоступно: выбор живёт до закрытия страницы.
-    }
+    writeStore(STATS_KEY, on ? '1' : '0');
   });
 }
 

@@ -1,0 +1,97 @@
+/* ---------- Шаг 9.6.1: свой выбор даты ---------- */
+
+.datefield { display: block; position: relative; min-width: 0; }
+.datefield__input { padding-right: 42px; }
+.datefield__input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--urgent); }
+.datefield__input:disabled, .datefield__cal:disabled { opacity: 0.5; cursor: default; }
+/* Кнопка стоит по центру поля без transform: иначе «.icon-btn:active { transform: scale(.92) }» сбрасывает смещение, и значок прыгает вниз при нажатии. */
+.datefield__cal { position: absolute; top: 0; bottom: 0; right: 3px; width: 32px; height: 32px; margin: auto 0; }
+.datefield__cal[aria-expanded="true"] { background: var(--press); color: var(--ink); }
+
+.datepop {
+  inset: auto; margin: 0; width: min(308px, calc(100vw - 24px)); padding: 12px;
+  border: 0; border-radius: 16px; background: var(--sheet); color: var(--ink); box-shadow: var(--shadow-pop);
+}
+.datepop:popover-open { animation: pop var(--t-mid) var(--ease); }
+.datepop__head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.datepop__nav { width: 32px; height: 32px; }
+.icon--flip { transform: scaleX(-1); }
+.datepop__title {
+  flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none;
+  font-weight: 600; text-align: center; cursor: pointer;
+}
+.datepop__title:hover { background: var(--soft); }
+.datepop__week, .datepop__row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.datepop__grid { display: grid; gap: 2px; }
+.datepop__wd { padding: 4px 0; color: var(--ink-3); font-size: var(--fz-sm); text-align: center; }
+.datepop__cell { display: block; }
+.datepop__day, .datepop__month {
+  width: 100%; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none;
+  font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color var(--t-fast);
+}
+.datepop__day:hover, .datepop__month:hover:not(:disabled) { background: var(--soft); }
+.datepop__day[data-out] { color: var(--ink-3); }
+.datepop__day[data-today] { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.datepop__day[data-selected], .datepop__month[aria-current] { background: var(--ink); color: var(--sheet); box-shadow: none; }
+.datepop__day[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.datepop__day[aria-disabled="true"]:hover { background: none; }
+.datepop__month:disabled { opacity: 0.35; cursor: default; }
+.datepop__months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.datepop__months .datepop__month { height: 44px; }
+.datepop__foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+@media (max-width: 720px) {
+  .datepop__day { height: 42px; }
+  .datepop__nav { width: 40px; height: 40px; }
+}
+
+/* Свой выбор времени (шаг Ж): то же окно и те же ячейки, что у выбора даты; часы 4 ряда по 6, минуты 2 ряда по 6 */
+.timepop { width: min(296px, calc(100vw - 24px)); }
+.timepop__h { margin: 0 0 4px; color: var(--ink-3); font-size: var(--fz-sm); }
+.timepop__h--min { margin-top: 10px; }
+.timepop__grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.timepop__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.timepop__end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.timepop__sum { font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .timepop .datepop__day { height: 40px; }
+}
+
+/* Свой выпадающий список (selectpop.js): то же окно без рамки, со скруглением и тенью, что у datepop / timepop, без синего акцента */
+.selpop-wrap { position: relative; display: block; min-width: 0; }
+.selpop-wrap > .sr { top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; }
+.selpop__btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; text-align: left; cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
+}
+.selpop__btn:disabled { opacity: 0.5; cursor: default; }
+.selpop__btn:focus, .selpop__btn:focus-visible, .selpop__btn[aria-expanded="true"] {
+  outline: 0; box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+.selpop__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selpop__btn .icon { flex: none; color: var(--ink-3); }
+.selpop { width: auto; min-width: 164px; max-width: calc(100vw - 24px); padding: 8px; }
+.selpop:popover-open { display: grid; gap: 2px; }
+.selpop__opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--ink); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.selpop__opt:hover, .selpop__opt:focus-visible { background: var(--soft); outline: 0; }
+.selpop__opt[aria-selected="true"] { background: var(--ink); color: var(--sheet); font-weight: 500; }
+.selpop__opt[aria-selected="true"]:hover, .selpop__opt[aria-selected="true"]:focus-visible { background: var(--ink); color: var(--sheet); outline: 0; }
+.selpop__opt .icon { flex: none; color: currentColor; }
+.selpop__opt-t { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .selpop__opt { min-height: 40px; }
+}
+
+/* Окно «Зависимости»: дерево проекта и найденное без своей высоты и прокрутки, окно прокручивается целиком */
+.links__tree { display: grid; gap: 6px; }
+.links__group > summary { padding: 6px 4px; font-weight: 600; cursor: pointer; }
+.links__pick { display: grid; gap: 1px; padding: 4px; border-radius: var(--r-block); background: var(--well); }
+.links__pick[hidden], .links__tree[hidden] { display: none; }
+.links__pick .dest__item { align-items: flex-start; height: auto; min-height: var(--row); padding-block: 7px; }
+.links__pick .dest__item input { margin-top: 3px; }
+.links__pick .dest__item .st-dot { margin-top: 6px; }

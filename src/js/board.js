@@ -1,5 +1,6 @@
 import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { api } from './api.js';
+import { readStore, writeStore, removeStore } from './lib/storage.js';
 import { toast } from './toast.js';
 import { initHead } from './project-head.js';
 import { initProjectSide } from './project-side.js';
@@ -30,22 +31,18 @@ export function initBoard() {
   const KEY = `office-board-${projectId}`;
   const state = { closed: [], all: false, dir: 'all' };
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const raw = JSON.parse(readStore(KEY) ?? 'null');
     if (raw && typeof raw === 'object') {
       state.closed = Array.isArray(raw.closed) ? raw.closed.filter((c) => COLS.includes(c)) : [];
       state.all = raw.all === true;
       state.dir = typeof raw.dir === 'string' ? raw.dir : 'all';
     }
   } catch {
-    // Хранилище недоступно или повреждено: стартуем с умолчаний.
+    // Хранилище повреждено: стартуем с умолчаний.
   }
   const isDefault = () => !state.closed.length && !state.all && state.dir === 'all';
   const remember = () => {
-    try {
-      if (isDefault()) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      // Без хранилища выбор живёт до закрытия страницы.
-    }
+    if (isDefault()) removeStore(KEY); else writeStore(KEY, JSON.stringify(state));
     resetBtn.hidden = isDefault();
   };
 

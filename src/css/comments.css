@@ -1,0 +1,37 @@
+/* ---------- Комментарии: метки непрочитанного и обсуждение под задачей (шаг 6.2) ---------- */
+.pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-size: var(--fz-xs); font-weight: 500; white-space: nowrap; }
+.pill--new { background: var(--ink); color: var(--sheet); }
+.dcard__head .pill--new { margin-left: 4px; }
+.row--lg .pill--new { margin-left: 4px; }
+.is-new > .row__title .row__text, .row.is-new .row__text { font-weight: 600; }
+.row__sub--talk { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; box-sizing: border-box; width: 46px; color: var(--ink-3); font-size: var(--fz-sm); font-variant-numeric: tabular-nums; }
+.row__sub--talk.talk--new, .row__sub--talk.talk--agg { width: auto; min-width: 46px; height: 22px; margin-left: 24px; padding: 0 8px; border-radius: 11px; font-weight: 600; }
+.row__sub--talk.talk--new { background: var(--ink); color: var(--sheet); }
+.row__sub--talk.talk--agg { box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); }
+
+.talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 24px; min-width: 0; }
+.talk > *, .talk__list { min-width: 0; }
+.talk .feed__head { display: flex; align-items: center; gap: 10px; }
+.talk__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.talk__jump { margin-left: auto; }
+.talk__empty { margin: 0; padding: 4px 2px; color: var(--ink-3); }
+.cmt { position: relative; max-width: 86%; padding: 12px 16px 10px; border-radius: var(--r-sheet); background: var(--sheet); box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 5%, transparent); }
+.cmt--own { margin-left: auto; background: var(--well); box-shadow: none; }
+.cmt.is-new::before { content: ""; position: absolute; top: 10px; bottom: 10px; left: 0; width: 3px; border-radius: 2px; background: var(--ink); }
+.cmt__bar { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.cmt__author { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; font-weight: 600; }
+.cmt__author small { color: var(--ink-3); font-size: var(--fz-sm); font-weight: 400; }
+.cmt__role { padding: 0 7px; border-radius: 10px; background: var(--well); color: var(--ink-2); font-size: var(--fz-xs); font-weight: 400; }
+.cmt--own .cmt__role { background: var(--sheet); }
+.cmt__meta { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); font-size: var(--fz-sm); }
+.cmt__state { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
+.cmt__body { padding-top: 2px; }
+.cmt__body > :last-child { margin-bottom: 0; }
+.cmt-sep { display: flex; align-items: center; gap: 12px; color: var(--ink); font-size: var(--fz-sm); font-weight: 600; }
+.cmt-sep::before, .cmt-sep::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.talk__compose { margin-top: 6px; }
+.compose { box-shadow: var(--shadow-sheet); }
+.compose .editor__body { min-height: 96px; padding-top: 12px; }
+.compose__label { margin: 0; padding: 14px calc(var(--pad) + 4px) 8px; font-weight: 600; }
+.cmt .compose { margin-top: 6px; box-shadow: none; background: var(--sheet); }
+

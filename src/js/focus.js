@@ -6,6 +6,7 @@ import { baseTitle, setFocusTitle } from './title.js';
 import { FOCUS_MIN, FOCUS_MAX, FOCUS_STEP, GOAL_MAX, validMinutes, parseFocus, parseLog, logEntry, clock, progress, stage, thoughtBody, parsePlace } from './focus-state.js';
 import { minutesLabel } from './calendar-text.js';
 import { attachDrag, paintPlace } from './focus-drag.js';
+import { readStore, writeStore, removeStore } from './lib/storage.js';
 
 const KEY = 'office-focus';
 const LOG = 'office-focus-log';
@@ -20,62 +21,39 @@ let ui = null;
 let timer = 0;
 
 function load() {
-  try {
-    return parseFocus(localStorage.getItem(KEY), origin);
-  } catch {
-    return state;
-  }
+  return parseFocus(readStore(KEY), origin);
 }
 
 function save(next) {
   state = next;
-  try {
-    if (next) localStorage.setItem(KEY, JSON.stringify(next));
-    else localStorage.removeItem(KEY);
-  } catch {
-    /* память браузера недоступна: сессия живёт только на этой странице */
-  }
+  if (next) writeStore(KEY, JSON.stringify(next));
+  else removeStore(KEY);
 }
 
 function loadPlace() {
-  try {
-    return parsePlace(localStorage.getItem(UI_KEY)) ?? { x: null, y: null, min: false };
-  } catch {
-    return place;
-  }
+  return parsePlace(readStore(UI_KEY)) ?? { x: null, y: null, min: false };
 }
 
 function savePlace(next) {
   place = next;
-  try {
-    localStorage.setItem(UI_KEY, JSON.stringify(next));
-  } catch {
-    /* память браузера недоступна: положение живёт только на этой странице */
-  }
+  writeStore(UI_KEY, JSON.stringify(next));
 }
 
 // Запись сессии на сервер (шаг 9.4; ТЗ, 11.12). Отрезок сначала встаёт в очередь в памяти браузера, потом уходит на
 // сервер: закрытая вкладка или обрыв связи запись не теряют, она уйдёт при следующем открытии страницы. Повтор той же
 // записи (две вкладки заметили конец сессии разом) сервер второй раз не пишет.
 let memLog = [];
+let logInMem = false;
 let flushing = false;
 
 function readLog() {
-  try {
-    return parseLog(localStorage.getItem(LOG));
-  } catch {
-    return memLog;
-  }
+  if (logInMem) return memLog;
+  return parseLog(readStore(LOG));
 }
 
 function writeLog(list) {
   memLog = list;
-  try {
-    if (list.length) localStorage.setItem(LOG, JSON.stringify(list));
-    else localStorage.removeItem(LOG);
-  } catch {
-    /* память браузера недоступна: очередь живёт только на этой странице */
-  }
+  logInMem = !(list.length ? writeStore(LOG, JSON.stringify(list)) : removeStore(LOG));
 }
 
 const sameEntry = (a, b) => a.task === b.task && a.start === b.start;
