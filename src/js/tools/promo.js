@@ -106,7 +106,8 @@ export function init(tool) {
     calMonth: now.getMonth(),
     postPl: 'all',
     postStatus: 'all',
-    postSort: 'date-desc',
+    postDue: 'all',
+    postSort: 'actual',
     postSearch: '',
     cmtPl: 'all',
     cmtReply: 'all',
@@ -740,8 +741,66 @@ export function init(tool) {
     return sec;
   }
 
+  function openPostTextDialog(post) {
+    const { dialog, body, foot } = customDialog(post.t, { wide: true });
+    const meta = el('div', 'pm-post-modal-meta');
+    meta.append(platformBadge(post.p));
+    if (post.f) meta.append(el('span', 'pm-pill', post.f));
+    if (post.d) meta.append(el('span', 'pm-muted', dayShort(post.d)));
+    meta.append(el('span', `pm-st pm-st--${post.s}`, POST_STATUS_MAP[post.s]));
+    if (post.u) meta.append(linkEl('Ссылка ↗', post.u, 'pm-link'));
+    const textWrap = el('div', 'pm-post-modal-body');
+    textWrap.append(renderRich(post.x));
+    body.append(meta, textWrap);
+
+    const editBtn = button('Изменить');
+    editBtn.addEventListener('click', () => {
+      dialog.close();
+      openPostDialog(post);
+    });
+    const closeBtn = button('Закрыть', 'btn--primary');
+    closeBtn.addEventListener('click', () => dialog.close());
+    foot.append(editBtn, closeBtn);
+    dialog.showModal();
+  }
+
   function renderPostsSub() {
     const box = el('div', 'pm-sec');
+    const today = todayIso();
+    const weekEnd = addDays(today, 6);
+
+    const matchDue = (p, mode) => {
+      if (mode === 'overdue') return p.s !== 'pub' && Boolean(p.d) && p.d < today;
+      if (mode === 'today') return p.s !== 'pub' && p.d === today;
+      if (mode === 'week') return p.s !== 'pub' && Boolean(p.d) && p.d >= today && p.d <= weekEnd;
+      if (mode === 'nodate') return p.s !== 'pub' && !p.d;
+      return true;
+    };
+
+    const byPlatform = ui.postPl === 'all' ? st.posts : st.posts.filter((p) => p.p === ui.postPl);
+    const dueChips = [
+      ['all', 'Все', byPlatform.length],
+      ['overdue', 'Просрочено', byPlatform.filter((p) => matchDue(p, 'overdue')).length],
+      ['today', 'Сегодня', byPlatform.filter((p) => matchDue(p, 'today')).length],
+      ['week', 'На неделю', byPlatform.filter((p) => matchDue(p, 'week')).length],
+      ['nodate', 'Без даты', byPlatform.filter((p) => matchDue(p, 'nodate')).length],
+    ];
+
+    const quickRow = el('div', 'pm-quick-chips');
+    quickRow.setAttribute('role', 'group');
+    quickRow.setAttribute('aria-label', 'Быстрый фильтр по сроку');
+    for (const [id, label, n] of dueChips) {
+      const chip = el('button', `pm-qchip${id === 'overdue' && n > 0 ? ' pm-qchip--overdue' : ''}`);
+      chip.type = 'button';
+      chip.setAttribute('aria-pressed', String(ui.postDue === id));
+      chip.append(el('span', '', label), el('span', 'pm-qchip__n', String(n)));
+      chip.addEventListener('click', () => {
+        ui.postDue = id;
+        repaint();
+      });
+      quickRow.append(chip);
+    }
+    box.append(quickRow);
 
     const filters = el('div', 'pm-filters');
     const plSel = makeSelect([['all', 'Все площадки'], ...st.platforms.map((p) => [p.id, p.n])], ui.postPl);
@@ -775,41 +834,94 @@ export function init(tool) {
       st.posts.filter((p) => {
         if (ui.postPl !== 'all' && p.p !== ui.postPl) return false;
         if (ui.postStatus !== 'all' && p.s !== ui.postStatus) return false;
+        if (!matchDue(p, ui.postDue)) return false;
         if (q && !`${p.t} ${p.f} ${p.x}`.toLowerCase().includes(q)) return false;
         return true;
       }),
       ui.postSort,
-      st.platformMap
+      st.platformMap,
+      today
     );
 
     if (!filtered.length) {
       const card = el('div', 'pm-card');
-      card.append(el('p', 'pm-empty', st.posts.length ? 'По фильтру публикаций не найдено.' : 'Публикаций пока нет — добавь первую идею или черновик.'));
+      card.append(el('p', 'pm-empty', st.posts.length ? 'По фильтру публикаций не найдено.' : 'Публикаций пока нет — добавь первую идею или задачу в работе.'));
       box.append(card);
       return box;
     }
 
-    const today = todayIso();
-    const list = el('div', 'pm-list');
+    const wrap = el('div', 'pm-card pm-ptable-wrap');
+    const table = el('table', 'pm-ptable');
+    const thead = el('thead');
+    const hrow = el('tr');
+    for (const [cls, text] of [
+      ['pm-ptable__date', 'Дата'],
+      ['pm-ptable__pl', 'Площадка'],
+      ['pm-ptable__title', 'Публикация'],
+      ['pm-ptable__st', 'Статус'],
+      ['pm-ptable__m', 'Замеры'],
+      ['pm-ptable__acts', ''],
+    ]) {
+      hrow.append(el('th', cls, text));
+    }
+    thead.append(hrow);
+    table.append(thead);
+
+    const tbody = el('tbody');
     for (const post of filtered) {
-      const card = el('article', 'pm-card pm-post-card');
-      const row = el('div', 'pm-post-row');
+      const isOverdue = post.s !== 'pub' && Boolean(post.d) && post.d < today;
+      const isToday = post.s !== 'pub' && post.d === today;
+      const tr = el('tr', isOverdue ? 'is-overdue' : isToday ? 'is-today' : '');
 
-      // Колонка 1: площадка и формат.
-      const meta = el('div', 'pm-post-meta');
-      meta.append(platformBadge(post.p));
-      if (post.f) meta.append(el('span', 'pm-pill', post.f));
+      // 1. Дата
+      const tdDate = el('td', 'pm-ptable__date');
+      if (post.d) {
+        const dSpan = el('span', `pm-pdate${isOverdue ? ' is-overdue' : isToday ? ' is-today' : ''}`, isToday ? 'Сегодня' : dayShort(post.d));
+        if (isOverdue) dSpan.title = `Просрочено (${dayShort(post.d)})`;
+        else if (isToday) dSpan.title = `Сегодня (${dayShort(post.d)})`;
+        tdDate.append(dSpan);
+      } else {
+        tdDate.append(el('span', 'pm-muted', '—'));
+      }
 
-      // Колонка 2: тема, ссылка и краткая сводка замеров.
-      const mainCol = el('div', 'pm-post-main');
-      const titleRow = el('div', 'pm-item__title');
-      titleRow.append(el('strong', '', post.t));
-      if (post.u) titleRow.append(linkEl('Ссылка ↗', post.u, 'pm-link'));
-      mainCol.append(titleRow);
+      // 2. Площадка
+      const tdPl = el('td', 'pm-ptable__pl');
+      tdPl.append(platformBadge(post.p));
 
+      // 3. Публикация (тема, формат, ссылка, кнопка текста)
+      const tdTitle = el('td', 'pm-ptable__title');
+      const titleLine = el('div', 'pm-ptitle__line');
+      titleLine.append(el('span', 'pm-ptitle__name', post.t));
+      if (post.f) titleLine.append(el('span', 'pm-pill pm-pill--xs', post.f));
+      if (post.u) titleLine.append(linkEl('↗', post.u, 'pm-link pm-ptitle__url'));
+      if (post.x) {
+        const txtBtn = el('button', 'pm-ib pm-ib--txt');
+        txtBtn.type = 'button';
+        txtBtn.title = 'Открыть текст публикации';
+        txtBtn.setAttribute('aria-label', `Открыть текст: ${post.t}`);
+        txtBtn.append(icon('file-text', 'icon--sm'));
+        txtBtn.addEventListener('click', () => openPostTextDialog(post));
+        titleLine.append(txtBtn);
+      }
+      tdTitle.append(titleLine);
+
+      // 4. Статус (смена прямо в таблице)
+      const tdSt = el('td', 'pm-ptable__st');
+      const statusSel = makeSelect(POST_STATUSES, post.s);
+      statusSel.className = `input pm-st-sel pm-pst--${post.s}`;
+      statusSel.setAttribute('aria-label', `Статус публикации ${post.t}`);
+      statusSel.addEventListener('change', () => {
+        saveJson(`post.${post.id}`, { ...post, s: statusSel.value });
+        repaint();
+      });
+      const statusWrap = enhanceSelect(statusSel);
+      statusWrap.classList.add('pm-st-sel', 'pm-pst', `pm-pst--${post.s}`);
+      tdSt.append(statusWrap);
+
+      // 5. Замеры (компактно)
+      const tdM = el('td', 'pm-ptable__m');
       const best = postBestMetrics(post);
       if (best) {
-        const mLine = el('div', 'pm-metrics-bar');
         const parts = [];
         if (best.v !== undefined) parts.push(`Просмотры: ${fmtNum(best.v)}`);
         if (best.r !== undefined) parts.push(`Реакции: ${fmtNum(best.r)}`);
@@ -818,16 +930,17 @@ export function init(tool) {
         if (best.l !== undefined) parts.push(`Обращения: ${fmtNum(best.l)}`);
         const per100 = postRespPer100(best);
         if (per100 !== null) parts.push(`Отклик/100: ${fmtNum(per100, 1)}`);
-        mLine.textContent = `${hasMetricValues(post.m7) ? 'D+7' : 'D+1'} · ${parts.join(' · ')}`;
-        mainCol.append(mLine);
+        const tag = hasMetricValues(post.m7) ? 'D+7' : 'D+1';
+        const shortVal = best.v !== undefined ? `${tag} · ${fmtNum(best.v)}` : tag;
+        const mSpan = el('span', 'pm-pmetrics', shortVal);
+        mSpan.title = `${tag} · ${parts.join(' · ')}`;
+        tdM.append(mSpan);
+      } else {
+        tdM.append(el('span', 'pm-muted', '—'));
       }
 
-      // Колонка 3: дата и статус.
-      const infoCol = el('div', 'pm-post-info');
-      if (post.d) infoCol.append(el('span', 'pm-muted', dayShort(post.d)));
-      infoCol.append(el('span', `pm-st pm-st--${post.s}`, POST_STATUS_MAP[post.s]));
-
-      // Колонка 4: кнопки действий (замеры, редактирование, удаление).
+      // 6. Действия
+      const tdActs = el('td', 'pm-ptable__acts');
       const acts = el('div', 'pm-row-acts');
       const mState = postMetricsState(post, today);
       const mCls = mState === 'due' ? 'pm-ib pm-ib--m-due' : mState === 'done' ? 'pm-ib pm-ib--m-done' : 'pm-ib';
@@ -853,19 +966,14 @@ export function init(tool) {
       delBtn.append(icon('trash', 'icon--sm'));
       delBtn.addEventListener('click', () => deletePost(post));
       acts.append(mBtn, edBtn, delBtn);
+      tdActs.append(acts);
 
-      row.append(meta, mainCol, infoCol, acts);
-      card.append(row);
-
-      if (post.x) {
-        const det = el('details', 'pm-post-text');
-        det.append(el('summary', 'pm-post-text__sum', 'Текст публикации'), renderRich(post.x));
-        card.append(det);
-      }
-
-      list.append(card);
+      tr.append(tdDate, tdPl, tdTitle, tdSt, tdM, tdActs);
+      tbody.append(tr);
     }
-    box.append(list);
+    table.append(tbody);
+    wrap.append(table);
+    box.append(wrap);
     return box;
   }
 
@@ -1647,7 +1755,7 @@ export function init(tool) {
         return;
       }
       const { start, end } = weekBounds(isoWeekKey(d));
-      const cnt = st.posts.filter((p) => p.id !== existing?.id && p.p === pl.id && (p.s === 'pub' || p.s === 'draft') && p.d >= start && p.d <= end).length + 1;
+      const cnt = st.posts.filter((p) => p.id !== existing?.id && p.p === pl.id && (p.s === 'pub' || p.s === 'draft' || p.s === 'ready') && p.d >= start && p.d <= end).length + 1;
       if (cnt > pl.lp) {
         limitWarn.textContent = `⚠ Превышение лимита площадки «${pl.n}» на этой неделе: станет ${cnt} при максимуме ${pl.lp}.`;
         limitWarn.hidden = false;
@@ -2477,9 +2585,17 @@ export function init(tool) {
 
     const acts = el('div', 'pm-io-acts');
 
-    const copyBtn = el('button', 'btn btn--primary btn--sm');
+    const impBtn = el('button', 'btn btn--primary btn--sm');
+    impBtn.type = 'button';
+    impBtn.append(icon('paste', 'icon--sm'), el('span', '', 'Вставить данные из чата с ИИ'));
+    impBtn.addEventListener('click', () => {
+      dialog.close();
+      tool.openImport();
+    });
+
+    const copyBtn = el('button', 'btn btn--soft btn--sm');
     copyBtn.type = 'button';
-    copyBtn.append(icon('copy', 'icon--sm'), el('span', '', 'Скопировать данные раздела'));
+    copyBtn.append(icon('copy', 'icon--sm'), el('span', '', 'Скопировать все данные раздела'));
     copyBtn.addEventListener('click', async () => {
       await tool.flush();
       const exp = buildExport();
@@ -2488,7 +2604,7 @@ export function init(tool) {
 
     const dlBtn = el('button', 'btn btn--soft btn--sm');
     dlBtn.type = 'button';
-    dlBtn.append(icon('download', 'icon--sm'), el('span', '', 'Скачать .md раздела'));
+    dlBtn.append(icon('download', 'icon--sm'), el('span', '', 'Скачать файл раздела (.md)'));
     dlBtn.addEventListener('click', async () => {
       await tool.flush();
       const exp = buildExport();
@@ -2498,28 +2614,29 @@ export function init(tool) {
 
     const promptBtn = el('button', 'btn btn--soft btn--sm');
     promptBtn.type = 'button';
-    promptBtn.append(icon('prompt', 'icon--sm'), el('span', '', 'Скопировать промпт для ИИ (раздел)'));
+    promptBtn.append(icon('prompt', 'icon--sm'), el('span', '', 'Скопировать промпт для ИИ'));
     promptBtn.addEventListener('click', () => {
-      copyPlainText(promoSectionPrompt(secSel.value), 'Короткий промпт для выбранного раздела скопирован.');
+      copyPlainText(promoSectionPrompt(secSel.value), 'Промпт для выбранного раздела скопирован.');
     });
 
-    const impBtn = el('button', 'btn btn--soft btn--sm');
-    impBtn.type = 'button';
-    impBtn.append(icon('paste', 'icon--sm'), el('span', '', 'Импортировать Markdown'));
-    impBtn.addEventListener('click', () => {
-      dialog.close();
-      tool.openImport();
-    });
+    acts.append(impBtn, copyBtn, dlBtn, promptBtn);
 
-    acts.append(copyBtn, dlBtn, promptBtn, impBtn);
+    const more = el('details', 'pm-io-more');
+    more.append(el('summary', 'pm-io-more__sum', 'Подробнее'));
+    const moreList = el('ul', 'pm-io-more__list');
+    for (const [lbl, desc] of [
+      ['Вставить данные из чата с ИИ', 'добавляет записи из чата в офис. Сначала откроется предпросмотр, остальные разделы не затрагиваются.'],
+      ['Скопировать все данные раздела', 'копирует в буфер все записи выбранного выше раздела одним текстом (а верхняя кнопка «Импорт и экспорт» копирует всю вкладку целиком).'],
+      ['Скачать файл раздела (.md)', 'сохраняет выбранный раздел в Markdown-файл на компьютер (удобно для бэкапа или отправки в чат).'],
+      ['Скопировать промпт для ИИ', 'инструкция с форматом выбранного раздела — вставьте её в чат с ИИ и приложите свои материалы.'],
+    ]) {
+      const li = el('li');
+      li.append(el('strong', '', `${lbl} — `), desc);
+      moreList.append(li);
+    }
+    more.append(moreList);
 
-    const hint = el(
-      'p',
-      'pm-muted',
-      'Импорт принимает как полный файл вкладки, так и отдельный раздел: новые записи добавляются, остальные разделы не затрагиваются.'
-    );
-
-    body.append(makeField('Раздел', secSel), incPlWrap, statsLine, acts, hint);
+    body.append(makeField('Раздел', secSel), incPlWrap, statsLine, acts, more);
 
     const closeBtn = button('Закрыть');
     closeBtn.addEventListener('click', () => dialog.close());

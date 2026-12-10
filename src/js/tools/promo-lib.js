@@ -11,7 +11,8 @@ export const COLORS = 6;
 
 export const POST_STATUSES = [
   ['idea', 'Идея'],
-  ['draft', 'Черновик'],
+  ['draft', 'В работе'],
+  ['ready', 'Готово к публикации'],
   ['pub', 'Опубликовано'],
 ];
 
@@ -978,6 +979,7 @@ export function parseLeadBulk(rawText, existingLeads = [], abVariants = DEFAULT_
 }
 
 export const POST_SORTS = [
+  ['actual', 'По актуальности'],
   ['date-desc', 'По дате (сначала новые)'],
   ['date-asc', 'По дате (сначала старые)'],
   ['status', 'По статусу'],
@@ -987,9 +989,9 @@ export const POST_SORTS = [
   ['inquiries', 'По обращениям'],
 ];
 
-const POST_STATUS_RANK = { idea: 0, draft: 1, pub: 2 };
+const POST_STATUS_RANK = { idea: 0, draft: 1, ready: 2, pub: 3 };
 
-export function sortPosts(posts, sortBy = 'date-desc', platformMap = new Map()) {
+export function sortPosts(posts, sortBy = 'date-desc', platformMap = new Map(), today = '') {
   const list = posts.slice();
   const cmpDateDesc = (a, b) => {
     if (a.d && b.d) return b.d.localeCompare(a.d) || b.id.localeCompare(a.id);
@@ -1004,6 +1006,24 @@ export function sortPosts(posts, sortBy = 'date-desc', platformMap = new Map()) 
     return a.id.localeCompare(b.id);
   };
 
+  if (sortBy === 'actual') {
+    const refDay = today || new Date().toISOString().slice(0, 10);
+    const bucket = (p) => {
+      if (p.s === 'pub') return 4;
+      if (p.d && p.d < refDay) return 0; // просрочено
+      if (p.d && p.d === refDay) return 1; // сегодня
+      if (p.d && p.d > refDay) return 2; // запланировано
+      return 3; // без даты
+    };
+    return list.sort((a, b) => {
+      const ba = bucket(a);
+      const bb = bucket(b);
+      if (ba !== bb) return ba - bb;
+      if (ba === 0 || ba === 2) return cmpDateAsc(a, b);
+      if (ba === 3) return (POST_STATUS_RANK[b.s] ?? 0) - (POST_STATUS_RANK[a.s] ?? 0) || b.id.localeCompare(a.id);
+      return cmpDateDesc(a, b);
+    });
+  }
   if (sortBy === 'date-asc') return list.sort(cmpDateAsc);
   if (sortBy === 'status') {
     return list.sort((a, b) => (POST_STATUS_RANK[a.s] ?? 0) - (POST_STATUS_RANK[b.s] ?? 0) || cmpDateDesc(a, b));
@@ -1074,8 +1094,8 @@ export function exportSectionMarkdown(values = {}, sectionKey = 'all', { title =
 const SECTION_PROMPTS = {
   posts:
     'Подготовь данные для раздела «Публикации» вкладки «Маркетинг» в формате Markdown-списка:\n'
-    + '- post.<id>: {"p":"<id_площадки>","t":"Тема","f":"Формат","x":"<p>Текст HTML</p>","s":"idea|draft|pub","d":"YYYY-MM-DD","u":"https://...","m1":{"v":0,"r":0,"c":0,"cl":0,"l":0},"m7":{"v":0,"r":0,"c":0,"cl":0,"l":0}}\n'
-    + 'Правила: <id> — 4–12 латинских букв/цифр в нижнем регистре; статусы s: idea (идея), draft (черновик), pub (опубликовано); поля f, x, d, u, m1, m7 необязательные; каждая запись на одной строке.',
+    + '- post.<id>: {"p":"<id_площадки>","t":"Тема","f":"Формат","x":"<p>Текст HTML</p>","s":"idea|draft|ready|pub","d":"YYYY-MM-DD","u":"https://...","m1":{"v":0,"r":0,"c":0,"cl":0,"l":0},"m7":{"v":0,"r":0,"c":0,"cl":0,"l":0}}\n'
+    + 'Правила: <id> — 4–12 латинских букв/цифр в нижнем регистре; статусы s: idea (идея), draft (в работе), ready (готово к публикации), pub (опубликовано); поля f, x, d, u, m1, m7 необязательные; каждая запись на одной строке.',
   platforms:
     'Подготовь данные для раздела «Площадки» вкладки «Маркетинг» в формате Markdown-списка:\n'
     + '- pl.<id>: {"n":"Название","u":"https://...","r":"Правила площадки","gp":2,"lp":4,"gc":3,"lc":10,"c":1,"o":0}\n'

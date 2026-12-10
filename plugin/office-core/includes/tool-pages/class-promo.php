@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  *   cfg.h_replies — порог подсказки «меньше ответов» (1–1000, по умолчанию 3);
  *   cfg.h_dialogs — порог подсказки «диалогов без оплат» (1–100, по умолчанию 1);
  *   pl.<id> — площадка, JSON {n название, u? ссылка, r? правила, gp цель постов/нед, lp? лимит постов/нед, gc цель комм/нед, lc? лимит комм/нед, c цвет 1–6, o порядок};
- *   post.<id> — публикация, JSON {p id площадки, t тема, f? формат, x? текст, s idea|draft|pub, d? дата, u? ссылка, m1?: {v?, r?, c?, cl?, l?, d?}, m7?: {v?, r?, c?, cl?, l?, d?}};
+ *   post.<id> — публикация, JSON {p id площадки, t тема, f? формат, x? текст, s idea|draft|ready|pub, d? дата, u? ссылка, m1?: {v?, r?, c?, cl?, l?, d?}, m7?: {v?, r?, c?, cl?, l?, d?}};
  *   cmt.<id> — комментарий, JSON {p id площадки, d дата, u? ссылка, r 0|1 отклик, x? заметка};
  *   lead.<id> — лид, JSON {n имя, w? сайт, e? email, src? источник, au? ссылка на аудит, sk? ссылка на эскиз, ab? A|B, d? дата отправки, amt? сумма, st new|sent|replied|dialog|priced|paid|declined, x? заметка};
  *   pr.<id> — практика продаж, JSON {d дата, w что тренировала/с кем говорила, f? чего боялась, h? что произошло, imp? что улучшить};
@@ -49,7 +49,7 @@ class Promo extends Tool_Page {
 	public const POST_HTML_MAX  = 100000;
 	public const POST_VALUE_MAX = 120000;
 	public const COLORS        = 6;
-	public const POST_STATUSES = array( 'idea', 'draft', 'pub' );
+	public const POST_STATUSES = array( 'idea', 'draft', 'ready', 'pub' );
 	public const LEAD_STATUSES = array( 'new', 'sent', 'replied', 'dialog', 'priced', 'paid', 'declined' );
 	public const AB_VARIANTS   = array( 'A', 'B' );
 
@@ -439,7 +439,7 @@ class Promo extends Tool_Page {
 		}
 		$status = $in['s'] ?? 'idea';
 		if ( ! is_string( $status ) || ! in_array( $status, self::POST_STATUSES, true ) ) {
-			return Db::bad( 'office_tool_value', 'Публикация: статус — idea, draft или pub.' );
+			return Db::bad( 'office_tool_value', 'Публикация: статус — idea, draft, ready или pub.' );
 		}
 		$out = array(
 			'p' => $pid,

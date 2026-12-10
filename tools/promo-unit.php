@@ -225,4 +225,7 @@ foreach ( $parsed_dyn['values'] as $k => $v ) {
 }
 ok( $dyn->export( $parsed_dyn['values'], array( 'title' => 'Тест' ) ) === $exported, 'динамическая страница экспортирует так же' );
 
+$ready_clean = $dyn->clean_value( 'post.rdy1', json_encode( array( 'p' => 'b170', 't' => 'Готовый пост', 's' => 'ready', 'd' => '2026-04-01' ), JSON_UNESCAPED_UNICODE ) );
+ok( is_string( $ready_clean ), 'статус ready проходит валидацию' );
+
 echo "OK: promo-unit\n";

@@ -147,6 +147,14 @@ test('сортировка публикаций: по умолчанию по д
   assert.deepEqual(sortPosts(posts, 'date-asc').map((p) => p.id), ['p1', 'p2', 'p3']);
   assert.deepEqual(sortPosts(posts, 'views').map((p) => p.id), ['p1', 'p2', 'p3']);
   assert.deepEqual(sortPosts(posts, 'status').map((p) => p.id), ['p2', 'p3', 'p1']);
+  const actualPosts = [
+    { id: 'pub1', p: 'pl1', t: 'Опубликовано', s: 'pub', d: '2026-03-16' },
+    { id: 'fut1', p: 'pl1', t: 'Будущее', s: 'ready', d: '2026-03-20' },
+    { id: 'tod1', p: 'pl1', t: 'Сегодня', s: 'ready', d: '2026-03-16' },
+    { id: 'ov1', p: 'pl1', t: 'Просрочено', s: 'draft', d: '2026-03-10' },
+    { id: 'nd1', p: 'pl1', t: 'Без даты', s: 'idea', d: '' },
+  ];
+  assert.deepEqual(sortPosts(actualPosts, 'actual', new Map(), '2026-03-16').map((p) => p.id), ['ov1', 'tod1', 'fut1', 'nd1', 'pub1']);
 });
 
 test('состояние кнопки замеров публикации: due (пора), done (есть), none (нет)', () => {
