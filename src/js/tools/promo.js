@@ -314,6 +314,7 @@ export function init(tool) {
     const autoTasks = todayAutoTasks(st, today);
     const dayRec = st.days.get(today) || { a: [], t: [] };
     const manualTasks = dayRec.t || [];
+    const totalTasks = autoTasks.length + manualTasks.length;
 
     // Сетка из 2 колонок: Задачи дня + Запланированные публикации и Замеры.
     const grid = el('div', 'pm-today-grid');
