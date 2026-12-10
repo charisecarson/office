@@ -143,7 +143,8 @@ class Promo extends Tool_Page {
 				} elseif ( $raw_ok ) {
 					$values[ $raw_key ] = $raw_val;
 				} else {
-					$values[ $raw_key ] = $unesc;
+					$fixed = str_replace( array( '\<', '\>' ), array( '<', '>' ), $raw_val );
+					$values[ $raw_key ] = $fixed !== $raw_val && null !== json_decode( $fixed, true ) ? $fixed : $unesc;
 				}
 			} else {
 				$values[ $raw_key ] = $unesc;
@@ -169,10 +170,40 @@ class Promo extends Tool_Page {
 	}
 
 	private static function clean_rich_html( string $raw ): string {
+		$html = trim( $raw );
+		if ( '' === $html ) {
+			return '';
+		}
+		if ( preg_match( '/^```(?:html)?\s*\R([\s\S]*?)\R?```\s*\z/i', $html, $fm ) ) {
+			$html = trim( $fm[1] );
+		}
+		$tag_ent  = '/&lt;\s*\/?\s*(?:p|br|h[1-6]|strong|b|em|i|s|del|mark|ul|ol|li|blockquote|hr|a|table|thead|tbody|tr|th|td|details|summary|div|span)\b[^&]*&gt;/i';
+		$has_code = (bool) preg_match( '/<(?:code|pre)\b/i', $html );
+		if ( ! $has_code ) {
+			for ( $pass = 0; $pass < 2; $pass++ ) {
+				if ( str_contains( $html, '&amp;lt;' ) ) {
+					$html = str_replace( array( '&amp;lt;', '&amp;gt;', '&amp;quot;' ), array( '&lt;', '&gt;', '&quot;' ), $html );
+				}
+				if ( ! preg_match( $tag_ent, $html ) ) {
+					break;
+				}
+				$has_rich_real = (bool) preg_match( '/<(?:h[1-6]|ul|ol|li|strong|b|em|i|blockquote|table|details|hr|a)\b/i', $html );
+				if ( $has_rich_real ) {
+					break;
+				}
+				$decoded = html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				if ( preg_match( '/<(?:p|h[1-6]|ul|ol|li|blockquote|table|details|hr|div)\b/i', preg_replace( '~</?p\b[^>]*>|<br\s*/?>~i', '', $decoded ) ) ) {
+					$unwrapped = (string) preg_replace( array( '~</p>\s*<p[^>]*>~i', '~^<p[^>]*>|</p>$~i', '~<br\s*/?>~i' ), array( "\n", '', "\n" ), $html );
+					$html      = html_entity_decode( $unwrapped, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				} else {
+					$html = $decoded;
+				}
+			}
+		}
 		$norm = (string) preg_replace(
 			array( '~<b\b[^>]*>~i', '~</b>~i', '~<i\b[^>]*>~i', '~</i>~i', '~<del\b[^>]*>~i', '~</del>~i', '~<h1\b[^>]*>~i', '~</h1>~i' ),
 			array( '<strong>', '</strong>', '<em>', '</em>', '<s>', '</s>', '<h2>', '</h2>' ),
-			$raw
+			$html
 		);
 		return Sanitizer::clean( $norm );
 	}

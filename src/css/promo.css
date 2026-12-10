@@ -367,11 +367,19 @@
 .pm-ed .ProseMirror > p:only-child:has(> br:only-child)::before { content: "Текст или тезисы публикации…"; }
 .pm-ed .editor__body.prose { min-height: 150px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
 .pm-ed .editor__source { width: 100%; min-height: 150px; max-height: 320px; border: 0; border-radius: 0 0 var(--r) var(--r); padding: 10px 14px; background: transparent; resize: vertical; }
-.pm-ed .editor__body.prose::-webkit-scrollbar { width: 12px; }
-.pm-ed .editor__body.prose::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
-.pm-ed .editor__body.prose::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
-.pm-ed .editor__body.prose::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
-@supports (-moz-appearance: none) { .pm-ed .editor__body.prose { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; } }
+.pm-ed .editor__body.prose::-webkit-scrollbar,
+.pm-ed .editor__source::-webkit-scrollbar,
+.pm-post-modal-body::-webkit-scrollbar { width: 12px; }
+.pm-ed .editor__body.prose::-webkit-scrollbar-track,
+.pm-ed .editor__source::-webkit-scrollbar-track,
+.pm-post-modal-body::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
+.pm-ed .editor__body.prose::-webkit-scrollbar-thumb,
+.pm-ed .editor__source::-webkit-scrollbar-thumb,
+.pm-post-modal-body::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
+.pm-ed .editor__body.prose::-webkit-scrollbar-thumb:hover,
+.pm-ed .editor__source::-webkit-scrollbar-thumb:hover,
+.pm-post-modal-body::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
+@supports (-moz-appearance: none) { .pm-ed .editor__body.prose, .pm-ed .editor__source, .pm-post-modal-body { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; } }
 .pm-post-text { border-top: 1px solid var(--line); padding-top: 8px; }
 .pm-post-text__sum { cursor: pointer; font-size: var(--fz-xs); font-weight: 500; color: var(--ink-2); user-select: none; }
 .pm-post-text .gn-rich { margin-top: 8px; font-size: var(--fz-sm); color: var(--ink); }

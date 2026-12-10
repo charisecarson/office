@@ -5,7 +5,7 @@ import { customDialog, confirmDialog, infoDialog, button } from '../dialog.js';
 import { el, icon, count } from '../text.js';
 import { linkEl } from '../tool-link.js';
 import { enhanceSelect } from '../selectpop.js';
-import { renderRich } from './goal-path-rich.js';
+import { renderRich, unescapeRichHtml } from './goal-path-rich.js';
 import { iconPicker, paintTabIcon } from './tool-icon.js';
 import { renderMarketingGuide } from './promo-guide.js';
 import {
@@ -65,7 +65,7 @@ const DEFAULT_TAB = 'Маркетинг';
 const POST_HTML_MAX = 100000;
 
 function toEditorHtml(raw) {
-  const s = String(raw || '').trim();
+  const s = unescapeRichHtml(raw);
   if (!s) return '';
   if (/<[a-z][\s\S]*>/i.test(s)) return s;
   const esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

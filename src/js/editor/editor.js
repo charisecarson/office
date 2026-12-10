@@ -607,10 +607,32 @@ export function mountEditor(host, opts) {
       },
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
-        if (!files.length) return false;
-        event.preventDefault();
-        files.forEach(uploadImage);
-        return true;
+        if (files.length) {
+          event.preventDefault();
+          files.forEach(uploadImage);
+          return true;
+        }
+        if (!editor.isActive('codeBlock') && !editor.isActive('prompt')) {
+          let plain = (event.clipboardData?.getData('text/plain') || '').trim();
+          const fence = /^```(?:html)?\s*\r?\n([\s\S]*?)\r?\n?```\s*$/i.exec(plain);
+          if (fence) plain = fence[1].trim();
+          const hasOpen = /<(?:p|br|hr|h[1-6]|strong|b|em|i|s|del|mark|ul|ol|li|blockquote|a|table|thead|tbody|tr|th|td|details|summary|div)(?:\s[^>]*)?\/?>/i.test(plain);
+          const hasClose = /<\/(?:p|h[1-6]|strong|b|em|i|s|del|mark|ul|ol|li|blockquote|a|table|thead|tbody|tr|th|td|details|summary|div)\s*>/i.test(plain);
+          if (plain && hasOpen && (hasClose || /<br\s*\/?>/i.test(plain))) {
+            const norm = plain
+              .replace(/<b\b[^>]*>/gi, '<strong>').replace(/<\/b>/gi, '</strong>')
+              .replace(/<i\b[^>]*>/gi, '<em>').replace(/<\/i>/gi, '</em>')
+              .replace(/<del\b[^>]*>/gi, '<s>').replace(/<\/del>/gi, '</s>')
+              .replace(/<h1\b[^>]*>/gi, '<h2>').replace(/<\/h1>/gi, '</h2>');
+            const { html } = cleanHtml(norm);
+            if (html) {
+              event.preventDefault();
+              editor.commands.insertContent(html);
+              return true;
+            }
+          }
+        }
+        return false;
       },
       handleDrop: (_view, event) => {
         const files = [...(event.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));

@@ -4,6 +4,35 @@ import { linkEl } from '../tool-link.js';
 export const parseDoc = (html) => new DOMParser().parseFromString(`<!doctype html><body>${html}`, 'text/html');
 const sp = (t) => document.createTextNode(t);
 
+const ENT_TAG_RE = /&lt;\s*\/?\s*(?:p|br|h[1-6]|strong|b|em|i|s|del|mark|ul|ol|li|blockquote|hr|a|table|thead|tbody|tr|th|td|details|summary|div|span)\b[^&]*&gt;/i;
+const BLOCK_TAG_RE = /<(?:p|h[1-6]|ul|ol|li|blockquote|table|details|hr|div)\b/i;
+
+export function unescapeRichHtml(raw) {
+  let s = String(raw ?? '').trim();
+  if (!s) return '';
+  const fence = /^```(?:html)?\s*\r?\n([\s\S]*?)\r?\n?```\s*$/i.exec(s);
+  if (fence) s = fence[1].trim();
+  if (/<(?:code|pre)\b/i.test(s)) return s;
+  for (let pass = 0; pass < 2; pass += 1) {
+    if (s.includes('&amp;lt;')) {
+      s = s.replace(/&amp;lt;/gi, '&lt;').replace(/&amp;gt;/gi, '&gt;').replace(/&amp;quot;/gi, '&quot;');
+    }
+    if (!ENT_TAG_RE.test(s)) break;
+    if (/<(?:h[1-6]|ul|ol|li|strong|b|em|i|blockquote|table|details|hr|a)\b/i.test(s)) break;
+    const decoded = parseDoc(s).body.textContent || '';
+    if (BLOCK_TAG_RE.test(decoded)) {
+      const unwrapped = s
+        .replace(/<\/p>\s*<p[^>]*>/gi, '\n')
+        .replace(/^<p[^>]*>|<\/p>$/gi, '')
+        .replace(/<br\s*\/?>/gi, '\n');
+      s = parseDoc(unwrapped).body.textContent || '';
+    } else {
+      s = s.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"');
+    }
+  }
+  return s;
+}
+
 // Блок промта: заголовок, кнопка «Копировать» внутри блока (копирует общий обработчик initPromptCopy) и текст. Разметка и стили те же, что у постов.
 export function promptEl(title, text, showKind = true) {
   const box = el('div', 'prompt');
@@ -105,6 +134,6 @@ export function renderRich(html, onTick) {
       }
     }
   };
-  walk(parseDoc(html).body, root, 0);
+  walk(parseDoc(unescapeRichHtml(html)).body, root, 0);
   return root;
 }
