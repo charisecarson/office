@@ -122,8 +122,9 @@ final class Blocks extends Base {
 						'minimum' => 1,
 					),
 					'step'    => array(
-						'type'    => 'string',
-						'pattern' => '^[1-9][0-9]{0,9}\\.[a-z0-9]{4,16}\\.[a-z0-9]{4,16}(@2)?$',
+						'type'      => 'string',
+						'maxLength' => 64,
+						'pattern'   => '^[1-9][0-9]{0,9}\\.(?:[a-z0-9]{4,16}\\.[a-z0-9]{4,16}|pm:(?:p:[a-z0-9][a-z0-9_-]{2,23}|t:\\d{8}:[a-zA-Z0-9_-]{1,24}|a:\\d{8}:(?:post|m1|m7):[a-z0-9][a-z0-9_-]{2,23}))(?:@[a-z0-9-]{1,30})?$',
 					),
 					'day'     => $date + array( 'required' => true ),
 				) + $fields,

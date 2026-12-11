@@ -927,8 +927,10 @@ a.btn { text-decoration: none; }
 .dialog--plan { width: min(480px, calc(100vw - 24px)); border-radius: 20px; box-shadow: var(--sh-pop); background: var(--surface); }
 .dialog--plan::backdrop { background: color-mix(in srgb, var(--shade) 42%, transparent); }
 .dialog--plan [hidden] { display: none; }
-.dialog--plan .dialog__body { gap: 0; padding: 22px 24px 0; }
-.dialog--plan .dialog__foot { gap: 8px; padding: 20px 24px 20px; }
+.dialog--plan .dialog__body { gap: 0; padding: 22px 24px 10px; }
+.dialog--plan .dialog__foot { gap: 8px; padding: 14px 24px 20px; }
+.dialog--plan .selpop-wrap, .dialog--plan .selpop__btn { width: 100%; }
+.dialog--plan .selpop__btn { justify-content: space-between; }
 .dialog--plan .dialog__foot .btn { height: 40px; padding: 0 20px; font-size: 14.5px; background: var(--lane); color: var(--ink); }
 .dialog--plan .dialog__foot .btn:hover { background: var(--lane-2); }
 .dialog--plan .dialog__foot .btn--primary { background: var(--solid); color: var(--on-solid); }

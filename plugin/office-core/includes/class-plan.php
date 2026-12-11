@@ -236,7 +236,7 @@ final class Plan {
 		$old    = (string) $wpdb->get_var( $wpdb->prepare( "SELECT title FROM $items WHERE id = %d", $id ) );
 		$linked = '' !== Step_Links::ref_of_item( $user_id, $id );
 		if ( $linked && isset( $data['title'] ) && $data['title'] !== $old && Text::length( $data['title'] ) > Step_Links::TITLE_MAX ) {
-			return Db::bad( 'office_bad_plan', sprintf( 'Название дела из «Пути к цели»: от 1 до %d символов.', Step_Links::TITLE_MAX ) );
+			return Db::bad( 'office_bad_plan', sprintf( 'Название связанного дела: от 1 до %d символов.', Step_Links::TITLE_MAX ) );
 		}
 		if ( false === $wpdb->update( $items, $data, array( 'id' => $id ), $format, array( '%d' ) ) ) {
 			return Rest\Base::db_error();

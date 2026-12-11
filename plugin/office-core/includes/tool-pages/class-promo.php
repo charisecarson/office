@@ -9,6 +9,7 @@ namespace Office\Core\Tool_Pages;
 
 use Office\Core\Db;
 use Office\Core\Sanitizer;
+use Office\Core\Step_Links;
 use Office\Core\Text;
 use Office\Core\Tool_Page;
 use Office\Core\Tools;
@@ -830,6 +831,10 @@ class Promo extends Tool_Page {
 			}
 		}
 		return null;
+	}
+
+	public function after_write( array $inst, array $changes ): void {
+		Step_Links::sync_promo( $inst + array( 'key' => $this->key() ), $changes );
 	}
 
 	public function describe( string $key, string $value ): array {

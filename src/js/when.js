@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { choose, customDialog, button } from './dialog.js';
 import { el } from './text.js';
+import { enhanceSelect } from './selectpop.js';
 import { DURATIONS, REPEATS, WEEKDAYS, blockFields, blockLabel, clockLabel, dateText, minutesLabel, seriesChange, weekdayName, weekdayOf } from './calendar-text.js';
 
 function field(label, input) {
@@ -36,7 +37,7 @@ export function whenDialog({ title, target, block = null, date = null, today, su
     const series = Boolean(block?.repeat_kind);
     if (series) body.append(el('p', 'field__hint', `Повтор: ${blockLabel(block, today)}.${date ? ' В поле «День» — ближайший повтор.' : ''}`));
 
-    const day = input('date', 'day', (series && date) || block?.day || today);
+    const day = input('date', 'day', (series && date) || block?.day || date || today);
     day.required = true;
     const dayEnd = input('date', 'day_end', block?.day_end);
 
@@ -102,15 +103,11 @@ export function whenDialog({ title, target, block = null, date = null, today, su
     };
     // В оформлении «Запланировать» режим задаёт переключатель, а не заполненное «По какой день».
     let many = Boolean(block?.day_end);
-    const select = (node) => {
-      const wrap = el('span', 'plan__sel');
-      wrap.append(node);
-      return wrap;
-    };
     const dayField = field('День', day);
     const dayEndField = field('По какой день', dayEnd);
     const startField = field(planned ? 'Начало' : 'Время начала', start);
-    const durationField = field('Длительность', planned ? select(duration) : duration);
+    const durationField = field('Длительность', enhanceSelect(duration));
+    const kindField = field('Повтор', enhanceSelect(kind));
     const seg = el('div', 'plan__seg');
     const modes = [['one', 'Один день'], ['many', 'Несколько дней']].map(([mode, label]) => {
       const b = button(label, 'ghost');
@@ -123,7 +120,7 @@ export function whenDialog({ title, target, block = null, date = null, today, su
       seg.append(...modes);
       const row = el('div', 'plan__row');
       row.append(dayField, dayEndField, startField, durationField);
-      body.append(seg, row, field('Повтор', select(kind)), everyField, week, untilField, hint, msg);
+      body.append(seg, row, kindField, everyField, week, untilField, hint, msg);
       modes.forEach((b) => b.addEventListener('click', () => {
         many = b.dataset.mode === 'many';
         if (!many) dayEnd.value = '';
@@ -134,7 +131,7 @@ export function whenDialog({ title, target, block = null, date = null, today, su
       body.append(
         pair(dayField, dayEndField),
         pair(startField, durationField),
-        field('Повтор', kind),
+        kindField,
         everyField,
         week,
         untilField,

@@ -13,6 +13,8 @@
 }
 
 .pm-sec__t { margin: 0; font-size: var(--fz-h); font-weight: 600; color: var(--ink); }
+.pm-sec__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pm-card--overdue { border-color: color-mix(in srgb, var(--red) 28%, var(--line)); }
 .pm-empty { margin: 0; font-size: var(--fz-sm); color: var(--ink-3); }
 .pm-muted { margin: 0; font-size: var(--fz-xs); color: var(--ink-3); }
 .pm-warn-txt { color: var(--amber); }
@@ -188,6 +190,10 @@
   background: transparent; color: var(--ink-3); cursor: pointer;
 }
 .pm-ib:hover { background: var(--hover); color: var(--ink); }
+.pm-ib:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+a.pm-ib { text-decoration: none; }
+.pm-ib.is-planned, .pm-ib.is-planned:hover { background: var(--pj-2); color: var(--surface); }
+.pm-ib.is-planned:hover { filter: brightness(1.08); }
 .pm-ib--d:hover { background: var(--red-bg); color: var(--red); }
 .pm-ib--m-done { background: var(--free-bg); color: var(--free-fg); }
 .pm-ib--m-done:hover { background: var(--free-bg); color: var(--free-fg); opacity: 0.88; }

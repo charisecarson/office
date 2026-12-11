@@ -151,7 +151,7 @@ final class Tools extends Base {
 
 		register_rest_route(
 			self::NS,
-			'/projects/(?P<id>\d+)/tools/(?P<key>goal-path(?:-[a-z0-9]{1,30})?)/planned',
+			'/projects/(?P<id>\d+)/tools/(?P<key>(?:goal-path|promo)(?:-[a-z0-9]{1,30})?)/planned',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => function ( \WP_REST_Request $request ) {

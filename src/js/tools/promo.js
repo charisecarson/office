@@ -1,6 +1,8 @@
 // Вкладка «Маркетинг»: Сегодня, Контент (площадки, публикации, комментарии, замеры, календарь), Лиды, Практика продаж, Аналитика, Итоги недели и Настройки.
-import { config } from '../api.js';
+import { api, BLOCKS_EVENT, config } from '../api.js';
+import { blockLabel, dateText } from '../calendar-text.js';
 import { toast } from '../toast.js';
+import { whenDialog } from '../when.js';
 import { customDialog, confirmDialog, infoDialog, button } from '../dialog.js';
 import { el, icon, count } from '../text.js';
 import { linkEl } from '../tool-link.js';
@@ -152,9 +154,74 @@ export function init(tool) {
     settingsBtn.addEventListener('click', () => openSettingsDialog());
   }
 
+  let planned = {};
+  let serverToday = todayIso();
+
+  const loadPlanned = async () => {
+    try {
+      const res = await api(`/projects/${tool.projectId}/tools/${tool.key}/planned`);
+      planned = res.steps ?? {};
+      if (typeof res.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(res.today)) serverToday = res.today;
+    } catch {
+      planned = {};
+    }
+  };
+
+  const promoStepRef = (planKey) => {
+    const suffix = tool.key.startsWith('promo-') ? `@${tool.key.slice(6)}` : '';
+    return `${tool.projectId}.pm:${planKey}${suffix}`;
+  };
+
+  const planPromoItem = async (planKey, { title, defaultDate }) => {
+    await tool.flush();
+    const result = await whenDialog({
+      title,
+      plan: { project: st.title || DEFAULT_TAB },
+      target: { step: promoStepRef(planKey) },
+      date: defaultDate || serverToday,
+      today: serverToday,
+    });
+    if (!result?.block) return;
+    toast(`Запланировано: ${blockLabel(result.block, serverToday)}.`);
+    document.dispatchEvent(new CustomEvent(BLOCKS_EVENT, { detail: { source: 'promo' } }));
+    await loadPlanned();
+    repaint();
+  };
+
+  const makeCalendarBtn = (planKey, { title, defaultDate, disabled = false, disabledTip = '' }) => {
+    const p = planned[planKey];
+    if (p) {
+      const a = el('a', 'pm-ib pm-ib--cal is-planned');
+      a.href = `${config.home}calendar/`;
+      const when = p.next ? dateText(p.next, serverToday) : '';
+      const tip = when ? `В календаре (${when}) — открыть календарь` : 'В календаре — открыть календарь';
+      a.title = tip;
+      a.setAttribute('aria-label', tip);
+      a.append(icon('calendar', 'icon--sm'));
+      return a;
+    }
+    const b = el('button', 'pm-ib pm-ib--cal');
+    b.type = 'button';
+    b.disabled = Boolean(disabled);
+    const tip = disabled && disabledTip ? disabledTip : 'Запланировать в календарь';
+    b.title = tip;
+    b.setAttribute('aria-label', tip);
+    b.append(icon('calendar', 'icon--sm'));
+    if (!disabled) {
+      b.addEventListener('click', () => planPromoItem(planKey, { title, defaultDate }));
+    }
+    return b;
+  };
+
+  document.addEventListener(BLOCKS_EVENT, (e) => {
+    if (e.detail?.source === 'promo') return;
+    loadPlanned().then(() => repaint());
+  });
+
   tool.onChange(() => {
     st = parsePromo(tool.values);
     syncHeader();
+    loadPlanned().then(() => repaint());
     repaint();
   });
 
@@ -338,7 +405,7 @@ export function init(tool) {
       repaint();
     };
 
-    const openDayTaskDialog = (task) => {
+    const openDayTaskDialog = (task, targetDay = today) => {
       const { dialog, form, body, foot } = customDialog('Редактировать задачу дня');
       const nameInp = makeInput('text', task.n, { required: true, maxlength: 200 });
       const goalInp = makeInput('number', task.g || 1, { min: 1, max: 100 });
@@ -356,14 +423,22 @@ export function init(tool) {
         const text = nameInp.value.trim();
         if (!text) return;
         const g = Math.max(1, Math.min(100, Math.round(Number(goalInp.value) || 1)));
-        const cur = st.days.get(today) || { a: [], t: [] };
+        const cur = st.days.get(targetDay) || { a: [], t: [] };
         const nextT = (cur.t || []).map((t) => {
           if (t.id !== task.id) return t;
           const c = g > 1 ? Math.min(g, Number(t.c) || 0) : t.d ? 1 : 0;
           return { ...t, n: text, g, c, d: g > 1 ? (c >= g ? 1 : 0) : t.d ? 1 : 0 };
         });
         dialog.close();
-        updateDay({ a: cur.a || [], t: nextT });
+        if (targetDay === today) {
+          updateDay({ a: cur.a || [], t: nextT });
+        } else {
+          const clean = {};
+          if (cur.a && cur.a.length) clean.a = cur.a;
+          if (nextT.length) clean.t = nextT.map(serializeTask);
+          saveJson(`day.${targetDay}`, clean);
+          repaint();
+        }
       });
       dialog.showModal();
     };
@@ -384,6 +459,7 @@ export function init(tool) {
       });
       lbl.append(cb, el('span', 'pm-titem__txt', item.title));
       li.append(lbl);
+      const autoActs = el('div', 'pm-titem__acts');
       if (item.kind === 'measure') {
         const mb = el('button', 'btn btn--soft btn--xs', 'Замер');
         mb.type = 'button';
@@ -391,7 +467,7 @@ export function init(tool) {
           const post = st.posts.find((p) => p.id === item.refId);
           if (post) openMetricsDialog(post);
         });
-        li.append(mb);
+        autoActs.append(mb);
       } else if (item.kind === 'post') {
         const pb = el('button', 'btn btn--soft btn--xs', 'Открыть');
         pb.type = 'button';
@@ -399,8 +475,31 @@ export function init(tool) {
           const post = st.posts.find((p) => p.id === item.refId);
           if (post) openPostDialog(post);
         });
-        li.append(pb);
+        autoActs.append(pb);
       }
+      const autoYmd = today.replace(/-/g, '');
+      if (item.kind === 'post') {
+        const linkedPost = st.posts.find((p) => p.id === item.refId);
+        const linkedPl = linkedPost ? st.platformMap.get(linkedPost.p) : null;
+        autoActs.append(
+          makeCalendarBtn(`p:${item.refId}`, {
+            title: linkedPost ? (linkedPl ? `${linkedPl.n}: ${linkedPost.t}` : linkedPost.t) : item.title,
+            defaultDate: linkedPost?.d || today,
+            disabled: item.done,
+            disabledTip: 'Публикация уже отмечена как «Опубликовано»',
+          })
+        );
+      } else {
+        autoActs.append(
+          makeCalendarBtn(`a:${autoYmd}:${item.key}`, {
+            title: item.title,
+            defaultDate: today,
+            disabled: item.done,
+            disabledTip: 'Задача уже выполнена',
+          })
+        );
+      }
+      li.append(autoActs);
       list.append(li);
     }
 
@@ -469,6 +568,13 @@ export function init(tool) {
       }
 
       const acts = el('div', 'pm-titem__acts');
+      const manYmd = today.replace(/-/g, '');
+      const calBtn = makeCalendarBtn(`t:${manYmd}:${task.id}`, {
+        title: task.n,
+        defaultDate: today,
+        disabled: Boolean(task.d),
+        disabledTip: 'Задача уже выполнена',
+      });
       const ed = el('button', 'pm-ib');
       ed.type = 'button';
       ed.title = 'Изменить';
@@ -485,7 +591,7 @@ export function init(tool) {
         const cur = st.days.get(today) || { a: [], t: [] };
         updateDay({ a: cur.a || [], t: (cur.t || []).filter((t) => t.id !== task.id) });
       });
-      acts.append(ed, del);
+      acts.append(calBtn, ed, del);
       li.append(acts);
       list.append(li);
     }
@@ -521,8 +627,134 @@ export function init(tool) {
     tasksCard.append(addForm);
     grid.append(tasksCard);
 
-    // Колонка 2: Запланированные публикации + Напоминания о замерах.
+    // Колонка 2: Просрочено + Запланированные публикации + Напоминания о замерах.
     const rightCol = el('div', 'pm-today-side');
+
+    const overduePosts = st.posts
+      .filter((post) => post.s !== 'pub' && Boolean(post.d) && post.d < today)
+      .sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
+    const overdueTasks = [];
+    for (const [dKey, dRec] of [...st.days.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      if (dKey >= today) continue;
+      for (const t of dRec.t || []) {
+        if (!t.d) overdueTasks.push({ day: dKey, task: t });
+      }
+    }
+    const overdueTotal = overduePosts.length + overdueTasks.length;
+    if (overdueTotal > 0) {
+      const ovCard = el('section', 'pm-card pm-sec pm-card--overdue');
+      const ovHead = el('div', 'pm-sec__head');
+      ovHead.append(el('h3', 'pm-sec__t', 'Просрочено'), el('span', 'pm-pill pm-pill--warn', String(overdueTotal)));
+      ovCard.append(ovHead);
+      const ovUl = el('ul', 'pm-mini-list');
+
+      for (const post of overduePosts) {
+        const li = el('li', 'pm-mini-row');
+        const mainInfo = el('div', 'pm-mini-row__m');
+        mainInfo.append(
+          el('span', 'pm-pdate is-overdue', dayShort(post.d)),
+          platformBadge(post.p, false),
+          el('span', 'pm-mini-row__t', post.t)
+        );
+        const acts = el('div', 'pm-mini-row__a');
+        const pl = st.platformMap.get(post.p);
+        acts.append(
+          makeCalendarBtn(`p:${post.id}`, {
+            title: pl ? `${pl.n}: ${post.t}` : post.t,
+            defaultDate: today,
+          })
+        );
+        const openBtn = el('button', 'btn btn--soft btn--xs', 'Открыть');
+        openBtn.type = 'button';
+        openBtn.addEventListener('click', () => openPostDialog(post));
+        const pubBtn = el('button', 'btn btn--primary btn--xs', 'Опубликовано');
+        pubBtn.type = 'button';
+        pubBtn.addEventListener('click', () => {
+          saveJson(`post.${post.id}`, { ...post, s: 'pub' });
+          repaint();
+        });
+        acts.append(openBtn, pubBtn);
+        li.append(mainInfo, acts);
+        ovUl.append(li);
+      }
+
+      for (const { day: dKey, task } of overdueTasks) {
+        const li = el('li', 'pm-mini-row');
+        const mainInfo = el('div', 'pm-mini-row__m');
+        const cb = el('input', 'check');
+        cb.type = 'checkbox';
+        cb.checked = false;
+        cb.setAttribute('aria-label', `Отметить выполненной: ${task.n}`);
+        cb.addEventListener('change', () => {
+          const cur = st.days.get(dKey) || { a: [], t: [] };
+          const nextT = (cur.t || []).map((t) => {
+            if (t.id !== task.id) return t;
+            const g = t.g || 1;
+            return g > 1 ? { ...t, g, c: g, d: 1 } : { ...t, d: 1 };
+          });
+          const clean = {};
+          if (cur.a && cur.a.length) clean.a = cur.a;
+          if (nextT.length) clean.t = nextT.map(serializeTask);
+          saveJson(`day.${dKey}`, clean);
+          repaint();
+        });
+        mainInfo.append(cb, el('span', 'pm-pdate is-overdue', dayShort(dKey)), el('span', 'pm-mini-row__t', task.n));
+        if ((task.g || 1) > 1) {
+          mainInfo.append(el('span', 'pm-pill', `${task.c || 0} / ${task.g}`));
+        }
+        const acts = el('div', 'pm-mini-row__a');
+        acts.append(
+          makeCalendarBtn(`t:${dKey.replace(/-/g, '')}:${task.id}`, {
+            title: task.n,
+            defaultDate: today,
+          })
+        );
+        const moveBtn = el('button', 'btn btn--soft btn--xs', 'На сегодня');
+        moveBtn.type = 'button';
+        moveBtn.title = 'Перенести задачу в список на сегодня';
+        moveBtn.addEventListener('click', () => {
+          const oldDay = st.days.get(dKey) || { a: [], t: [] };
+          const remT = (oldDay.t || []).filter((t) => t.id !== task.id);
+          const cleanOld = {};
+          if (oldDay.a && oldDay.a.length) cleanOld.a = oldDay.a;
+          if (remT.length) cleanOld.t = remT.map(serializeTask);
+          if (!cleanOld.a && !cleanOld.t) removeKey(`day.${dKey}`);
+          else saveJson(`day.${dKey}`, cleanOld);
+
+          const curToday = st.days.get(today) || { a: [], t: [] };
+          const nextTodayT = [...(curToday.t || []), serializeTask({ ...task, id: uid('t') })];
+          updateDay({ a: curToday.a || [], t: nextTodayT });
+        });
+        const edBtn = el('button', 'pm-ib');
+        edBtn.type = 'button';
+        edBtn.title = 'Изменить задачу';
+        edBtn.setAttribute('aria-label', 'Изменить задачу');
+        edBtn.append(icon('pencil', 'icon--sm'));
+        edBtn.addEventListener('click', () => openDayTaskDialog(task, dKey));
+
+        const delBtn = el('button', 'pm-ib pm-ib--d');
+        delBtn.type = 'button';
+        delBtn.title = 'Отменить и убрать задачу (не засчитывая в статистику)';
+        delBtn.setAttribute('aria-label', 'Отменить и убрать задачу');
+        delBtn.append(icon('trash', 'icon--sm'));
+        delBtn.addEventListener('click', () => {
+          const oldDay = st.days.get(dKey) || { a: [], t: [] };
+          const remT = (oldDay.t || []).filter((t) => t.id !== task.id);
+          const cleanOld = {};
+          if (oldDay.a && oldDay.a.length) cleanOld.a = oldDay.a;
+          if (remT.length) cleanOld.t = remT.map(serializeTask);
+          if (!cleanOld.a && !cleanOld.t) removeKey(`day.${dKey}`);
+          else saveJson(`day.${dKey}`, cleanOld);
+          repaint();
+        });
+        acts.append(moveBtn, edBtn, delBtn);
+        li.append(mainInfo, acts);
+        ovUl.append(li);
+      }
+
+      ovCard.append(ovUl);
+      rightCol.append(ovCard);
+    }
 
     const plannedCard = el('section', 'pm-card pm-sec');
     plannedCard.append(el('h3', 'pm-sec__t', 'Публикации на сегодня'));
@@ -770,7 +1002,14 @@ export function init(tool) {
       delBtn.setAttribute('aria-label', 'Удалить публикацию');
       delBtn.append(icon('trash', 'icon--sm'));
       delBtn.addEventListener('click', () => deletePost(post));
-      acts.append(mBtn, edBtn, delBtn);
+      const postPl = st.platformMap.get(post.p);
+      const calPostBtn = makeCalendarBtn(`p:${post.id}`, {
+        title: postPl ? `${postPl.n}: ${post.t}` : post.t,
+        defaultDate: post.d || serverToday,
+        disabled: post.s === 'pub',
+        disabledTip: 'Публикация уже отмечена как «Опубликовано»',
+      });
+      acts.append(calPostBtn, mBtn, edBtn, delBtn);
       tdActs.append(acts);
 
       tr.append(tdDate, tdPl, tdTitle, tdSt, tdM, tdActs);
@@ -2641,4 +2880,5 @@ export function init(tool) {
 
   syncHeader();
   repaint();
+  loadPlanned().then(() => repaint());
 }
