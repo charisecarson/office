@@ -22,7 +22,7 @@ export const STATUS_WORDS = { 'без статуса': 'none', 'в очеред�
 export const PIN_WORD = 'закреплено';
 export const FLAG_WORDS = { важное: 'important', срочное: 'urgent', 'важное и срочное': 'urgent' };
 
-export const CARD_WORDS = { данные: 'data', ссылка: 'link', контакт: 'contact', промт: 'prompt', промпт: 'prompt' };
+export const CARD_WORDS = { статья: 'article', данные: 'data', ссылка: 'link', контакт: 'contact', промт: 'prompt', промпт: 'prompt' };
 
 const KEYWORD = /^(Проект|Направление|Задача|Чек-лист|Заметка|Пост|Карточка|Промт|Промпт):[ \t]*(.*)$/iu;
 const WALL = /^(?:Информация|Сводная)$/iu;

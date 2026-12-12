@@ -69,6 +69,42 @@ final class Wall extends Base {
 			)
 		);
 
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/wall/cards/(?P<other_id>\d+)/favorite',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'favorite_project_card' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'       => self::id_arg(),
+					'other_id' => self::id_arg(),
+					'favorite' => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/projects/(?P<id>\d+)/wall/cards/(?P<other_id>\d+)/pin',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'pin_project_card' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'       => self::id_arg(),
+					'other_id' => self::id_arg(),
+					'pinned'   => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
+				),
+			)
+		);
+
 		// Справочник общий для всех проектов: читает только тот, кто управляет офисом.
 		register_rest_route(
 			self::NS,
@@ -124,6 +160,23 @@ final class Wall extends Base {
 				'args'                => array(
 					'id'       => self::id_arg(),
 					'favorite' => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/reference/cards/(?P<id>\d+)/pin',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'pin' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+				'args'                => array(
+					'id'     => self::id_arg(),
+					'pinned' => array(
 						'type'     => 'boolean',
 						'required' => true,
 					),
@@ -240,6 +293,39 @@ final class Wall extends Base {
 	 */
 	public function favorite( \WP_REST_Request $request ) {
 		$result = Store::favorite( (int) $request['id'], (bool) $request['favorite'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Отметка «избранное» у карточки информации проекта.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function favorite_project_card( \WP_REST_Request $request ) {
+		$result = Store::favorite( (int) $request['other_id'], (bool) $request['favorite'], (int) $request['id'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Отметка «закреплено» у карточки справочника.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function pin( \WP_REST_Request $request ) {
+		$result = Store::pin( (int) $request['id'], (bool) $request['pinned'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * Отметка «закреплено» у карточки информации проекта.
+	 *
+	 * @param \WP_REST_Request $request Запрос.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function pin_project_card( \WP_REST_Request $request ) {
+		$result = Store::pin( (int) $request['other_id'], (bool) $request['pinned'], (int) $request['id'] );
 		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 

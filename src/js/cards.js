@@ -3,10 +3,11 @@ import { CARD_WORDS } from './markdown/parse.js';
 
 // Теги карточек: код в базе, подпись, значок, подпись в фильтре. Список приходит со страницы (встроенные и свои).
 export const CARD_TYPES = {
+  article: { label: 'Статья', icon: 'file-text', plural: 'Статьи' },
+  prompt: { label: 'Промт', icon: 'prompt', plural: 'Промты' },
   data: { label: 'Данные', icon: 'database', plural: 'Данные' },
   link: { label: 'Ссылка', icon: 'link', plural: 'Ссылки' },
   contact: { label: 'Контакт', icon: 'user', plural: 'Контакты' },
-  prompt: { label: 'Промт', icon: 'prompt', plural: 'Промты' },
 };
 
 export function applyTags(tags) {

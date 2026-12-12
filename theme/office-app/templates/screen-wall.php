@@ -1,6 +1,7 @@
 <?php
 /**
- * Стена карточек: сводная проекта (экран 8) и справочник (экран 9). Карточки правятся в окне с тем же редактором.
+ * Блог-формат для «Информации» проекта (экран 8) и «Справочника» (экран 9):
+ * две колонки (слева фильтры, поиск, разделы и типы; справа лента/сетка карточек и всплывающее окно чтения).
  *
  * @package Office\App
  *
@@ -20,9 +21,9 @@ foreach ( $office_wall['sections'] ?? array() as $office_s ) {
 		'name' => $office_s['name'],
 	);
 }
-$office_sections = (string) wp_json_encode( $office_list, JSON_UNESCAPED_UNICODE );
-$office_filters  = static function () use ( $office_wall, $office_is_wall, $office_project ): void {
-	office_wall_filters( $office_wall, $office_is_wall );
+$office_sections      = (string) wp_json_encode( $office_list, JSON_UNESCAPED_UNICODE );
+$office_section_names = office_wall_section_names( $office_wall );
+$office_filters       = static function () use ( $office_is_wall, $office_project ): void {
 	if ( $office_is_wall && $office_project ) {
 		echo '<div class="filters__end">';
 		office_io_button( 'project', (int) $office_project['id'] );
@@ -59,27 +60,36 @@ $office_filters  = static function () use ( $office_wall, $office_is_wall, $offi
 
 			<header class="ttl">
 				<h1 class="page-title">Справочник</h1>
-				<span class="ttl__meta"><span data-wall-stat><?php echo esc_html( office_count( (int) $office_wall['total'], 'карточка', 'карточки', 'карточек' ) ); ?></span> · общие для всех проектов: промты, ссылки, контакты, данные</span>
+				<span class="ttl__meta"><span data-wall-stat><?php echo esc_html( office_count( (int) $office_wall['total'], 'запись', 'записи', 'записей' ) ); ?></span> · статьи, промты, ссылки, контакты и данные</span>
 				<div class="ttl__a"><?php office_wall_reference_actions(); ?></div>
 			</header>
-
-			<div class="navg navg--ref" role="group" aria-label="Фильтры">
-				<div class="navg__f"><?php $office_filters(); ?></div>
-			</div>
 
 			<div class="page page--wide">
 		<?php endif; ?>
 
-		<p class="empty" data-wall-empty<?php echo $office_wall['total'] ? ' hidden' : ''; ?>>
-			<?php echo $office_is_wall ? 'В информации проекта пока нет карточек: доступы, ссылки, контакты и промты проекта. Добавь первую кнопкой «Новая карточка». Заметки к проекту — в колонке справа.' : 'В справочнике пока нет карточек: промты, ссылки и данные, которые нужны в любом проекте. Добавь первую кнопкой «Новая карточка».'; ?>
-		</p>
+		<div class="wblog-lay" data-wall-lay>
+			<?php office_wall_sidebar( $office_wall ); ?>
 
-		<div class="wall<?php echo $office_is_wall ? '' : ' wall--ref'; ?>" data-wall-grid>
-			<?php array_map( 'office_wall_card', $office_wall['cards'] ); ?>
-		</div>
-		<div class="wall__none" data-wall-nomatch hidden>
-			<p>Нет подходящих карточек</p>
-			<button class="sbtn" type="button" data-wall-reset>Сбросить фильтры</button>
+			<div class="wblog-res">
+				<?php office_wall_toolbar( $office_wall ); ?>
+
+				<p class="empty" data-wall-empty<?php echo $office_wall['total'] ? ' hidden' : ''; ?>>
+					<?php echo $office_is_wall ? 'В информации проекта пока нет записей: статьи, доступы, ссылки, контакты и промты проекта. Добавь первую кнопкой «Новая запись». Заметки к проекту — в колонке справа.' : 'В справочнике пока нет записей: статьи, промты, ссылки и данные, которые нужны в любом проекте. Добавь первую кнопкой «Новая запись».'; ?>
+				</p>
+
+				<div class="wblog-grid" data-wall-grid data-cols="2">
+					<?php
+					foreach ( $office_wall['cards'] as $office_card ) {
+						office_wall_card( $office_card, $office_section_names );
+					}
+					?>
+				</div>
+
+				<div class="wall__none" data-wall-nomatch hidden>
+					<p>Нет подходящих записей</p>
+					<button class="sbtn" type="button" data-wall-reset>Сбросить фильтры</button>
+				</div>
+			</div>
 		</div>
 
 	<?php if ( ! $office_is_wall ) : ?>

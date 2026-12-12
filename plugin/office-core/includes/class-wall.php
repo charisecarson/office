@@ -33,15 +33,13 @@ final class Wall {
 				++$types[ $card['card_type'] ];
 			}
 		}
-		$out = array(
+		$out  = array(
 			'project_id' => $project_id,
 			'total'      => count( $cards ),
 			'types'      => $types,
+			'favorites'  => count( array_filter( $cards, static fn( $c ) => ! empty( $c['favorite'] ) ) ),
 			'cards'      => $cards,
 		);
-		if ( null === $project_id ) {
-			$out['favorites'] = count( array_filter( $cards, static fn( $c ) => ! empty( $c['favorite'] ) ) );
-		}
 		$out += Sections::with_counts( $project_id );
 		return $out;
 	}
@@ -198,21 +196,58 @@ final class Wall {
 	}
 
 	/**
-	 * Отметка «избранное» у карточки справочника. Время правки не меняется (как при переносе в раздел).
+	 * Отметка «избранное» у карточки справочника или информации проекта. Время правки не меняется (как при переносе в раздел).
 	 *
-	 * @param int  $id       Карточка.
-	 * @param bool $favorite Отметка.
+	 * @param int      $id         Карточка.
+	 * @param bool     $favorite   Отметка.
+	 * @param int|null $project_id Проект для сводной или null для справочника.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public static function favorite( int $id, bool $favorite ) {
+	public static function favorite( int $id, bool $favorite, ?int $project_id = null ) {
+		return self::set_flag( $id, 'is_favorite', $favorite, $project_id );
+	}
+
+	/**
+	 * Отметка «закреплено» у карточки справочника или информации проекта. Время правки не меняется.
+	 *
+	 * @param int      $id         Карточка.
+	 * @param bool     $pinned     Отметка.
+	 * @param int|null $project_id Проект для сводной или null для справочника.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function pin( int $id, bool $pinned, ?int $project_id = null ) {
+		return self::set_flag( $id, 'is_pinned', $pinned, $project_id );
+	}
+
+	/**
+	 * Меняет булев флаг карточки (`is_favorite` или `is_pinned`) без обновления `updated_at`.
+	 *
+	 * @param int      $id         Карточка.
+	 * @param string   $column     Имя колонки (`is_favorite` или `is_pinned`).
+	 * @param bool     $value      Значение.
+	 * @param int|null $project_id Проект для сводной или null для справочника.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	private static function set_flag( int $id, string $column, bool $value, ?int $project_id = null ) {
+		if ( null !== $project_id ) {
+			$node = self::target( $project_id );
+			if ( is_wp_error( $node ) ) {
+				return $node;
+			}
+		}
 		global $wpdb;
 		$table = Schema::table( 'notes' );
-		$found = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id = %d AND scope = 'reference'", $id ) );
+		$found = null === $project_id
+			? (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id = %d AND scope = 'reference'", $id ) )
+			: (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id = %d AND scope = 'wall' AND project_id = %d", $id, $project_id ) );
 		if ( ! $found ) {
 			return Rest\Base::not_found( 'Карточка не найдена. Обнови страницу.' );
 		}
-		if ( false === $wpdb->update( $table, array( 'is_favorite' => $favorite ? 1 : 0 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) ) {
+		if ( false === $wpdb->update( $table, array( $column => $value ? 1 : 0 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) ) {
 			return Rest\Base::db_error();
+		}
+		if ( null !== $project_id ) {
+			Nodes::touch( $project_id );
 		}
 		return Notes::get( $id );
 	}

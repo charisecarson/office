@@ -20,10 +20,11 @@ final class Card_Tags {
 
 	/** Встроенные теги: подпись, значок, множественное число. */
 	public const BUILTIN = array(
+		'article' => array( 'Статья', 'file-text', 'Статьи' ),
+		'prompt'  => array( 'Промт', 'prompt', 'Промты' ),
 		'data'    => array( 'Данные', 'database', 'Данные' ),
 		'link'    => array( 'Ссылка', 'link', 'Ссылки' ),
 		'contact' => array( 'Контакт', 'user', 'Контакты' ),
-		'prompt'  => array( 'Промт', 'prompt', 'Промты' ),
 	);
 
 	/** Значки, из которых выбирается значок тега. */

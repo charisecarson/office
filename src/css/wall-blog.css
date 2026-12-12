@@ -1,0 +1,662 @@
+/* Блог-формат для «Справочника» и «Информации» проекта:
+   2 колонки (фильтры слева + лента/сетка справа), 1/2/3 колонки, закрепление, фиксированное окно чтения.
+   Только токены из tokens.css; при наведении меняются только фон, цвет, прозрачность и тень — без движения. */
+
+.wblog-lay {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+.wblog-lay[data-side="off"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- Левая колонка фильтров ---------- */
+
+.wblog-side {
+  position: sticky;
+  top: 14px;
+  display: grid;
+  gap: 16px;
+  max-height: calc(100dvh - 28px);
+  padding: 18px 14px 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: var(--r-l);
+  background: var(--lane-2);
+  color: var(--ink);
+  box-shadow: none;
+  --scroll-gap: 12px;
+}
+:root[data-theme="dark"] .wblog-side { background: var(--surface); }
+:root[data-theme="cold"] .wblog-side { background: var(--lane); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .wblog-side { background: var(--surface); }
+}
+.wblog-side[hidden] { display: none; }
+.wblog-side::-webkit-scrollbar { width: 10px; }
+.wblog-side::-webkit-scrollbar-track { margin: var(--scroll-gap) 0; background: transparent; }
+.wblog-side::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
+.wblog-side::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
+@supports (-moz-appearance: none) {
+  .wblog-side { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; }
+}
+
+/* Поиск без белой заливки */
+.wblog-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--ink-3);
+  transition: border-color var(--t-fast), color var(--t-fast);
+}
+.wblog-search:focus-within {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+.wblog-search__ic { flex: none; }
+.wblog-search__in {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+.wblog-search__in::placeholder { color: var(--ink-3); }
+.wblog-search__in::-webkit-search-cancel-button { display: none; }
+.wblog-search__clr {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.wblog-search__clr:hover { background: var(--hover); color: var(--ink); }
+.wblog-search__clr[hidden] { display: none; }
+
+/* Группы чекбоксов (Разделы, Тип записи, Избранное) */
+.wblog-fg { display: grid; gap: 6px; min-width: 0; }
+.wblog-fg__h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px;
+}
+.wblog-fg__t {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.wblog-fg__act {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color var(--t-fast);
+}
+.wblog-fg__act:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.wblog-fg__act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wblog-fg__empty { margin: 0; padding: 2px 6px; color: var(--ink-3); font-size: 13.5px; }
+.wblog-fg__empty[hidden] { display: none; }
+
+.wblog-side .wl-ck {
+  font-size: 14.5px;
+  transition: background-color var(--t-fast);
+}
+.wblog-side .wl-ck:hover { background: var(--hover); }
+.wblog-side .wl-ck[hidden] { display: none; }
+.wblog-side .wl-ck small { color: var(--ink-3); }
+.wblog-side .wl-reset { margin-top: 2px; margin-left: 6px; }
+
+/* ---------- Правая колонка: панель управления и сетка ---------- */
+
+.wblog-res {
+  min-width: 0;
+  container: wblog-res / inline-size;
+}
+
+.wblog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.wblog-sidebtn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  background: var(--lane-2);
+  color: var(--ink-2);
+}
+.wblog-sidebtn:hover,
+.wblog-sidebtn[aria-expanded="true"] {
+  background: var(--lane-3);
+  color: var(--ink);
+}
+.wblog-sidebtn .icon { transform: scaleX(-1); }
+.wblog-sidebtn__t,
+.wblog-sidebtn .mflt__cnt { display: none; }
+
+.wblog-count {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wblog-bar__r {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.wblog-views .seg-cols__i {
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13.5px;
+}
+
+.wblog-bar .selpop-wrap { min-width: 164px; }
+.wblog-bar .selpop-btn {
+  height: 38px;
+  padding: 0 12px 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--lane-2);
+  box-shadow: none;
+  font-size: 13.5px;
+}
+.wblog-bar .selpop-btn:hover { background: var(--lane-3); }
+
+/* Сетка карточек: Лента (1), 2 колонки, 3 колонки */
+.wblog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+.wblog-grid[data-cols="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wblog-grid[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wblog-grid[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container wblog-res (max-width: 960px) {
+  .wblog-grid[data-cols="3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container wblog-res (max-width: 620px) {
+  .wblog-grid[data-cols="2"],
+  .wblog-grid[data-cols="3"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Карточка блога ---------- */
+
+.wblog-grid .wc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 20px 12px;
+  border-radius: var(--r-l);
+  background: var(--surface);
+  box-shadow: var(--sh-1);
+  cursor: pointer;
+  transition: box-shadow var(--t-fast), background-color var(--t-fast);
+}
+.wblog-grid .wc:hover {
+  box-shadow: var(--sh-2);
+}
+.wblog-grid .wc:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-theme="dark"] .wblog-grid .wc { box-shadow: none; }
+:root[data-theme="dark"] .wblog-grid .wc:hover {
+  background: color-mix(in srgb, var(--surface) 92%, var(--ink));
+  box-shadow: none;
+}
+.wblog-grid .wc[hidden] { display: none; }
+.wblog-grid .wc.is-ghost { opacity: .45; }
+
+.wblog-grid .wc__t {
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+
+.wblog-grid .wc__b {
+  margin: 0;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  max-height: 72px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 44px, transparent);
+  mask-image: linear-gradient(#000 44px, transparent);
+}
+.wblog-grid .wc__b[hidden] { display: none; }
+.wblog-grid .wc__b > :first-child { margin-top: 0; }
+.wblog-grid .wc__b > :last-child { margin-bottom: 0; }
+
+/* Промт в карточке: белый фон в светлой рамке + кнопка «Копировать» в стиле сайта */
+.wblog-grid .wc__b:has(.prompt) {
+  max-height: none;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.wblog-grid .wc__b .prompt,
+.wread__prose .prompt {
+  margin: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--field);
+  color: var(--ink);
+}
+.wblog-grid .wc__b .prompt__bar,
+.wread__prose .prompt__bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 8px 0;
+}
+.wblog-grid .wc__b .prompt pre,
+.wblog-grid .wc__b .prompt__body {
+  margin: 0;
+  padding: 6px 14px 12px;
+  max-height: 92px;
+  overflow: hidden;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-mask-image: linear-gradient(#000 62px, transparent);
+  mask-image: linear-gradient(#000 62px, transparent);
+}
+.wblog-grid .wc__b .prompt__body > :first-child { margin-top: 0; }
+.wblog-grid .wc__b .prompt__body > :last-child { margin-bottom: 0; }
+.wblog-grid .wc__b .prompt__toggle { display: none; }
+
+.wc__pcopy {
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-s);
+  background: var(--lane);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.wc__pcopy:hover {
+  background: var(--lane-2);
+  color: var(--ink);
+}
+
+/* Нижняя строка метаданных под лёгкой чертой */
+.wc__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.wc__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.wblog-grid .wc__k,
+.wread__meta .wc__k {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: var(--lane);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.wblog-grid .wc__k .icon,
+.wread__meta .wc__k .icon { width: 13px; height: 13px; }
+
+.wc__sec {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--lane);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wc__sec[hidden] { display: none; }
+
+.wc__date {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.wc__date[hidden] { display: none; }
+
+/* Иконки действий справа: Избранное (1-я), Закреп (2-я), Меню, Ручка порядка */
+.wc__acts {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  margin-right: -4px;
+}
+
+.wc__ib {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--t-fast), background-color var(--t-fast), color var(--t-fast);
+}
+.wc__ib:hover { background: var(--hover); color: var(--ink); }
+.wc__ib:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+.wc__ib .icon { fill: none; stroke: currentColor; }
+
+.wc:hover .wc__ib,
+.wc:focus-within .wc__ib,
+.wc__more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+/* Активные избранное и закреп видны всегда */
+.wc__star[aria-pressed="true"] {
+  opacity: 1;
+  color: var(--amber);
+}
+.wc__star[aria-pressed="true"] .icon {
+  fill: var(--amber-fill);
+  stroke: var(--amber);
+}
+.wc__pin[aria-pressed="true"] {
+  opacity: 1;
+  color: var(--accent);
+}
+.wc__pin[aria-pressed="true"] .icon {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.wblog-grid .wc__grip { display: none; cursor: grab; touch-action: none; }
+.wblog-grid[data-order="1"] .wc__grip { display: inline-grid; }
+
+@media (hover: none) {
+  .wc__ib { opacity: 1; }
+}
+
+/* ---------- Всплывающее окно чтения фиксированной высоты ---------- */
+
+.dialog--read {
+  width: min(820px, calc(100vw - 40px));
+  height: calc(100dvh - 72px);
+  max-height: 780px;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background: var(--surface);
+  box-shadow: var(--sh-pop);
+}
+
+.wread {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.wread__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wread__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wread__acts {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+}
+
+.wread__acts .wc__ib {
+  opacity: 1;
+  width: 34px;
+  height: 34px;
+}
+
+.wread__edit {
+  gap: 7px;
+  height: 38px;
+  padding: 0 18px;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.wread__x {
+  width: 36px;
+  height: 36px;
+  margin-right: -4px;
+}
+
+.wread__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 32px 36px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  --scroll-gap: 14px;
+}
+.wread__body::-webkit-scrollbar { width: 12px; }
+.wread__body::-webkit-scrollbar-track { margin: var(--scroll-gap) 0; background: transparent; }
+.wread__body::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
+.wread__body::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
+@supports (-moz-appearance: none) {
+  .wread__body { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; }
+}
+
+.wread__col {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.wread__title {
+  margin: 0 0 18px;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.wread__prose {
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.wread__prose[hidden] { display: none; }
+.wread__prose > :first-child { margin-top: 0; }
+.wread__prose > :last-child { margin-bottom: 0; }
+.wread__prose .prompt__body {
+  padding: 8px 16px 14px;
+  font-family: var(--font-mono);
+  font-size: var(--fz-mono);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wread__prose .prompt__body > :first-child { margin-top: 0; }
+.wread__prose .prompt__body > :last-child { margin-bottom: 0; }
+
+.wread__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.wread__nav {
+  gap: 7px;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.wread__nav:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.wread__pos {
+  color: var(--ink-3);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Скроллбар в выпадающих списках .selpop */
+.selpop {
+  --scroll-gap: 8px;
+}
+.selpop::-webkit-scrollbar { width: 10px; }
+.selpop::-webkit-scrollbar-track { margin: var(--scroll-gap) 0; background: transparent; }
+.selpop::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--lane-3); background-clip: content-box; }
+.selpop::-webkit-scrollbar-thumb:hover { background: var(--ink-3); background-clip: content-box; }
+@supports (-moz-appearance: none) {
+  .selpop { scrollbar-width: thin; scrollbar-color: var(--lane-3) transparent; }
+}
+
+@media (max-width: 760px) {
+  .wblog-lay { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .wblog-side {
+    position: static;
+    max-height: none;
+    padding: 14px;
+  }
+  .wblog-sidebtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    padding: 0 14px 0 12px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .wblog-sidebtn[data-active] { background: var(--accent-bg); color: var(--accent); }
+  .wblog-sidebtn[aria-expanded="true"] { background: var(--solid); color: var(--on-solid); }
+  .wblog-sidebtn[aria-expanded="true"] .mflt__cnt {
+    background: color-mix(in srgb, var(--on-solid) 20%, transparent);
+    color: var(--on-solid);
+  }
+  .wblog-sidebtn__t { display: inline; }
+  .wblog-sidebtn .mflt__cnt { display: inline-grid; }
+  .wblog-sidebtn .mflt__cnt[hidden] { display: none; }
+  .wblog-views { display: none; }
+  .wblog-grid { grid-template-columns: minmax(0, 1fr); }
+
+  .dialog--read {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+    max-height: none;
+  }
+  .wread__head { padding: 12px 16px; flex-wrap: wrap; }
+  .wread__body { padding: 20px 18px; }
+  .wread__title { font-size: 20px; }
+  .wread__foot { padding: 12px 16px; }
+  .wread__nav { height: 38px; padding: 0 12px; font-size: 13.5px; }
+  .wread__edit { height: 36px; padding: 0 14px; font-size: 13.5px; }
+}

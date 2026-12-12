@@ -1,6 +1,7 @@
 <?php
 /**
- * Вывод стены карточек (сводная проекта и справочник). Тот же вывод читают скрипты: шаблон для новой карточки строится этой же функцией.
+ * Вывод «Справочника» и «Информации» проекта в формате блога: левая колонка фильтров, панель вида и сортировки, карточки.
+ * Тот же вывод читают скрипты: шаблон для новой карточки строится той же функцией.
  *
  * @package Office\App
  */
@@ -32,166 +33,271 @@ function office_blank_card(): array {
 	return array(
 		'id'         => 0,
 		'title'      => '',
-		'card_type'  => 'data',
+		'card_type'  => 'article',
 		'view'       => '',
 		'section_id' => 0,
 		'favorite'   => false,
+		'pinned'     => false,
+		'created_at' => '',
+		'position'   => 0,
 	);
 }
 
 /**
- * Карточка стены (макет `wall.*`): в шапке пилюля типа со значком, у промта кнопка «Копировать», меню «…» (при наведении) и
- * ручка порядка; ниже заголовок, тело (длинное скрипт сворачивает) и «Показать целиком». Кнопка «Копировать» у карточки типа
- * «промт» без блока промта: у блока своя кнопка. Меню строит скрипт: «Править», «Переместить в раздел» (справочник),
- * «Копировать текст», «Удалить».
+ * Короткая русская дата для карточки («12 декабря» или «12 декабря 2025»).
  *
- * @param array<string,mixed> $card Карточка из Notes::shape().
+ * @param string $iso Дата в ISO-8601.
  */
-function office_wall_card( array $card ): void {
-	$id    = (int) $card['id'];
-	$type  = isset( office_card_types()[ (string) $card['card_type'] ] ) ? (string) $card['card_type'] : 'data';
-	$title = (string) $card['title'];
-	$label = office_card_types()[ $type ][0];
-	$icon  = office_card_types()[ $type ][1];
+function office_wall_date( string $iso ): string {
+	if ( '' === $iso ) {
+		return '';
+	}
+	$ts = strtotime( $iso );
+	if ( false === $ts ) {
+		return '';
+	}
+	$months = array( 1 => 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' );
+	$day    = (int) gmdate( 'j', $ts );
+	$month  = $months[ (int) gmdate( 'n', $ts ) ] ?? '';
+	$year   = (int) gmdate( 'Y', $ts );
+	$now_y  = (int) gmdate( 'Y' );
+	return $year === $now_y ? "$day $month" : "$day $month $year";
+}
 
-	$has_section = array_key_exists( 'section_id', $card );
-	$favorite    = ! empty( $card['favorite'] );
-	printf( '<article class="wc" id="card-%1$d" data-card="%1$d" data-type="%2$s"%4$s%5$s aria-label="%3$s">', (int) $id, esc_attr( $type ), esc_attr( $title ), $has_section ? ' data-section="' . (int) $card['section_id'] . '"' : '', $favorite ? ' data-fav' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo '<header class="wc__h">';
-	printf( '<span class="wc__k" data-card-type>%s<span>%s</span></span>', office_icon( $icon, 'icon--sm' ), esc_html( $label ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	printf( '<span class="wc__fav" data-card-fav role="img" aria-label="Избранная карточка" title="Избранная карточка"%s>%s</span>', $favorite ? '' : ' hidden', office_icon( 'star', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo '<span class="wc__sp"></span>';
-	printf( '<button class="wc__fold" type="button" data-card-fold>%s<span>Свернуть</span></button>', office_icon( 'chev-up', 'icon--sm' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+/**
+ * Карта «id раздела => название» для быстрого вывода подписи раздела в карточке.
+ *
+ * @param array<string,mixed> $wall Стена из Wall::get().
+ * @return array<int,string>
+ */
+function office_wall_section_names( array $wall ): array {
+	$map = array();
+	foreach ( $wall['sections'] ?? array() as $sec ) {
+		$map[ (int) $sec['id'] ] = (string) $sec['name'];
+	}
+	return $map;
+}
+
+/**
+ * Карточка блога (Справочник / Информация проекта):
+ * заголовок, превью текста (для промта — светлая рамка с кнопкой «Копировать» в стиле сайта),
+ * нижняя строка под лёгкой чертой: тип, раздел, дата слева; избранное, закреп, «…» и ручка порядка справа.
+ *
+ * @param array<string,mixed> $card          Карточка из Notes::shape().
+ * @param array<int,string>   $section_names Карта разделов (id => название).
+ */
+function office_wall_card( array $card, array $section_names = array() ): void {
+	$id       = (int) ( $card['id'] ?? 0 );
+	$types    = office_card_types();
+	$raw_type = (string) ( $card['card_type'] ?? 'article' );
+	$type     = isset( $types[ $raw_type ] ) ? $raw_type : ( isset( $types['article'] ) ? 'article' : 'data' );
+	$title    = (string) ( $card['title'] ?? '' );
+	$label    = $types[ $type ][0];
+	$icon     = $types[ $type ][1];
+	$view     = (string) ( $card['view'] ?? '' );
+	$sec_id   = (int) ( $card['section_id'] ?? 0 );
+	$sec_name = $sec_id > 0 ? ( $section_names[ $sec_id ] ?? '' ) : '';
+	$favorite = ! empty( $card['favorite'] );
+	$pinned   = ! empty( $card['pinned'] );
+	$created  = (string) ( $card['created_at'] ?? '' );
+	$date_txt = office_wall_date( $created );
+	$pos      = (int) ( $card['position'] ?? 0 );
+
+	$plain_prompt = 'prompt' === $type && '' !== $view && ! str_contains( $view, 'class="prompt"' );
+
 	printf(
-		'<button class="sbtn wc__copy" type="button" data-card-copy%s>%s<span>Копировать</span></button>',
-		'prompt' === $type && '' !== (string) $card['view'] && ! str_contains( (string) $card['view'], 'class="prompt"' ) ? '' : ' hidden',
-		office_icon( 'copy', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		'<article class="wc" id="card-%1$d" data-card="%1$d" data-type="%2$s" data-section="%3$d" data-created="%4$s" data-pos="%5$d"%6$s%7$s tabindex="0" aria-label="%8$s">',
+		(int) $id,
+		esc_attr( $type ),
+		(int) $sec_id,
+		esc_attr( $created ),
+		(int) $pos,
+		$favorite ? ' data-fav' : '',
+		$pinned ? ' data-pinned' : '',
+		esc_attr( $title )
+	);
+
+	printf( '<h3 class="wc__t" data-card-title>%s</h3>', esc_html( $title ) );
+
+	if ( $plain_prompt ) {
+		echo '<div class="wc__b prose" data-card-body>';
+		echo '<div class="prompt" data-card-plain-prompt>';
+		echo '<div class="prompt__bar">';
+		printf(
+			'<button class="sbtn wc__pcopy" type="button" data-card-copy>%s<span>Копировать</span></button>',
+			office_icon( 'copy', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		);
+		echo '</div>';
+		printf( '<div class="prompt__body">%s</div>', $view ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+		echo '</div></div>';
+	} else {
+		printf(
+			'<div class="wc__b prose" data-card-body%s>%s</div>',
+			'' === $view ? ' hidden' : '',
+			$view // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
+		);
+	}
+
+	echo '<footer class="wc__foot">';
+	echo '<div class="wc__meta">';
+	printf( '<span class="wc__k" data-card-type>%s<span>%s</span></span>', office_icon( $icon, 'icon--sm' ), esc_html( $label ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf(
+		'<span class="wc__sec" data-card-section%s>%s</span>',
+		'' === $sec_name ? ' hidden' : '',
+		esc_html( $sec_name )
 	);
 	printf(
-		'<button class="icon-btn wc__more" type="button" data-card-menu aria-haspopup="menu" aria-expanded="false" aria-label="%s" title="Действия">%s</button>',
-		esc_attr( 'Действия с карточкой «' . $title . '»' ),
+		'<time class="wc__date" data-card-date datetime="%s"%s>%s</time>',
+		esc_attr( $created ),
+		'' === $date_txt ? ' hidden' : '',
+		esc_html( $date_txt )
+	);
+	echo '</div>';
+
+	echo '<div class="wc__acts">';
+	printf(
+		'<button class="wc__ib wc__star" type="button" data-card-fav aria-pressed="%1$s" aria-label="%2$s" title="%2$s">%3$s</button>',
+		$favorite ? 'true' : 'false',
+		esc_attr( $favorite ? 'Убрать из избранного' : 'В избранное' ),
+		office_icon( 'star', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="wc__ib wc__pin" type="button" data-card-pin aria-pressed="%1$s" aria-label="%2$s" title="%2$s">%3$s</button>',
+		$pinned ? 'true' : 'false',
+		esc_attr( $pinned ? 'Открепить' : 'Закрепить' ),
+		office_icon( 'pin', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	);
+	printf(
+		'<button class="wc__ib wc__more" type="button" data-card-menu aria-haspopup="menu" aria-expanded="false" aria-label="%s" title="Действия">%s</button>',
+		esc_attr( 'Действия с записью «' . $title . '»' ),
 		office_icon( 'more', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 	printf(
-		'<button class="wc__grip" type="button" data-card-grip aria-label="%s" title="Перетащи. Стрелки или Alt + ↑ / ↓ — порядок">%s</button>',
-		esc_attr( 'Порядок карточки «' . $title . '»: Alt + ↑ / ↓' ),
+		'<button class="wc__ib wc__grip" type="button" data-card-grip aria-label="%s" title="Перетащи для порядка (в сортировке «Вручную»)">%s</button>',
+		esc_attr( 'Порядок записи «' . $title . '»: Alt + ↑ / ↓' ),
 		office_icon( 'grip', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
-	echo '</header>';
-	printf( '<h3 class="wc__t" data-card-title>%s</h3>', esc_html( $title ) );
-	printf(
-		'<div class="wc__b prose" data-card-body%s>%s</div>',
-		'' === (string) $card['view'] ? ' hidden' : '',
-		$card['view'] // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML прошёл Sanitizer.
-	);
-	echo '<button class="wc__more2" type="button" data-card-more aria-expanded="false" hidden>Показать целиком</button>';
+	echo '</div>';
+	echo '</footer>';
 	echo '</article>';
 }
 
 /**
- * Выпадающий список разделов («Раздел: Все ⌄») со счётчиками и пунктом «Управлять разделами».
- * Выводится только когда у стены (справочника или проекта) есть хотя бы один раздел.
- *
- * @param array<string,mixed> $wall       Стена из Wall::get().
- * @param string              $aria_label Подпись группы радиокнопок.
- */
-function office_wall_section_menu( array $wall, string $aria_label ): void {
-	if ( empty( $wall['sections'] ) ) {
-		return;
-	}
-	?>
-	<div class="menu wallbar__sec" data-section-menu>
-		<button class="sbtn wallbar__sbtn" type="button" aria-haspopup="menu" aria-expanded="false" data-section-btn><span class="wallbar__cap">Раздел:</span> <span data-section-cur>Все</span><?php echo office_icon( 'chev-down', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
-		<div class="menu__list wallbar__list" role="radiogroup" aria-label="<?php echo esc_attr( $aria_label ); ?>" data-section-list hidden>
-			<label class="menu__item"><input class="sr" type="radio" name="section-filter" value="all" checked data-section-filter><span>Все</span><span class="count" data-section-count="all"><?php echo (int) $wall['total']; ?></span></label>
-			<?php foreach ( $wall['sections'] as $office_section ) : ?>
-				<label class="menu__item"><input class="sr" type="radio" name="section-filter" value="<?php echo (int) $office_section['id']; ?>" data-section-filter><span><?php echo esc_html( $office_section['name'] ); ?></span><span class="count" data-section-count="<?php echo (int) $office_section['id']; ?>"><?php echo (int) $office_section['count']; ?></span></label>
-			<?php endforeach; ?>
-			<label class="menu__item"<?php echo (int) ( $wall['unsectioned'] ?? 0 ) > 0 ? '' : ' hidden'; ?> data-section-pill="none"><input class="sr" type="radio" name="section-filter" value="none" data-section-filter><span>Без раздела</span><span class="count" data-section-count="none"><?php echo (int) ( $wall['unsectioned'] ?? 0 ); ?></span></label>
-			<div class="menu__sep"></div>
-			<button class="menu__item" type="button" data-sections-menu><span><?php echo office_icon( 'list', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> Управлять разделами</span></button>
-		</div>
-	</div>
-	<span class="wallbar__div"></span>
-	<?php
-}
-
-/**
- * Фильтры стены: выпадающий список разделов (если разделы есть) и пилюли типов с числом карточек.
- * Пилюля типа без карточек скрыта, скрипт показывает её, когда карточка появляется.
- *
- * @param array<string,mixed> $wall    Стена из Wall::get().
- * @param bool                $project Информация проекта, а не справочник.
- */
-function office_wall_filters( array $wall, bool $project ): void {
-	if ( ! $project ) {
-		office_wall_filters_reference( $wall );
-		return;
-	}
-	office_wall_section_menu( $wall, 'Раздел информации' );
-	?>
-		<div class="picks" role="radiogroup" aria-label="Тип карточек">
-			<label class="chip chip--pick"><input class="sr" type="radio" name="type-filter" value="all" checked data-type-filter>Все <span class="count" data-type-count="all"><?php echo (int) $wall['total']; ?></span></label>
-			<?php foreach ( office_card_types() as $office_key => $office_type ) : ?>
-				<label class="chip chip--pick"<?php echo $wall['types'][ $office_key ] > 0 ? '' : ' hidden'; ?> data-type-pill="<?php echo esc_attr( $office_key ); ?>"><input class="sr" type="radio" name="type-filter" value="<?php echo esc_attr( $office_key ); ?>" data-type-filter><?php echo esc_html( $office_type[2] ); ?> <span class="count" data-type-count="<?php echo esc_attr( $office_key ); ?>"><?php echo (int) $wall['types'][ $office_key ]; ?></span></label>
-			<?php endforeach; ?>
-		</div>
-		<div class="picks wall-cols" role="radiogroup" aria-label="Колонок в ряду не больше">
-			<span class="wall-cols__t">Колонок</span>
-			<?php foreach ( array( 3, 4, 5 ) as $office_n ) : ?>
-				<label class="chip chip--pick"><input class="sr" type="radio" name="wall-cols" value="<?php echo (int) $office_n; ?>"<?php echo 5 === $office_n ? ' checked' : ''; ?> data-wall-cols><?php echo (int) $office_n; ?></label>
-			<?php endforeach; ?>
-		</div>
-	<?php
-}
-
-/**
- * Плашка справочника в одну строку: «Раздел: Все ⌄» (выпадающий список с числами и пунктом «Управлять разделами»), пилюли типов и «Избранные»;
- * справа «Колонок 5 / 4 / 3 / 2» и «Свернуть все». Радиокнопки те же, что были у пилюль, скрипт стены их не отличает.
+ * Левая колонка фильтров блога: поиск без белой заливки, разделы (чекбоксы без цветных кружков), типы записи (чекбоксы), избранное и сброс.
  *
  * @param array<string,mixed> $wall Стена из Wall::get().
  */
-function office_wall_filters_reference( array $wall ): void {
+function office_wall_sidebar( array $wall ): void {
+	$sections    = $wall['sections'] ?? array();
+	$unsectioned = (int) ( $wall['unsectioned'] ?? 0 );
+	$favorites   = (int) ( $wall['favorites'] ?? 0 );
 	?>
-	<div class="wallbar">
-		<div class="wallbar__f">
-			<?php office_wall_section_menu( $wall, 'Раздел справочника' ); ?>
-			<div class="picks" role="radiogroup" aria-label="Тип карточек">
-				<label class="chip chip--pick"><input class="sr" type="radio" name="type-filter" value="all" checked data-type-filter>Все <span class="count" data-type-count="all"><?php echo (int) $wall['total']; ?></span></label>
-				<?php foreach ( office_card_types() as $office_key => $office_type ) : ?>
-					<label class="chip chip--pick"<?php echo $wall['types'][ $office_key ] > 0 ? '' : ' hidden'; ?> data-type-pill="<?php echo esc_attr( $office_key ); ?>"><input class="sr" type="radio" name="type-filter" value="<?php echo esc_attr( $office_key ); ?>" data-type-filter><?php echo esc_html( $office_type[2] ); ?> <span class="count" data-type-count="<?php echo esc_attr( $office_key ); ?>"><?php echo (int) $wall['types'][ $office_key ]; ?></span></label>
-				<?php endforeach; ?>
-				<label class="chip chip--pick chip--fav"><input class="sr" type="checkbox" data-fav-filter><?php echo office_icon( 'star', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Избранные <span class="count" data-fav-count><?php echo (int) ( $wall['favorites'] ?? 0 ); ?></span></label>
-			</div>
+	<aside class="wblog-side ps-side" data-wall-side aria-label="Фильтры">
+		<div class="wblog-search">
+			<?php echo office_icon( 'search', 'icon--sm wblog-search__ic' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<input class="wblog-search__in" type="search" data-wall-search placeholder="Поиск по записям…" autocomplete="off" aria-label="Поиск по записям">
+			<button class="wblog-search__clr" type="button" data-wall-search-clear aria-label="Очистить поиск" hidden><?php echo office_icon( 'x', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 		</div>
-		<div class="wallbar__v">
-			<div class="picks wall-cols wall-cols--seg" role="radiogroup" aria-label="Колонок в ряду не больше">
-				<span class="wall-cols__t">Колонок</span>
+
+		<section class="wblog-fg" aria-label="Разделы">
+			<div class="wblog-fg__h">
+				<span class="wblog-fg__t">Разделы</span>
+				<button class="wblog-fg__act" type="button" data-sections-manage>Настроить</button>
+			</div>
+			<div class="wl-cks" data-section-list>
+				<?php foreach ( $sections as $office_s ) : ?>
+					<label class="wl-ck" data-sec-row="<?php echo (int) $office_s['id']; ?>">
+						<input class="check" type="checkbox" value="<?php echo (int) $office_s['id']; ?>" data-section-filter>
+						<span class="wl-ck__n"><?php echo esc_html( $office_s['name'] ); ?></span>
+						<small data-section-count="<?php echo (int) $office_s['id']; ?>"><?php echo (int) $office_s['count']; ?></small>
+					</label>
+				<?php endforeach; ?>
+				<label class="wl-ck" data-sec-row="none"<?php echo $unsectioned > 0 ? '' : ' hidden'; ?>>
+					<input class="check" type="checkbox" value="none" data-section-filter>
+					<span class="wl-ck__n">Без раздела</span>
+					<small data-section-count="none"><?php echo (int) $unsectioned; ?></small>
+				</label>
+			</div>
+			<p class="wblog-fg__empty" data-section-empty<?php echo ( ! empty( $sections ) || $unsectioned > 0 ) ? ' hidden' : ''; ?>>Разделов пока нет</p>
+		</section>
+
+		<section class="wblog-fg" aria-label="Тип записи">
+			<div class="wblog-fg__h">
+				<span class="wblog-fg__t">Тип записи</span>
+			</div>
+			<div class="wl-cks" data-type-list>
+				<?php foreach ( office_card_types() as $office_key => $office_type ) : ?>
+					<?php $office_cnt = (int) ( $wall['types'][ $office_key ] ?? 0 ); ?>
+					<label class="wl-ck" data-type-pill="<?php echo esc_attr( $office_key ); ?>"<?php echo $office_cnt > 0 ? '' : ' hidden'; ?>>
+						<input class="check" type="checkbox" value="<?php echo esc_attr( $office_key ); ?>" data-type-filter>
+						<span class="wl-ck__n"><?php echo esc_html( $office_type[2] ); ?></span>
+						<small data-type-count="<?php echo esc_attr( $office_key ); ?>"><?php echo (int) $office_cnt; ?></small>
+					</label>
+				<?php endforeach; ?>
+			</div>
+		</section>
+
+		<section class="wblog-fg" aria-label="Быстрые фильтры">
+			<div class="wl-cks">
+				<label class="wl-ck">
+					<input class="check" type="checkbox" data-fav-filter>
+					<span class="wl-ck__n">Только избранные</span>
+					<small data-fav-count><?php echo (int) $favorites; ?></small>
+				</label>
+			</div>
+		</section>
+
+		<button class="wl-reset" type="button" data-wall-reset-side hidden>Сбросить фильтры</button>
+	</aside>
+	<?php
+}
+
+/**
+ * Верхняя панель над лентой: кнопка сворачивания фильтров, счётчик, вид (Лента / 2 колонки / 3 колонки), сортировка.
+ *
+ * @param array<string,mixed> $wall Стена из Wall::get().
+ */
+function office_wall_toolbar( array $wall ): void {
+	$total = (int) ( $wall['total'] ?? 0 );
+	?>
+	<div class="wblog-bar">
+		<button class="icon-btn wblog-sidebtn" type="button" data-wall-side-toggle aria-expanded="true" aria-label="Скрыть фильтры" title="Скрыть фильтры">
+			<?php echo office_icon( 'panel-right', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<span class="wblog-sidebtn__t">Фильтры</span>
+			<span class="mflt__cnt" data-wall-fcount hidden>0</span>
+		</button>
+		<span class="wblog-count" data-wall-shown><?php echo esc_html( office_count( $total, 'запись', 'записи', 'записей' ) ); ?></span>
+		<div class="wblog-bar__r">
+			<div class="wblog-views" role="radiogroup" aria-label="Вид сетки">
 				<span class="seg-cols">
-					<?php foreach ( array( 5, 4, 3, 2 ) as $office_n ) : ?>
-						<label class="seg-cols__i"><input class="sr" type="radio" name="wall-cols" value="<?php echo (int) $office_n; ?>"<?php echo 5 === $office_n ? ' checked' : ''; ?> data-wall-cols><span><?php echo (int) $office_n; ?></span></label>
-					<?php endforeach; ?>
+					<label class="seg-cols__i"><input class="sr" type="radio" name="wall-cols" value="1" data-wall-cols><span>Лента</span></label>
+					<label class="seg-cols__i"><input class="sr" type="radio" name="wall-cols" value="2" checked data-wall-cols><span>2 колонки</span></label>
+					<label class="seg-cols__i"><input class="sr" type="radio" name="wall-cols" value="3" data-wall-cols><span>3 колонки</span></label>
 				</span>
 			</div>
-			<button class="sbtn" type="button" data-fold-all aria-pressed="false" title="Развернуть все длинные карточки" aria-label="Развернуть все"><?php echo office_icon( 'fold', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="lbl">Развернуть все</span></button>
+			<select class="select wblog-sort" data-wall-sort aria-label="Сортировка">
+				<option value="newest" selected>Сначала новые</option>
+				<option value="oldest">Сначала старые</option>
+				<option value="manual">Вручную</option>
+				<option value="title">По названию</option>
+			</select>
 		</div>
 	</div>
 	<?php
 }
 
 /**
- * Кнопки стены карточек в строке заголовка: «Разделы» и «Новая карточка» (общие для справочника и информации проекта).
+ * Кнопки стены карточек в строке заголовка: «Новая запись» (общие для справочника и информации проекта).
  */
 function office_wall_reference_actions(): void {
 	printf(
-		'<button class="btn btn--line" type="button" data-sections-manage>%s<span>Разделы</span></button><button class="btn btn--ink" type="button" data-card-new>%s<span>Новая карточка</span></button>',
-		office_icon( 'list', 'icon--sm' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		'<button class="btn btn--ink" type="button" data-card-new>%s<span>Новая запись</span></button>',
 		office_icon( 'plus', 'icon--sm' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	);
 }
 
 /**
- * Кнопки в заголовке информации проекта: «Разделы» и «Новая карточка».
+ * Кнопки в заголовке информации проекта: «Новая запись».
  */
 function office_wall_new_button(): void {
 	office_wall_reference_actions();

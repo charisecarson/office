@@ -515,9 +515,7 @@ final class Notes {
 		}
 		if ( 'reference' === $row['scope'] || 'wall' === $row['scope'] ) {
 			$out['section_id'] = $row['section_id'];
-		}
-		if ( 'reference' === $row['scope'] ) {
-			$out['favorite'] = $row['is_favorite'];
+			$out['favorite']   = $row['is_favorite'];
 		}
 		return $out;
 	}
