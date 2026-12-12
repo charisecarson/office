@@ -1,0 +1,364 @@
+// Логика страницы «Промты и концепты»: разбор значений, статусы воронки, доп. поля, фильтры и статистика.
+
+export const PRM_MAX = 100;
+export const FLD_MAX = 40;
+export const ARCH_MAX = 500;
+export const ITEM_MAX = 2000;
+export const STATUSES_MAX = 20;
+
+export const COLORS = [
+  ['pj-1', 'Терракотовый'],
+  ['pj-2', 'Синий'],
+  ['pj-3', 'Зелёный'],
+  ['pj-4', 'Охра'],
+  ['pj-5', 'Сиреневый'],
+  ['pj-6', 'Бирюзовый'],
+  ['accent', 'Акцент'],
+  ['amber', 'Янтарный'],
+  ['green', 'Мятный'],
+  ['red', 'Красный'],
+  ['ink-3', 'Серый'],
+  ['rose', 'Розовый'],
+  ['sky', 'Голубой'],
+  ['olive', 'Оливковый'],
+];
+
+export const COLOR_SET = new Set(COLORS.map(([id]) => id));
+
+export const FIELD_TYPES = [
+  ['text', 'Короткий текст'],
+  ['long', 'Длинный текст'],
+  ['link', 'Ссылка'],
+  ['date', 'Дата'],
+  ['number', 'Число'],
+  ['check', 'Галочка'],
+  ['select', 'Выбор'],
+  ['tags', 'Теги'],
+];
+
+export const FIELD_SCOPES = [
+  ['arch', 'Типаж'],
+  ['item', 'Концепт'],
+];
+
+export const STATUS_ROLES = [
+  ['', 'Обычный'],
+  ['live', 'На сайте'],
+  ['sold', 'Продан'],
+];
+
+export const DEFAULT_STATUSES = [
+  { id: 'idea', n: 'Идея', c: 'ink-3', r: '' },
+  { id: 'work', n: 'В работе', c: 'amber', r: '' },
+  { id: 'improved', n: 'Улучшен', c: 'sky', r: '' },
+  { id: 'live', n: 'На сайте', c: 'pj-2', r: 'live' },
+  { id: 'sold', n: 'Продан', c: 'green', r: 'sold' },
+  { id: 'archive', n: 'Архив', c: 'ink-3', r: '' },
+];
+
+export function uid(prefix = 'x') {
+  const rnd = Math.random().toString(36).slice(2, 8);
+  const ts = Date.now().toString(36).slice(-4);
+  return `${prefix}${ts}${rnd}`.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20);
+}
+
+export function todayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function parseJson(raw, fallback = null) {
+  if (typeof raw !== 'string' || !raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+export function normalizeStatuses(raw) {
+  const arr = Array.isArray(raw) ? raw : parseJson(raw, null);
+  if (!Array.isArray(arr) || !arr.length) return DEFAULT_STATUSES.map((s) => ({ ...s }));
+  const out = [];
+  const seen = new Set();
+  for (const row of arr) {
+    if (!row || typeof row !== 'object') continue;
+    const id = String(row.id || '').trim();
+    const n = String(row.n || '').trim();
+    if (!id || !n || seen.has(id)) continue;
+    seen.add(id);
+    const c = COLOR_SET.has(row.c) ? row.c : 'ink-3';
+    const r = row.r === 'live' || row.r === 'sold' ? row.r : '';
+    out.push({ id, n, c, r });
+    if (out.length >= STATUSES_MAX) break;
+  }
+  return out.length ? out : DEFAULT_STATUSES.map((s) => ({ ...s }));
+}
+
+export function parseState(values = {}) {
+  const cfg = {
+    title: values['cfg.title'] || 'Промты и концепты',
+    tab: values['cfg.tab'] || 'Промты и концепты',
+    icon: values['cfg.icon'] || 'prompt',
+    used: values['cfg.used'] || '',
+    memo: values['cfg.memo'] || '',
+    statuses: normalizeStatuses(values['cfg.statuses']),
+  };
+
+  const prompts = [];
+  const fields = [];
+  const archetypes = [];
+  const items = [];
+
+  for (const [key, raw] of Object.entries(values)) {
+    if (key.startsWith('prm.')) {
+      const obj = parseJson(raw);
+      if (obj && typeof obj === 'object' && obj.n) {
+        prompts.push({
+          id: key.slice(4),
+          n: String(obj.n),
+          h: typeof obj.h === 'string' ? obj.h : '',
+          t: typeof obj.t === 'string' ? obj.t : '',
+          o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
+        });
+      }
+    } else if (key.startsWith('fld.')) {
+      const obj = parseJson(raw);
+      if (obj && typeof obj === 'object' && obj.n) {
+        fields.push({
+          id: key.slice(4),
+          n: String(obj.n),
+          s: obj.s === 'arch' ? 'arch' : 'item',
+          y: FIELD_TYPES.some(([t]) => t === obj.y) ? obj.y : 'text',
+          o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
+          k: obj.k ? 1 : 0,
+          f: obj.f ? 1 : 0,
+          v: Array.isArray(obj.v)
+            ? obj.v
+                .filter((x) => x && x.i && x.n)
+                .map((x) => ({ i: String(x.i), n: String(x.n), c: COLOR_SET.has(x.c) ? x.c : 'ink-3' }))
+            : [],
+        });
+      }
+    } else if (key.startsWith('arch.')) {
+      const obj = parseJson(raw);
+      if (obj && typeof obj === 'object' && obj.n) {
+        archetypes.push({
+          id: key.slice(5),
+          n: String(obj.n),
+          sub: typeof obj.sub === 'string' ? obj.sub : '',
+          tags: Array.isArray(obj.tags) ? obj.tags.map(String).filter(Boolean) : [],
+          ref: typeof obj.ref === 'string' ? obj.ref : '',
+          brief: typeof obj.brief === 'string' ? obj.brief : '',
+          note: typeof obj.note === 'string' ? obj.note : '',
+          o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
+          cf: obj.cf && typeof obj.cf === 'object' && !Array.isArray(obj.cf) ? obj.cf : {},
+        });
+      }
+    } else if (key.startsWith('item.')) {
+      const obj = parseJson(raw);
+      if (obj && typeof obj === 'object' && obj.n && obj.a) {
+        items.push({
+          id: key.slice(5),
+          a: String(obj.a),
+          n: String(obj.n),
+          st: typeof obj.st === 'string' && obj.st ? obj.st : cfg.statuses[0].id,
+          u: typeof obj.u === 'string' ? obj.u : '',
+          d: typeof obj.d === 'string' ? obj.d : '',
+          note: typeof obj.note === 'string' ? obj.note : '',
+          o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
+          cf: obj.cf && typeof obj.cf === 'object' && !Array.isArray(obj.cf) ? obj.cf : {},
+        });
+      }
+    }
+  }
+
+  const byOrder = (a, b) => a.o - b.o || a.n.localeCompare(b.n, 'ru');
+  prompts.sort(byOrder);
+  fields.sort(byOrder);
+  archetypes.sort(byOrder);
+  items.sort(byOrder);
+
+  return { cfg, prompts, fields, archetypes, items };
+}
+
+export function statusMap(statuses) {
+  const map = new Map();
+  for (const s of statuses) map.set(s.id, s);
+  return map;
+}
+
+export function itemsByArchetype(items) {
+  const map = new Map();
+  for (const it of items) {
+    if (!map.has(it.a)) map.set(it.a, []);
+    map.get(it.a).push(it);
+  }
+  return map;
+}
+
+export function archetypeCounts(archItems, stMap) {
+  let total = 0;
+  let live = 0;
+  let sold = 0;
+  for (const it of archItems) {
+    total += 1;
+    const st = stMap.get(it.st);
+    if (st?.r === 'live') live += 1;
+    if (st?.r === 'sold') sold += 1;
+  }
+  return { total, live, sold };
+}
+
+export function computeStats(state) {
+  const stMap = statusMap(state.cfg.statuses);
+  const byArch = itemsByArchetype(state.items);
+  const byStatus = new Map();
+  for (const s of state.cfg.statuses) byStatus.set(s.id, 0);
+
+  let totalItems = 0;
+  let liveTotal = 0;
+  let soldTotal = 0;
+  const archIds = new Set(state.archetypes.map((a) => a.id));
+
+  for (const it of state.items) {
+    if (!archIds.has(it.a)) continue;
+    totalItems += 1;
+    const st = stMap.get(it.st);
+    const sid = st ? st.id : state.cfg.statuses[0].id;
+    byStatus.set(sid, (byStatus.get(sid) || 0) + 1);
+    if (st?.r === 'live') liveTotal += 1;
+    if (st?.r === 'sold') soldTotal += 1;
+  }
+
+  const perArchetype = state.archetypes.map((arch) => {
+    const list = byArch.get(arch.id) || [];
+    const c = archetypeCounts(list, stMap);
+    return { id: arch.id, n: arch.n, ...c };
+  });
+
+  const withoutLive = perArchetype.filter((r) => r.live === 0);
+
+  return {
+    totalArchetypes: state.archetypes.length,
+    totalItems,
+    liveTotal,
+    soldTotal,
+    withoutLiveCount: withoutLive.length,
+    withoutLive,
+    byStatus: state.cfg.statuses.map((s) => ({
+      id: s.id,
+      n: s.n,
+      c: s.c,
+      r: s.r,
+      count: byStatus.get(s.id) || 0,
+    })),
+    perArchetype,
+  };
+}
+
+export function matchesCustomFilter(cf, field, filterVal) {
+  if (!filterVal) return true;
+  const val = cf?.[field.id];
+  if (field.y === 'check') {
+    if (filterVal === 'yes') return Boolean(val);
+    if (filterVal === 'no') return !val;
+    return true;
+  }
+  if (field.y === 'select') {
+    return String(val || '') === filterVal;
+  }
+  if (field.y === 'tags') {
+    return Array.isArray(val) && val.includes(filterVal);
+  }
+  return true;
+}
+
+export function filterArchetypes(state, filters) {
+  const stMap = statusMap(state.cfg.statuses);
+  const byArch = itemsByArchetype(state.items);
+  const q = String(filters.q || '').trim().toLowerCase();
+  const mode = filters.mode || 'all';
+  const tag = filters.tag || '';
+  const cfFilters = filters.cf || {};
+  const fieldsById = new Map(state.fields.map((f) => [f.id, f]));
+
+  return state.archetypes.filter((arch) => {
+    const list = byArch.get(arch.id) || [];
+    const counts = archetypeCounts(list, stMap);
+
+    if (mode === 'no-live' && counts.live > 0) return false;
+    if (mode === 'has-live' && counts.live === 0) return false;
+    if (mode === 'has-sold' && counts.sold === 0) return false;
+    if (mode === 'empty' && counts.total > 0) return false;
+    if (mode.startsWith('st:')) {
+      const sid = mode.slice(3);
+      if (!list.some((it) => it.st === sid)) return false;
+    }
+
+    if (tag && !arch.tags.includes(tag)) return false;
+
+    for (const [fid, fval] of Object.entries(cfFilters)) {
+      if (!fval) continue;
+      const fld = fieldsById.get(fid);
+      if (!fld) continue;
+      if (fld.s === 'arch') {
+        if (!matchesCustomFilter(arch.cf, fld, fval)) return false;
+      } else if (!list.some((it) => matchesCustomFilter(it.cf, fld, fval))) {
+        return false;
+      }
+    }
+
+    if (q) {
+      const hay = [
+        arch.n,
+        arch.sub,
+        arch.brief,
+        arch.note,
+        arch.ref,
+        arch.tags.join(' '),
+        ...list.flatMap((it) => [it.n, it.u, it.note]),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+
+    return true;
+  });
+}
+
+export function allTags(archetypes) {
+  const set = new Set();
+  for (const a of archetypes) {
+    for (const t of a.tags) set.add(t);
+  }
+  return [...set].sort((a, b) => a.localeCompare(b, 'ru'));
+}
+
+export function formatFieldValue(field, value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (field.y === 'check') return value ? 'Да' : '';
+  if (field.y === 'select') {
+    const opt = field.v.find((x) => x.i === value);
+    return opt ? opt.n : String(value);
+  }
+  if (field.y === 'tags') {
+    if (!Array.isArray(value)) return '';
+    return value
+      .map((id) => field.v.find((x) => x.i === id)?.n || id)
+      .filter(Boolean)
+      .join(', ');
+  }
+  return String(value);
+}
+
+export function normalizeUrlInput(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return '';
+  if (/^(?:https?:\/\/|mailto:)/i.test(v)) return v;
+  return `https://${v}`;
+}

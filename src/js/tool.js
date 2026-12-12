@@ -14,6 +14,7 @@ const PAGES = {
   wall: () => import('./tools/wall-page.js'),
   workouts: () => import('./tools/workouts.js'),
   promo: () => import('./tools/promo.js'),
+  concepts: () => import('./tools/concepts.js'),
   'dev-sample': () => import('./tools/dev-sample.js'),
 };
 
@@ -23,6 +24,7 @@ const toolTypeOf = (key, explicit = '') => {
   if (key === 'goal-path' || key.startsWith('goal-path-')) return 'goal-path';
   if (key === 'workouts' || key.startsWith('workouts-')) return 'workouts';
   if (key === 'promo' || key.startsWith('promo-')) return 'promo';
+  if (key === 'concepts' || key.startsWith('concepts-')) return 'concepts';
   return key;
 };
 
@@ -40,6 +42,9 @@ const IMPORT_HINTS = {
     IMPORT_HINT_TAIL,
   promo:
     'Импорт читает строки «- ключ: значение» (настройки cfg.*, площадки pl.*, публикации post.*, комментарии cmt.*, лиды lead.*, практика продаж pr.*, дни day.*, итоги недель wk.*), как их выгружает эта страница. Новое добавляется; существующие записи с другим содержимым меняются, только если отметить «Заменить»; старые значения сохранятся файлом. Повторный импорт дублей не создаёт.' +
+    IMPORT_HINT_TAIL,
+  concepts:
+    'Импорт читает строки «- ключ: значение» (настройки cfg.*, общие промпты prm.*, доп. поля fld.*, типажи arch.*, концепты item.*), как их выгружает эта страница. Новое добавляется; существующие записи с другим содержимым меняются, только если отметить «Заменить»; старые значения сохранятся файлом. Повторный импорт дублей не создаёт.' +
     IMPORT_HINT_TAIL,
 };
 // Что считает предпросмотр: у «Стены» это настройки, поля и карточки, а не «поля».

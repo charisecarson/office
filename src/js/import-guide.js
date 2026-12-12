@@ -4,6 +4,7 @@
 import { COLORS, GOALS_MAX, LOG_MAX, NUM_MAX, STAGES_MAX, STEPS_MAX, STEP_DESC_MAX } from './tools/goal-path-lib.js';
 import { BODY_MAX, FRZ_MAX, TPL_MAX, WKT_MAX } from './tools/workouts-lib.js';
 import { CMT_MAX, DAY_MAX, LEAD_MAX, PL_MAX, POST_MAX, PR_MAX, WK_MAX } from './tools/promo-lib.js';
+import { ARCH_MAX, FLD_MAX, ITEM_MAX, PRM_MAX } from './tools/concepts-lib.js';
 import { LIMITS } from './markdown/parse.js';
 
 export const WALL_COLORS = ['pj-1', 'pj-2', 'pj-3', 'pj-4', 'pj-5', 'pj-6', 'accent', 'amber', 'green', 'red', 'ink-3', 'rose', 'sky', 'olive'];
@@ -335,11 +336,38 @@ const promo = () => ({
 `,
 });
 
-const BUILDERS = { 'goal-path': goalPath, wall, workouts, promo, tasks, task };
+
+const concepts = () => ({
+  about: 'В файле: настройки страницы «Промты и концепты», общие промпты, дополнительные поля, типажи психологов и вложенные концепты сайтов.',
+  format: [
+    'Каждая запись — одна строка «- ключ: значение». Заголовок «# …» и пустые строки можно оставить.',
+    'cfg.title, cfg.tab, cfg.icon, cfg.used («Уже использовано»), cfg.memo («Памятка»), cfg.statuses (JSON-массив статусов [{id, n, c, r?}]).',
+    'prm.<id> — общий промпт, JSON: n название, h? пояснение, t? текст, o порядок.',
+    'fld.<id> — доп. поле, JSON: n название, s ("arch"|"item"), y ("text"|"long"|"link"|"date"|"number"|"check"|"select"|"tags"), o порядок, k 0|1, f 0|1, v? [{i, n, c}].',
+    'arch.<id> — типаж психолога, JSON: n название, sub? описание, tags? [строки], ref? ссылка на референсы, brief? бриф, note? заметка, o порядок, cf? {fieldId: значение}.',
+    'item.<id> — концепт сайта, JSON: a id типажа (без arch.), n название, st id статуса, u? ссылка на сайте, d? дата ГГГГ-ММ-ДД, note? заметка, o порядок, cf? {fieldId: значение}.',
+  ],
+  rules: [
+    'id придумывай сам: латинские строчные буквы и цифры (можно - и _), от 3 до 24 знаков, у каждой записи свой.',
+    'JSON пиши в одну строку, без переносов строк; ключи не оборачивай в обратные кавычки. Ссылки — только https://, http:// или mailto:.',
+  ],
+  limits: [
+    `общих промптов не больше ${PRM_MAX}, доп. полей ${FLD_MAX}, типажей ${ARCH_MAX}, концептов ${ITEM_MAX}`,
+  ],
+  sample: `# Промты и концепты: Личный проект
+
+- cfg.tab: Промты и концепты
+- prm.pbase1: {"n":"Базовый промпт","h":"В начало чата","t":"Сделай лендинг частного психолога…","o":0}
+- arch.akpt01: {"n":"КПТ, тревога","sub":"Женщина, 33–36 · онлайн","tags":["Нейтральный"],"ref":"https://drive.google.com/example","brief":"Женщина, 33–36 лет, КПТ-психолог…","o":0}
+- item.ckpt01: {"a":"akpt01","n":"Светлый минимализм","st":"live","u":"https://mysite.ru/kpt-1","d":"2026-03-10","o":0}
+`,
+});
+
+const BUILDERS = { 'goal-path': goalPath, wall, workouts, promo, concepts, tasks, task };
 
 // kind: 'goal-path' | 'goal-path-2' | 'wall' | 'wall-2' | 'tasks' (проект) | 'task' (задача); ctx.fields — текущие поля «Стены». Возвращает null для вида без образца.
 export function importGuide(kind, ctx = {}) {
-  const type = kind.startsWith('wall') ? 'wall' : kind.startsWith('goal-path') ? 'goal-path' : kind.startsWith('workouts') ? 'workouts' : kind.startsWith('promo') ? 'promo' : kind;
+  const type = kind.startsWith('wall') ? 'wall' : kind.startsWith('goal-path') ? 'goal-path' : kind.startsWith('workouts') ? 'workouts' : kind.startsWith('promo') ? 'promo' : kind.startsWith('concepts') ? 'concepts' : kind;
   const build = BUILDERS[type];
   if (!build) return null;
   const spec = build(ctx.fields, kind);

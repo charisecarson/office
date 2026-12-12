@@ -153,11 +153,11 @@ office_mbar( true, 'Настройки проекта' );
 				</div>
 			</fieldset>
 			<fieldset class="sets__blocks" data-tools-of="<?php echo (int) $office_pid; ?>">
-				<legend class="sets__h">Дополнительные вкладки<?php office_info_tip( 'tip-set-tools', 'Вкладки «Стена», «Путь к цели», «Трекер тренировок» и «Маркетинг» можно добавлять с любым названием и значком. Клиенты их не видят. Удаление вкладки удаляет и все её данные.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
+				<legend class="sets__h">Дополнительные вкладки<?php office_info_tip( 'tip-set-tools', 'Вкладки «Стена», «Путь к цели», «Трекер тренировок», «Маркетинг» и «Промты и концепты» можно добавлять с любым названием и значком. Клиенты их не видят. Удаление вкладки удаляет и все её данные.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></legend>
 				<div class="sets__tlist" data-tools-list>
 					<?php foreach ( $office_tools as $office_tool ) : ?>
 						<?php
-						$office_ttype_map = array( 'wall' => 'Стена', 'goal-path' => 'Путь к цели', 'workouts' => 'Трекер тренировок', 'promo' => 'Маркетинг' );
+						$office_ttype_map = array( 'wall' => 'Стена', 'goal-path' => 'Путь к цели', 'workouts' => 'Трекер тренировок', 'promo' => 'Маркетинг', 'concepts' => 'Промты и концепты' );
 						$office_ttype     = $office_ttype_map[ $office_tool['type'] ?? '' ] ?? 'Вкладка';
 						$office_turl  = home_url( '/project/' . $office_pid . '/tool/' . $office_tool['key'] . '/' );
 						?>

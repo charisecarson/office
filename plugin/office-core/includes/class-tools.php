@@ -28,6 +28,7 @@ final class Tools {
 		'wall-2'        => Tool_Pages\Wall_Page_Two::class,
 		'workouts'      => Tool_Pages\Workouts::class,
 		'promo'         => Tool_Pages\Promo::class,
+		'concepts'      => Tool_Pages\Concepts::class,
 	);
 
 	/**
@@ -183,6 +184,9 @@ final class Tools {
 		if ( 1 === preg_match( '/^promo(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
 			return 'promo';
 		}
+		if ( 1 === preg_match( '/^concepts(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
+			return 'concepts';
+		}
 		if ( 'dev-sample' === $key && self::dev() ) {
 			return 'dev-sample';
 		}
@@ -207,6 +211,8 @@ final class Tools {
 			$dynamic[ $key ] = new Tool_Pages\Workouts( $key );
 		} elseif ( 'promo' === $type ) {
 			$dynamic[ $key ] = new Tool_Pages\Promo( $key );
+		} elseif ( 'concepts' === $type ) {
+			$dynamic[ $key ] = new Tool_Pages\Concepts( $key );
 		} else {
 			$dynamic[ $key ] = null;
 		}
@@ -833,7 +839,7 @@ final class Tools {
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function create_page( int $project_id, string $type, string $title, string $icon, int $user_id ) {
-		if ( ! in_array( $type, array( 'wall', 'goal-path', 'workouts', 'promo' ), true ) ) {
+		if ( ! in_array( $type, array( 'wall', 'goal-path', 'workouts', 'promo', 'concepts' ), true ) ) {
 			return Db::bad( 'office_bad_tool_type', 'Неизвестный тип вкладки.' );
 		}
 		$clean_title = Text::line( $title );

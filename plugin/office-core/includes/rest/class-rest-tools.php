@@ -47,7 +47,7 @@ final class Tools extends Base {
 						'type'  => array(
 							'type'     => 'string',
 							'required' => true,
-							'enum'     => array( 'wall', 'goal-path', 'workouts', 'promo' ),
+							'enum'     => array( 'wall', 'goal-path', 'workouts', 'promo', 'concepts' ),
 						),
 						'title' => array(
 							'type'      => 'string',
