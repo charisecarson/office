@@ -1,10 +1,17 @@
-// Логика страницы «Промты и концепты»: разбор значений, статусы воронки, доп. поля, фильтры и статистика.
+// Логика страницы «Промты и концепты»: разбор значений, статусы воронки, форматы Мини/Медиум, доп. поля, фильтры и статистика.
 
 export const PRM_MAX = 100;
 export const FLD_MAX = 40;
 export const ARCH_MAX = 500;
 export const ITEM_MAX = 2000;
 export const STATUSES_MAX = 20;
+
+export const CONCEPT_KINDS = [
+  ['mini', 'Мини', 'Онлайн-визитка: практика, образование, порядок работы и контакты'],
+  ['medium', 'Медиум', 'Сайт с блогом, 2–3 доп. страницами и интерактивами на главной'],
+];
+
+export const CONCEPT_KIND_LABEL = { mini: 'Мини', medium: 'Медиум' };
 
 export const COLORS = [
   ['pj-1', 'Терракотовый'],
@@ -68,6 +75,21 @@ export function todayIso() {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+export function stripHtml(raw) {
+  return String(raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function toEditorHtml(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  if (/<[a-z][\s\S]*>/i.test(s)) return s;
+  const esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return esc
+    .split(/\n{2,}/)
+    .map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
+    .join('');
 }
 
 export function parseJson(raw, fallback = null) {
@@ -165,9 +187,11 @@ export function parseState(values = {}) {
           id: key.slice(5),
           a: String(obj.a),
           n: String(obj.n),
+          k: obj.k === 'medium' ? 'medium' : 'mini',
           st: typeof obj.st === 'string' && obj.st ? obj.st : cfg.statuses[0].id,
           u: typeof obj.u === 'string' ? obj.u : '',
           d: typeof obj.d === 'string' ? obj.d : '',
+          sd: typeof obj.sd === 'string' ? obj.sd : '',
           note: typeof obj.note === 'string' ? obj.note : '',
           o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
           cf: obj.cf && typeof obj.cf === 'object' && !Array.isArray(obj.cf) ? obj.cf : {},
@@ -204,13 +228,25 @@ export function archetypeCounts(archItems, stMap) {
   let total = 0;
   let live = 0;
   let sold = 0;
+  const byKind = {
+    mini: { total: 0, live: 0, sold: 0 },
+    medium: { total: 0, live: 0, sold: 0 },
+  };
   for (const it of archItems) {
+    const k = it.k === 'medium' ? 'medium' : 'mini';
     total += 1;
+    byKind[k].total += 1;
     const st = stMap.get(it.st);
-    if (st?.r === 'live') live += 1;
-    if (st?.r === 'sold') sold += 1;
+    if (st?.r === 'live') {
+      live += 1;
+      byKind[k].live += 1;
+    }
+    if (st?.r === 'sold') {
+      sold += 1;
+      byKind[k].sold += 1;
+    }
   }
-  return { total, live, sold };
+  return { total, live, sold, byKind };
 }
 
 export function computeStats(state) {
@@ -222,16 +258,28 @@ export function computeStats(state) {
   let totalItems = 0;
   let liveTotal = 0;
   let soldTotal = 0;
+  const byKind = {
+    mini: { total: 0, live: 0, sold: 0 },
+    medium: { total: 0, live: 0, sold: 0 },
+  };
   const archIds = new Set(state.archetypes.map((a) => a.id));
 
   for (const it of state.items) {
     if (!archIds.has(it.a)) continue;
+    const k = it.k === 'medium' ? 'medium' : 'mini';
     totalItems += 1;
+    byKind[k].total += 1;
     const st = stMap.get(it.st);
     const sid = st ? st.id : state.cfg.statuses[0].id;
     byStatus.set(sid, (byStatus.get(sid) || 0) + 1);
-    if (st?.r === 'live') liveTotal += 1;
-    if (st?.r === 'sold') soldTotal += 1;
+    if (st?.r === 'live') {
+      liveTotal += 1;
+      byKind[k].live += 1;
+    }
+    if (st?.r === 'sold') {
+      soldTotal += 1;
+      byKind[k].sold += 1;
+    }
   }
 
   const perArchetype = state.archetypes.map((arch) => {
@@ -247,6 +295,7 @@ export function computeStats(state) {
     totalItems,
     liveTotal,
     soldTotal,
+    byKind,
     withoutLiveCount: withoutLive.length,
     withoutLive,
     byStatus: state.cfg.statuses.map((s) => ({
@@ -282,14 +331,17 @@ export function filterArchetypes(state, filters) {
   const byArch = itemsByArchetype(state.items);
   const q = String(filters.q || '').trim().toLowerCase();
   const mode = filters.mode || 'all';
+  const kind = filters.kind || 'all';
   const tag = filters.tag || '';
   const cfFilters = filters.cf || {};
   const fieldsById = new Map(state.fields.map((f) => [f.id, f]));
 
   return state.archetypes.filter((arch) => {
-    const list = byArch.get(arch.id) || [];
+    const allList = byArch.get(arch.id) || [];
+    const list = kind === 'all' ? allList : allList.filter((it) => it.k === kind);
     const counts = archetypeCounts(list, stMap);
 
+    if (kind !== 'all' && mode === 'all' && list.length === 0) return false;
     if (mode === 'no-live' && counts.live > 0) return false;
     if (mode === 'has-live' && counts.live === 0) return false;
     if (mode === 'has-sold' && counts.sold === 0) return false;
@@ -317,10 +369,10 @@ export function filterArchetypes(state, filters) {
         arch.n,
         arch.sub,
         arch.brief,
-        arch.note,
+        stripHtml(arch.note),
         arch.ref,
         arch.tags.join(' '),
-        ...list.flatMap((it) => [it.n, it.u, it.note]),
+        ...allList.flatMap((it) => [it.n, it.u, CONCEPT_KIND_LABEL[it.k] || '', stripHtml(it.note)]),
       ]
         .join(' ')
         .toLowerCase();

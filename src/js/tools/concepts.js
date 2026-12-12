@@ -1,17 +1,22 @@
 // Страница «Промты и концепты»:
-// 1) Общие промпты (динамический список, без склейки) + «Уже использовано» и «Памятка»
-// 2) Таблица типажей психологов (Вариант Б: у каждого типажа бриф, ссылка на референсы и вложенный список концептов)
-// 3) Статистика внизу (по статусам воронки и по типажам)
-// 4) Настройки: название/значок, настраиваемые статусы воронки, гибкие доп. поля для типажа и концепта.
+// 1) Общие промпты (перетаскивание, карточки в стиле «Стены», широкое окно правки) + «Уже использовано» и «Памятка» с редактором
+// 2) Таблица типажей психологов (Вариант Б: клик по всей строке, форматы Мини/Медиум, дата продажи, rich-text заметки)
+// 3) Статистика внизу (итоги, разбивка Мини / Медиум, воронка статусов, типажи без сайта)
+// 4) Настройки: название/значок, статусы воронки, гибкие доп. поля для типажа и концепта.
 
+import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { toast } from '../toast.js';
 import { customDialog, confirmDialog, button } from '../dialog.js';
 import { el, icon } from '../text.js';
 import { linkEl, safeUrl } from '../tool-link.js';
+import { enhanceSelect } from '../selectpop.js';
+import { renderRich, unescapeRichHtml } from './goal-path-rich.js';
 import { iconPicker, paintTabIcon } from './tool-icon.js';
 import {
   ARCH_MAX,
   COLORS,
+  CONCEPT_KINDS,
+  CONCEPT_KIND_LABEL,
   FIELD_SCOPES,
   FIELD_TYPES,
   FLD_MAX,
@@ -28,6 +33,8 @@ import {
   normalizeUrlInput,
   parseState,
   statusMap,
+  stripHtml,
+  toEditorHtml,
   todayIso,
   uid,
 } from './concepts-lib.js';
@@ -61,7 +68,7 @@ async function copyClipboard(text, okMsg = 'Скопировано') {
 }
 
 function makeIconBtn(iconName, label, onClick, extraClass = '') {
-  const b = el('button', `icon-btn icon-btn--sm ${extraClass}`.trim());
+  const b = el('button', `wl-ib ${extraClass}`.trim());
   b.type = 'button';
   b.setAttribute('aria-label', label);
   b.title = label;
@@ -88,6 +95,77 @@ function colorStyle(colorToken) {
   return map[colorToken] || `var(--${colorToken || 'ink-3'})`;
 }
 
+// Сегментированный переключатель в стиле сайта (.seg-cols / .seg-cols__i).
+function makeSegmented(name, options, current, onChange, ariaLabel = '') {
+  const box = el('div', 'seg-cols cp-seg');
+  box.setAttribute('role', 'radiogroup');
+  if (ariaLabel) box.setAttribute('aria-label', ariaLabel);
+  for (const [val, label] of options) {
+    const lbl = el('label', 'seg-cols__i');
+    const inp = el('input', 'sr');
+    inp.type = 'radio';
+    inp.name = name;
+    inp.value = val;
+    inp.checked = val === current;
+    inp.addEventListener('change', () => {
+      if (inp.checked) onChange(val);
+    });
+    lbl.append(inp, document.createTextNode(label));
+    box.append(lbl);
+  }
+  return box;
+}
+
+// Монтирование встроенного редактора форматирования (light-режим, как в «Стене»).
+function createRichField(initialHtml, { label, onChange, onSubmit } = {}) {
+  const wrap = el('div', 'gn-ed cp-ed');
+  const bar = el('div', 'gn-ed__tb cp-ed__bar');
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', `Форматирование: ${label || 'текст'}`);
+  const body = el('div', 'gn-ed__b cp-ed__body', 'Загружаю редактор…');
+  wrap.append(bar, body);
+
+  const slot = { ed: null, failed: false, destroyed: false };
+  const html = toEditorHtml(unescapeRichHtml(initialHtml || ''));
+
+  import('../editor/editor.js')
+    .then((m) => {
+      if (slot.destroyed) return;
+      body.replaceChildren();
+      body.classList.remove('gn-ed__b');
+      slot.ed = m.mountEditor(body, {
+        light: true,
+        toolbarHost: bar,
+        html,
+        label: label || 'Текст',
+        onChange: onChange ? () => onChange(slot.ed.isEmpty() ? '' : slot.ed.html()) : undefined,
+        onSubmit,
+      });
+      wrap.classList.add('is-live');
+    })
+    .catch(() => {
+      slot.failed = true;
+      body.replaceChildren(el('p', 'cp-muted', 'Редактор не загрузился. Обнови страницу.'));
+    });
+
+  return {
+    node: wrap,
+    get: () => {
+      if (!slot.ed) return html;
+      return slot.ed.isEmpty() ? '' : slot.ed.html();
+    },
+    destroy: () => {
+      slot.destroyed = true;
+      try {
+        slot.ed?.destroy?.();
+      } catch {
+        // ignore
+      }
+      slot.ed = null;
+    },
+  };
+}
+
 export function init(tool) {
   const root = tool.main.querySelector('[data-cp-root]');
   if (!root) return;
@@ -95,9 +173,21 @@ export function init(tool) {
   let state = parseState(tool.values);
   const openPrompts = new Set();
   const openArchs = new Set();
-  const filters = { q: '', mode: 'all', tag: '', cf: {} };
+  const filters = { q: '', mode: 'all', kind: 'all', tag: '', cf: {} };
   let usedOpen = false;
   let memoOpen = false;
+  let activePromptSortable = null;
+  const pageEditors = [];
+
+  const cleanupPageEditors = () => {
+    while (pageEditors.length) {
+      pageEditors.pop().destroy();
+    }
+    if (activePromptSortable) {
+      activePromptSortable.destroy();
+      activePromptSortable = null;
+    }
+  };
 
   const saveJson = (key, obj, opts) => tool.set(key, JSON.stringify(obj), opts);
 
@@ -111,7 +201,6 @@ export function init(tool) {
     paintTabIcon(tool.key, state.cfg.icon);
   };
 
-  // Кнопка настроек в шапке экрана.
   const settingsBtn = tool.main.querySelector('[data-cp-settings]');
   if (settingsBtn) {
     settingsBtn.addEventListener('click', () => openSettingsDialog());
@@ -126,6 +215,7 @@ export function init(tool) {
       return;
     }
     const { dialog, form, body, foot } = customDialog(isNew ? 'Новый общий промпт' : 'Редактировать промпт', true);
+    dialog.classList.add('cp-dlg-wide');
 
     const fName = el('label', 'field');
     fName.append(el('span', 'field__label', 'Название'));
@@ -148,7 +238,7 @@ export function init(tool) {
 
     const fText = el('label', 'field');
     fText.append(el('span', 'field__label', 'Текст промпта'));
-    const inText = el('textarea', 'input cp-ta cp-ta--lg');
+    const inText = el('textarea', 'input cp-ta cp-ta--xl cp-scroll');
     inText.placeholder = 'Вставь текст промпта…';
     inText.value = existing?.t || '';
     fText.append(inText);
@@ -220,7 +310,7 @@ export function init(tool) {
       }
 
       if (fld.y === 'long') {
-        const ta = el('textarea', 'input cp-ta');
+        const ta = el('textarea', 'input cp-ta cp-scroll');
         ta.value = typeof val === 'string' ? val : '';
         wrap.append(ta);
         box.append(wrap);
@@ -230,10 +320,12 @@ export function init(tool) {
 
       if (fld.y === 'select') {
         const sel = el('select', 'input');
+        sel.setAttribute('aria-label', fld.n);
         sel.append(new Option('— Не выбрано —', ''));
         for (const opt of fld.v) sel.append(new Option(opt.n, opt.i));
         sel.value = typeof val === 'string' ? val : '';
         wrap.append(sel);
+        enhanceSelect(sel);
         box.append(wrap);
         getters.push(() => [fld.id, sel.value || null]);
         continue;
@@ -294,6 +386,7 @@ export function init(tool) {
       return;
     }
     const { dialog, form, body, foot } = customDialog(isNew ? 'Новый типаж психолога' : 'Редактировать типаж', true);
+    dialog.classList.add('cp-dlg-wide');
 
     const fName = el('label', 'field');
     fName.append(el('span', 'field__label', 'Название типажа'));
@@ -314,6 +407,7 @@ export function init(tool) {
     inSub.value = existing?.sub || '';
     fSub.append(inSub);
 
+    const rowMeta = el('div', 'cp-form-row');
     const fTags = el('label', 'field');
     fTags.append(el('span', 'field__label', 'Теги (через запятую)'));
     const inTags = el('input', 'input');
@@ -329,22 +423,26 @@ export function init(tool) {
     inRef.placeholder = 'https://…';
     inRef.value = existing?.ref || '';
     fRef.append(inRef);
+    rowMeta.append(fTags, fRef);
 
     const fBrief = el('label', 'field');
     fBrief.append(el('span', 'field__label', 'Бриф типажа'));
-    const inBrief = el('textarea', 'input cp-ta cp-ta--lg');
+    const inBrief = el('textarea', 'input cp-ta cp-ta--lg cp-scroll');
     inBrief.placeholder = 'Подробное описание персонажа, визуальной идеи и интерактивов…';
     inBrief.value = existing?.brief || '';
     fBrief.append(inBrief);
 
-    const fNote = el('label', 'field');
+    const fNote = el('div', 'field');
     fNote.append(el('span', 'field__label', 'Заметка'));
-    const inNote = el('textarea', 'input cp-ta');
-    inNote.placeholder = 'Рабочие пометки по типажу…';
-    inNote.value = existing?.note || '';
-    fNote.append(inNote);
+    const noteEditor = createRichField(existing?.note || '', {
+      label: 'Заметка по типажу',
+      onSubmit: () => form.requestSubmit(),
+    });
+    fNote.append(noteEditor.node);
 
-    body.append(fName, fSub, fTags, fRef, fBrief, fNote);
+    dialog.addEventListener('close', () => noteEditor.destroy());
+
+    body.append(fName, fSub, rowMeta, fBrief, fNote);
 
     const cfUi = buildCustomFieldsInputs('arch', existing?.cf || {});
     if (cfUi.box) {
@@ -391,7 +489,8 @@ export function init(tool) {
       if (tags.length) payload.tags = tags;
       if (refUrl) payload.ref = refUrl;
       if (inBrief.value.trim()) payload.brief = inBrief.value.trim();
-      if (inNote.value.trim()) payload.note = inNote.value.trim();
+      const noteHtml = noteEditor.get().trim();
+      if (noteHtml) payload.note = noteHtml;
       const cf = cfUi.read();
       if (Object.keys(cf).length) payload.cf = cf;
 
@@ -411,10 +510,14 @@ export function init(tool) {
       toast(`Достигнут предел концептов (${ITEM_MAX}).`, 'error');
       return;
     }
+    const stMap = statusMap(state.cfg.statuses);
     const { dialog, form, body, foot } = customDialog(
       isNew ? `Новый концепт — ${arch.n}` : `Концепт — ${arch.n}`,
       true,
     );
+    dialog.classList.add('cp-dlg-wide');
+
+    let pickedKind = existing?.k === 'medium' ? 'medium' : 'mini';
 
     const fName = el('label', 'field');
     fName.append(el('span', 'field__label', 'Название концепта'));
@@ -426,21 +529,53 @@ export function init(tool) {
     inName.value = existing?.n || '';
     fName.append(inName);
 
-    const row2 = el('div', 'cp-form-row');
+    // Формат концепта: Мини / Медиум
+    const fKind = el('div', 'field');
+    fKind.append(el('span', 'field__label', 'Формат концепта'));
+    const kindHint = el('p', 'field__hint cp-kind-hint', CONCEPT_KINDS.find(([id]) => id === pickedKind)?.[2] || '');
+    const kindSeg = makeSegmented(
+      `cp-kind-${uid('k')}`,
+      CONCEPT_KINDS.map(([id, lbl]) => [id, lbl]),
+      pickedKind,
+      (val) => {
+        pickedKind = val;
+        kindHint.textContent = CONCEPT_KINDS.find(([id]) => id === val)?.[2] || '';
+      },
+      'Формат концепта',
+    );
+    fKind.append(kindSeg, kindHint);
+
+    const row3 = el('div', 'cp-form-row cp-form-row--3');
     const fStatus = el('label', 'field');
     fStatus.append(el('span', 'field__label', 'Статус'));
     const inStatus = el('select', 'input');
+    inStatus.setAttribute('aria-label', 'Статус');
     for (const st of state.cfg.statuses) inStatus.append(new Option(st.n, st.id));
     inStatus.value = existing?.st || state.cfg.statuses[0].id;
     fStatus.append(inStatus);
+    enhanceSelect(inStatus);
 
     const fDate = el('label', 'field');
-    fDate.append(el('span', 'field__label', 'Дата'));
+    fDate.append(el('span', 'field__label', 'Дата создания'));
     const inDate = el('input', 'input');
     inDate.type = 'date';
     inDate.value = existing?.d || (isNew ? todayIso() : '');
     fDate.append(inDate);
-    row2.append(fStatus, fDate);
+
+    const fSoldDate = el('label', 'field');
+    fSoldDate.append(el('span', 'field__label', 'Дата продажи'));
+    const inSoldDate = el('input', 'input');
+    inSoldDate.type = 'date';
+    inSoldDate.value = existing?.sd || '';
+    fSoldDate.append(inSoldDate);
+
+    inStatus.addEventListener('change', () => {
+      if (stMap.get(inStatus.value)?.r === 'sold' && !inSoldDate.value) {
+        inSoldDate.value = todayIso();
+      }
+    });
+
+    row3.append(fStatus, fDate, fSoldDate);
 
     const fUrl = el('label', 'field');
     fUrl.append(el('span', 'field__label', 'Ссылка на концепт на сайте'));
@@ -450,14 +585,17 @@ export function init(tool) {
     inUrl.value = existing?.u || '';
     fUrl.append(inUrl);
 
-    const fNote = el('label', 'field');
+    const fNote = el('div', 'field');
     fNote.append(el('span', 'field__label', 'Заметка'));
-    const inNote = el('textarea', 'input cp-ta');
-    inNote.placeholder = 'Шрифты, палитра, особенности или кому продан…';
-    inNote.value = existing?.note || '';
-    fNote.append(inNote);
+    const noteEditor = createRichField(existing?.note || '', {
+      label: 'Заметка по концепту',
+      onSubmit: () => form.requestSubmit(),
+    });
+    fNote.append(noteEditor.node);
 
-    body.append(fName, row2, fUrl, fNote);
+    dialog.addEventListener('close', () => noteEditor.destroy());
+
+    body.append(fName, fKind, row3, fUrl, fNote);
 
     const cfUi = buildCustomFieldsInputs('item', existing?.cf || {});
     if (cfUi.box) {
@@ -498,10 +636,14 @@ export function init(tool) {
       const id = existing ? existing.id : uid('c');
       const siblings = state.items.filter((it) => it.a === arch.id);
       const o = existing ? existing.o : (siblings.length ? Math.max(...siblings.map((x) => x.o)) + 1 : 0);
-      const payload = { a: arch.id, n, st: inStatus.value || state.cfg.statuses[0].id, o };
+      const stVal = inStatus.value || state.cfg.statuses[0].id;
+      const payload = { a: arch.id, n, k: pickedKind, st: stVal, o };
       if (u) payload.u = u;
       if (inDate.value) payload.d = inDate.value;
-      if (inNote.value.trim()) payload.note = inNote.value.trim();
+      const sdVal = inSoldDate.value || (stMap.get(stVal)?.r === 'sold' ? todayIso() : '');
+      if (sdVal) payload.sd = sdVal;
+      const noteHtml = noteEditor.get().trim();
+      if (noteHtml) payload.note = noteHtml;
       const cf = cfUi.read();
       if (Object.keys(cf).length) payload.cf = cf;
 
@@ -528,7 +670,7 @@ export function init(tool) {
     let draftFields = state.fields.map((f) => ({ ...f, v: f.v.map((o) => ({ ...o })) }));
     const deletedFieldIds = new Set();
 
-    const tabsBar = el('div', 'cp-dlg-tabs');
+    const tabsWrap = el('div', 'cp-dlg-tabs');
     const contentBox = el('div', 'cp-dlg-content');
 
     const TAB_ITEMS = [
@@ -538,17 +680,18 @@ export function init(tool) {
     ];
 
     const renderTabs = () => {
-      tabsBar.replaceChildren();
-      for (const [id, label] of TAB_ITEMS) {
-        const b = el('button', `cp-tab ${tab === id ? 'is-on' : ''}`.trim(), label);
-        b.type = 'button';
-        b.addEventListener('click', () => {
-          tab = id;
-          renderTabs();
-          renderBody();
-        });
-        tabsBar.append(b);
-      }
+      tabsWrap.replaceChildren(
+        makeSegmented(
+          'cp-set-tab',
+          TAB_ITEMS,
+          tab,
+          (val) => {
+            tab = val;
+            renderBody();
+          },
+          'Разделы настроек',
+        ),
+      );
     };
 
     const renderGeneral = () => {
@@ -606,6 +749,7 @@ export function init(tool) {
         });
 
         const selC = el('select', 'input');
+        selC.setAttribute('aria-label', 'Цвет статуса');
         for (const [cid, clabel] of COLORS) selC.append(new Option(clabel, cid));
         selC.value = st.c;
         selC.addEventListener('change', () => {
@@ -613,6 +757,7 @@ export function init(tool) {
         });
 
         const selR = el('select', 'input');
+        selR.setAttribute('aria-label', 'Роль статуса');
         for (const [rid, rlabel] of STATUS_ROLES) selR.append(new Option(rlabel, rid));
         selR.value = st.r || '';
         selR.addEventListener('change', () => {
@@ -645,6 +790,8 @@ export function init(tool) {
         });
 
         row.append(inN, selC, selR, up, dn, del);
+        enhanceSelect(selC);
+        enhanceSelect(selR);
         list.append(row);
       });
 
@@ -687,6 +834,7 @@ export function init(tool) {
         });
 
         const selS = el('select', 'input');
+        selS.setAttribute('aria-label', 'Куда относится поле');
         for (const [sid, slabel] of FIELD_SCOPES) selS.append(new Option(slabel, sid));
         selS.value = fld.s;
         selS.addEventListener('change', () => {
@@ -694,6 +842,7 @@ export function init(tool) {
         });
 
         const selY = el('select', 'input');
+        selY.setAttribute('aria-label', 'Тип поля');
         for (const [yid, ylabel] of FIELD_TYPES) selY.append(new Option(ylabel, yid));
         selY.value = fld.y;
         selY.addEventListener('change', () => {
@@ -709,6 +858,8 @@ export function init(tool) {
         });
 
         top.append(inN, selS, selY, del);
+        enhanceSelect(selS);
+        enhanceSelect(selY);
         card.append(top);
 
         const optsRow = el('div', 'cp-fld-opts');
@@ -789,7 +940,7 @@ export function init(tool) {
       else renderFields();
     };
 
-    body.append(tabsBar, contentBox);
+    body.append(tabsWrap, contentBox);
     renderTabs();
     renderBody();
 
@@ -862,14 +1013,42 @@ export function init(tool) {
       const grid = el('div', 'cp-pgrid');
       for (const prm of state.prompts) {
         const isOpen = openPrompts.has(prm.id);
+        // Карточка по образцу «Стены»: заголовок во всю ширину с чертой, пояснение ниже, кнопки внизу под чертой.
         const card = el('article', 'cp-pcard');
-        const cHead = el('div', 'cp-pcard__head');
-        const titles = el('div', 'cp-pcard__titles');
-        titles.append(el('h3', 'cp-pcard__name', prm.n));
-        if (prm.h) titles.append(el('p', 'cp-pcard__hint', prm.h));
+        card.dataset.prmId = prm.id;
+
+        const cHead = el('div', 'cp-pcard__h');
+        cHead.append(el('h3', 'cp-pcard__name', prm.n));
+        card.append(cHead);
+
+        const cBody = el('div', 'cp-pcard__b');
+        if (prm.h) {
+          cBody.append(el('p', 'cp-pcard__hint', prm.h));
+        }
+        if (isOpen) {
+          const ta = el('textarea', 'input cp-ta cp-ta--lg cp-pcard__ta cp-scroll');
+          ta.value = prm.t;
+          ta.placeholder = 'Текст промпта…';
+          ta.setAttribute('aria-label', `Текст промпта: ${prm.n}`);
+          ta.addEventListener('input', () => {
+            prm.t = ta.value;
+            const payload = { n: prm.n, o: prm.o };
+            if (prm.h) payload.h = prm.h;
+            if (ta.value.trim()) payload.t = ta.value.trim();
+            saveJson(`prm.${prm.id}`, payload);
+          });
+          cBody.append(ta);
+        }
+        if (cBody.childNodes.length) card.append(cBody);
 
         const acts = el('div', 'cp-pcard__acts');
-        const copyBtn = button('Копировать', 'primary');
+        const grip = el('button', 'wl-ib cp-grip');
+        grip.type = 'button';
+        grip.setAttribute('aria-label', `Перетащить «${prm.n}»`);
+        grip.title = 'Перетащить для сортировки';
+        grip.append(icon('grip', 'icon--sm'));
+
+        const copyBtn = button('Копировать', 'soft');
         copyBtn.classList.add('btn--sm');
         copyBtn.addEventListener('click', () => copyClipboard(prm.t, `Скопирован промпт «${prm.n}»`));
 
@@ -882,63 +1061,85 @@ export function init(tool) {
           render();
         });
 
-        const editBtn = makeIconBtn('pencil', `Редактировать «${prm.n}»`, () => openPromptDialog(prm));
-        acts.append(copyBtn, toggleBtn, editBtn);
-        cHead.append(titles, acts);
-        card.append(cHead);
-
-        if (isOpen) {
-          const ta = el('textarea', 'input cp-ta cp-ta--lg cp-pcard__ta');
-          ta.value = prm.t;
-          ta.placeholder = 'Текст промпта…';
-          ta.setAttribute('aria-label', `Текст промпта: ${prm.n}`);
-          ta.addEventListener('input', () => {
-            prm.t = ta.value;
-            const payload = { n: prm.n, o: prm.o };
-            if (prm.h) payload.h = prm.h;
-            if (ta.value.trim()) payload.t = ta.value.trim();
-            saveJson(`prm.${prm.id}`, payload);
-          });
-          card.append(ta);
-        }
+        const editBtn = makeIconBtn('pencil', `Редактировать «${prm.n}»`, () => openPromptDialog(prm), 'cp-pcard__edit');
+        acts.append(grip, copyBtn, toggleBtn, editBtn);
+        card.append(acts);
 
         grid.append(card);
       }
+
+      activePromptSortable = Sortable.create(grid, {
+        handle: '.cp-grip',
+        animation: 150,
+        ghostClass: 'is-ghost',
+        onEnd: () => {
+          const ids = [...grid.querySelectorAll('[data-prm-id]')].map((elNode) => elNode.dataset.prmId);
+          const byId = new Map(state.prompts.map((p) => [p.id, p]));
+          ids.forEach((id, idx) => {
+            const p = byId.get(id);
+            if (!p) return;
+            p.o = idx;
+            const payload = { n: p.n, o: idx };
+            if (p.h) payload.h = p.h;
+            if (p.t) payload.t = p.t;
+            saveJson(`prm.${p.id}`, payload);
+          });
+          state.prompts.sort((a, b) => a.o - b.o);
+          tool.flush();
+        },
+      });
+
       sec.append(grid);
     }
 
-    // Компактные заметки: «Уже использовано» и «Памятка»
+    // Компактные заметки с редактором форматирования: «Уже использовано» и «Памятка»
     const notesRow = el('div', 'cp-notes-row');
 
     const usedDet = el('details', 'cp-memo');
     usedDet.open = usedOpen;
+    const usedBody = el('div', 'cp-memo__body');
+    let usedEd = null;
+    const mountUsed = () => {
+      if (usedEd) return;
+      usedEd = createRichField(state.cfg.used, {
+        label: 'Уже использовано',
+        onChange: (html) => {
+          state.cfg.used = html;
+          tool.set('cfg.used', html);
+        },
+      });
+      pageEditors.push(usedEd);
+      usedBody.replaceChildren(usedEd.node);
+    };
     usedDet.addEventListener('toggle', () => {
       usedOpen = usedDet.open;
+      if (usedOpen) mountUsed();
     });
-    const usedSum = el('summary', 'cp-memo__sum', 'Уже использовано (шрифты, палитры, приёмы)');
-    const usedTa = el('textarea', 'input cp-ta');
-    usedTa.placeholder = 'Например: Fraunces + Inter, винный и песочный; Manrope, графит и оранжевый…';
-    usedTa.value = state.cfg.used;
-    usedTa.addEventListener('input', () => {
-      state.cfg.used = usedTa.value;
-      tool.set('cfg.used', usedTa.value);
-    });
-    usedDet.append(usedSum, usedTa);
+    if (usedOpen) mountUsed();
+    usedDet.append(el('summary', 'cp-memo__sum', 'Уже использовано (шрифты, палитры, приёмы)'), usedBody);
 
     const memoDet = el('details', 'cp-memo');
     memoDet.open = memoOpen;
+    const memoBody = el('div', 'cp-memo__body');
+    let memoEd = null;
+    const mountMemo = () => {
+      if (memoEd) return;
+      memoEd = createRichField(state.cfg.memo, {
+        label: 'Памятка',
+        onChange: (html) => {
+          state.cfg.memo = html;
+          tool.set('cfg.memo', html);
+        },
+      });
+      pageEditors.push(memoEd);
+      memoBody.replaceChildren(memoEd.node);
+    };
     memoDet.addEventListener('toggle', () => {
       memoOpen = memoDet.open;
+      if (memoOpen) mountMemo();
     });
-    const memoSum = el('summary', 'cp-memo__sum', 'Памятка');
-    const memoTa = el('textarea', 'input cp-ta');
-    memoTa.placeholder = 'Чек-лист перед публикацией концепта на сайте, заметки по работе…';
-    memoTa.value = state.cfg.memo;
-    memoTa.addEventListener('input', () => {
-      state.cfg.memo = memoTa.value;
-      tool.set('cfg.memo', memoTa.value);
-    });
-    memoDet.append(memoSum, memoTa);
+    if (memoOpen) mountMemo();
+    memoDet.append(el('summary', 'cp-memo__sum', 'Памятка'), memoBody);
 
     notesRow.append(usedDet, memoDet);
     sec.append(notesRow);
@@ -949,10 +1150,17 @@ export function init(tool) {
   function renderConceptRow(arch, item, stMap, itemCols) {
     const row = el('div', 'cp-item-row');
 
+    const titleWrap = el('div', 'cp-item-head');
+    const kindBadge = el(
+      'span',
+      `cp-kind-badge cp-kind-badge--${item.k}`,
+      CONCEPT_KIND_LABEL[item.k] || 'Мини',
+    );
     const titleBtn = el('button', 'cp-item-title', item.n);
     titleBtn.type = 'button';
     titleBtn.title = 'Открыть и редактировать концепт';
     titleBtn.addEventListener('click', () => openConceptDialog(arch, item));
+    titleWrap.append(kindBadge, titleBtn);
 
     const stObj = stMap.get(item.st) || state.cfg.statuses[0];
     const stWrap = el('div', 'cp-status-wrap');
@@ -964,27 +1172,36 @@ export function init(tool) {
     stSel.value = stObj ? stObj.id : state.cfg.statuses[0].id;
     stSel.addEventListener('change', () => {
       item.st = stSel.value;
-      const payload = { a: item.a, n: item.n, st: item.st, o: item.o };
+      if (stMap.get(item.st)?.r === 'sold' && !item.sd) {
+        item.sd = todayIso();
+      }
+      const payload = { a: item.a, n: item.n, k: item.k, st: item.st, o: item.o };
       if (item.u) payload.u = item.u;
       if (item.d) payload.d = item.d;
+      if (item.sd) payload.sd = item.sd;
       if (item.note) payload.note = item.note;
       if (item.cf && Object.keys(item.cf).length) payload.cf = item.cf;
       saveJson(`item.${item.id}`, payload, { now: true });
       refresh();
     });
     stWrap.append(dot, stSel);
+    enhanceSelect(stSel);
 
     const linkCell = el('div', 'cp-item-link');
     if (item.u && safeUrl(item.u)) {
-      const a = linkEl('На сайте ↗', item.u, 'cp-ext-link');
-      linkCell.append(a);
+      linkCell.append(linkEl('На сайте ↗', item.u, 'cp-ext-link'));
     } else {
       linkCell.append(el('span', 'cp-muted', 'Нет ссылки'));
     }
 
     const metaCell = el('div', 'cp-item-meta');
-    if (item.d) metaCell.append(el('span', 'cp-date', item.d));
-    if (item.note) metaCell.append(el('span', 'cp-item-note', item.note));
+    if (item.d) metaCell.append(el('span', 'cp-date', `Создан: ${item.d}`));
+    if (item.sd) metaCell.append(el('span', 'cp-date cp-date--sold', `Продан: ${item.sd}`));
+    const noteText = stripHtml(item.note);
+    if (noteText) {
+      const nSpan = el('span', 'cp-item-note', noteText.length > 90 ? `${noteText.slice(0, 90)}…` : noteText);
+      metaCell.append(nSpan);
+    }
     for (const fld of itemCols) {
       const fv = formatFieldValue(fld, item.cf?.[fld.id]);
       if (fv) {
@@ -999,7 +1216,7 @@ export function init(tool) {
     const acts = el('div', 'cp-item-acts');
     acts.append(makeIconBtn('pencil', `Редактировать «${item.n}»`, () => openConceptDialog(arch, item)));
 
-    row.append(titleBtn, stWrap, linkCell, metaCell, acts);
+    row.append(titleWrap, stWrap, linkCell, metaCell, acts);
     return row;
   }
 
@@ -1023,16 +1240,15 @@ export function init(tool) {
       renderTableOnly();
     });
 
-    const addArchBtn = button('+ Новый типаж', 'primary');
+    const addArchBtn = button('+ Новый типаж', 'soft');
     addArchBtn.classList.add('btn--sm');
     addArchBtn.addEventListener('click', () => openArchetypeDialog(null));
     headRight.append(search, addArchBtn);
     head.append(h, headRight);
     sec.append(head);
 
-    // Фильтры
+    // Фильтры в стиле сайта (.seg-cols + enhanceSelect)
     const fBar = el('div', 'cp-filters');
-    const modeChips = el('div', 'cp-chips');
     const MODES = [
       ['all', 'Все'],
       ['no-live', 'Нет на сайте'],
@@ -1040,17 +1256,36 @@ export function init(tool) {
       ['has-sold', 'Есть проданные'],
       ['empty', 'Без концептов'],
     ];
-    for (const [mId, mLabel] of MODES) {
-      const chip = el('button', 'cp-chip', mLabel);
-      chip.type = 'button';
-      chip.setAttribute('aria-pressed', String(filters.mode === mId));
-      chip.addEventListener('click', () => {
-        filters.mode = mId;
-        render();
-      });
-      modeChips.append(chip);
-    }
-    fBar.append(modeChips);
+    fBar.append(
+      makeSegmented(
+        'cp-mode-flt',
+        MODES,
+        filters.mode,
+        (val) => {
+          filters.mode = val;
+          renderTableOnly();
+        },
+        'Фильтр по статусу',
+      ),
+    );
+
+    const KINDS = [
+      ['all', 'Все форматы'],
+      ['mini', 'Мини'],
+      ['medium', 'Медиум'],
+    ];
+    fBar.append(
+      makeSegmented(
+        'cp-kind-flt',
+        KINDS,
+        filters.kind,
+        (val) => {
+          filters.kind = val;
+          renderTableOnly();
+        },
+        'Фильтр по формату концепта',
+      ),
+    );
 
     const tags = allTags(state.archetypes);
     if (tags.length) {
@@ -1061,9 +1296,10 @@ export function init(tool) {
       tagSel.value = filters.tag;
       tagSel.addEventListener('change', () => {
         filters.tag = tagSel.value;
-        render();
+        renderTableOnly();
       });
       fBar.append(tagSel);
+      enhanceSelect(tagSel);
     }
 
     for (const fld of filterFields) {
@@ -1080,25 +1316,26 @@ export function init(tool) {
       sel.addEventListener('change', () => {
         if (sel.value) filters.cf[fld.id] = sel.value;
         else delete filters.cf[fld.id];
-        render();
+        renderTableOnly();
       });
       fBar.append(sel);
+      enhanceSelect(sel);
     }
 
     sec.append(fBar);
 
-    const tableWrap = el('div', 'cp-table-wrap');
+    const tableWrap = el('div', 'cp-table-wrap cp-scroll');
     sec.append(tableWrap);
 
     const renderTableOnly = () => {
       tableWrap.replaceChildren();
       const visible = filterArchetypes(state, filters);
-      const colCount = 6 + archCols.length;
+      const colCount = 7 + archCols.length;
 
       if (!state.archetypes.length) {
         const empty = el('div', 'cp-empty');
         empty.append(
-          el('p', 'cp-empty__text', 'Типажей пока нет. Добавь первый типаж психолога, а внутри сможешь вести его бриф, ссылку на референсы и список созданных концептов.'),
+          el('p', 'cp-empty__text', 'Типажей пока нет. Добавь первый типаж психолога, а внутри сможешь вести его бриф, ссылку на референсы и список созданных концептов (Мини / Медиум).'),
         );
         tableWrap.append(empty);
         return;
@@ -1117,6 +1354,7 @@ export function init(tool) {
       trH.append(
         el('th', 'cp-col-name', 'Типаж'),
         el('th', 'cp-col-ref', 'Референсы'),
+        el('th', 'cp-col-kinds', 'Мини / Медиум'),
         el('th', 'cp-col-num', 'Создано'),
         el('th', 'cp-col-num', 'На сайте'),
         el('th', 'cp-col-num', 'Продано'),
@@ -1127,14 +1365,23 @@ export function init(tool) {
       tbl.append(thead);
 
       for (const arch of visible) {
-        const list = byArch.get(arch.id) || [];
-        const counts = archetypeCounts(list, stMap);
+        const allList = byArch.get(arch.id) || [];
+        const list = filters.kind === 'all' ? allList : allList.filter((it) => it.k === filters.kind);
+        const counts = archetypeCounts(allList, stMap);
         const isOpen = openArchs.has(arch.id);
 
         const tb = el('tbody', isOpen ? 'is-open' : '');
         tb.dataset.archId = arch.id;
 
         const tr = el('tr', 'cp-row');
+        // Клик по любой части строки разворачивает/сворачивает типаж (кроме кнопок и ссылок).
+        tr.addEventListener('click', (e) => {
+          if (e.target.closest('a, button, input, select, textarea, .selpop-wrap')) return;
+          if (openArchs.has(arch.id)) openArchs.delete(arch.id);
+          else openArchs.add(arch.id);
+          renderTableOnly();
+        });
+
         const tdName = el('td', 'cp-col-name');
         const nameBtn = el('button', 'cp-arch-toggle');
         nameBtn.type = 'button';
@@ -1163,6 +1410,19 @@ export function init(tool) {
           tdRef.append(el('span', 'cp-muted', '—'));
         }
 
+        const tdKinds = el('td', 'cp-col-kinds');
+        const kindPills = el('div', 'cp-kind-counts');
+        if (counts.byKind.mini.total > 0) {
+          kindPills.append(el('span', 'cp-kind-badge cp-kind-badge--mini', `Мини: ${counts.byKind.mini.total}`));
+        }
+        if (counts.byKind.medium.total > 0) {
+          kindPills.append(el('span', 'cp-kind-badge cp-kind-badge--medium', `Медиум: ${counts.byKind.medium.total}`));
+        }
+        if (!kindPills.childNodes.length) {
+          kindPills.append(el('span', 'cp-muted', '—'));
+        }
+        tdKinds.append(kindPills);
+
         const tdTotal = el('td', 'cp-col-num');
         tdTotal.append(el('span', 'cp-num', String(counts.total)));
 
@@ -1172,7 +1432,7 @@ export function init(tool) {
         const tdSold = el('td', 'cp-col-num');
         tdSold.append(el('span', `cp-num ${counts.sold > 0 ? 'cp-num--sold' : ''}`, String(counts.sold)));
 
-        tr.append(tdName, tdRef, tdTotal, tdLive, tdSold);
+        tr.append(tdName, tdRef, tdKinds, tdTotal, tdLive, tdSold);
 
         for (const fld of archCols) {
           const tdCf = el('td', '');
@@ -1217,7 +1477,7 @@ export function init(tool) {
           briefActs.append(copyBtn2);
           briefHead.append(briefActs);
 
-          const briefTa = el('textarea', 'input cp-ta cp-brief-ta');
+          const briefTa = el('textarea', 'input cp-ta cp-brief-ta cp-scroll');
           briefTa.value = arch.brief;
           briefTa.placeholder = 'Опиши типаж психолога, визуальную идею, интерактивы…';
           briefTa.addEventListener('input', () => {
@@ -1233,8 +1493,10 @@ export function init(tool) {
           });
 
           briefBox.append(briefHead, briefTa);
-          if (arch.note) {
-            briefBox.append(el('p', 'cp-arch-note', `Заметка: ${arch.note}`));
+          if (arch.note && stripHtml(arch.note)) {
+            const noteWrap = el('div', 'cp-arch-note-box');
+            noteWrap.append(el('div', 'cp-arch-note-lbl', 'Заметка'), renderRich(toEditorHtml(unescapeRichHtml(arch.note))));
+            briefBox.append(noteWrap);
           }
           inner.append(briefBox);
 
@@ -1242,7 +1504,7 @@ export function init(tool) {
           const itemsBox = el('div', 'cp-items-box');
           const itemsHead = el('div', 'cp-items-head');
           itemsHead.append(el('strong', '', `Концепты этого типажа (${list.length})`));
-          const addItemBtn = button('+ Добавить концепт', 'primary');
+          const addItemBtn = button('+ Добавить концепт', 'soft');
           addItemBtn.classList.add('btn--sm');
           addItemBtn.addEventListener('click', () => openConceptDialog(arch, null));
           itemsHead.append(addItemBtn);
@@ -1296,6 +1558,27 @@ export function init(tool) {
     );
     sec.append(kpis);
 
+    // Сводка по форматам Мини и Медиум
+    const kindGrid = el('div', 'cp-kind-stats');
+    for (const [kId, kLabel, kDesc] of CONCEPT_KINDS) {
+      const kd = stats.byKind[kId];
+      const box = el('div', 'cp-kind-stat');
+      const kHead = el('div', 'cp-kind-stat__h');
+      kHead.append(
+        el('span', `cp-kind-badge cp-kind-badge--${kId}`, kLabel),
+        el('span', 'cp-kind-stat__desc', kDesc),
+      );
+      const nums = el('div', 'cp-kind-stat__nums');
+      nums.append(
+        el('span', '', `Создано: ${kd.total}`),
+        el('span', '', `На сайте: ${kd.live}`),
+        el('span', '', `Продано: ${kd.sold}`),
+      );
+      box.append(kHead, nums);
+      kindGrid.append(box);
+    }
+    sec.append(kindGrid);
+
     if (stats.totalItems > 0) {
       const bars = el('div', 'cp-st-bars');
       for (const s of stats.byStatus) {
@@ -1327,6 +1610,7 @@ export function init(tool) {
         btn.addEventListener('click', () => {
           openArchs.add(g.id);
           filters.mode = 'all';
+          filters.kind = 'all';
           filters.q = '';
           filters.tag = '';
           render();
@@ -1343,6 +1627,7 @@ export function init(tool) {
   }
 
   function render() {
+    cleanupPageEditors();
     syncTitleDom();
     root.replaceChildren(renderPromptsSection(), renderArchetypesSection(), renderStatsSection());
   }

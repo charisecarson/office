@@ -1,7 +1,7 @@
 <?php
 /**
  * Страница «Промты и концепты»: каталог общих промптов, типажей психологов (с брифом и ссылкой на референсы),
- * вложенных концептов сайтов с настраиваемой воронкой статусов, дополнительными полями и статистикой.
+ * вложенных концептов сайтов (Мини / Медиум) с настраиваемой воронкой статусов, датой продажи, дополнительными полями и статистикой.
  *
  * @package Office\Core
  */
@@ -9,6 +9,7 @@
 namespace Office\Core\Tool_Pages;
 
 use Office\Core\Db;
+use Office\Core\Sanitizer;
 use Office\Core\Text;
 use Office\Core\Tool_Page;
 use Office\Core\Tools;
@@ -20,17 +21,17 @@ defined( 'ABSPATH' ) || exit;
  *   cfg.title — название страницы (1–120);
  *   cfg.tab — название вкладки (1–30);
  *   cfg.icon — значок из Tools::ICONS (по умолчанию prompt);
- *   cfg.used — заметка «Уже использовано» (шрифты, палитры, визуальные приёмы);
- *   cfg.memo — заметка «Памятка»;
+ *   cfg.used — заметка «Уже использовано» (HTML из редактора, очищается через Sanitizer::clean);
+ *   cfg.memo — заметка «Памятка» (HTML из редактора, очищается через Sanitizer::clean);
  *   cfg.statuses — JSON-массив статусов воронки [{id, n, c, r}];
  *   prm.<id> — общий промпт, JSON {n название, h? пояснение, t? текст, o порядок};
  *   fld.<id> — дополнительное поле, JSON {n название, s arch|item, y тип, o порядок, k 0|1, f 0|1, v? [{i, n, c}]};
- *   arch.<id> — типаж психолога, JSON {n название, sub? подзаголовок, tags? [строки], ref? ссылка на референсы, brief? бриф, note? заметка, o порядок, cf? {fieldId: val}};
- *   item.<id> — концепт сайта, JSON {a id типажа, n название, st id статуса, u? ссылка на сайте, d? дата ГГГГ-ММ-ДД, note? заметка, o порядок, cf? {fieldId: val}}.
+ *   arch.<id> — типаж психолога, JSON {n название, sub? подзаголовок, tags? [строки], ref? ссылка на референсы, brief? бриф, note? HTML-заметка, o порядок, cf? {fieldId: val}};
+ *   item.<id> — концепт сайта, JSON {a id типажа, n название, k mini|medium, st id статуса, u? ссылка на сайте, d? дата ГГГГ-ММ-ДД, sd? дата продажи ГГГГ-ММ-ДД, note? HTML-заметка, o порядок, cf? {fieldId: val}}.
  */
 class Concepts extends Tool_Page {
 
-	public const VALUE_MAX    = 60000;
+	public const VALUE_MAX    = 120000;
 	public const PRM_MAX      = 100;
 	public const FLD_MAX      = 40;
 	public const ARCH_MAX     = 500;
@@ -38,16 +39,17 @@ class Concepts extends Tool_Page {
 	public const STATUSES_MAX = 20;
 	public const OPT_MAX      = 40;
 	public const TAGS_MAX     = 15;
-	public const PROMPT_MAX   = 30000;
-	public const NOTE_MAX     = 5000;
+	public const PROMPT_MAX   = 40000;
+	public const NOTE_MAX     = 40000;
 	public const TITLE_MAX    = 120;
 	public const TAB_MAX      = 30;
 	public const LINK_MAX     = 2000;
 
-	public const FIELD_SCOPES = array( 'arch', 'item' );
-	public const FIELD_TYPES  = array( 'text', 'long', 'link', 'date', 'number', 'check', 'select', 'tags' );
-	public const STATUS_ROLES = array( '', 'live', 'sold' );
-	public const COLORS       = array( 'pj-1', 'pj-2', 'pj-3', 'pj-4', 'pj-5', 'pj-6', 'accent', 'amber', 'green', 'red', 'ink-3', 'rose', 'sky', 'olive' );
+	public const FIELD_SCOPES  = array( 'arch', 'item' );
+	public const FIELD_TYPES   = array( 'text', 'long', 'link', 'date', 'number', 'check', 'select', 'tags' );
+	public const STATUS_ROLES  = array( '', 'live', 'sold' );
+	public const CONCEPT_KINDS = array( 'mini', 'medium' );
+	public const COLORS        = array( 'pj-1', 'pj-2', 'pj-3', 'pj-4', 'pj-5', 'pj-6', 'accent', 'amber', 'green', 'red', 'ink-3', 'rose', 'sky', 'olive' );
 
 	private string $custom_key = '';
 
@@ -64,7 +66,7 @@ class Concepts extends Tool_Page {
 	}
 
 	public function note(): string {
-		return 'Каталог промптов, типажей психологов и концептов сайтов со статусами, ссылками и статистикой';
+		return 'Каталог промптов, типажей психологов и концептов сайтов (Мини / Медиум) со статусами, ссылками и статистикой';
 	}
 
 	public function icon(): string {
@@ -96,7 +98,7 @@ class Concepts extends Tool_Page {
 	}
 
 	/**
-	 * Разбор Markdown: строки «- ключ: значение» (как в «Маркетинге» и «Тренировках»).
+	 * Разбор Markdown: строки «- ключ: значение».
 	 *
 	 * @param string $markdown Текст.
 	 * @return array{values:array<string,string>,errors:list<string>,warnings:list<string>}
@@ -159,6 +161,21 @@ class Concepts extends Tool_Page {
 		return mb_substr( trim( Tools::plain( $value ) ), 0, $max );
 	}
 
+	private static function clean_rich_html( $raw, int $max ): string {
+		if ( ! is_string( $raw ) ) {
+			return '';
+		}
+		$html = trim( $raw );
+		if ( '' === $html ) {
+			return '';
+		}
+		$clean = Sanitizer::clean( $html );
+		if ( Text::length( $clean ) > $max ) {
+			$clean = mb_substr( $clean, 0, $max );
+		}
+		return $clean;
+	}
+
 	private static function int_in( $value, int $min, int $max ): ?int {
 		if ( is_string( $value ) && 1 === preg_match( '/^-?(0|[1-9][0-9]{0,8})\z/D', trim( $value ) ) ) {
 			$value = (int) trim( $value );
@@ -182,9 +199,9 @@ class Concepts extends Tool_Page {
 	 * Очистка карты значений пользовательских полей (cf).
 	 *
 	 * @param mixed $raw Входное значение cf.
-	 * @return array<string,mixed>|\WP_Error
+	 * @return array<string,mixed>
 	 */
-	private static function clean_cf( $raw ) {
+	private static function clean_cf( $raw ): array {
 		if ( ! is_array( $raw ) || array_is_list( $raw ) ) {
 			return array();
 		}
@@ -255,7 +272,7 @@ class Concepts extends Tool_Page {
 				return $this->clean_icon( trim( $value ) );
 			}
 			if ( 'used' === $id || 'memo' === $id ) {
-				return self::multiline( $value, 10000 );
+				return self::clean_rich_html( $value, self::NOTE_MAX );
 			}
 			if ( 'statuses' === $id ) {
 				return $this->clean_statuses( $value );
@@ -308,8 +325,8 @@ class Concepts extends Tool_Page {
 			if ( ! self::id_ok( $sid ) || '' === $n || isset( $seen[ $sid ] ) ) {
 				continue;
 			}
-			$c = isset( $row['c'] ) && is_string( $row['c'] ) && in_array( $row['c'], self::COLORS, true ) ? $row['c'] : 'ink-3';
-			$r = isset( $row['r'] ) && is_string( $row['r'] ) && in_array( $row['r'], self::STATUS_ROLES, true ) ? $row['r'] : '';
+			$c            = isset( $row['c'] ) && is_string( $row['c'] ) && in_array( $row['c'], self::COLORS, true ) ? $row['c'] : 'ink-3';
+			$r            = isset( $row['r'] ) && is_string( $row['r'] ) && in_array( $row['r'], self::STATUS_ROLES, true ) ? $row['r'] : '';
 			$seen[ $sid ] = true;
 			$item         = array(
 				'id' => $sid,
@@ -426,14 +443,12 @@ class Concepts extends Tool_Page {
 		}
 		$sub   = self::line( $in['sub'] ?? '', 240 );
 		$brief = self::multiline( $in['brief'] ?? '', self::PROMPT_MAX );
-		$note  = self::multiline( $in['note'] ?? '', self::NOTE_MAX );
+		$note  = self::clean_rich_html( $in['note'] ?? '', self::NOTE_MAX );
 		$o     = self::int_in( $in['o'] ?? 0, 0, 100000 ) ?? 0;
 
 		$ref = trim( is_string( $in['ref'] ?? null ) ? $in['ref'] : '' );
-		if ( '' !== $ref ) {
-			if ( null === Tools::safe_url( $ref ) ) {
-				return Db::bad( 'office_tool_url', 'Ссылка на референсы: допустимы только ссылки https://, http:// или mailto:.' );
-			}
+		if ( '' !== $ref && null === Tools::safe_url( $ref ) ) {
+			return Db::bad( 'office_tool_url', 'Ссылка на референсы: допустимы только ссылки https://, http:// или mailto:.' );
 		}
 
 		$tags = array();
@@ -492,6 +507,8 @@ class Concepts extends Tool_Page {
 		if ( '' === $n ) {
 			return Db::bad( 'office_tool_value', 'Концепт: укажи название.' );
 		}
+		$k = isset( $in['k'] ) && is_string( $in['k'] ) && in_array( $in['k'], self::CONCEPT_KINDS, true ) ? $in['k'] : 'mini';
+
 		$st = isset( $in['st'] ) ? (string) $in['st'] : 'idea';
 		if ( ! self::id_ok( $st ) ) {
 			$st = 'idea';
@@ -504,16 +521,22 @@ class Concepts extends Tool_Page {
 
 		$d = isset( $in['d'] ) && is_string( $in['d'] ) ? trim( $in['d'] ) : '';
 		if ( '' !== $d && ! self::day_ok( $d ) ) {
-			return Db::bad( 'office_tool_value', 'Дата концепта: формат ГГГГ-ММ-ДД.' );
+			return Db::bad( 'office_tool_value', 'Дата создания концепта: формат ГГГГ-ММ-ДД.' );
 		}
 
-		$note = self::multiline( $in['note'] ?? '', self::NOTE_MAX );
+		$sd = isset( $in['sd'] ) && is_string( $in['sd'] ) ? trim( $in['sd'] ) : '';
+		if ( '' !== $sd && ! self::day_ok( $sd ) ) {
+			return Db::bad( 'office_tool_value', 'Дата продажи концепта: формат ГГГГ-ММ-ДД.' );
+		}
+
+		$note = self::clean_rich_html( $in['note'] ?? '', self::NOTE_MAX );
 		$o    = self::int_in( $in['o'] ?? 0, 0, 100000 ) ?? 0;
 		$cf   = self::clean_cf( $in['cf'] ?? array() );
 
 		$out = array(
 			'a'  => $a,
 			'n'  => $n,
+			'k'  => $k,
 			'st' => $st,
 			'o'  => $o,
 		);
@@ -522,6 +545,9 @@ class Concepts extends Tool_Page {
 		}
 		if ( '' !== $d ) {
 			$out['d'] = $d;
+		}
+		if ( '' !== $sd ) {
+			$out['sd'] = $sd;
 		}
 		if ( '' !== $note ) {
 			$out['note'] = $note;
