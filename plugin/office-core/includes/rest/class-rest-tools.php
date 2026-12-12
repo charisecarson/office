@@ -8,6 +8,7 @@
 namespace Office\Core\Rest;
 
 use Office\Core\Step_Links;
+use Office\Core\Tool_Pages\Html_Page;
 use Office\Core\Tool_Pages\Wall_Page;
 use Office\Core\Tools as Store;
 
@@ -44,20 +45,39 @@ final class Tools extends Base {
 					'callback'            => array( $this, 'create' ),
 					'permission_callback' => array( $this, 'can_manage' ),
 					'args'                => array(
-						'type'  => array(
+						'type'     => array(
 							'type'     => 'string',
 							'required' => true,
-							'enum'     => array( 'wall', 'goal-path', 'workouts', 'promo', 'concepts' ),
+							'enum'     => array( 'wall', 'goal-path', 'workouts', 'promo', 'concepts', 'google', 'html' ),
 						),
-						'title' => array(
+						'title'    => array(
 							'type'      => 'string',
 							'default'   => '',
 							'maxLength' => 100,
 						),
-						'icon'  => array(
+						'icon'     => array(
 							'type'      => 'string',
 							'default'   => '',
 							'maxLength' => 40,
+						),
+						'url'      => array(
+							'type'      => 'string',
+							'default'   => '',
+							'maxLength' => 2000,
+						),
+						'html'     => array(
+							'type'      => 'string',
+							'default'   => '',
+							'maxLength' => Html_Page::VALUE_MAX + 1024,
+						),
+						'filename' => array(
+							'type'      => 'string',
+							'default'   => '',
+							'maxLength' => 160,
+						),
+						'persist'  => array(
+							'type'    => 'boolean',
+							'default' => false,
 						),
 					),
 				),
@@ -136,7 +156,7 @@ final class Tools extends Base {
 							'maxProperties'        => Store::BATCH_MAX,
 							'additionalProperties' => array(
 								'type'      => array( 'string', 'null' ),
-								'maxLength' => max( Store::VALUE_MAX, Wall_Page::VALUE_MAX ) * 2,
+								'maxLength' => max( Store::VALUE_MAX, Wall_Page::VALUE_MAX, Html_Page::VALUE_MAX ) * 2,
 							),
 						),
 					),
@@ -221,7 +241,26 @@ final class Tools extends Base {
 		if ( is_wp_error( $project ) ) {
 			return $project;
 		}
-		$result = Store::create_page( $project['id'], (string) $request['type'], (string) $request['title'], (string) $request['icon'], get_current_user_id() );
+		$type    = (string) $request['type'];
+		$initial = array();
+		if ( 'google' === $type ) {
+			$url = trim( (string) $request['url'] );
+			if ( '' !== $url ) {
+				$initial['cfg.url'] = $url;
+			}
+			$initial['cfg.mode'] = 'preview';
+		} elseif ( 'html' === $type ) {
+			$html = (string) $request['html'];
+			if ( '' !== $html ) {
+				$initial['page.html'] = $html;
+			}
+			$filename = trim( (string) $request['filename'] );
+			if ( '' !== $filename ) {
+				$initial['cfg.filename'] = $filename;
+			}
+			$initial['cfg.persist'] = ! empty( $request['persist'] ) ? '1' : '0';
+		}
+		$result = Store::create_page( $project['id'], $type, (string) $request['title'], (string) $request['icon'], get_current_user_id(), $initial );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}

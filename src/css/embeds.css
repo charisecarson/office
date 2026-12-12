@@ -1,0 +1,314 @@
+/* Встраивание Google Docs/Sheets/Slides в TipTap и пользовательские вкладки («Из Google», «Из кода страницы»). */
+
+/* --- Блок Google в тексте (посты, заметки, модалка чтения) --- */
+.gembed {
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.gembed__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface-2, var(--bg-soft));
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.gembed__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gembed[data-kind="spreadsheets"] .gembed__badge {
+  color: var(--green);
+}
+
+.gembed[data-kind="document"] .gembed__badge {
+  color: var(--accent);
+}
+
+.gembed[data-kind="presentation"] .gembed__badge {
+  color: var(--amber);
+}
+
+.gembed__title {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.gembed__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gembed__open:hover {
+  border-color: var(--line-strong, var(--accent));
+  color: var(--accent);
+}
+
+.gembed__stage {
+  width: 100%;
+  background: var(--surface);
+}
+
+.gembed__frame {
+  display: block;
+  width: 100%;
+  height: 520px;
+  border: 0;
+  background: var(--surface);
+}
+
+/* В сетке карточек «Справочника» и «Информации» — компактная плашка без iframe */
+.wblog-grid .wc .gembed {
+  margin: 8px 0 4px;
+  border-radius: var(--r-sm, 8px);
+}
+
+.wblog-grid .wc .gembed__bar {
+  padding: 6px 10px;
+  border-bottom: 0;
+  font-size: 12px;
+}
+
+.wblog-grid .wc .gembed__open {
+  display: none;
+}
+
+.wblog-grid .wc .gembed__stage {
+  display: none;
+}
+
+/* --- Узел Google внутри редактора TipTap --- */
+.ed-gdoc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm, 8px);
+  background: var(--surface-2, var(--bg-soft));
+}
+
+.ed-gdoc.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ed-gdoc__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ed-gdoc[data-kind="spreadsheets"] .ed-gdoc__badge {
+  color: var(--green);
+}
+
+.ed-gdoc[data-kind="presentation"] .ed-gdoc__badge {
+  color: var(--amber);
+}
+
+.ed-gdoc__title {
+  flex: 1;
+  min-width: 80px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm, 6px);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ed-gdoc__open {
+  font-size: 12px;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ed-gdoc__open:hover {
+  color: var(--accent);
+}
+
+.ed-gdoc__del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--r-sm, 6px);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ed-gdoc__del:hover {
+  color: var(--red);
+  background: var(--surface);
+}
+
+/* --- Вкладки «Из Google» и «Из кода страницы» --- */
+.gpage,
+.hpage {
+  width: 100%;
+  min-height: calc(100vh - 210px);
+  display: flex;
+  flex-direction: column;
+}
+
+.gpage__empty,
+.hpage__empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+
+.gpage__empty-card,
+.hpage__empty-card {
+  max-width: 480px;
+  width: 100%;
+  text-align: center;
+  padding: 28px 24px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md, 12px);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.gpage__empty-title,
+.hpage__empty-title {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.gpage__empty-desc,
+.hpage__empty-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.gpage__stage,
+.hpage__stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, 10px);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.gpage__frame,
+.hpage__frame {
+  width: 100%;
+  flex: 1;
+  min-height: calc(100vh - 215px);
+  border: 0;
+  display: block;
+  background: var(--surface);
+}
+
+.gpage__seg {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Диалог кода HTML */
+.hpage-dlg {
+  width: min(760px, 94vw);
+}
+
+.hpage-dlg__file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hpage-dlg__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+  tab-size: 2;
+}
+
+.hpage-dlg__state {
+  margin: 6px 0 12px;
+}
+
+.add-tab__html {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field__hint.is-err {
+  color: var(--red);
+}
+
+@media (max-width: 760px) {
+  .gembed__frame {
+    height: 380px;
+  }
+
+  .gembed__bar {
+    flex-wrap: wrap;
+  }
+
+  .ed-gdoc {
+    flex-wrap: wrap;
+  }
+
+  .gpage,
+  .hpage,
+  .gpage__frame,
+  .hpage__frame {
+    min-height: calc(100vh - 240px);
+  }
+}

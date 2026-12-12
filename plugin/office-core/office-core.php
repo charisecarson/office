@@ -70,6 +70,9 @@ require_once __DIR__ . '/includes/tool-pages/class-wall-page-two.php';
 require_once __DIR__ . '/includes/tool-pages/class-workouts.php';
 require_once __DIR__ . '/includes/tool-pages/class-promo.php';
 require_once __DIR__ . '/includes/tool-pages/class-concepts.php';
+require_once __DIR__ . '/includes/tool-pages/class-google-page.php';
+require_once __DIR__ . '/includes/tool-pages/class-html-page.php';
+require_once __DIR__ . '/includes/class-sandbox.php';
 if ( Office\Core\Tools::dev() ) {
 	require_once __DIR__ . '/includes/tool-pages/class-dev-sample.php';
 }

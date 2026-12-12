@@ -7,9 +7,11 @@ import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table
 import { Details, DetailsSummary, DetailsContent } from '@tiptap/extension-details';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { CELL_ALIGN, CELL_BG, spanValue } from './clean.js';
+import { parseGoogleUrl, googleKindMeta } from '../google-url.js';
 import { TablePaste, TableToText } from './table-paste.js';
 
 const PROMPT_FENCE = /^```prompt(?:[ \t]+title="((?:[^"\\\n]|\\.)*)")?[ \t]*\n([\s\S]*?)\n```[ \t]*(?:\n|$)/;
+const GDOC_FENCE = /^```google(?:[ \t]+title="((?:[^"\\\n]|\\.)*)")?[ \t]*\n([^\n]+)\n```[ \t]*(?:\n|$)/;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -142,6 +144,185 @@ function imageView({ node, getPos, editor }) {
     ignoreMutation: () => true,
   };
 }
+
+function googleEmbedView({ node, getPos, editor }) {
+  const dom = document.createElement('div');
+  dom.className = 'ed-gdoc';
+  dom.contentEditable = 'false';
+
+  const badge = document.createElement('span');
+  badge.className = 'ed-gdoc__badge';
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'icon icon--sm');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  svg.append(use);
+  const kindSpan = document.createElement('span');
+  badge.append(svg, kindSpan);
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'ed-gdoc__title';
+  input.placeholder = 'Подпись документа (необязательно)';
+  input.maxLength = 160;
+  input.setAttribute('aria-label', 'Название документа Google');
+
+  const open = document.createElement('a');
+  open.className = 'ed-gdoc__open';
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  open.textContent = 'Открыть ↗';
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'ed-gdoc__del';
+  del.setAttribute('aria-label', 'Удалить вставку Google');
+  const delSvg = document.createElementNS(SVG_NS, 'svg');
+  delSvg.setAttribute('class', 'icon icon--sm');
+  delSvg.setAttribute('aria-hidden', 'true');
+  const delUse = document.createElementNS(SVG_NS, 'use');
+  delUse.setAttribute('href', '#i-trash');
+  delSvg.append(delUse);
+  del.append(delSvg);
+
+  const sync = (attrs) => {
+    const meta = googleKindMeta(attrs.kind);
+    use.setAttribute('href', `#i-${meta.icon}`);
+    kindSpan.textContent = meta.label;
+    dom.dataset.kind = attrs.kind || 'document';
+    if (document.activeElement !== input) input.value = attrs.title || '';
+    open.href = attrs.url || '#';
+  };
+  sync(node.attrs);
+
+  input.addEventListener('input', () => {
+    const pos = getPos();
+    if (typeof pos !== 'number') return;
+    const value = input.value.replace(/\s+/g, ' ').trim();
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos).attrs, title: value }));
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      editor.commands.focus();
+    }
+  });
+  del.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  del.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const pos = getPos();
+    if (typeof pos !== 'number') return;
+    const cur = editor.state.doc.nodeAt(pos);
+    if (!cur) return;
+    editor.view.dispatch(editor.state.tr.delete(pos, pos + cur.nodeSize));
+    editor.commands.focus();
+  });
+
+  dom.append(badge, input, open, del);
+
+  return {
+    dom,
+    update(next) {
+      if (next.type !== node.type) return false;
+      sync(next.attrs);
+      return true;
+    },
+    selectNode() {
+      dom.classList.add('ProseMirror-selectednode');
+    },
+    deselectNode() {
+      dom.classList.remove('ProseMirror-selectednode');
+    },
+    stopEvent: (event) => input.contains(event.target) || del.contains(event.target) || open.contains(event.target),
+    ignoreMutation: () => true,
+  };
+}
+
+export const GoogleEmbed = Node.create({
+  name: 'googleEmbed',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      url: {
+        default: '',
+        parseHTML: (el) => parseGoogleUrl(el.getAttribute('data-url') || '')?.url || '',
+        renderHTML: (attrs) => (attrs.url ? { 'data-url': attrs.url } : {}),
+      },
+      kind: {
+        default: 'document',
+        parseHTML: (el) => parseGoogleUrl(el.getAttribute('data-url') || '')?.kind || el.getAttribute('data-kind') || 'document',
+        renderHTML: (attrs) => ({ 'data-kind': attrs.kind || 'document' }),
+      },
+      title: {
+        default: '',
+        parseHTML: (el) => el.getAttribute('data-title') || '',
+        renderHTML: (attrs) => ({ 'data-title': attrs.title || '' }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{
+      tag: 'div[data-type="gdoc"]',
+      getAttrs: (el) => (parseGoogleUrl(el.getAttribute('data-url') || '') ? null : false),
+    }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'gdoc' })];
+  },
+
+  markdownTokenName: 'googleEmbed',
+
+  markdownTokenizer: {
+    name: 'googleEmbed',
+    level: 'block',
+    start: (src) => src.search(/^```google(?:[ \t]|$)/m),
+    tokenize(src) {
+      const m = GDOC_FENCE.exec(src);
+      if (!m) return undefined;
+      const parsed = parseGoogleUrl(m[2].trim());
+      if (!parsed) return undefined;
+      return {
+        type: 'googleEmbed',
+        raw: m[0],
+        title: (m[1] || '').replace(/\\(.)/g, '$1'),
+        url: parsed.url,
+        kind: parsed.kind,
+      };
+    },
+  },
+
+  parseMarkdown(token, helpers) {
+    return helpers.createNode('googleEmbed', { url: token.url, kind: token.kind, title: token.title || '' });
+  },
+
+  renderMarkdown(node) {
+    const title = node.attrs?.title ? ` title="${String(node.attrs.title).replace(/[\\"]/g, '\\$&').replace(/\n/g, ' ')}"` : '';
+    return '```google' + title + '\n' + (node.attrs?.url || '') + '\n```';
+  },
+
+  addCommands() {
+    return {
+      setGoogleEmbed: ({ url, title = '' }) => ({ commands }) => {
+        const parsed = parseGoogleUrl(url);
+        if (!parsed) return false;
+        return commands.insertContent({
+          type: 'googleEmbed',
+          attrs: { url: parsed.url, kind: parsed.kind, title: String(title || '').replace(/\s+/g, ' ').trim().slice(0, 160) },
+        });
+      },
+    };
+  },
+});
 
 export const Prompt = Node.create({
   name: 'prompt',
@@ -327,7 +508,7 @@ function lightExtensions(withPrompt, nodeViews) {
     ...(withPrompt ? [Table.configure({ resizable: true, cellMinWidth: 60 }), TableRow, HeaderCell, Cell, TablePaste] : []),
     TaskList,
     TaskItem.configure({ nested: true, HTMLAttributes: { 'data-type': 'taskItem' }, a11y: { checkboxLabel: taskLabel } }),
-    ...(withPrompt ? [nodeViews ? Prompt.extend({ addNodeView: () => promptView }) : Prompt] : []),
+    ...(withPrompt ? [nodeViews ? Prompt.extend({ addNodeView: () => promptView }) : Prompt, nodeViews ? GoogleEmbed.extend({ addNodeView: () => googleEmbedView }) : GoogleEmbed] : []),
     Markdown,
   ];
 }
@@ -347,6 +528,7 @@ export function createExtensions({ nodeViews = false, light = false, minimal = f
   if (light) return lightExtensions(withPrompt, nodeViews);
   if (minimal) return minimalExtensions();
   const prompt = nodeViews ? Prompt.extend({ addNodeView: () => promptView }) : Prompt;
+  const googleEmbed = nodeViews ? GoogleEmbed.extend({ addNodeView: () => googleEmbedView }) : GoogleEmbed;
   const image = (nodeViews ? Image.extend({ addNodeView: () => imageView }) : Image).configure({ inline: false, allowBase64: false });
   return [
     StarterKit.configure({
@@ -367,6 +549,7 @@ export function createExtensions({ nodeViews = false, light = false, minimal = f
     DetailsSummaryPlain,
     DetailsContentPlain,
     prompt,
+    googleEmbed,
     Markdown,
   ];
 }

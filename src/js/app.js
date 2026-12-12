@@ -1,6 +1,7 @@
 import { initShell } from './shell.js';
 import { showFlash, toast } from './toast.js';
 import { initPromptCopy } from './prompt.js';
+import { initGoogleEmbeds } from './gembed.js';
 import { initFocus } from './focus.js';
 import { initToday } from './today.js';
 import { initDatePickers } from './datepicker.js';
@@ -13,6 +14,7 @@ initTimePickers();
 initDialogBackdrop();
 showFlash();
 initPromptCopy();
+initGoogleEmbeds();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
 

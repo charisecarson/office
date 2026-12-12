@@ -29,6 +29,8 @@ final class Tools {
 		'workouts'      => Tool_Pages\Workouts::class,
 		'promo'         => Tool_Pages\Promo::class,
 		'concepts'      => Tool_Pages\Concepts::class,
+		'google'        => Tool_Pages\Google_Page::class,
+		'html'          => Tool_Pages\Html_Page::class,
 	);
 
 	/**
@@ -62,6 +64,8 @@ final class Tools {
 		'send'         => 'Отправка',
 		'repeat'       => 'Повтор',
 		'file-text'    => 'Документ',
+		'doc'          => 'Google Документ',
+		'code'         => 'Код страницы',
 		'table'        => 'Таблица',
 		'info'         => 'Информация',
 		'reference'    => 'Справочник',
@@ -187,6 +191,12 @@ final class Tools {
 		if ( 1 === preg_match( '/^concepts(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
 			return 'concepts';
 		}
+		if ( 1 === preg_match( '/^google(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
+			return 'google';
+		}
+		if ( 1 === preg_match( '/^html(?:-[a-z0-9]{1,30})?\z/D', $key ) ) {
+			return 'html';
+		}
 		if ( 'dev-sample' === $key && self::dev() ) {
 			return 'dev-sample';
 		}
@@ -213,6 +223,10 @@ final class Tools {
 			$dynamic[ $key ] = new Tool_Pages\Promo( $key );
 		} elseif ( 'concepts' === $type ) {
 			$dynamic[ $key ] = new Tool_Pages\Concepts( $key );
+		} elseif ( 'google' === $type ) {
+			$dynamic[ $key ] = new Tool_Pages\Google_Page( $key );
+		} elseif ( 'html' === $type ) {
+			$dynamic[ $key ] = new Tool_Pages\Html_Page( $key );
 		} else {
 			$dynamic[ $key ] = null;
 		}
@@ -745,8 +759,9 @@ final class Tools {
 				$errors[] = $refused->get_error_message();
 			}
 			$volume  = array_sum( array_map( array( Text::class, 'length' ), $stored ) ) + self::delta( $plan['add'] + $plan['change'] + $plan['fill'], $stored );
-			if ( $volume > self::PAGE_CHARS ) {
-				$errors[] = sprintf( 'Значения страницы не должны занимать больше %s знаков.', number_format( self::PAGE_CHARS, 0, '', ' ' ) );
+			$page_chars = $inst['page']->page_chars();
+			if ( $volume > $page_chars ) {
+				$errors[] = sprintf( 'Значения страницы не должны занимать больше %s знаков.', number_format( $page_chars, 0, '', ' ' ) );
 			}
 			return array(
 				'add'      => count( $plan['add'] ),
@@ -838,8 +853,8 @@ final class Tools {
 	 * @param int    $user_id    Автор.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public static function create_page( int $project_id, string $type, string $title, string $icon, int $user_id ) {
-		if ( ! in_array( $type, array( 'wall', 'goal-path', 'workouts', 'promo', 'concepts' ), true ) ) {
+	public static function create_page( int $project_id, string $type, string $title, string $icon, int $user_id, array $initial = array() ) {
+		if ( ! in_array( $type, array( 'wall', 'goal-path', 'workouts', 'promo', 'concepts', 'google', 'html' ), true ) ) {
 			return Db::bad( 'office_bad_tool_type', 'Неизвестный тип вкладки.' );
 		}
 		$clean_title = Text::line( $title );
@@ -856,10 +871,22 @@ final class Tools {
 		if ( $refused ) {
 			return $refused;
 		}
+		$extra = array();
+		if ( $initial ) {
+			$cleaned_init = self::clean( $page, $initial );
+			if ( is_wp_error( $cleaned_init ) ) {
+				return $cleaned_init;
+			}
+			foreach ( $cleaned_init as $ik => $iv ) {
+				if ( null !== $iv && '' !== $iv ) {
+					$extra[ $ik ] = $iv;
+				}
+			}
+		}
 		$final_title = '' !== $clean_title ? $clean_title : $page->title();
 		$final_icon  = '' !== $clean_icon ? $clean_icon : $page->icon();
 		return Db::transaction(
-			static function () use ( $project_id, $key, $type, $page, $final_title, $clean_title, $final_icon, $clean_icon, $user_id ) {
+			static function () use ( $project_id, $key, $type, $page, $final_title, $clean_title, $final_icon, $clean_icon, $user_id, $extra ) {
 				global $wpdb;
 				$table = Schema::table( 'tool_pages' );
 				$vals  = Schema::table( 'tool_values' );
@@ -884,6 +911,9 @@ final class Tools {
 				}
 				if ( '' !== $clean_icon ) {
 					$seed['cfg.icon'] = $clean_icon;
+				}
+				foreach ( $extra as $ek => $ev ) {
+					$seed[ $ek ] = $ev;
 				}
 				foreach ( $seed as $fk => $val ) {
 					Db::ok(
@@ -1194,8 +1224,9 @@ final class Tools {
 		if ( $added && (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE page_id = %d", $inst['id'] ) ) > self::PAGE_MAX ) {
 			return Db::bad( 'office_tool_full', sprintf( 'У страницы не больше %d полей.', self::PAGE_MAX ) );
 		}
-		if ( self::delta( $changed, $current ) > 0 && (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(CHAR_LENGTH(value)), 0) FROM $table WHERE page_id = %d", $inst['id'] ) ) > self::PAGE_CHARS ) {
-			return Db::bad( 'office_tool_full', sprintf( 'Значения страницы не должны занимать больше %s знаков. Удали лишнее или раздели данные.', number_format( self::PAGE_CHARS, 0, '', ' ' ) ) );
+		$page_chars = isset( $inst['page'] ) ? $inst['page']->page_chars() : self::PAGE_CHARS;
+		if ( self::delta( $changed, $current ) > 0 && (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(CHAR_LENGTH(value)), 0) FROM $table WHERE page_id = %d", $inst['id'] ) ) > $page_chars ) {
+			return Db::bad( 'office_tool_full', sprintf( 'Значения страницы не должны занимать больше %s знаков. Удали лишнее или раздели данные.', number_format( $page_chars, 0, '', ' ' ) ) );
 		}
 		if ( $import ) {
 			return array( 'values' => array() );

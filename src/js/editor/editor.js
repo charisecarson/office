@@ -9,6 +9,7 @@ import { toast } from '../toast.js';
 import { el, icon } from '../text.js';
 import { inputDialog, infoDialog, button, choose, customDialog } from '../dialog.js';
 import { safeUrl } from '../tool-link.js';
+import { parseGoogleUrl, googleKindMeta } from '../google-url.js';
 
 export const CELL_BG_NAMES = { grey: 'Серый', yellow: 'Жёлтый', sand: 'Песочный', red: 'Красный', green: 'Зелёный', teal: 'Бирюзовый', blue: 'Синий', violet: 'Фиолетовый' };
 
@@ -188,6 +189,62 @@ export function mountEditor(host, opts) {
     }
   };
 
+  const insertGoogleEmbed = () => {
+    const { dialog, form, body: dlgBody, foot } = customDialog('Вставить из Google');
+    const urlField = el('label', 'field');
+    urlField.append(el('span', 'field__label', 'Ссылка docs.google.com'));
+    const urlInput = el('input', 'input');
+    urlInput.type = 'url';
+    urlInput.placeholder = 'https://docs.google.com/document/d/...';
+    urlInput.maxLength = 2000;
+    urlInput.required = true;
+    const hint = el('p', 'field__hint', 'Google Документ, Таблица или Презентация.');
+    urlField.append(urlInput, hint);
+
+    const titleField = el('label', 'field');
+    titleField.append(el('span', 'field__label', 'Подпись (необязательно)'));
+    const titleInput = el('input', 'input');
+    titleInput.type = 'text';
+    titleInput.placeholder = 'Например: Медиаплан Q1';
+    titleInput.maxLength = 160;
+    titleField.append(titleInput);
+
+    urlInput.addEventListener('input', () => {
+      const val = urlInput.value.trim();
+      if (!val) {
+        hint.textContent = 'Google Документ, Таблица или Презентация.';
+        return;
+      }
+      const parsed = parseGoogleUrl(val);
+      hint.textContent = parsed
+        ? `Распознано: ${googleKindMeta(parsed.kind).label}.`
+        : 'Нужна ссылка вида https://docs.google.com/document/d/… или /spreadsheets/d/…';
+    });
+
+    dlgBody.append(urlField, titleField);
+    const cancel = button('Отменить');
+    const ok = button('Вставить', 'primary', 'submit');
+    cancel.addEventListener('click', () => {
+      dialog.close();
+      editor.commands.focus();
+    });
+    foot.append(cancel, ok);
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const parsed = parseGoogleUrl(urlInput.value);
+      if (!parsed) {
+        toast('Нужна ссылка на Google Документ, Таблицу или Презентацию (docs.google.com).', 'error');
+        urlInput.focus();
+        return;
+      }
+      dialog.close();
+      chain().setGoogleEmbed({ url: parsed.url, title: titleInput.value }).run();
+    });
+    dialog.showModal();
+    urlInput.focus();
+  };
+
   const styleMenu = el('details', 'menu');
   const styleSummary = el('summary', 'tool tool--text');
   const styleLabel = el('span', '', 'Абзац');
@@ -297,6 +354,7 @@ export function mountEditor(host, opts) {
       else chain().setDetails().run();
     }, { text: true, blockOnly: true, active: () => editor.isActive('details') }),
     tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') }),
+    tool('doc', 'Google', 'Вставить Google Документ, Таблицу или Презентацию', insertGoogleEmbed, { text: true, blockOnly: true, active: () => editor.isActive('googleEmbed') }),
   );
   const sourceTool = tool('source', 'Исходный код (HTML)', 'Исходный код (HTML)', () => toggleSource(), { active: () => source !== null });
   sourceTool.replaceChildren(document.createTextNode('HTML'));
@@ -321,7 +379,7 @@ export function mountEditor(host, opts) {
     ...(opts.prompt === true ? [gap(), tool('table', 'Таблица', 'Таблица', () => {
       if (editor.isActive('table')) chain().deleteTable().run();
       else chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-    }, { text: true, active: () => editor.isActive('table') }), tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') })] : []),
+    }, { text: true, active: () => editor.isActive('table') }), tool('prompt', 'Промт', 'Блок промта с кнопкой копирования', () => chain().togglePrompt().run(), { text: true, blockOnly: true, active: () => editor.isActive('prompt') }), tool('doc', 'Google', 'Вставить Google Документ, Таблицу или Презентацию', insertGoogleEmbed, { text: true, blockOnly: true, active: () => editor.isActive('googleEmbed') })] : []),
   ];
   // Микрофон — последний в панели; надпись «Говорите…» лежит поверх (position: absolute) и остальные кнопки не сдвигает.
   const voiceGroup = voiceTool ? el('span', 'toolbar__voice') : null;

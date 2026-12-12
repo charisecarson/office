@@ -15,6 +15,8 @@ const PAGES = {
   workouts: () => import('./tools/workouts.js'),
   promo: () => import('./tools/promo.js'),
   concepts: () => import('./tools/concepts.js'),
+  google: () => import('./tools/google-page.js'),
+  html: () => import('./tools/html-page.js'),
   'dev-sample': () => import('./tools/dev-sample.js'),
 };
 
@@ -25,6 +27,8 @@ const toolTypeOf = (key, explicit = '') => {
   if (key === 'workouts' || key.startsWith('workouts-')) return 'workouts';
   if (key === 'promo' || key.startsWith('promo-')) return 'promo';
   if (key === 'concepts' || key.startsWith('concepts-')) return 'concepts';
+  if (key === 'google' || key.startsWith('google-')) return 'google';
+  if (key === 'html' || key.startsWith('html-')) return 'html';
   return key;
 };
 

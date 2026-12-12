@@ -107,6 +107,8 @@ final class Sanitizer {
 			'div'        => array(
 				'data-type'  => true,
 				'data-title' => true,
+				'data-url'   => true,
+				'data-kind'  => true,
 			),
 		);
 		if ( 'comment' === $profile ) {
@@ -418,7 +420,92 @@ final class Sanitizer {
 	}
 
 	/**
-	 * Блок div: остаются только известные data-type, у промта ещё заголовок.
+	 * Проверяет и нормализует ссылку Google Docs / Sheets / Slides (строго https://docs.google.com/...).
+	 * Возвращает массив {kind, id, published, url, embed_preview, embed_edit} или null.
+	 *
+	 * @param string $raw Исходная ссылка.
+	 * @return array{kind:string,id:string,published:bool,url:string,embed_preview:string,embed_edit:string}|null
+	 */
+	public static function parse_google_url( string $raw ): ?array {
+		$raw = trim( $raw );
+		if ( '' === $raw || strlen( $raw ) > 2000 || preg_match( '/[\s<>"\'`\\\\]/', $raw ) ) {
+			return null;
+		}
+		if ( ! preg_match( '~^https://docs\.google\.com/(document|spreadsheets|presentation)/(?:u/\d+/)?d/(e/)?([A-Za-z0-9_-]{10,160})(?:/[^?#]*)?(\?[^#]*)?(#.*)?\z~i', $raw, $m ) ) {
+			return null;
+		}
+		$kind      = strtolower( $m[1] );
+		$published = '' !== ( $m[2] ?? '' );
+		$id        = $m[3];
+		$query     = $m[4] ?? '';
+		$hash      = $m[5] ?? '';
+		$gid       = '';
+		if ( 'spreadsheets' === $kind ) {
+			if ( preg_match( '/[?&#]gid=(\d{1,20})/', $query . $hash, $gm ) ) {
+				$gid = '#gid=' . $gm[1];
+			}
+		}
+		if ( $published ) {
+			$base = 'https://docs.google.com/' . $kind . '/d/e/' . $id;
+			if ( 'document' === $kind ) {
+				$url     = $base . '/pub';
+				$preview = $base . '/pub?embedded=true';
+			} elseif ( 'spreadsheets' === $kind ) {
+				$url     = $base . '/pubhtml' . $gid;
+				$preview = $base . '/pubhtml?widget=true&headers=false' . $gid;
+			} else {
+				$url     = $base . '/pub';
+				$preview = $base . '/embed?start=false&loop=false';
+			}
+			return array(
+				'kind'          => $kind,
+				'id'            => $id,
+				'published'     => true,
+				'url'           => $url,
+				'embed_preview' => $preview,
+				'embed_edit'    => $preview,
+			);
+		}
+		$base = 'https://docs.google.com/' . $kind . '/d/' . $id;
+		$url  = $base . '/edit' . $gid;
+		if ( 'document' === $kind ) {
+			$preview = $base . '/preview';
+			$edit    = $base . '/edit?embedded=true';
+		} elseif ( 'spreadsheets' === $kind ) {
+			$preview = $base . '/preview' . $gid;
+			$edit    = $base . '/edit?rm=minimal' . $gid;
+		} else {
+			$preview = $base . '/embed?start=false&loop=false';
+			$edit    = $base . '/edit?rm=minimal';
+		}
+		return array(
+			'kind'          => $kind,
+			'id'            => $id,
+			'published'     => false,
+			'url'           => $url,
+			'embed_preview' => $preview,
+			'embed_edit'    => $edit,
+		);
+	}
+
+	/**
+	 * Подпись и иконка типа Google-документа.
+	 *
+	 * @param string $kind document|spreadsheets|presentation.
+	 * @return array{label:string,icon:string}
+	 */
+	public static function google_kind_meta( string $kind ): array {
+		if ( 'spreadsheets' === $kind ) {
+			return array( 'label' => 'Google Таблица', 'icon' => 'table' );
+		}
+		if ( 'presentation' === $kind ) {
+			return array( 'label' => 'Google Презентация', 'icon' => 'kanban' );
+		}
+		return array( 'label' => 'Google Документ', 'icon' => 'doc' );
+	}
+
+	/**
+	 * Блок div: остаются только известные data-type, у промта ещё заголовок, у gdoc — проверенный URL и заголовок.
 	 *
 	 * @param string[] $m Совпадение.
 	 */
@@ -429,6 +516,16 @@ final class Sanitizer {
 			$title = Text::line( html_entity_decode( (string) $title, ENT_QUOTES, 'UTF-8' ) );
 			$title = mb_substr( $title, 0, 255, 'UTF-8' );
 			return '<div data-type="prompt" data-title="' . esc_attr( $title ) . '">';
+		}
+		if ( 'gdoc' === $type ) {
+			$raw_url = html_entity_decode( (string) self::attr( $m[1], 'data-url' ), ENT_QUOTES, 'UTF-8' );
+			$parsed  = self::parse_google_url( $raw_url );
+			if ( null === $parsed ) {
+				return '<div>';
+			}
+			$title = Text::line( html_entity_decode( (string) $title, ENT_QUOTES, 'UTF-8' ) );
+			$title = mb_substr( $title, 0, 160, 'UTF-8' );
+			return '<div data-type="gdoc" data-kind="' . esc_attr( $parsed['kind'] ) . '" data-url="' . esc_attr( $parsed['url'] ) . '" data-title="' . esc_attr( $title ) . '">';
 		}
 		if ( 'detailsContent' === $type ) {
 			return '<div data-type="detailsContent">';
@@ -469,7 +566,7 @@ final class Sanitizer {
 	 * @param string $html Очищенный HTML.
 	 */
 	public static function is_blank( string $html ): bool {
-		if ( preg_match( '~<(img|hr|table)\b~i', $html ) ) {
+		if ( preg_match( '~<(img|hr|table)\b|<div\b[^>]*\bdata-type="gdoc"~i', $html ) ) {
 			return false;
 		}
 		return '' === trim( self::to_text( $html ) );
@@ -481,6 +578,16 @@ final class Sanitizer {
 	 * @param string $html Очищенный HTML.
 	 */
 	public static function to_text( string $html ): string {
+		$html = (string) preg_replace_callback(
+			'~<div\b[^>]*\bdata-type="gdoc"[^>]*></div>~i',
+			static function ( array $m ): string {
+				$kind  = (string) self::attr( $m[0], 'data-kind' );
+				$title = html_entity_decode( (string) self::attr( $m[0], 'data-title' ), ENT_QUOTES, 'UTF-8' );
+				$meta  = self::google_kind_meta( $kind );
+				return '' !== trim( $title ) ? $meta['label'] . ': ' . $title . "\n" : $meta['label'] . "\n";
+			},
+			$html
+		);
 		$html = (string) preg_replace( '~</(p|li|h[2-4]|tr|blockquote|pre|div|details|summary|td|th)>|<br\s*/?>~i', "$0\n", $html );
 		$text = wp_strip_all_tags( $html );
 		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
@@ -534,6 +641,29 @@ final class Sanitizer {
 					. '<span class="prompt__title">' . $title . ' <span class="prompt__kind">промт</span></span>'
 					. '<button class="prompt__copy" type="button"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>Копировать</button></div>'
 					. '<pre>' . $m[2] . '</pre></div>';
+			},
+			$html
+		);
+
+		$html = (string) preg_replace_callback(
+			'~<div data-type="gdoc"([^>]*)></div>~i',
+			static function ( array $m ): string {
+				$raw_url = html_entity_decode( (string) self::attr( $m[1], 'data-url' ), ENT_QUOTES, 'UTF-8' );
+				$parsed  = self::parse_google_url( $raw_url );
+				if ( null === $parsed ) {
+					return '';
+				}
+				$title = html_entity_decode( (string) self::attr( $m[1], 'data-title' ), ENT_QUOTES, 'UTF-8' );
+				$meta  = self::google_kind_meta( $parsed['kind'] );
+				$label = '' !== trim( $title ) ? $title : $meta['label'];
+				return '<div class="gembed" data-type="gdoc" data-kind="' . esc_attr( $parsed['kind'] ) . '" data-url="' . esc_attr( $parsed['url'] ) . '" data-embed="' . esc_attr( $parsed['embed_preview'] ) . '" data-title="' . esc_attr( $title ) . '">'
+					. '<div class="gembed__bar">'
+					. '<span class="gembed__badge"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-' . esc_attr( $meta['icon'] ) . '"/></svg><span>' . esc_html( $meta['label'] ) . '</span></span>'
+					. ( '' !== trim( $title ) ? '<span class="gembed__title">' . esc_html( $title ) . '</span>' : '' )
+					. '<a class="gembed__open" href="' . esc_attr( $parsed['url'] ) . '" target="_blank" rel="noopener noreferrer" aria-label="Открыть ' . esc_attr( $label ) . ' в Google"><span>Открыть в Google</span><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a>'
+					. '</div>'
+					. '<div class="gembed__stage" data-gembed-stage></div>'
+					. '</div>';
 			},
 			$html
 		);

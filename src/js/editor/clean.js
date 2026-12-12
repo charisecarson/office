@@ -1,6 +1,8 @@
 // Очистка HTML в браузере: тот же белый список, что у сервера (Sanitizer::clean). Нужна для режима «Исходный код»:
 // показать, что будет убрано, до сохранения. Сервер чистит в любом случае и остаётся главной защитой.
 
+import { parseGoogleUrl } from '../google-url.js';
+
 export const MAX_HTML = 1000000;
 export const MAX_CELLS = 2500;
 // colspan и rowspan: 1–99, как на сервере (Sanitizer::clean_cell). Огромное значение растягивает сетку таблицы и вешает вкладку.
@@ -28,7 +30,7 @@ const ALLOWED = {
   ul: ['data-type'], ol: [], li: ['data-type', 'data-checked'], blockquote: [], hr: [],
   a: ['href'], img: ['src', 'alt'],
   table: ['style'], colgroup: [], col: ['style'], thead: [], tbody: [], tr: [], th: SPAN_ATTRS, td: SPAN_ATTRS,
-  details: [], summary: [], div: ['data-type', 'data-title'],
+  details: [], summary: [], div: ['data-type', 'data-title', 'data-url', 'data-kind'],
 };
 
 // Содержимое этих тегов не текст поста: убираются целиком.
@@ -69,9 +71,13 @@ function attrValue(tag, name, value) {
     case 'li data-checked':
       return value === 'true' || value === 'false' ? value : null;
     case 'div data-type':
-      return value === 'prompt' || value === 'detailsContent' ? value : null;
+      return value === 'prompt' || value === 'detailsContent' || value === 'gdoc' ? value : null;
     case 'div data-title':
       return line(value).slice(0, 255);
+    case 'div data-url':
+      return parseGoogleUrl(value)?.url ?? null;
+    case 'div data-kind':
+      return value === 'document' || value === 'spreadsheets' || value === 'presentation' ? value : null;
     default:
       break;
   }
@@ -151,7 +157,27 @@ export function cleanHtml(source) {
         removed.add('изображение не из файлов приложения');
         node.remove();
       }
-      if (tag === 'div' && node.getAttribute('data-type') !== 'prompt') node.removeAttribute('data-title');
+      if (tag === 'div') {
+        const dt = node.getAttribute('data-type');
+        if (dt === 'gdoc') {
+          const parsed = parseGoogleUrl(node.getAttribute('data-url') ?? '');
+          if (!parsed) {
+            removed.add('вставка Google с некорректной ссылкой');
+            node.removeAttribute('data-type');
+            node.removeAttribute('data-url');
+            node.removeAttribute('data-kind');
+            node.removeAttribute('data-title');
+          } else {
+            node.setAttribute('data-kind', parsed.kind);
+            node.setAttribute('data-url', parsed.url);
+            if (!node.hasAttribute('data-title')) node.setAttribute('data-title', '');
+          }
+        } else {
+          node.removeAttribute('data-url');
+          node.removeAttribute('data-kind');
+          if (dt !== 'prompt') node.removeAttribute('data-title');
+        }
+      }
     });
   };
   walk(doc.body);

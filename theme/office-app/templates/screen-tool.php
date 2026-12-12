@@ -43,8 +43,22 @@ $office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_type . '-filter
 						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-pm-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
 						<?php elseif ( 'concepts' === $office_type ) : ?>
 						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-cp-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
+						<?php elseif ( 'google' === $office_type ) : ?>
+						<div class="seg gpage__seg" role="group" aria-label="Режим документа" data-gpage-mode-group>
+							<button class="seg__b" type="button" data-gpage-mode="preview" aria-pressed="true">Просмотр</button>
+							<button class="seg__b" type="button" data-gpage-mode="edit" aria-pressed="false">Правка</button>
+						</div>
+						<button class="sbtn iobtn" type="button" data-gpage-set-url><?php echo office_icon( 'link', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Ссылка</button>
+						<a class="sbtn iobtn" href="#" target="_blank" rel="noopener noreferrer" data-gpage-open hidden><?php echo office_icon( 'arrow-up-right', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Открыть в Google</a>
+						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-gpage-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
+						<?php elseif ( 'html' === $office_type ) : ?>
+						<button class="sbtn iobtn" type="button" data-hpage-reload><?php echo office_icon( 'repeat', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Обновить</button>
+						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-hpage-edit-code><?php echo office_icon( 'code', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Код</button>
+						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-hpage-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
 						<?php endif; ?>
-						<?php office_io_button( 'tool' ); ?>
+						<?php if ( ! in_array( $office_type, array( 'google', 'html' ), true ) ) : ?>
+							<?php office_io_button( 'tool' ); ?>
+						<?php endif; ?>
 					</div>
 					<?php
 				},
@@ -52,7 +66,14 @@ $office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_type . '-filter
 		);
 		?>
 
-		<script type="application/json" id="tool-data"><?php echo wp_json_encode( $args['data']['values'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></script>
+		<?php
+		$office_boot_values = $args['data']['values'];
+		if ( 'html' === $office_type && isset( $office_boot_values['values']['page.html'] ) ) {
+			$office_boot_values['values']['_html_len'] = (string) strlen( (string) $office_boot_values['values']['page.html'] );
+			unset( $office_boot_values['values']['page.html'] );
+		}
+		?>
+		<script type="application/json" id="tool-data"><?php echo wp_json_encode( $office_boot_values, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></script>
 
 		<section class="tpage" aria-label="<?php echo esc_attr( (string) $args['data']['title'] ); ?>">
 			<?php office_view( 'tools/' . $office_type, $args['data'] ); ?>

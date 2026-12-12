@@ -25,6 +25,7 @@ final class Plugin {
 
 		add_action( 'plugins_loaded', array( Schema::class, 'maybe_upgrade' ), 5 );
 		add_action( 'template_redirect', array( Files::class, 'maybe_serve' ), 1 );
+		add_action( 'template_redirect', array( Sandbox::class, 'maybe_serve' ), 1 );
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 	}
 

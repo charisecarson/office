@@ -3,6 +3,7 @@ import { toast, flash } from './toast.js';
 import { customDialog, confirmDialog, inputDialog, button } from './dialog.js';
 import { el, icon } from './text.js';
 import { iconPicker } from './tools/tool-icon.js';
+import { parseGoogleUrl, googleKindMeta } from './google-url.js';
 
 const BLOCK_NAMES = {
   materials: 'Сбор материалов',
@@ -277,6 +278,8 @@ const TOOL_TYPES = [
   { id: 'workouts', label: 'Трекер тренировок', icon: 'timer', placeholder: 'Например: Тренировки', desc: 'Шаблоны и смешанные тренировки, запись с телефона, графики прогресса и замеры тела.' },
   { id: 'promo', label: 'Маркетинг', icon: 'chart', placeholder: 'Например: Маркетинг', desc: 'Задачи дня, площадки и календарь контента, лиды, практика продаж, аналитика и итоги недели.' },
   { id: 'concepts', label: 'Промты и концепты', icon: 'prompt', placeholder: 'Например: Промты и концепты', desc: 'Общие промпты, каталог типажей с брифами и референсами, вложенные концепты со статусами и статистикой.' },
+  { id: 'google', label: 'Из Google', icon: 'doc', placeholder: 'Например: Медиаплан', desc: 'Google Документ, Таблица или Презентация во всю рабочую область вкладки.' },
+  { id: 'html', label: 'Из кода страницы', icon: 'code', placeholder: 'Например: Дашборд', desc: 'Полный HTML + CSS + JS или .html-файл до 3 МБ в изолированной песочнице с опциональным сохранением состояния.' },
 ];
 
 function openAddTabDialog(projectId) {
@@ -320,6 +323,80 @@ function openAddTabDialog(projectId) {
     picker = next;
   };
 
+  // Дополнительные поля для «Из Google» и «Из кода страницы»
+  const googleWrap = el('label', 'field');
+  googleWrap.hidden = true;
+  googleWrap.append(el('span', 'field__label', 'Ссылка Google (docs.google.com)'));
+  const googleInput = el('input', 'input');
+  googleInput.type = 'url';
+  googleInput.maxLength = 2000;
+  googleInput.placeholder = 'https://docs.google.com/spreadsheets/d/...';
+  const googleHint = el('p', 'field__hint', 'Можно вставить сейчас или позже на самой вкладке.');
+  googleInput.addEventListener('input', () => {
+    const val = googleInput.value.trim();
+    if (!val) {
+      googleHint.textContent = 'Можно вставить сейчас или позже на самой вкладке.';
+      return;
+    }
+    const p = parseGoogleUrl(val);
+    googleHint.textContent = p
+      ? `Распознано: ${googleKindMeta(p.kind).label}.`
+      : 'Нужна ссылка вида https://docs.google.com/document/d/… или /spreadsheets/d/…';
+  });
+  googleWrap.append(googleInput, googleHint);
+
+  const htmlWrap = el('div', 'add-tab__html');
+  htmlWrap.hidden = true;
+  const htmlFileRow = el('div', 'hpage-dlg__file');
+  const htmlUploadBtn = button('Загрузить .html файл', 'raised');
+  const htmlFileInput = el('input');
+  htmlFileInput.type = 'file';
+  htmlFileInput.accept = '.html,.htm,text/html';
+  htmlFileInput.hidden = true;
+  const htmlFileMeta = el('span', 'field__hint', 'Или вставь код ниже (до 3 МБ)');
+  htmlFileRow.append(htmlUploadBtn, htmlFileInput, htmlFileMeta);
+
+  const htmlField = el('label', 'field');
+  htmlField.append(el('span', 'field__label', 'Код страницы (HTML + CSS + JS)'));
+  const htmlArea = el('textarea', 'input hpage-dlg__code');
+  htmlArea.rows = 6;
+  htmlArea.spellcheck = false;
+  htmlArea.placeholder = '<!doctype html>… (можно оставить пустым и добавить позже)';
+  htmlField.append(htmlArea);
+
+  let htmlFilename = '';
+  htmlUploadBtn.addEventListener('click', () => htmlFileInput.click());
+  htmlFileInput.addEventListener('change', async () => {
+    const [file] = htmlFileInput.files;
+    if (!file) return;
+    if (file.size > 3145728) {
+      toast('Файл больше 3 МБ.', 'error');
+      htmlFileInput.value = '';
+      return;
+    }
+    try {
+      htmlArea.value = await file.text();
+      htmlFilename = file.name;
+      htmlFileMeta.textContent = `Файл: ${file.name}`;
+      if (!titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.html?$/i, '').slice(0, 30);
+      }
+    } catch {
+      toast('Не удалось прочитать файл.', 'error');
+    }
+  });
+
+  const persistRow = el('label', 'check-row');
+  const persistBox = el('input');
+  persistBox.type = 'checkbox';
+  persistRow.append(persistBox, el('span', '', 'Сохранять состояние страницы в БД проекта (window.officeState)'));
+  htmlWrap.append(htmlFileRow, htmlField, persistRow);
+
+  const syncSourceFields = () => {
+    googleWrap.hidden = type.id !== 'google';
+    htmlWrap.hidden = type.id !== 'html';
+  };
+
   const buttons = TOOL_TYPES.map((t) => {
     const b = el('button', 'add-tab__type');
     b.type = 'button';
@@ -335,13 +412,14 @@ function openAddTabDialog(projectId) {
         chosenIcon = t.icon;
         syncIcon();
       }
+      syncSourceFields();
     });
     typeBtns.append(b);
     return b;
   });
   typeWrap.append(typeBtns, desc);
 
-  body.append(typeWrap, titleWrap, iconWrap);
+  body.append(typeWrap, titleWrap, googleWrap, htmlWrap, iconWrap);
 
   const cancel = button('Отменить');
   const submit = button('Добавить', 'primary', 'submit');
@@ -352,12 +430,30 @@ function openAddTabDialog(projectId) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
+    const payload = { type: type.id, title: titleInput.value.trim(), icon: chosenIcon };
+    if (type.id === 'google') {
+      const rawUrl = googleInput.value.trim();
+      if (rawUrl && !parseGoogleUrl(rawUrl)) {
+        toast('Вставь корректную ссылку docs.google.com.', 'error');
+        googleInput.focus();
+        return;
+      }
+      if (rawUrl) payload.url = rawUrl;
+    } else if (type.id === 'html') {
+      if (htmlArea.value.length > 3145728) {
+        toast('Код страницы больше 3 МБ.', 'error');
+        return;
+      }
+      if (htmlArea.value) payload.html = htmlArea.value;
+      if (htmlFilename) payload.filename = htmlFilename;
+      payload.persist = persistBox.checked;
+    }
     busy = true;
     submit.disabled = true;
     try {
       const res = await api(`/projects/${projectId}/tools`, {
         method: 'POST',
-        body: { type: type.id, title: titleInput.value.trim(), icon: chosenIcon },
+        body: payload,
       });
       dialog.close();
       flash(`Вкладка «${res.title}» добавлена.`);

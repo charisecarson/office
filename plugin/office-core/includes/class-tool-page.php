@@ -30,6 +30,13 @@ abstract class Tool_Page {
 	}
 
 	/**
+	 * Предел суммарной длины значений страницы в знаках.
+	 */
+	public function page_chars(): int {
+		return Tools::PAGE_CHARS;
+	}
+
+	/**
 	 * Ключ страницы: латиница в нижнем регистре, цифры и дефис, 2–40 знаков. Он же часть адреса /project/{id}/tool/{key}/.
 	 */
 	abstract public function key(): string;

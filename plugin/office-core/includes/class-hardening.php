@@ -273,10 +273,10 @@ final class Hardening {
 			return;
 		}
 		$path = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( sanitize_url( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '';
-		if ( str_starts_with( $path, '/file/' ) ) {
+		if ( str_starts_with( $path, '/file/' ) || str_starts_with( $path, '/office-sandbox/' ) ) {
 			return;
 		}
-		header( "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" );
+		header( "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self' https://docs.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" );
 		header( 'Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()' );
 	}
 
