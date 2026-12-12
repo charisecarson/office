@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_STATUSES,
+  composeMediumPrompt,
   computeStats,
   filterArchetypes,
+  filterPrompts,
   formatFieldValue,
   normalizeUrlInput,
+  itemsByArchetype,
   parseState,
+  sortArchetypes,
+  statusMap,
   stripHtml,
   toEditorHtml,
 } from '../src/js/tools/concepts-lib.js';
@@ -79,4 +84,88 @@ test('formatFieldValue, normalizeUrlInput, and HTML helpers work cleanly', () =>
   assert.equal(normalizeUrlInput(''), '');
   assert.equal(stripHtml('<p>Привет <strong>мир</strong></p>'), 'Привет мир');
   assert.equal(toEditorHtml('Строка 1\nСтрока 2'), '<p>Строка 1<br>Строка 2</p>');
+});
+
+test('sortArchetypes sorts by status, name, total, live, and sold counts', () => {
+  const s = parseState({
+    'arch.a1': JSON.stringify({ n: 'Бетта', st: 'plan', o: 0 }),
+    'arch.a2': JSON.stringify({ n: 'Альфа', st: 'live', o: 1 }),
+    'item.c1': JSON.stringify({ a: 'a1', n: 'Один', k: 'mini', st: 'sold', o: 0 }),
+    'item.c2': JSON.stringify({ a: 'a2', n: 'Два', k: 'medium', st: 'live', o: 0 }),
+    'item.c3': JSON.stringify({ a: 'a2', n: 'Три', k: 'mini', st: 'work', o: 1 }),
+  });
+  const byArch = itemsByArchetype(s.items);
+  const stMap = statusMap(s.cfg.statuses);
+
+  assert.deepEqual(
+    sortArchetypes(s.archetypes, { key: 'name', dir: 'asc' }, byArch, stMap).map((a) => a.id),
+    ['a2', 'a1'],
+  );
+  assert.deepEqual(
+    sortArchetypes(s.archetypes, { key: 'total', dir: 'desc' }, byArch, stMap).map((a) => a.id),
+    ['a2', 'a1'],
+  );
+  assert.deepEqual(
+    sortArchetypes(s.archetypes, { key: 'sold', dir: 'desc' }, byArch, stMap).map((a) => a.id),
+    ['a1', 'a2'],
+  );
+  assert.deepEqual(
+    sortArchetypes(s.archetypes, { key: 'live', dir: 'desc' }, byArch, stMap).map((a) => a.id),
+    ['a2', 'a1'],
+  );
+  assert.deepEqual(
+    sortArchetypes(s.archetypes, { key: 'st', dir: 'desc' }, byArch, stMap).map((a) => a.id),
+    ['a2', 'a1'],
+  );
+  assert.equal(s.archetypes[0].st, 'plan');
+  assert.equal(s.archetypes[1].st, 'live');
+});
+
+test('parseState, filterArchetypes, and composeMediumPrompt handle split brief + medium fields', () => {
+  const s = parseState({
+    'arch.a1': JSON.stringify({ n: 'КПТ', brief: 'Описание для Мини', medium: 'Тест GAD-7 и блог', o: 0 }),
+  });
+  assert.equal(s.archetypes[0].brief, 'Описание для Мини');
+  assert.equal(s.archetypes[0].medium, 'Тест GAD-7 и блог');
+  assert.equal(composeMediumPrompt(s.archetypes[0]), 'Описание для Мини\n\nТест GAD-7 и блог');
+  assert.equal(filterArchetypes(s, { q: 'gad-7' }).length, 1);
+});
+
+test('gender field parses, filters, sorts, and aggregates in computeStats.byGender', () => {
+  const s = parseState({
+    'arch.af': JSON.stringify({ n: 'Женский КПТ', g: 'f', o: 0 }),
+    'arch.am': JSON.stringify({ n: 'Мужской КПТ', g: 'm', o: 1 }),
+    'item.c1': JSON.stringify({ a: 'af', n: 'Визитка', k: 'mini', st: 'sold', o: 0 }),
+    'item.c2': JSON.stringify({ a: 'am', n: 'Сайт', k: 'medium', st: 'live', o: 0 }),
+  });
+  const byArch = itemsByArchetype(s.items);
+  const stMap = statusMap(s.cfg.statuses);
+  const stats = computeStats(s);
+
+  assert.equal(filterArchetypes(s, { gender: 'f' }).map((a) => a.id).join(','), 'af');
+  assert.equal(filterArchetypes(s, { gender: 'm' }).map((a) => a.id).join(','), 'am');
+  assert.deepEqual(
+    sortArchetypes(s.archetypes, { key: 'g', dir: 'desc' }, byArch, stMap).map((a) => a.id),
+    ['af', 'am'],
+  );
+  assert.equal(stats.byGender.f.archetypes, 1);
+  assert.equal(stats.byGender.f.sold, 1);
+  assert.equal(stats.byGender.f.mini, 1);
+  assert.equal(stats.byGender.m.live, 1);
+  assert.equal(stats.byGender.m.medium, 1);
+});
+
+test('prompts parse and filter by status, stage, and multi-select mini/medium kinds', () => {
+  const s = parseState({
+    'prm.p1': JSON.stringify({ n: 'База', st: 'work', et: 'start', k: ['mini', 'medium'], o: 0 }),
+    'prm.p2': JSON.stringify({ n: 'Полировка', st: 'check', et: 'improve', k: ['medium'], o: 1 }),
+    'prm.p3': JSON.stringify({ n: 'Старый', st: 'archive', et: 'publish', k: ['mini'], o: 2 }),
+  });
+
+  assert.deepEqual(s.prompts[0].k, ['mini', 'medium']);
+  assert.equal(filterPrompts(s.prompts, { st: 'work' }).map((p) => p.id).join(','), 'p1');
+  assert.equal(filterPrompts(s.prompts, { et: 'improve' }).map((p) => p.id).join(','), 'p2');
+  assert.equal(filterPrompts(s.prompts, { k: 'mini' }).map((p) => p.id).join(','), 'p1,p3');
+  assert.equal(filterPrompts(s.prompts, { k: 'medium' }).map((p) => p.id).join(','), 'p1,p2');
+  assert.equal(filterPrompts(s.prompts, { st: 'work', et: 'start', k: 'medium' }).map((p) => p.id).join(','), 'p1');
 });

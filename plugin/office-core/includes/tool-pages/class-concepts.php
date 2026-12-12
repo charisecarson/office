@@ -49,6 +49,11 @@ class Concepts extends Tool_Page {
 	public const FIELD_TYPES   = array( 'text', 'long', 'link', 'date', 'number', 'check', 'select', 'tags' );
 	public const STATUS_ROLES  = array( '', 'live', 'sold' );
 	public const CONCEPT_KINDS = array( 'mini', 'medium' );
+	public const ARCH_STATUSES = array( '', 'live', 'plan' );
+	public const ARCH_GENDERS  = array( '', 'f', 'm' );
+	public const PRM_STATUSES  = array( '', 'work', 'check', 'archive' );
+	public const PRM_STAGES    = array( '', 'start', 'improve', 'publish' );
+	public const PRM_KINDS     = array( 'mini', 'medium' );
 	public const COLORS        = array( 'pj-1', 'pj-2', 'pj-3', 'pj-4', 'pj-5', 'pj-6', 'accent', 'amber', 'green', 'red', 'ink-3', 'rose', 'sky', 'olive' );
 
 	private string $custom_key = '';
@@ -358,6 +363,16 @@ class Concepts extends Tool_Page {
 		$h   = self::line( $in['h'] ?? '', 240 );
 		$t   = self::multiline( $in['t'] ?? '', self::PROMPT_MAX );
 		$o   = self::int_in( $in['o'] ?? 0, 0, 100000 ) ?? 0;
+		$st  = isset( $in['st'] ) && is_string( $in['st'] ) && in_array( $in['st'], self::PRM_STATUSES, true ) ? $in['st'] : '';
+		$et  = isset( $in['et'] ) && is_string( $in['et'] ) && in_array( $in['et'], self::PRM_STAGES, true ) ? $in['et'] : '';
+		$k   = array();
+		if ( isset( $in['k'] ) && is_array( $in['k'] ) ) {
+			foreach ( $in['k'] as $kv ) {
+				if ( is_string( $kv ) && in_array( $kv, self::PRM_KINDS, true ) && ! in_array( $kv, $k, true ) ) {
+					$k[] = $kv;
+				}
+			}
+		}
 		$out = array(
 			'n' => $n,
 			'o' => $o,
@@ -367,6 +382,15 @@ class Concepts extends Tool_Page {
 		}
 		if ( '' !== $t ) {
 			$out['t'] = $t;
+		}
+		if ( '' !== $st ) {
+			$out['st'] = $st;
+		}
+		if ( '' !== $et ) {
+			$out['et'] = $et;
+		}
+		if ( $k ) {
+			$out['k'] = $k;
 		}
 		$json = (string) wp_json_encode( $out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		return Text::length( $json ) <= self::VALUE_MAX ? $json : Db::bad( 'office_tool_value', 'Промт слишком длинный.' );
@@ -441,8 +465,11 @@ class Concepts extends Tool_Page {
 		if ( '' === $n ) {
 			return Db::bad( 'office_tool_value', 'Типаж: укажи название.' );
 		}
+		$st    = isset( $in['st'] ) && is_string( $in['st'] ) && in_array( $in['st'], self::ARCH_STATUSES, true ) ? $in['st'] : '';
+		$g     = isset( $in['g'] ) && is_string( $in['g'] ) && in_array( $in['g'], self::ARCH_GENDERS, true ) ? $in['g'] : '';
 		$sub   = self::line( $in['sub'] ?? '', 240 );
-		$brief = self::multiline( $in['brief'] ?? '', self::PROMPT_MAX );
+		$brief  = self::multiline( $in['brief'] ?? '', self::PROMPT_MAX );
+		$medium = self::multiline( $in['medium'] ?? '', self::PROMPT_MAX );
 		$note  = self::clean_rich_html( $in['note'] ?? '', self::NOTE_MAX );
 		$o     = self::int_in( $in['o'] ?? 0, 0, 100000 ) ?? 0;
 
@@ -469,6 +496,12 @@ class Concepts extends Tool_Page {
 			'n' => $n,
 			'o' => $o,
 		);
+		if ( '' !== $st ) {
+			$out['st'] = $st;
+		}
+		if ( '' !== $g ) {
+			$out['g'] = $g;
+		}
 		if ( '' !== $sub ) {
 			$out['sub'] = $sub;
 		}
@@ -480,6 +513,9 @@ class Concepts extends Tool_Page {
 		}
 		if ( '' !== $brief ) {
 			$out['brief'] = $brief;
+		}
+		if ( '' !== $medium ) {
+			$out['medium'] = $medium;
 		}
 		if ( '' !== $note ) {
 			$out['note'] = $note;

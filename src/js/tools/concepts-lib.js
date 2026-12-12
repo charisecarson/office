@@ -13,6 +13,51 @@ export const CONCEPT_KINDS = [
 
 export const CONCEPT_KIND_LABEL = { mini: 'Мини', medium: 'Медиум' };
 
+export const ARCH_STATUSES = [
+  ['', 'Без статуса'],
+  ['live', 'Запущен'],
+  ['plan', 'Запланирован'],
+];
+
+export const ARCH_STATUS_SET = new Set(ARCH_STATUSES.map(([id]) => id));
+const ARCH_STATUS_RANK = { '': 0, plan: 1, live: 2 };
+
+export const ARCH_GENDERS = [
+  ['', 'Не указан'],
+  ['f', 'Женский'],
+  ['m', 'Мужской'],
+];
+
+export const ARCH_GENDER_LABEL = { f: 'Женский', m: 'Мужской' };
+export const ARCH_GENDER_SHORT = { f: 'Ж', m: 'М' };
+export const ARCH_GENDER_SET = new Set(ARCH_GENDERS.map(([id]) => id));
+const ARCH_GENDER_RANK = { '': 0, m: 1, f: 2 };
+
+export const PRM_STATUSES = [
+  ['', 'Не указан'],
+  ['work', 'Рабочий'],
+  ['check', 'Проверка'],
+  ['archive', 'Архив'],
+];
+export const PRM_STATUS_LABEL = { work: 'Рабочий', check: 'Проверка', archive: 'Архив' };
+export const PRM_STATUS_SET = new Set(PRM_STATUSES.map(([id]) => id));
+
+export const PRM_STAGES = [
+  ['', 'Не указан'],
+  ['start', 'Начало'],
+  ['improve', 'Улучшение'],
+  ['publish', 'Публикация'],
+];
+export const PRM_STAGE_LABEL = { start: 'Начало', improve: 'Улучшение', publish: 'Публикация' };
+export const PRM_STAGE_SET = new Set(PRM_STAGES.map(([id]) => id));
+
+export const PRM_KINDS = [
+  ['mini', 'Mini'],
+  ['medium', 'Medium'],
+];
+export const PRM_KIND_LABEL = { mini: 'Mini', medium: 'Medium' };
+export const PRM_KIND_SET = new Set(PRM_KINDS.map(([id]) => id));
+
 export const COLORS = [
   ['pj-1', 'Терракотовый'],
   ['pj-2', 'Синий'],
@@ -139,11 +184,17 @@ export function parseState(values = {}) {
     if (key.startsWith('prm.')) {
       const obj = parseJson(raw);
       if (obj && typeof obj === 'object' && obj.n) {
+        const pk = Array.isArray(obj.k)
+          ? obj.k.filter((x, i, arr) => typeof x === 'string' && PRM_KIND_SET.has(x) && arr.indexOf(x) === i)
+          : [];
         prompts.push({
           id: key.slice(4),
           n: String(obj.n),
           h: typeof obj.h === 'string' ? obj.h : '',
           t: typeof obj.t === 'string' ? obj.t : '',
+          st: typeof obj.st === 'string' && PRM_STATUS_SET.has(obj.st) ? obj.st : '',
+          et: typeof obj.et === 'string' && PRM_STAGE_SET.has(obj.et) ? obj.et : '',
+          k: pk,
           o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
         });
       }
@@ -171,10 +222,13 @@ export function parseState(values = {}) {
         archetypes.push({
           id: key.slice(5),
           n: String(obj.n),
+          st: typeof obj.st === 'string' && ARCH_STATUS_SET.has(obj.st) ? obj.st : '',
+          g: typeof obj.g === 'string' && ARCH_GENDER_SET.has(obj.g) ? obj.g : '',
           sub: typeof obj.sub === 'string' ? obj.sub : '',
           tags: Array.isArray(obj.tags) ? obj.tags.map(String).filter(Boolean) : [],
           ref: typeof obj.ref === 'string' ? obj.ref : '',
           brief: typeof obj.brief === 'string' ? obj.brief : '',
+          medium: typeof obj.medium === 'string' ? obj.medium : '',
           note: typeof obj.note === 'string' ? obj.note : '',
           o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
           cf: obj.cf && typeof obj.cf === 'object' && !Array.isArray(obj.cf) ? obj.cf : {},
@@ -262,7 +316,15 @@ export function computeStats(state) {
     mini: { total: 0, live: 0, sold: 0 },
     medium: { total: 0, live: 0, sold: 0 },
   };
-  const archIds = new Set(state.archetypes.map((a) => a.id));
+  const byGender = {
+    f: { archetypes: 0, total: 0, live: 0, sold: 0, mini: 0, medium: 0 },
+    m: { archetypes: 0, total: 0, live: 0, sold: 0, mini: 0, medium: 0 },
+  };
+  const archById = new Map(state.archetypes.map((a) => [a.id, a]));
+  for (const a of state.archetypes) {
+    if (a.g === 'f' || a.g === 'm') byGender[a.g].archetypes += 1;
+  }
+  const archIds = new Set(archById.keys());
 
   for (const it of state.items) {
     if (!archIds.has(it.a)) continue;
@@ -280,6 +342,13 @@ export function computeStats(state) {
       soldTotal += 1;
       byKind[k].sold += 1;
     }
+    const ag = archById.get(it.a)?.g;
+    if (ag === 'f' || ag === 'm') {
+      byGender[ag].total += 1;
+      byGender[ag][k] += 1;
+      if (st?.r === 'live') byGender[ag].live += 1;
+      if (st?.r === 'sold') byGender[ag].sold += 1;
+    }
   }
 
   const perArchetype = state.archetypes.map((arch) => {
@@ -296,6 +365,7 @@ export function computeStats(state) {
     liveTotal,
     soldTotal,
     byKind,
+    byGender,
     withoutLiveCount: withoutLive.length,
     withoutLive,
     byStatus: state.cfg.statuses.map((s) => ({
@@ -333,6 +403,7 @@ export function filterArchetypes(state, filters) {
   const mode = filters.mode || 'all';
   const kind = filters.kind || 'all';
   const tag = filters.tag || '';
+  const gender = filters.gender || '';
   const cfFilters = filters.cf || {};
   const fieldsById = new Map(state.fields.map((f) => [f.id, f]));
 
@@ -352,6 +423,7 @@ export function filterArchetypes(state, filters) {
     }
 
     if (tag && !arch.tags.includes(tag)) return false;
+    if (gender && arch.g !== gender) return false;
 
     for (const [fid, fval] of Object.entries(cfFilters)) {
       if (!fval) continue;
@@ -369,6 +441,7 @@ export function filterArchetypes(state, filters) {
         arch.n,
         arch.sub,
         arch.brief,
+        arch.medium,
         stripHtml(arch.note),
         arch.ref,
         arch.tags.join(' '),
@@ -413,4 +486,48 @@ export function normalizeUrlInput(raw) {
   if (!v) return '';
   if (/^(?:https?:\/\/|mailto:)/i.test(v)) return v;
   return `https://${v}`;
+}
+
+export function sortArchetypes(archetypes, sort, byArch, stMap) {
+  if (!sort?.key) return archetypes;
+  const mult = sort.dir === 'asc' ? 1 : -1;
+  return [...archetypes].sort((a, b) => {
+    if (sort.key === 'name') {
+      return a.n.localeCompare(b.n, 'ru') * mult;
+    }
+    if (sort.key === 'st') {
+      const ra = ARCH_STATUS_RANK[a.st || ''] ?? 0;
+      const rb = ARCH_STATUS_RANK[b.st || ''] ?? 0;
+      if (ra !== rb) return (ra - rb) * mult;
+      return a.o - b.o;
+    }
+    if (sort.key === 'g') {
+      const ra = ARCH_GENDER_RANK[a.g || ''] ?? 0;
+      const rb = ARCH_GENDER_RANK[b.g || ''] ?? 0;
+      if (ra !== rb) return (ra - rb) * mult;
+      return a.o - b.o;
+    }
+    const ca = archetypeCounts(byArch.get(a.id) || [], stMap);
+    const cb = archetypeCounts(byArch.get(b.id) || [], stMap);
+    const va = ca[sort.key] || 0;
+    const vb = cb[sort.key] || 0;
+    if (va !== vb) return (va - vb) * mult;
+    return a.o - b.o;
+  });
+}
+
+export function composeMediumPrompt(arch) {
+  return [String(arch?.brief || '').trim(), String(arch?.medium || '').trim()].filter(Boolean).join('\n\n');
+}
+
+export function filterPrompts(prompts, pFilters = {}) {
+  const st = pFilters.st || '';
+  const et = pFilters.et || '';
+  const k = pFilters.k || '';
+  return prompts.filter((p) => {
+    if (st && p.st !== st) return false;
+    if (et && p.et !== et) return false;
+    if (k && !(Array.isArray(p.k) && p.k.includes(k))) return false;
+    return true;
+  });
 }
