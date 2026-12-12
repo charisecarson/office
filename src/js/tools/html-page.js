@@ -26,22 +26,41 @@ export function init(tool) {
 
   const emptyEl = root.querySelector('[data-hpage-empty]');
   const stageEl = root.querySelector('[data-hpage-stage]');
+  const fbarEl = root.querySelector('[data-hpage-fbar]');
+  const ftitleEl = root.querySelector('[data-hpage-ftitle]');
+  const exitBtn = root.querySelector('[data-hpage-exit]');
+  const fullBtn = document.querySelector('[data-hpage-full]');
   const sandboxBase = root.dataset.sandboxUrl || '';
 
   let frame = null;
   let frameToken = '';
   let cachedHtml = null;
+  let isFull = false;
 
   const isPersist = () => tool.get('cfg.persist') === '1';
   const hasHtml = () => Number(tool.get('_html_len') || 0) > 0 || Boolean(cachedHtml && cachedHtml.trim());
 
+  function setFullscreen(next) {
+    const want = Boolean(next) && hasHtml();
+    if (want === isFull) return;
+    isFull = want;
+    root.classList.toggle('is-full', isFull);
+    if (fbarEl) fbarEl.hidden = !isFull;
+    if (fullBtn) fullBtn.setAttribute('aria-pressed', String(isFull));
+    document.body.classList.toggle('lock', isFull);
+    if (isFull) exitBtn?.focus();
+    else fullBtn?.focus();
+  }
+
   function mountFrame() {
     if (!hasHtml()) {
+      if (isFull) setFullscreen(false);
       if (emptyEl) emptyEl.hidden = false;
       if (stageEl) {
         stageEl.hidden = true;
         stageEl.replaceChildren();
       }
+      if (fullBtn) fullBtn.hidden = true;
       frame = null;
       frameToken = '';
       return;
@@ -49,6 +68,7 @@ export function init(tool) {
 
     if (emptyEl) emptyEl.hidden = true;
     if (stageEl) stageEl.hidden = false;
+    if (fullBtn) fullBtn.hidden = false;
 
     frameToken = makeToken();
     const iframe = document.createElement('iframe');
@@ -244,7 +264,6 @@ export function init(tool) {
     titleField.append(el('span', 'field__label', 'Название вкладки'));
     const titleInput = el('input', 'input');
     titleInput.type = 'text';
-    titleInput.maxLength = 30;
     titleInput.value = tool.get('cfg.tab') || tool.get('cfg.title') || '';
     titleInput.placeholder = 'Своя страница';
     titleField.append(titleInput);
@@ -323,10 +342,12 @@ export function init(tool) {
       tool.set('cfg.persist', nextPersist);
       const ok = await tool.flush();
       if (ok) {
+        const displayTitle = nextTitle || 'Своя страница';
         const tabSpan = document.querySelector(`[data-tool-tab="${CSS.escape(tool.key)}"] > span`);
-        if (tabSpan) tabSpan.textContent = nextTitle || 'Своя страница';
+        if (tabSpan) tabSpan.textContent = displayTitle;
         const tabIcon = document.querySelector(`[data-tool-tab="${CSS.escape(tool.key)}"] use`);
         if (tabIcon && chosenIcon) tabIcon.setAttribute('href', `#i-${chosenIcon}`);
+        if (ftitleEl) ftitleEl.textContent = displayTitle;
         root.dataset.persist = nextPersist;
         if (persistChanged && hasHtml()) mountFrame();
         dialog.close();
@@ -342,11 +363,20 @@ export function init(tool) {
   document.querySelectorAll('[data-hpage-edit-code]').forEach((btn) => {
     btn.addEventListener('click', openCodeDialog);
   });
-  document.querySelector('[data-hpage-reload]')?.addEventListener('click', () => {
-    mountFrame();
-    toast('Страница обновлена.');
+  document.querySelectorAll('[data-hpage-reload]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      mountFrame();
+      toast('Страница обновлена.');
+    });
   });
   document.querySelector('[data-hpage-settings]')?.addEventListener('click', openSettingsDialog);
+  fullBtn?.addEventListener('click', () => setFullscreen(!isFull));
+  exitBtn?.addEventListener('click', () => setFullscreen(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isFull && !document.querySelector('dialog[open]')) {
+      setFullscreen(false);
+    }
+  });
 
   mountFrame();
 }

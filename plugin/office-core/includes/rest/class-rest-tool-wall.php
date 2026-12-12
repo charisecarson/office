@@ -40,7 +40,7 @@ final class Tool_Wall extends Base {
 			'settings',
 			$ids + array(
 				'title' => array( 'type' => array( 'string', 'null' ), 'maxLength' => 400 ),
-				'tab'   => array( 'type' => array( 'string', 'null' ), 'maxLength' => 200 ),
+				'tab'   => array( 'type' => array( 'string', 'null' ) ),
 				'icon'  => array( 'type' => array( 'string', 'null' ), 'maxLength' => 40 ),
 				'group' => array( 'type' => array( 'string', 'null' ), 'maxLength' => 40 ),
 			)

@@ -50,10 +50,12 @@ $office_filters = OFFICE_APP_DIR . '/templates/tools/' . $office_type . '-filter
 						</div>
 						<button class="sbtn iobtn" type="button" data-gpage-set-url><?php echo office_icon( 'link', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Ссылка</button>
 						<a class="sbtn iobtn" href="#" target="_blank" rel="noopener noreferrer" data-gpage-open hidden><?php echo office_icon( 'arrow-up-right', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Открыть в Google</a>
+						<button class="sbtn iobtn" type="button" data-gpage-full aria-pressed="false" hidden><?php echo office_icon( 'maximize', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>На весь экран</button>
 						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-gpage-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
 						<?php elseif ( 'html' === $office_type ) : ?>
 						<button class="sbtn iobtn" type="button" data-hpage-reload><?php echo office_icon( 'repeat', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Обновить</button>
 						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-hpage-edit-code><?php echo office_icon( 'code', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Код</button>
+						<button class="sbtn iobtn" type="button" data-hpage-full aria-pressed="false" hidden><?php echo office_icon( 'maximize', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>На весь экран</button>
 						<button class="sbtn iobtn" type="button" aria-haspopup="dialog" data-hpage-settings><?php echo office_icon( 'settings', 'icon--sm' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>Настройки</button>
 						<?php endif; ?>
 						<?php if ( ! in_array( $office_type, array( 'google', 'html' ), true ) ) : ?>

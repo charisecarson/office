@@ -79,11 +79,7 @@ class Html_Page extends Tool_Page {
 			return '' === $value ? '' : $this->clean_icon( $value );
 		}
 		if ( 'cfg.tab' === $key ) {
-			$clean = Text::line( $value );
-			if ( Text::length( $clean ) > 30 ) {
-				return Db::bad( 'office_tool_value_long', 'Название вкладки: не длиннее 30 знаков.' );
-			}
-			return $clean;
+			return Text::line( $value );
 		}
 		if ( 'cfg.title' === $key ) {
 			$clean = Text::line( $value );

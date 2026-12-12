@@ -331,8 +331,6 @@ final class Tools {
 				$t = trim( (string) preg_replace( '/\s+/u', ' ', self::plain( $v ) ) );
 				if ( '' === $t ) {
 					unset( $cur['names'][ $k ] );
-				} elseif ( Text::length( $t ) > 30 ) {
-					return Db::bad( 'office_tool_value', 'Название вкладки: не длиннее 30 знаков.' );
 				} else {
 					$cur['names'][ $k ] = $t;
 				}
@@ -858,9 +856,6 @@ final class Tools {
 			return Db::bad( 'office_bad_tool_type', 'Неизвестный тип вкладки.' );
 		}
 		$clean_title = Text::line( $title );
-		if ( Text::length( $clean_title ) > 30 ) {
-			$clean_title = mb_substr( $clean_title, 0, 30, 'UTF-8' );
-		}
 		$clean_icon = '' !== $icon && isset( self::ICONS[ $icon ] ) ? $icon : '';
 		$key        = $type . '-' . strtolower( wp_generate_password( 6, false, false ) );
 		$page       = self::page( $key );

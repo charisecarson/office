@@ -99,4 +99,6 @@ defined( 'ABSPATH' ) || exit;
 	<symbol id="i-alert" viewBox="0 0 24 24"><path d="M21.7 18l-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/></symbol>
 	<symbol id="i-timeset" viewBox="0 0 24 24"><path d="M21 11.5A9 9 0 1 0 12.5 21"/><path d="M12 7v5l3 2"/><path d="M16 21.5l.5-2.5 4.3-4.3a1.4 1.4 0 0 1 2 2L18.5 21z"/></symbol>
 	<symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></symbol>
+	<symbol id="i-maximize" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></symbol>
+	<symbol id="i-minimize" viewBox="0 0 24 24"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></symbol>
 </svg>

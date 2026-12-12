@@ -96,7 +96,7 @@ export function inputDialog({ title, label, value = '', ok = 'Готово', pla
     input.type = type;
     input.value = value;
     input.placeholder = placeholder;
-    input.maxLength = maxLength;
+    if (maxLength) input.maxLength = maxLength;
     input.autocomplete = 'off';
     field.append(input);
     body.append(field);

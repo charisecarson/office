@@ -270,7 +270,7 @@ class Concepts extends Tool_Page {
 				return '' !== $clean ? $clean : Db::bad( 'office_tool_value', 'Название страницы не может быть пустым.' );
 			}
 			if ( 'tab' === $id ) {
-				$clean = self::line( $value, self::TAB_MAX );
+				$clean = trim( (string) preg_replace( '/\s+/u', ' ', Tools::plain( $value ) ) );
 				return '' !== $clean ? $clean : Db::bad( 'office_tool_value', 'Название вкладки не может быть пустым.' );
 			}
 			if ( 'icon' === $id ) {

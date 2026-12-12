@@ -310,9 +310,12 @@ class Wall_Page extends Tool_Page {
 		if ( 'group' === $field ) {
 			return self::id_ok( $value ) ? $value : Db::bad( 'office_tool_value', 'Группировка: неверный идентификатор поля.' );
 		}
-		$max  = 'title' === $field ? self::TITLE_MAX : self::TAB_MAX;
-		$text = self::line( $value, $max + 1 );
-		return '' !== $text && Text::length( $text ) <= $max ? $text : Db::bad( 'office_tool_value', sprintf( '%s: от 1 до %d знаков.', 'title' === $field ? 'Название страницы' : 'Название вкладки', $max ) );
+		if ( 'tab' === $field ) {
+			$text = trim( (string) preg_replace( '/\s+/u', ' ', Tools::plain( $value ) ) );
+			return '' !== $text ? $text : Db::bad( 'office_tool_value', 'Название вкладки не может быть пустым.' );
+		}
+		$text = self::line( $value, self::TITLE_MAX + 1 );
+		return '' !== $text && Text::length( $text ) <= self::TITLE_MAX ? $text : Db::bad( 'office_tool_value', sprintf( 'Название страницы: от 1 до %d знаков.', self::TITLE_MAX ) );
 	}
 
 	/**

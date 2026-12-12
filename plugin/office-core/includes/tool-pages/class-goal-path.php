@@ -242,7 +242,8 @@ class Goal_Path extends Tool_Page {
 		}
 		if ( 'tab' === $field ) {
 			$text = self::line( $value, 31 );
-			return '' !== $text && Text::length( $text ) <= 30 ? $text : Db::bad( 'office_tool_value', 'Название вкладки: от 1 до 30 знаков.' );
+			$text = trim( (string) preg_replace( '/\s+/u', ' ', Tools::plain( $value ) ) );
+			return '' !== $text ? $text : Db::bad( 'office_tool_value', 'Название вкладки не может быть пустым.' );
 		}
 		$text = trim( Tools::plain( $value ) );
 		return '' !== $text && Text::length( $text ) <= 1000 ? $text : Db::bad( 'office_tool_value', 'Формулировка цели: от 1 до 1000 знаков.' );

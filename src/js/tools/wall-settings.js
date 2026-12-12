@@ -56,7 +56,7 @@ const input = (value, max, key, label) => {
   const i = el('input', 'input');
   i.type = 'text';
   i.value = value;
-  i.maxLength = max;
+  if (max) i.maxLength = max;
   i.autocomplete = 'off';
   i.dataset.k = key;
   i.setAttribute('aria-label', label);
@@ -146,7 +146,7 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
       if (t === st.settings.title) return;
       patchSettings({ title: t || null });
     });
-    const tab = input(st.settings.tab, limits.tab, 'tab', 'Название вкладки');
+    const tab = input(st.settings.tab, 0, 'tab', 'Название вкладки');
     tab.placeholder = st.settings.tab_default;
     tab.addEventListener('change', () => {
       const t = tab.value.replace(/\s+/g, ' ').trim();
@@ -165,7 +165,7 @@ export function openSettings({ st, base, key, onClose, onClear, onDelete }) {
     icons.append(el('span', 'field__label', 'Значок вкладки'), iconPicker(st.settings.icon, (name) => patchSettings({ icon: name })));
     grid.append(
       field('Название страницы', title),
-      field(`Название вкладки (до ${limits.tab} знаков)`, tab, 'Пусто — вкладка называется как страница.'),
+      field('Название вкладки', tab, 'Пусто — вкладка называется как страница.'),
       field('Группировка по умолчанию', groupCtl, 'Её можно поменять и на самой странице.'),
       icons,
     );

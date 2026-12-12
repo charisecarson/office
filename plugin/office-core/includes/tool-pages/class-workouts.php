@@ -176,7 +176,8 @@ class Workouts extends Tool_Page {
 		}
 		if ( 'tab' === $field ) {
 			$text = self::line( $value, 31 );
-			return '' !== $text && Text::length( $text ) <= 30 ? $text : Db::bad( 'office_tool_value', 'Название вкладки: от 1 до 30 знаков.' );
+			$text = trim( (string) preg_replace( '/\s+/u', ' ', Tools::plain( $value ) ) );
+			return '' !== $text ? $text : Db::bad( 'office_tool_value', 'Название вкладки не может быть пустым.' );
 		}
 		if ( 'goal' === $field ) {
 			$n = self::int_in( $value, 1, 14 );

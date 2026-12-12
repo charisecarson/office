@@ -106,7 +106,7 @@ export function init(tool) {
     const i = el('input', 'input gp-in');
     i.type = type;
     i.value = value;
-    if (type === 'text') i.maxLength = max;
+    if (type === 'text' && max) i.maxLength = max;
     if (mode !== 'text') i.inputMode = mode;
     i.autocomplete = 'off';
     i.dataset.fk = fk;
@@ -691,7 +691,7 @@ export function init(tool) {
     title.placeholder = DEFAULT_TAB;
     title.addEventListener('input', () => tool.set('cfg.title', title.value.trim() === '' ? null : title.value));
     title.addEventListener('blur', () => tool.flush());
-    const tabName = input('cfg-tab', { value: st.tab, max: 30, label: 'Название вкладки' });
+    const tabName = input('cfg-tab', { value: st.tab, max: 0, label: 'Название вкладки' });
     tabName.placeholder = DEFAULT_TAB;
     tabName.addEventListener('input', () => {
       tool.set('cfg.tab', tabName.value.trim() === '' ? null : tabName.value);

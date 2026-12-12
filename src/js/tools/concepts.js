@@ -899,7 +899,6 @@ export function init(tool) {
       fTab.append(el('span', 'field__label', 'Название вкладки в меню проекта'));
       const inTab = el('input', 'input');
       inTab.type = 'text';
-      inTab.maxLength = 30;
       inTab.value = draftTab;
       inTab.addEventListener('input', () => {
         draftTab = inTab.value;

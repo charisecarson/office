@@ -51,9 +51,8 @@ final class Tools extends Base {
 							'enum'     => array( 'wall', 'goal-path', 'workouts', 'promo', 'concepts', 'google', 'html' ),
 						),
 						'title'    => array(
-							'type'      => 'string',
-							'default'   => '',
-							'maxLength' => 100,
+							'type'    => 'string',
+							'default' => '',
 						),
 						'icon'     => array(
 							'type'      => 'string',
@@ -102,8 +101,7 @@ final class Tools extends Base {
 						'names' => array(
 							'type'                 => 'object',
 							'additionalProperties' => array(
-								'type'      => 'string',
-								'maxLength' => 100,
+								'type' => 'string',
 							),
 						),
 					),

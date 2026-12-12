@@ -11,13 +11,30 @@ export function init(tool) {
 
   const emptyEl = root.querySelector('[data-gpage-empty]');
   const stageEl = root.querySelector('[data-gpage-stage]');
-  const modeGroup = document.querySelector('[data-gpage-mode-group]');
+  const fbarEl = root.querySelector('[data-gpage-fbar]');
+  const ftitleEl = root.querySelector('[data-gpage-ftitle]');
+  const exitBtn = root.querySelector('[data-gpage-exit]');
+  const fullBtn = document.querySelector('[data-gpage-full]');
+  const modeGroups = [...document.querySelectorAll('[data-gpage-mode-group]')];
   const modeBtns = [...document.querySelectorAll('[data-gpage-mode]')];
-  const openLink = document.querySelector('[data-gpage-open]');
+  const openLinks = [...document.querySelectorAll('[data-gpage-open]')];
 
   let currentSrc = '';
+  let isFull = false;
 
   const getMode = () => (tool.get('cfg.mode') === 'edit' ? 'edit' : 'preview');
+
+  function setFullscreen(next) {
+    const want = Boolean(next) && Boolean(currentSrc);
+    if (want === isFull) return;
+    isFull = want;
+    root.classList.toggle('is-full', isFull);
+    if (fbarEl) fbarEl.hidden = !isFull;
+    if (fullBtn) fullBtn.setAttribute('aria-pressed', String(isFull));
+    document.body.classList.toggle('lock', isFull);
+    if (isFull) exitBtn?.focus();
+    else fullBtn?.focus();
+  }
 
   function syncUi() {
     const rawUrl = tool.get('cfg.url') || '';
@@ -35,25 +52,28 @@ export function init(tool) {
         b.removeAttribute('title');
       }
     });
-    if (modeGroup) modeGroup.hidden = !parsed;
+    modeGroups.forEach((g) => { g.hidden = !parsed; });
 
     if (!parsed) {
+      if (isFull) setFullscreen(false);
       if (emptyEl) emptyEl.hidden = false;
       if (stageEl) {
         stageEl.hidden = true;
         stageEl.replaceChildren();
       }
-      if (openLink) openLink.hidden = true;
+      openLinks.forEach((a) => { a.hidden = true; });
+      if (fullBtn) fullBtn.hidden = true;
       currentSrc = '';
       return;
     }
 
     if (emptyEl) emptyEl.hidden = true;
     if (stageEl) stageEl.hidden = false;
-    if (openLink) {
-      openLink.href = parsed.url;
-      openLink.hidden = false;
-    }
+    openLinks.forEach((a) => {
+      a.href = parsed.url;
+      a.hidden = false;
+    });
+    if (fullBtn) fullBtn.hidden = false;
 
     const nextSrc = mode === 'edit' && !parsed.published ? parsed.embedEdit : parsed.embedPreview;
     if (nextSrc !== currentSrc) {
@@ -134,7 +154,6 @@ export function init(tool) {
     titleField.append(el('span', 'field__label', 'Название вкладки'));
     const titleInput = el('input', 'input');
     titleInput.type = 'text';
-    titleInput.maxLength = 30;
     titleInput.value = tool.get('cfg.tab') || tool.get('cfg.title') || '';
     titleInput.placeholder = 'Google Документ';
     titleField.append(titleInput);
@@ -181,10 +200,12 @@ export function init(tool) {
       tool.set('cfg.icon', chosenIcon || null);
       const ok = await tool.flush();
       if (ok) {
+        const displayTitle = nextTitle || 'Google Документ';
         const tabSpan = document.querySelector(`[data-tool-tab="${CSS.escape(tool.key)}"] > span`);
-        if (tabSpan) tabSpan.textContent = nextTitle || 'Google Документ';
+        if (tabSpan) tabSpan.textContent = displayTitle;
         const tabIcon = document.querySelector(`[data-tool-tab="${CSS.escape(tool.key)}"] use`);
         if (tabIcon && chosenIcon) tabIcon.setAttribute('href', `#i-${chosenIcon}`);
+        if (ftitleEl) ftitleEl.textContent = displayTitle;
         dialog.close();
         toast('Настройки сохранены.');
       } else {
@@ -209,6 +230,13 @@ export function init(tool) {
     btn.addEventListener('click', openUrlDialog);
   });
   document.querySelector('[data-gpage-settings]')?.addEventListener('click', openSettingsDialog);
+  fullBtn?.addEventListener('click', () => setFullscreen(!isFull));
+  exitBtn?.addEventListener('click', () => setFullscreen(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isFull && !document.querySelector('dialog[open]')) {
+      setFullscreen(false);
+    }
+  });
 
   syncUi();
 }

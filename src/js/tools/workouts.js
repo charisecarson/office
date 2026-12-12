@@ -540,7 +540,6 @@ export function init(tool) {
 
     const tabIn = el('input', 'input');
     tabIn.type = 'text';
-    tabIn.maxLength = 30;
     tabIn.value = st.tab || DEFAULT_TAB;
     const tabF = el('label', 'field');
     tabF.append(el('span', 'field__label', 'Название вкладки'), tabIn);

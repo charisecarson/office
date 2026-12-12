@@ -259,6 +259,67 @@
   align-items: center;
 }
 
+/* Полноэкранный режим вкладок «Из Google» и «Из кода страницы» */
+.gpage.is-full,
+.hpage.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 52;
+  width: auto;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--bg);
+}
+
+.gpage__fbar,
+.hpage__fbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  min-height: 44px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.gpage__ftitle,
+.hpage__ftitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.gpage__facts,
+.hpage__facts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.gpage.is-full .gpage__stage,
+.hpage.is-full .hpage__stage {
+  border: 0;
+  border-radius: 0;
+  flex: 1;
+  min-height: 0;
+}
+
+.gpage.is-full .gpage__frame,
+.hpage.is-full .hpage__frame {
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+}
+
+
 /* Диалог кода HTML */
 .hpage-dlg {
   width: min(760px, 94vw);
@@ -290,9 +351,11 @@
   gap: 10px;
 }
 
+.gpage__fbar[hidden],
 .gpage__empty[hidden],
 .gpage__stage[hidden],
 .gpage__seg[hidden],
+.hpage__fbar[hidden],
 .hpage__empty[hidden],
 .hpage__stage[hidden],
 .hpage-dlg__file[hidden],
@@ -327,5 +390,17 @@
     height: max(540px, calc(100vh - 220px));
     height: max(540px, calc(100dvh - 220px));
     min-height: 540px;
+  }
+
+  .gpage__fbar,
+  .hpage__fbar {
+    flex-wrap: wrap;
+    padding: 6px 10px;
+  }
+
+  .gpage__facts,
+  .hpage__facts {
+    flex-wrap: wrap;
+    gap: 6px;
   }
 }

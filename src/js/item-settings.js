@@ -180,7 +180,7 @@ export function initItemSettings(projectId) {
         value: current,
         ok: 'Сохранить',
         placeholder: def,
-        maxLength: 30,
+        maxLength: null,
       });
       if (next === null) return;
       const trimmed = next.trim();
@@ -301,7 +301,6 @@ function openAddTabDialog(projectId) {
   titleWrap.append(el('span', 'field__label', 'Название вкладки'));
   const titleInput = el('input', 'input');
   titleInput.type = 'text';
-  titleInput.maxLength = 30;
   titleInput.autocomplete = 'off';
   titleInput.placeholder = type.placeholder;
   titleWrap.append(titleInput);

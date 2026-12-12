@@ -2550,7 +2550,7 @@ export function init(tool) {
   function openSettingsDialog() {
     const { dialog, form, body, foot } = customDialog('Настройки «Маркетинга»', { wide: true });
 
-    const tabInp = makeInput('text', st.tab || DEFAULT_TAB, { maxlength: 30, required: true });
+    const tabInp = makeInput('text', st.tab || DEFAULT_TAB, { required: true });
     let chosenIcon = st.icon || 'chart';
     const picker = iconPicker(chosenIcon, (ic) => {
       chosenIcon = ic;
