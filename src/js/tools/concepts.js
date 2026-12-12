@@ -6,7 +6,7 @@
 
 import Sortable from 'sortablejs/modular/sortable.core.esm.js';
 import { toast } from '../toast.js';
-import { customDialog, confirmDialog, button } from '../dialog.js';
+import { customDialog, confirmDialog, button, guardClose } from '../dialog.js';
 import { el, icon } from '../text.js';
 import { linkEl, safeUrl } from '../tool-link.js';
 import { enhanceSelect } from '../selectpop.js';
@@ -138,7 +138,7 @@ function createRichField(initialHtml, { label, onChange, onSubmit } = {}) {
   const body = el('div', 'gn-ed__b cp-ed__body', 'Загружаю редактор…');
   wrap.append(bar, body);
 
-  const slot = { ed: null, failed: false, destroyed: false };
+  const slot = { ed: null, startHtml: '', failed: false, destroyed: false };
   const html = toEditorHtml(unescapeRichHtml(initialHtml || ''));
 
   import('../editor/editor.js')
@@ -154,6 +154,7 @@ function createRichField(initialHtml, { label, onChange, onSubmit } = {}) {
         onChange: onChange ? () => onChange(slot.ed.isEmpty() ? '' : slot.ed.html()) : undefined,
         onSubmit,
       });
+      slot.startHtml = slot.ed.isEmpty() ? '' : slot.ed.html();
       wrap.classList.add('is-live');
     })
     .catch(() => {
@@ -166,6 +167,11 @@ function createRichField(initialHtml, { label, onChange, onSubmit } = {}) {
     get: () => {
       if (!slot.ed) return html;
       return slot.ed.isEmpty() ? '' : slot.ed.html();
+    },
+    isDirty: () => {
+      if (!slot.ed) return false;
+      const cur = slot.ed.isEmpty() ? '' : slot.ed.html();
+      return cur !== slot.startHtml;
     },
     destroy: () => {
       slot.destroyed = true;
@@ -187,7 +193,8 @@ export function init(tool) {
   const openPrompts = new Set();
   const openArchs = new Set();
   const filters = { q: '', mode: 'all', gender: '', tag: '', cf: {} };
-  const promptFilters = { st: '', et: '', k: '' };
+  const promptFilters = { st: '', et: '', k: '', cf: {} };
+  let lastDrawn = null;
   let sort = { key: '', dir: 'desc' };
   let promptsView = 'cards';
   let usedOpen = false;
@@ -219,6 +226,7 @@ export function init(tool) {
     if (p.st) payload.st = p.st;
     if (p.et) payload.et = p.et;
     if (Array.isArray(p.k) && p.k.length) payload.k = p.k;
+    if (p.cf && Object.keys(p.cf).length) payload.cf = p.cf;
     return payload;
   };
 
@@ -396,6 +404,53 @@ export function init(tool) {
 
     body.append(fName, fHint, rowPrmMeta, fText);
 
+    const cfUi = buildCustomFieldsInputs('prm', existing?.cf || {});
+    if (cfUi.box) {
+      body.append(el('h3', 'cp-subh', 'Дополнительные поля'), cfUi.box);
+    }
+
+    const snapshot = () => JSON.stringify({
+      n: inName.value,
+      h: inHint.value,
+      st: inPrmSt.value,
+      et: inPrmEt.value,
+      k: PRM_KINDS.map(([kid]) => kid).filter((kid) => pickedKinds.has(kid)),
+      t: inText.value,
+      cf: cfUi.read(),
+    });
+    const initialSnap = snapshot();
+
+    const savePrompt = () => {
+      const n = inName.value.trim();
+      if (!n) {
+        toast('Укажи название промпта.', 'error');
+        inName.focus();
+        return false;
+      }
+      const id = existing ? existing.id : uid('p');
+      const o = existing ? existing.o : (state.prompts.length ? Math.max(...state.prompts.map((p) => p.o)) + 1 : 0);
+      const payload = buildPromptPayload({
+        n,
+        o,
+        h: inHint.value,
+        t: inText.value,
+        st: inPrmSt.value,
+        et: inPrmEt.value,
+        k: PRM_KINDS.map(([kid]) => kid).filter((kid) => pickedKinds.has(kid)),
+        cf: cfUi.read(),
+      });
+      saveJson(`prm.${id}`, payload, { now: true });
+      refresh();
+      return true;
+    };
+
+    const leave = guardClose(dialog, {
+      dirty: () => snapshot() !== initialSnap,
+      save: savePrompt,
+      title: 'Сохранить промпт?',
+      text: 'Промпт изменён и ещё не сохранён.',
+    });
+
     if (!isNew) {
       const delBtn = button('Удалить', 'ghost');
       delBtn.classList.add('cp-btn-del');
@@ -416,28 +471,15 @@ export function init(tool) {
     }
 
     const cancelBtn = button('Отменить', 'ghost');
-    cancelBtn.addEventListener('click', () => dialog.close());
+    cancelBtn.addEventListener('click', async () => {
+      if (await leave() && dialog.open) dialog.close();
+    });
     const saveBtn = button(isNew ? 'Добавить' : 'Сохранить', 'primary', 'submit');
     foot.append(cancelBtn, saveBtn);
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const n = inName.value.trim();
-      if (!n) return;
-      const id = existing ? existing.id : uid('p');
-      const o = existing ? existing.o : (state.prompts.length ? Math.max(...state.prompts.map((p) => p.o)) + 1 : 0);
-      const payload = buildPromptPayload({
-        n,
-        o,
-        h: inHint.value,
-        t: inText.value,
-        st: inPrmSt.value,
-        et: inPrmEt.value,
-        k: PRM_KINDS.map(([kid]) => kid).filter((kid) => pickedKinds.has(kid)),
-      });
-      saveJson(`prm.${id}`, payload, { now: true });
-      dialog.close();
-      refresh();
+      if (savePrompt()) dialog.close();
     });
 
     dialog.showModal();
@@ -653,19 +695,31 @@ export function init(tool) {
       foot.append(delBtn);
     }
 
-    const cancelBtn = button('Отменить', 'ghost');
-    cancelBtn.addEventListener('click', () => dialog.close());
-    const saveBtn = button(isNew ? 'Создать' : 'Сохранить', 'primary', 'submit');
-    foot.append(cancelBtn, saveBtn);
+    const snapshot = () => JSON.stringify({
+      n: inName.value,
+      sub: inSub.value,
+      st: inArchSt.value,
+      g: inArchG.value,
+      tags: inTags.value,
+      ref: inRef.value,
+      brief: inBrief.value,
+      medium: inMedium.value,
+      cf: cfUi.read(),
+    });
+    const initialSnap = snapshot();
 
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
+    const saveArchetype = () => {
       const n = inName.value.trim();
-      if (!n) return;
+      if (!n) {
+        toast('Укажи название типажа.', 'error');
+        inName.focus();
+        return false;
+      }
       const refUrl = normalizeUrlInput(inRef.value);
       if (refUrl && !safeUrl(refUrl)) {
         toast('Ссылка на референсы должна начинаться с https:// или http://', 'error');
-        return;
+        inRef.focus();
+        return false;
       }
       const id = existing ? existing.id : uid('a');
       const o = existing ? existing.o : (state.archetypes.length ? Math.max(...state.archetypes.map((a) => a.o)) + 1 : 0);
@@ -685,8 +739,27 @@ export function init(tool) {
 
       saveJson(`arch.${id}`, payload, { now: true });
       if (isNew) openArchs.add(id);
-      dialog.close();
       refresh();
+      return true;
+    };
+
+    const leave = guardClose(dialog, {
+      dirty: () => snapshot() !== initialSnap || noteEditor.isDirty(),
+      save: saveArchetype,
+      title: 'Сохранить типаж?',
+      text: 'Типаж изменён и ещё не сохранён.',
+    });
+
+    const cancelBtn = button('Отменить', 'ghost');
+    cancelBtn.addEventListener('click', async () => {
+      if (await leave() && dialog.open) dialog.close();
+    });
+    const saveBtn = button(isNew ? 'Создать' : 'Сохранить', 'primary', 'submit');
+    foot.append(cancelBtn, saveBtn);
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (saveArchetype()) dialog.close();
     });
 
     dialog.showModal();
@@ -808,19 +881,29 @@ export function init(tool) {
       foot.append(delBtn);
     }
 
-    const cancelBtn = button('Отменить', 'ghost');
-    cancelBtn.addEventListener('click', () => dialog.close());
-    const saveBtn = button(isNew ? 'Добавить' : 'Сохранить', 'primary', 'submit');
-    foot.append(cancelBtn, saveBtn);
+    const snapshot = () => JSON.stringify({
+      n: inName.value,
+      k: pickedKind,
+      st: inStatus.value,
+      d: inDate.value,
+      sd: inSoldDate.value,
+      u: inUrl.value,
+      cf: cfUi.read(),
+    });
+    const initialSnap = snapshot();
 
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
+    const saveConcept = () => {
       const n = inName.value.trim();
-      if (!n) return;
+      if (!n) {
+        toast('Укажи название концепта.', 'error');
+        inName.focus();
+        return false;
+      }
       const u = normalizeUrlInput(inUrl.value);
       if (u && !safeUrl(u)) {
         toast('Ссылка на сайт должна начинаться с https:// или http://', 'error');
-        return;
+        inUrl.focus();
+        return false;
       }
       const id = existing ? existing.id : uid('c');
       const siblings = state.items.filter((it) => it.a === arch.id);
@@ -837,8 +920,27 @@ export function init(tool) {
       if (Object.keys(cf).length) payload.cf = cf;
 
       saveJson(`item.${id}`, payload, { now: true });
-      dialog.close();
       refresh();
+      return true;
+    };
+
+    const leave = guardClose(dialog, {
+      dirty: () => snapshot() !== initialSnap || noteEditor.isDirty(),
+      save: saveConcept,
+      title: 'Сохранить концепт?',
+      text: 'Концепт изменён и ещё не сохранён.',
+    });
+
+    const cancelBtn = button('Отменить', 'ghost');
+    cancelBtn.addEventListener('click', async () => {
+      if (await leave() && dialog.open) dialog.close();
+    });
+    const saveBtn = button(isNew ? 'Добавить' : 'Сохранить', 'primary', 'submit');
+    foot.append(cancelBtn, saveBtn);
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (saveConcept()) dialog.close();
     });
 
     dialog.showModal();
@@ -1000,7 +1102,7 @@ export function init(tool) {
       const hint = el(
         'p',
         'field__hint',
-        'Добавляй любые поля для типажей или для конкретных концептов. Поля с галочкой «В таблице» видны сразу без раскрытия.',
+        'Добавляй любые поля для промптов, типажей или конкретных концептов. Поля с типом «Выбор», «Теги» или «Галочка» можно вывести в отдельный фильтр.',
       );
       const list = el('div', 'cp-set-list');
 
@@ -1027,6 +1129,7 @@ export function init(tool) {
         selS.value = fld.s;
         selS.addEventListener('change', () => {
           fld.s = selS.value;
+          renderBody();
         });
 
         const selY = el('select', 'input');
@@ -1058,7 +1161,7 @@ export function init(tool) {
         cbShow.addEventListener('change', () => {
           fld.k = cbShow.checked ? 1 : 0;
         });
-        lShow.append(cbShow, el('span', '', 'Показывать в таблице'));
+        lShow.append(cbShow, el('span', '', fld.s === 'prm' ? 'Показывать на карточке' : 'Показывать в таблице'));
         optsRow.append(lShow);
 
         if (['select', 'tags', 'check'].includes(fld.y)) {
@@ -1081,7 +1184,7 @@ export function init(tool) {
           inVals.type = 'text';
           inVals.placeholder = 'Вариант 1, Вариант 2, Вариант 3';
           inVals.value = fld.v.map((o) => o.n).join(', ');
-          inVals.addEventListener('change', () => {
+          const syncVals = () => {
             const names = inVals.value
               .split(',')
               .map((s) => s.trim())
@@ -1091,7 +1194,9 @@ export function init(tool) {
               const old = prevByName.get(nm.toLowerCase());
               return old ? { ...old, n: nm } : { i: uid('o'), n: nm, c: 'ink-3' };
             });
-          });
+          };
+          inVals.addEventListener('input', syncVals);
+          inVals.addEventListener('change', syncVals);
           optLabel.append(inVals);
           card.append(optLabel);
         }
@@ -1132,13 +1237,17 @@ export function init(tool) {
     renderTabs();
     renderBody();
 
-    const cancelBtn = button('Отменить', 'ghost');
-    cancelBtn.addEventListener('click', () => dialog.close());
-    const saveBtn = button('Сохранить', 'primary', 'submit');
-    foot.append(cancelBtn, saveBtn);
+    const snapshot = () => JSON.stringify({
+      title: draftTitle,
+      tab: draftTab,
+      icon: draftIcon,
+      statuses: draftStatuses,
+      fields: draftFields,
+      deleted: [...deletedFieldIds].sort(),
+    });
+    const initialSnap = snapshot();
 
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
+    const saveSettings = () => {
       const title = draftTitle.trim() || DEFAULT_TAB;
       const tabName = draftTab.trim() || DEFAULT_TAB;
       tool.set('cfg.title', title);
@@ -1171,9 +1280,28 @@ export function init(tool) {
       });
 
       tool.flush();
-      dialog.close();
       refresh();
       toast('Настройки сохранены');
+      return true;
+    };
+
+    const leave = guardClose(dialog, {
+      dirty: () => snapshot() !== initialSnap,
+      save: saveSettings,
+      title: 'Сохранить настройки?',
+      text: 'Настройки страницы изменены и ещё не сохранены.',
+    });
+
+    const cancelBtn = button('Отменить', 'ghost');
+    cancelBtn.addEventListener('click', async () => {
+      if (await leave() && dialog.open) dialog.close();
+    });
+    const saveBtn = button('Сохранить', 'primary', 'submit');
+    foot.append(cancelBtn, saveBtn);
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (saveSettings()) dialog.close();
     });
 
     dialog.showModal();
@@ -1261,13 +1389,40 @@ export function init(tool) {
           'Фильтр промптов по формату',
         ),
       );
-      if (promptFilters.st || promptFilters.et || promptFilters.k) {
+      const prmFilterFields = state.fields.filter((f) => f.s === 'prm' && f.f && ['select', 'tags', 'check'].includes(f.y));
+      for (const fld of prmFilterFields) {
+        const sel = el('select', 'input cp-filter-sel');
+        sel.setAttribute('aria-label', `Фильтр промптов: ${fld.n}`);
+        sel.append(new Option(`${fld.n}: все`, ''));
+        if (fld.y === 'check') {
+          sel.append(new Option('Да', 'yes'));
+          sel.append(new Option('Нет', 'no'));
+        } else {
+          for (const opt of fld.v) sel.append(new Option(opt.n, opt.i));
+        }
+        sel.value = promptFilters.cf[fld.id] || '';
+        sel.addEventListener('change', () => {
+          if (sel.value) promptFilters.cf[fld.id] = sel.value;
+          else delete promptFilters.cf[fld.id];
+          render();
+        });
+        pfBar.append(sel);
+        enhanceSelect(sel);
+      }
+      const hasPrmFilter = Boolean(
+        promptFilters.st
+          || promptFilters.et
+          || promptFilters.k
+          || Object.values(promptFilters.cf).some(Boolean),
+      );
+      if (hasPrmFilter) {
         const resetPrmBtn = button('Сбросить', 'ghost');
         resetPrmBtn.classList.add('btn--sm');
         resetPrmBtn.addEventListener('click', () => {
           promptFilters.st = '';
           promptFilters.et = '';
           promptFilters.k = '';
+          promptFilters.cf = {};
           render();
         });
         pfBar.append(resetPrmBtn);
@@ -1275,7 +1430,8 @@ export function init(tool) {
       sec.append(pfBar);
     }
 
-    const visiblePrompts = filterPrompts(state.prompts, promptFilters);
+    const prmCardFields = state.fields.filter((f) => f.s === 'prm' && f.k);
+    const visiblePrompts = filterPrompts(state.prompts, promptFilters, state.fields);
 
     if (!state.prompts.length) {
       const empty = el('div', 'cp-empty');
@@ -1324,6 +1480,19 @@ export function init(tool) {
         const cBody = el('div', 'cp-pcard__b');
         if (prm.h) {
           cBody.append(el('p', 'cp-pcard__hint', prm.h));
+        }
+        if (prmCardFields.length) {
+          const cfRow = el('div', 'cp-pcard__cf');
+          for (const fld of prmCardFields) {
+            const fv = formatFieldValue(fld, prm.cf?.[fld.id]);
+            if (!fv) continue;
+            if (fld.y === 'link' && safeUrl(prm.cf[fld.id])) {
+              cfRow.append(linkEl(`${fld.n} ↗`, prm.cf[fld.id], 'cp-ext-link'));
+            } else {
+              cfRow.append(el('span', 'cp-cf-val', `${fld.n}: ${fv}`));
+            }
+          }
+          if (cfRow.childNodes.length) cBody.append(cfRow);
         }
         if (isOpen) {
           const ta = el('textarea', 'input cp-ta cp-ta--lg cp-pcard__ta cp-scroll');
@@ -1538,7 +1707,7 @@ export function init(tool) {
     const byArch = itemsByArchetype(state.items);
     const archCols = state.fields.filter((f) => f.s === 'arch' && f.k);
     const itemCols = state.fields.filter((f) => f.s === 'item' && f.k);
-    const filterFields = state.fields.filter((f) => f.f && ['select', 'tags', 'check'].includes(f.y));
+    const filterFields = state.fields.filter((f) => f.s !== 'prm' && f.f && ['select', 'tags', 'check'].includes(f.y));
 
     const head = el('div', 'cp-sec-head');
     head.append(el('h2', 'cp-sec-title', 'Типажи психологов'));
@@ -2126,9 +2295,21 @@ export function init(tool) {
     return sec;
   }
 
+  const sameValues = (a, b) => {
+    if (!a || !b) return false;
+    const ka = Object.keys(a);
+    const kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (const k of ka) {
+      if (a[k] !== b[k]) return false;
+    }
+    return true;
+  };
+
   function render() {
     cleanupPageEditors();
     syncTitleDom();
+    lastDrawn = { ...tool.values };
     root.replaceChildren(renderPromptsSection(), renderArchetypesSection(), renderStatsSection());
   }
 
@@ -2137,7 +2318,15 @@ export function init(tool) {
     render();
   }
 
-  tool.onChange(() => {
+  tool.onChange((keys) => {
+    if (keys) {
+      // Ответ на локальное сохранение (в т. ч. автосохранение «Памятки», «Уже использовано» и текстовых полей):
+      // синхронизируем state без полной перерисовки, чтобы редактор не пересоздавался и страница не дёргалась.
+      state = parseState(tool.values);
+      lastDrawn = { ...tool.values };
+      return;
+    }
+    if (sameValues(lastDrawn, tool.values)) return;
     refresh();
   });
 

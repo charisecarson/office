@@ -342,8 +342,8 @@ const concepts = () => ({
   format: [
     'Каждая запись — одна строка «- ключ: значение». Заголовок «# …» и пустые строки можно оставить.',
     'cfg.title, cfg.tab, cfg.icon, cfg.used («Уже использовано»), cfg.memo («Памятка»), cfg.statuses (JSON-массив статусов [{id, n, c, r?}]).',
-    'prm.<id> — общий промпт, JSON: n название, h? пояснение, t? текст, o порядок.',
-    'fld.<id> — доп. поле, JSON: n название, s ("arch"|"item"), y ("text"|"long"|"link"|"date"|"number"|"check"|"select"|"tags"), o порядок, k 0|1, f 0|1, v? [{i, n, c}].',
+    'prm.<id> — общий промпт, JSON: n название, h? пояснение, t? текст, o порядок, cf? {fieldId: значение}.',
+    'fld.<id> — доп. поле, JSON: n название, s ("prm"|"arch"|"item"), y ("text"|"long"|"link"|"date"|"number"|"check"|"select"|"tags"), o порядок, k 0|1, f 0|1, v? [{i, n, c}].',
     'arch.<id> — типаж психолога, JSON: n название, sub? описание, tags? [строки], ref? ссылка на референсы, brief? бриф, note? заметка, o порядок, cf? {fieldId: значение}.',
     'item.<id> — концепт сайта, JSON: a id типажа (без arch.), n название, k формат ("mini"|"medium"), st id статуса, u? ссылка на сайте, d? дата создания, sd? дата продажи (ГГГГ-ММ-ДД), note? заметка, o порядок, cf? {fieldId: значение}.',
   ],

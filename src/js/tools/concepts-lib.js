@@ -89,6 +89,7 @@ export const FIELD_TYPES = [
 ];
 
 export const FIELD_SCOPES = [
+  ['prm', 'Промпт'],
   ['arch', 'Типаж'],
   ['item', 'Концепт'],
 ];
@@ -196,6 +197,7 @@ export function parseState(values = {}) {
           et: typeof obj.et === 'string' && PRM_STAGE_SET.has(obj.et) ? obj.et : '',
           k: pk,
           o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
+          cf: obj.cf && typeof obj.cf === 'object' && !Array.isArray(obj.cf) ? obj.cf : {},
         });
       }
     } else if (key.startsWith('fld.')) {
@@ -204,7 +206,7 @@ export function parseState(values = {}) {
         fields.push({
           id: key.slice(4),
           n: String(obj.n),
-          s: obj.s === 'arch' ? 'arch' : 'item',
+          s: obj.s === 'prm' || obj.s === 'arch' ? obj.s : 'item',
           y: FIELD_TYPES.some(([t]) => t === obj.y) ? obj.y : 'text',
           o: Number.isFinite(Number(obj.o)) ? Number(obj.o) : 0,
           k: obj.k ? 1 : 0,
@@ -431,8 +433,8 @@ export function filterArchetypes(state, filters) {
       if (!fld) continue;
       if (fld.s === 'arch') {
         if (!matchesCustomFilter(arch.cf, fld, fval)) return false;
-      } else if (!list.some((it) => matchesCustomFilter(it.cf, fld, fval))) {
-        return false;
+      } else if (fld.s === 'item') {
+        if (!list.some((it) => matchesCustomFilter(it.cf, fld, fval))) return false;
       }
     }
 
@@ -520,14 +522,22 @@ export function composeMediumPrompt(arch) {
   return [String(arch?.brief || '').trim(), String(arch?.medium || '').trim()].filter(Boolean).join('\n\n');
 }
 
-export function filterPrompts(prompts, pFilters = {}) {
+export function filterPrompts(prompts, pFilters = {}, fields = []) {
   const st = pFilters.st || '';
   const et = pFilters.et || '';
   const k = pFilters.k || '';
+  const cfFilters = pFilters.cf || {};
+  const fieldsById = new Map(fields.map((f) => [f.id, f]));
   return prompts.filter((p) => {
     if (st && p.st !== st) return false;
     if (et && p.et !== et) return false;
     if (k && !(Array.isArray(p.k) && p.k.includes(k))) return false;
+    for (const [fid, fval] of Object.entries(cfFilters)) {
+      if (!fval) continue;
+      const fld = fieldsById.get(fid);
+      if (!fld || fld.s !== 'prm') continue;
+      if (!matchesCustomFilter(p.cf, fld, fval)) return false;
+    }
     return true;
   });
 }

@@ -154,6 +154,22 @@
   gap: 8px 10px;
 }
 
+.cp-prm-filters .selpop-wrap {
+  min-width: 148px;
+}
+
+.cp-prm-filters .selpop__btn {
+  height: 36px;
+  font-size: 14px;
+  background: var(--lane);
+  border-color: transparent;
+}
+
+.cp-prm-filters .selpop__btn:hover {
+  background: var(--lane-2);
+  border-color: transparent;
+}
+
 .cp-pgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -224,6 +240,13 @@
   line-height: 1.45;
   color: var(--ink-2);
   overflow-wrap: anywhere;
+}
+
+.cp-pcard__cf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 .cp-pcard__acts {

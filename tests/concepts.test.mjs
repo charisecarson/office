@@ -169,3 +169,47 @@ test('prompts parse and filter by status, stage, and multi-select mini/medium ki
   assert.equal(filterPrompts(s.prompts, { k: 'medium' }).map((p) => p.id).join(','), 'p1,p2');
   assert.equal(filterPrompts(s.prompts, { st: 'work', et: 'start', k: 'medium' }).map((p) => p.id).join(','), 'p1');
 });
+
+test('prompts support custom fields (scope prm) and separate filtering (Дизайн/Фото/Код/Нейминг)', () => {
+  const s = parseState({
+    'fld.fdir': JSON.stringify({
+      n: 'Направление',
+      s: 'prm',
+      y: 'select',
+      o: 0,
+      k: 1,
+      f: 1,
+      v: [
+        { i: 'design', n: 'Дизайн', c: 'pj-1' },
+        { i: 'photo', n: 'Фото', c: 'pj-2' },
+        { i: 'code', n: 'Код', c: 'pj-3' },
+        { i: 'naming', n: 'Нейминг', c: 'pj-4' },
+      ],
+    }),
+    'fld.ftags': JSON.stringify({
+      n: 'Теги промпта',
+      s: 'prm',
+      y: 'tags',
+      o: 1,
+      k: 1,
+      f: 1,
+      v: [
+        { i: 't1', n: 'Дизайн', c: 'ink-3' },
+        { i: 't2', n: 'Код', c: 'ink-3' },
+      ],
+    }),
+    'prm.p1': JSON.stringify({ n: 'Лендинг', st: 'work', o: 0, cf: { fdir: 'design', ftags: ['t1'] } }),
+    'prm.p2': JSON.stringify({ n: 'Скрипт', st: 'work', o: 1, cf: { fdir: 'code', ftags: ['t1', 't2'] } }),
+    'prm.p3': JSON.stringify({ n: 'Фотосессия', st: 'check', o: 2, cf: { fdir: 'photo' } }),
+    'arch.a1': JSON.stringify({ n: 'КПТ', o: 0 }),
+  });
+
+  assert.equal(s.fields[0].s, 'prm');
+  assert.equal(s.prompts[0].cf.fdir, 'design');
+  assert.equal(filterPrompts(s.prompts, { cf: { fdir: 'design' } }, s.fields).map((p) => p.id).join(','), 'p1');
+  assert.equal(filterPrompts(s.prompts, { cf: { fdir: 'photo' } }, s.fields).map((p) => p.id).join(','), 'p3');
+  assert.equal(filterPrompts(s.prompts, { cf: { ftags: 't1' } }, s.fields).map((p) => p.id).join(','), 'p1,p2');
+  assert.equal(filterPrompts(s.prompts, { st: 'work', cf: { fdir: 'code', ftags: 't2' } }, s.fields).map((p) => p.id).join(','), 'p2');
+  // Поля промптов не должны отфильтровывать типажи
+  assert.equal(filterArchetypes(s, { cf: { fdir: 'design' } }).map((a) => a.id).join(','), 'a1');
+});
