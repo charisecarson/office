@@ -410,11 +410,13 @@ export function initWall() {
       : 0;
 
     const controller = await startEdit(host, card, {
-      scope,
-      projectId: projectId || null,
-      cardType: card?.card_type ?? defaultType,
-      sections,
-      sectionId: card?.section_id ?? defaultSection,
+      nodeId: scope === 'wall' ? projectId : null,
+      card: {
+        scope,
+        type: card?.card_type ?? defaultType,
+        section: card?.section_id ?? defaultSection,
+        sections,
+      },
       onSaved: (saved) => {
         dialog.close();
         onDone(saved);
