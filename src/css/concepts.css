@@ -322,13 +322,13 @@
   line-height: 1.55;
 }
 
-.cp-ta--lg {
+textarea.input.cp-ta--lg {
   min-height: 190px;
 }
 
-.cp-ta--xl {
-  min-height: 540px;
-  height: 64vh;
+textarea.input.cp-ta--xl {
+  min-height: 380px;
+  height: 56vh;
 }
 
 /* ---------- Памятка и Уже использовано (с rich-text редактором) ---------- */
@@ -1466,8 +1466,8 @@
   .cp-st-bar {
     grid-template-columns: 120px 1fr 36px;
   }
-  .cp-ta--xl {
-    min-height: 260px;
-    height: auto;
+  textarea.input.cp-ta--xl {
+    min-height: 360px;
+    height: 45vh;
   }
 }

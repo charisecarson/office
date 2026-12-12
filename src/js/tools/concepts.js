@@ -420,7 +420,9 @@ export function init(tool) {
     });
     const initialSnap = snapshot();
 
-    const savePrompt = () => {
+    let saving = false;
+    const savePrompt = async () => {
+      if (saving) return false;
       const n = inName.value.trim();
       if (!n) {
         toast('Укажи название промпта.', 'error');
@@ -439,7 +441,12 @@ export function init(tool) {
         k: PRM_KINDS.map(([kid]) => kid).filter((kid) => pickedKinds.has(kid)),
         cf: cfUi.read(),
       });
-      saveJson(`prm.${id}`, payload, { now: true });
+      saving = true;
+      saveBtn.disabled = true;
+      const ok = await saveJson(`prm.${id}`, payload, { now: true });
+      saving = false;
+      saveBtn.disabled = false;
+      if (!ok) return false;
       refresh();
       return true;
     };
@@ -477,9 +484,9 @@ export function init(tool) {
     const saveBtn = button(isNew ? 'Добавить' : 'Сохранить', 'primary', 'submit');
     foot.append(cancelBtn, saveBtn);
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (savePrompt()) dialog.close();
+      if (await savePrompt() && dialog.open) dialog.close();
     });
 
     dialog.showModal();
@@ -502,7 +509,7 @@ export function init(tool) {
         const row = el('label', 'cp-check-row');
         const cb = el('input', 'check');
         cb.type = 'checkbox';
-        cb.checked = Boolean(val);
+        cb.checked = Boolean(val) && val !== '0';
         row.append(cb, el('span', '', fld.n));
         box.append(row);
         getters.push(() => [fld.id, cb.checked ? 1 : null]);
@@ -554,9 +561,12 @@ export function init(tool) {
       }
 
       const inp = el('input', 'input');
-      inp.type = fld.y === 'date' ? 'date' : fld.y === 'number' ? 'number' : fld.y === 'link' ? 'url' : 'text';
+      inp.type = fld.y === 'date' ? 'date' : fld.y === 'number' ? 'number' : 'text';
       if (fld.y === 'number') inp.step = 'any';
-      if (fld.y === 'link') inp.placeholder = 'https://…';
+      if (fld.y === 'link') {
+        inp.inputMode = 'url';
+        inp.placeholder = 'https://…';
+      }
       inp.value = val !== undefined && val !== null ? String(val) : '';
       wrap.append(inp);
       box.append(wrap);
@@ -708,7 +718,9 @@ export function init(tool) {
     });
     const initialSnap = snapshot();
 
-    const saveArchetype = () => {
+    let saving = false;
+    const saveArchetype = async () => {
+      if (saving) return false;
       const n = inName.value.trim();
       if (!n) {
         toast('Укажи название типажа.', 'error');
@@ -737,7 +749,12 @@ export function init(tool) {
       const cf = cfUi.read();
       if (Object.keys(cf).length) payload.cf = cf;
 
-      saveJson(`arch.${id}`, payload, { now: true });
+      saving = true;
+      saveBtn.disabled = true;
+      const ok = await saveJson(`arch.${id}`, payload, { now: true });
+      saving = false;
+      saveBtn.disabled = false;
+      if (!ok) return false;
       if (isNew) openArchs.add(id);
       refresh();
       return true;
@@ -757,9 +774,9 @@ export function init(tool) {
     const saveBtn = button(isNew ? 'Создать' : 'Сохранить', 'primary', 'submit');
     foot.append(cancelBtn, saveBtn);
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (saveArchetype()) dialog.close();
+      if (await saveArchetype() && dialog.open) dialog.close();
     });
 
     dialog.showModal();
@@ -892,7 +909,9 @@ export function init(tool) {
     });
     const initialSnap = snapshot();
 
-    const saveConcept = () => {
+    let saving = false;
+    const saveConcept = async () => {
+      if (saving) return false;
       const n = inName.value.trim();
       if (!n) {
         toast('Укажи название концепта.', 'error');
@@ -919,7 +938,12 @@ export function init(tool) {
       const cf = cfUi.read();
       if (Object.keys(cf).length) payload.cf = cf;
 
-      saveJson(`item.${id}`, payload, { now: true });
+      saving = true;
+      saveBtn.disabled = true;
+      const ok = await saveJson(`item.${id}`, payload, { now: true });
+      saving = false;
+      saveBtn.disabled = false;
+      if (!ok) return false;
       refresh();
       return true;
     };
@@ -938,9 +962,9 @@ export function init(tool) {
     const saveBtn = button(isNew ? 'Добавить' : 'Сохранить', 'primary', 'submit');
     foot.append(cancelBtn, saveBtn);
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (saveConcept()) dialog.close();
+      if (await saveConcept() && dialog.open) dialog.close();
     });
 
     dialog.showModal();
@@ -1182,11 +1206,13 @@ export function init(tool) {
           optLabel.append(el('span', 'field__label', 'Варианты списка (через запятую)'));
           const inVals = el('input', 'input');
           inVals.type = 'text';
-          inVals.placeholder = 'Вариант 1, Вариант 2, Вариант 3';
+          inVals.placeholder = 'Дизайн, Фото, Код, Нейминг';
           inVals.value = fld.v.map((o) => o.n).join(', ');
           const syncVals = () => {
-            const names = inVals.value
-              .split(',')
+            const rawVals = inVals.value;
+            const sep = /[,;]/.test(rawVals) ? /[,;]+/ : /[/]+/;
+            const names = rawVals
+              .split(sep)
               .map((s) => s.trim())
               .filter(Boolean);
             const prevByName = new Map(fld.v.map((o) => [o.n.toLowerCase(), o]));
@@ -1247,7 +1273,18 @@ export function init(tool) {
     });
     const initialSnap = snapshot();
 
-    const saveSettings = () => {
+    let saving = false;
+    const saveSettings = async () => {
+      if (saving) return false;
+      const emptyField = draftFields.find((f) => !f.n.trim());
+      if (emptyField) {
+        tab = 'fields';
+        renderTabs();
+        renderBody();
+        toast('Укажи название дополнительного поля или удали пустое поле.', 'error');
+        return false;
+      }
+
       const title = draftTitle.trim() || DEFAULT_TAB;
       const tabName = draftTab.trim() || DEFAULT_TAB;
       tool.set('cfg.title', title);
@@ -1266,7 +1303,6 @@ export function init(tool) {
       }
       draftFields.forEach((fld, idx) => {
         const name = fld.n.trim();
-        if (!name) return;
         const payload = {
           n: name,
           s: fld.s,
@@ -1279,8 +1315,19 @@ export function init(tool) {
         saveJson(`fld.${fld.id}`, payload);
       });
 
-      tool.flush();
+      saving = true;
+      saveBtn.disabled = true;
+      const ok = await tool.flush();
+      saving = false;
+      saveBtn.disabled = false;
+      if (!ok) return false;
       refresh();
+      const savedPrmIds = draftFields.filter((f) => f.s === 'prm').map((f) => f.id);
+      const serverDroppedPrm = savedPrmIds.some((id) => state.fields.find((f) => f.id === id)?.s !== 'prm');
+      if (serverDroppedPrm) {
+        toast('Сервер не принял поля для промптов — проверь, что на хостинг загружена папка plugin/office-core/.', 'error');
+        return false;
+      }
       toast('Настройки сохранены');
       return true;
     };
@@ -1299,9 +1346,9 @@ export function init(tool) {
     const saveBtn = button('Сохранить', 'primary', 'submit');
     foot.append(cancelBtn, saveBtn);
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (saveSettings()) dialog.close();
+      if (await saveSettings() && dialog.open) dialog.close();
     });
 
     dialog.showModal();
